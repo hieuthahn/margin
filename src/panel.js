@@ -990,6 +990,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
     }
     replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, ...(turnUsage ? { usage: turnUsage } : {}) }));
     renderContext();
+    markFirstAnswer();
     renderUsage();
   } catch (error) {
     const partial = renderer?.finish().markdown ?? '';
@@ -1373,12 +1374,23 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 /**
- * Ask once which role the user has, until they pick one here or in Settings.
+ * Remember that Margin answered once, so extras held back from the first open can appear.
+ */
+function markFirstAnswer () {
+  chrome.storage.local.get('firstAnswerAt').then(({ firstAnswerAt }) => {
+    if (!firstAnswerAt) {
+      chrome.storage.local.set({ firstAnswerAt: Date.now() });
+    }
+  });
+}
+
+/**
+ * Ask once which role the user has, after the first answer and until they pick one here or in Settings.
  * @returns {Promise<void>}
  */
 async function renderRoleAsk () {
-  const { role } = await chrome.storage.local.get('role');
-  roleAsk.hidden = role !== undefined;
+  const { role, firstAnswerAt } = await chrome.storage.local.get(['role', 'firstAnswerAt']);
+  roleAsk.hidden = role !== undefined || !firstAnswerAt;
   if (roleAsk.hidden || roleAsk.childElementCount) {
     return;
   }
@@ -2446,7 +2458,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.providers || changes.providerChain) {
     onboarding.refresh();
   }
-  if (changes.role) {
+  if (changes.role || changes.firstAnswerAt) {
     renderRoleAsk();
   }
   if (changes.shortcutUsedAt || changes.shortcutNoticeHidden) {
