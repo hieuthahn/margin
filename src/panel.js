@@ -5,6 +5,7 @@ import { contextText, imageBlocks, itemSummary, makeItem, readFileItem, selectio
 import { buildChip, buildMessageContext, installAttachmentPreview } from './attachments.js';
 import { gatherMaterial, getActiveTab, readTabMaterial } from './page-context.js';
 import { createComposer } from './composer-editor.js';
+import { suggestedSkill } from './page-suggestions.js';
 import { buildSystemPrompt, describeActiveTab, ROLES, withLanguage, wrapPageContent } from './prompts.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
 import { BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
@@ -1071,12 +1072,15 @@ async function runSkill (skill, note = '', items = []) {
  * Show one button per enabled skill above the thread.
  */
 function renderSkillButtons () {
-  const buttons = skills.filter((skill) => skill.enabled).map((skill) => {
+  const suggested = suggestedSkill(pageTab?.url);
+  const enabled = skills.filter((skill) => skill.enabled);
+  const ordered = [...enabled.filter((skill) => skill.id === suggested), ...enabled.filter((skill) => skill.id !== suggested)];
+  const buttons = ordered.map((skill) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'preset';
+    button.className = skill.id === suggested ? 'preset is-suggested' : 'preset';
     button.dataset.preset = skill.id;
-    button.title = `/${skill.slash}`;
+    button.title = skill.id === suggested ? `/${skill.slash} · ${t('preset.suggested')}` : `/${skill.slash}`;
     button.textContent = skillLabel(skill);
     button.disabled = Boolean(activeRequest);
 
@@ -1135,6 +1139,7 @@ async function refreshPageTab () {
   const [active] = tab ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
   pageTab = tab ? { ...tab, icon: /^https?:/.test(active?.favIconUrl ?? '') ? active.favIconUrl : undefined } : null;
   renderContext();
+  renderSkillButtons();
 }
 
 /**
