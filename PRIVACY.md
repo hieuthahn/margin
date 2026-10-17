@@ -1,0 +1,55 @@
+# Margin privacy policy
+
+Updated on 17 October 2026. [Tiếng Việt](PRIVACY.vi.md)
+
+Margin has no server and no account. Its authors collect nothing: no analytics, no crash reports, no usage counts. Margin sends what you share only to the AI provider you choose.
+
+## What stays on your device
+
+Margin keeps these in the browser's local extension storage:
+
+- your settings, skills, and browser tool definitions,
+- your API keys, kept apart from the other settings so exports and logs never carry them,
+- your chat history, up to the 300 most recent chats, with thumbnails of images and the text extracted from documents.
+
+Delete a chat from the history list, or remove the extension to delete everything it stored.
+
+When you use ChatGPT or Claude through the native host, Margin keeps a working folder at `~/Library/Application Support/Margin/sessions`. Codex and Claude Code also keep their own session files under their own rules.
+
+## What leaves your device
+
+When you ask Margin something, it sends the AI provider the material that question needs:
+
+- your message and the earlier messages of that chat,
+- the text of the page you are on, plus a screenshot and the page's computed styles for skills that need them, such as `/design`,
+- text you selected, tabs you added with `@`, and files you attached.
+
+Margin sends it to the first provider in your list. When that provider fails, Margin tries the next enabled one, so the same material can reach a second provider. Turn off any provider you do not want to receive it.
+
+When you turn on a browser tool, Codex or Claude can read your open tabs through that tool's MCP server and send what they read to OpenAI or Anthropic. They act on pages only when **Let the AI act on the page** is on.
+
+Each provider handles your data under its own terms. The free Gemini tier lets Google use what you send to improve its products, and human reviewers may read it. ChatGPT and Claude through the native host send data to OpenAI and Anthropic under your own sign-in. Chrome's on-device Gemini Nano and local providers such as Ollama and LM Studio keep everything on your machine.
+
+Margin also contacts these, only when you act:
+
+- the browser's speech service, when you dictate with the microphone,
+- GitHub, when you import a skill from a GitHub link,
+- a site's icon server, to show the icon of a tab in the `@` list.
+
+## Permissions
+
+| Permission | Manifest key | What Margin does with it |
+| --- | --- | --- |
+| Read the current page | `activeTab`, `scripting` | Reads the page you opened Margin on. |
+| Site access (optional) | `http://*/*`, `https://*/*` | Reads another site or calls a provider's API only after you allow that site, or after you turn on Read every site. |
+| Tab groups (optional) | `tabGroups` | Lists your tab groups for `@`, asked together with Read every site. Margin sees the address and title of a tab only on sites you allowed. |
+| Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex and Claude Code, only after you allow it. |
+| Storage and side panel | `storage`, `unlimitedStorage`, `sidePanel` | Stores the data above and shows the sidebar. |
+
+## Children
+
+Margin is a work tool and is not directed at children.
+
+## Changes
+
+A change to this policy appears in this file with a new date.
