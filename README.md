@@ -14,7 +14,7 @@ Each job is one button in the sidebar and one slash command in the chat.
 
 Ask follow-up questions in the chat, attach files, or add other tabs with `@`. Edit the three skills, or add your own for other kinds of work under [Skills](#skills).
 
-Pick your role under **Settings → General**: developer, business analyst, designer, freelancer, or other. Margin tells the model who it is helping. The role starts as developer.
+Pick your role under **Settings → General**: developer, business analyst, designer, freelancer, or other. Margin tells the model who it is helping. The role starts as developer, and Margin asks for it once, after its first answer.
 
 ## Start with nothing installed
 
@@ -101,6 +101,8 @@ Each tool lists its command, arguments, read tools, action tools, blocked tools,
 ## Chat
 
 - Drop, paste, or pick images, PDF, DOCX, HTML, plain text, and source code, up to 30 MB per file and 6 images per message.
+- The composer shows the page your first message will carry. Remove that chip to ask without the page, and press Add back to include it again.
+- On a GitHub issue, a Jira or Linear ticket, a Google Doc, or a Notion page, the Requirements button moves first and is marked as suggested. A YouTube video suggests Summary.
 - Select text on the page, and it joins the chat context on its own.
 - Type `@` to add another tab or a whole tab group, and type `/` to run a skill. The list shows each site's icon, colors tab groups, and checks tabs you already added. Pick a checked tab or group again to remove it. Tab chips show the site's icon too.
 - Click an attached file or image to preview it. Tab chips show the page address on hover instead. Images show as thumbnails, short text shows under your message, and PDF, Word, code, and long text open in a preview window. A PDF renders its pages while the chat is open. After a reload, history keeps a thumbnail for images and the extracted text for documents.
@@ -114,6 +116,7 @@ Each tool lists its command, arguments, read tools, action tools, blocked tools,
 - Press Enter to send. Shift+Enter starts a new paragraph or list item. Inside a code block, Enter adds a line and ⌘Enter sends.
 - Paste from a web page, Google Docs, Word, VS Code, or a Markdown file, and the composer keeps the formatting, tables and nested lists included.
 - Tick the checklist items in an answer. Margin saves the ticks with the chat.
+- Copy every table in an answer as tab-separated rows, which paste into Google Sheets or Excel as cells.
 - Share an answer through the system share sheet. Where the browser has none, Margin saves the answer as a `.md` file.
 - A Mermaid diagram holds its estimated space while it streams, so the text below stays put.
 
