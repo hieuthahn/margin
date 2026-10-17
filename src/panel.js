@@ -1447,9 +1447,10 @@ const onboarding = mountOnboarding({
  * @returns {Promise<void>}
  */
 async function renderToolTips () {
-  const [{ toolTipsHidden }, tools] = await Promise.all([chrome.storage.local.get('toolTipsHidden'), loadBrowserTools()]);
-  toolTips.hidden = Boolean(toolTipsHidden) || onboardingShown;
-  tipsPill.hidden = !toolTipsHidden || onboardingShown;
+  const [{ toolTipsHidden, firstAnswerAt }, tools] = await Promise.all([chrome.storage.local.get(['toolTipsHidden', 'firstAnswerAt']), loadBrowserTools()]);
+  const collapsed = toolTipsHidden ?? !firstAnswerAt;
+  toolTips.hidden = collapsed || onboardingShown;
+  tipsPill.hidden = !collapsed || onboardingShown;
   if (toolTips.hidden) {
     return;
   }
@@ -2452,7 +2453,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
     refreshBar();
   }
-  if (changes.browserTools || changes.toolTipsHidden) {
+  if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
     renderToolTips();
   }
   if (changes.providers || changes.providerChain) {
