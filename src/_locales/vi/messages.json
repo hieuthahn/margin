@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Margin"
+  },
+  "extDescription": {
+    "message": "Biến brief, spec và website của khách thành danh sách yêu cầu, bản tóm tắt và design system bằng AI bạn đang dùng."
+  },
+  "actionTitle": {
+    "message": "Margin (⌘E)"
+  },
+  "commandToggle": {
+    "message": "Mở hoặc đóng Margin"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Margin"
+  },
+  "extDescription": {
+    "message": "Turn client briefs, specs and websites into requirements, summaries and design systems with the AI you already use."
+  },
+  "actionTitle": {
+    "message": "Margin (⌘E)"
+  },
+  "commandToggle": {
+    "message": "Open or close Margin"
+  }
+}
