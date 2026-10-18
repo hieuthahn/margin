@@ -14,7 +14,7 @@ import { mountOnboarding, needsOnboarding } from './onboarding.js';
 import { isMac, openShortcutSettings, readShortcut, suggestedShortcut } from './shortcut.js';
 import { installTooltips } from './tooltip.js';
 import { hostBrowserTools, loadBrowserTools, saveBrowserTools } from './browser-tools.js';
-import { loadWebhookHeaders, loadWebhookTools } from './webhook-tools.js';
+import { loadWebhookHeaders, loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
 import { createDropdown } from './dropdown.js';
 import { buildChain, EFFORT_OPTIONS, cliModelName, effortOptions, loadCliModels, loadModelOverride, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride, saveSettings, taskLabel } from './settings.js';
 import { loadSkills, matchSlash, skillLabel } from './skills.js';
@@ -1295,7 +1295,7 @@ function paintBarExpanded (expanded) {
  * @returns {Promise<void>}
  */
 async function refreshBar () {
-  const [settings, tools, override, cliModels] = await Promise.all([loadSettings(), loadBrowserTools(), loadModelOverride(), loadCliModels()]);
+  const [settings, tools, webhooks, override, cliModels] = await Promise.all([loadSettings(), loadBrowserTools(), loadWebhookTools(), loadModelOverride(), loadCliModels()]);
   paintBarExpanded(await loadBarExpanded(tools, override));
   modelOverride = override;
   const automatic = buildChain(settings, 'chat')[0];
@@ -1325,18 +1325,19 @@ async function refreshBar () {
     effortPicker.setOptions(effortOptions(efforts));
     effortPicker.value = isNativeProvider(override.provider) ? override.effort ?? 'low' : resolveEffort(efforts, override.effort);
   }
-  const enabledTools = tools.filter((tool) => tool.enabled);
-  toolsChip.textContent = enabledTools.length ? t('bar.tools', { names: enabledTools.map((tool) => tool.label || tool.name).join(', ') }) : t('bar.noTools');
-  toolsChip.classList.toggle('is-off', enabledTools.length === 0);
-  renderToolsPop(tools, settings.allowActions);
+  const enabledNames = [...tools.filter((tool) => tool.enabled).map((tool) => tool.label || tool.name), ...webhooks.filter((hook) => hook.enabled).map((hook) => hook.name)];
+  toolsChip.textContent = enabledNames.length ? t('bar.tools', { names: enabledNames.join(', ') }) : t('bar.noTools');
+  toolsChip.classList.toggle('is-off', enabledNames.length === 0);
+  renderToolsPop(tools, webhooks, settings.allowActions);
 }
 
 /**
- * Render the browser tool switches in the tools popover.
+ * Render the browser tool and webhook tool switches in the tools popover.
  * @param {Array<import('./browser-tools.js').BrowserTool>} tools
+ * @param {Array<import('./webhook-tools.js').WebhookTool>} webhooks
  * @param {boolean} allowActions
  */
-function renderToolsPop (tools, allowActions) {
+function renderToolsPop (tools, webhooks, allowActions) {
   const switchRow = (icon, label, checked, data) => {
     const row = document.createElement('label');
     row.className = 'tools-row';
@@ -1356,13 +1357,16 @@ function renderToolsPop (tools, allowActions) {
   empty.className = 'tools-empty';
   empty.textContent = t('bar.noToolsHint');
   const divider = () => Object.assign(document.createElement('div'), { className: 'tools-divider' });
+  const webhookTitle = Object.assign(document.createElement('div'), { className: 'tools-title', textContent: t('bar.webhooksTitle') });
+  const webhookRows = webhooks.map((hook) => switchRow(TOOL_ICON, hook.name, hook.enabled, { webhookId: hook.id }));
+  const webhookGroup = webhookRows.length ? [divider(), webhookTitle, ...webhookRows] : [];
   const actions = switchRow(POINTER_ICON, t('options.allowActions'), allowActions, { allowActions: '' });
   const manage = document.createElement('button');
   manage.type = 'button';
   manage.className = 'tools-row tools-manage';
   manage.innerHTML = `${SETTINGS_ICON}<span class="tools-label"></span>`;
   manage.querySelector('.tools-label').textContent = t('bar.manageTools');
-  toolsPop.replaceChildren(title, ...(rows.length ? rows : [empty]), divider(), actions, divider(), manage);
+  toolsPop.replaceChildren(title, ...(rows.length ? rows : [empty]), ...webhookGroup, divider(), actions, divider(), manage);
 }
 
 let onboardingShown = false;
@@ -2496,7 +2500,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (changes.skills) {
     refreshSkills().then(refreshBar);
-  } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
+  } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
     refreshBar();
   }
   if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
@@ -2579,6 +2583,16 @@ toolsPop.addEventListener('toggle', (event) => {
 toolsPop.addEventListener('change', async (event) => {
   if (event.target.dataset.allowActions !== undefined) {
     await saveSettings({ allowActions: event.target.checked });
+
+    return;
+  }
+  if (event.target.dataset.webhookId !== undefined) {
+    const webhooks = await loadWebhookTools();
+    const hook = webhooks.find((item) => item.id === event.target.dataset.webhookId);
+    if (hook) {
+      hook.enabled = event.target.checked;
+      await saveWebhookTools(webhooks);
+    }
 
     return;
   }
