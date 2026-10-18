@@ -44,6 +44,17 @@ export async function requestOrigin (url) {
 }
 
 /**
+ * Ask Chrome in one prompt for every origin in the list that is not granted yet; call it from a click handler.
+ * @param {Array<string>} urls
+ * @returns {Promise<boolean>}
+ */
+export async function requestOrigins (urls) {
+  const patterns = [...new Set(urls.map(originPattern).filter(Boolean))];
+
+  return patterns.length ? chrome.permissions.request({ origins: patterns }) : true;
+}
+
+/**
  * Tell whether the user let Margin read every site.
  * @returns {Promise<boolean>}
  */
