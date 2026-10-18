@@ -130,6 +130,20 @@ Margin asks for no site access at install. Opening it with the shortcut or the t
 
 The install dialog lists no warnings. Codex and Claude ask once for permission to talk to native apps, the first time you use them or refresh their model list, and Read every site also asks to see your tab groups.
 
+## Test
+
+The end-to-end suites drive the built extension in Chrome for Testing against a local mock provider.
+
+```sh
+npm install
+npx playwright-core install chromium
+npm run test:e2e
+```
+
+`npm run test:e2e` builds `dist`, runs every suite in `tests/e2e/suites`, prints a pass and fail count for each, and exits with an error when any suite fails. Name suites to run only those, as in `npm run test:e2e -- pagechip suggest`, and add `--no-build` to reuse the last build. Screenshots land in `tests/e2e/out`.
+
+Two suites reach past the mock through the native host. `local` lists the skills in `~/.claude/skills`, and `tools` sends one message to Claude Haiku through Claude Code and reads the model list from Codex, so it needs both CLIs signed in and spends a little of the subscription.
+
 ## Not yet verified
 
 These parts exist in code but have no test on real hardware or real accounts.
