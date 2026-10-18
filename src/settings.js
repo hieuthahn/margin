@@ -123,6 +123,7 @@ export const DEFAULT_CHAIN = Object.freeze([
 
 export const DEFAULT_SETTINGS = Object.freeze({
   allowActions: false,
+  pageTools: false,
   uiLanguage: 'auto',
   language: '',
   role: DEFAULT_ROLE,
@@ -186,6 +187,7 @@ export async function loadSettings () {
 
   return {
     allowActions: stored.allowActions ?? DEFAULT_SETTINGS.allowActions,
+    pageTools: stored.pageTools ?? DEFAULT_SETTINGS.pageTools,
     uiLanguage: stored.uiLanguage ?? DEFAULT_SETTINGS.uiLanguage,
     language: stored.language || detectAnswerLanguage(),
     languageChoice: stored.language ?? '',
