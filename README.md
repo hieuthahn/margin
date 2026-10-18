@@ -58,7 +58,7 @@ The installer writes one manifest into each Chromium data folder it finds: Chrom
 
 When Claude Code or Codex lives somewhere unusual, set `MARGIN_CLAUDE_BIN` or `MARGIN_CODEX_BIN` before you run the installer. The native host accepts every extension ID listed in `native-host/extension-id.txt`, one per line.
 
-Press <kbd>Cmd</kbd>+<kbd>E</kbd> on macOS or <kbd>Ctrl</kbd>+<kbd>E</kbd> on Windows and Linux, or click the toolbar icon, to open and close the sidebar.
+Press <kbd>Cmd</kbd>+<kbd>E</kbd> on macOS or <kbd>Ctrl</kbd>+<kbd>E</kbd> on Windows and Linux, or click the toolbar icon, to open and close the sidebar. It opens on the right of web pages, or on the left if you pick that under **Settings → General → Sidebar position**.
 
 A browser leaves the shortcut empty when another extension holds the key, and some browsers keep the key for themselves. Margin warns in the sidebar when the shortcut is empty, and shows a hint until the shortcut fires once. **Settings → General** shows the current key and opens `chrome://extensions/shortcuts`, where you set a new one. Extensions cannot set shortcuts in code.
 
