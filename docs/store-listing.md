@@ -53,12 +53,14 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > Mã nguồn mở theo Apache License 2.0.
 
-**Screenshots** (1280×800, still needed).
+**Screenshots** (1280×800, in `docs/store/`).
 
-1. A brief open in a page with the requirements answer in the sidebar.
-2. A video summary with timestamps.
-3. A DESIGN.md answer beside a website.
-4. The setup screen with the free Gemini door.
+1. `1-requirements.png`, a client brief with the requirements table in the sidebar.
+2. `2-summary.png`, an article with its key points and takeaways.
+3. `3-design.png`, a website with its palette tokens.
+4. `4-setup.png`, the setup screen with the free Gemini door.
+
+Run `npm run store:shots` to retake them, or name one, as in `npm run store:shots -- 2-summary`. The pages are synthetic and live in `tests/e2e/store-pages/`. The first three send real requests to Claude through Claude Code, so it must be signed in, and each answer differs from the last.
 
 ## Privacy practices
 
