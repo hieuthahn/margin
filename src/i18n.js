@@ -290,7 +290,7 @@ const MESSAGES = {
     'options.pageTools': 'Dùng tool của trang (WebMCP, thử nghiệm)',
     'options.pageToolsHint': 'Trang nào tự khai báo tool qua WebMCP thì provider API được gọi tool đó trên tab đang mở. Mỗi lần gọi đều hiện thẻ xác nhận. Cần trình duyệt có WebMCP, hiện là bản thử nghiệm của Chrome.',
     'options.uiLanguage': 'Ngôn ngữ giao diện',
-    'options.uiLanguageAuto': 'Tự động (theo trình duyệt)',
+    'options.uiLanguageAuto': 'Tự động (theo vùng, rồi trình duyệt)',
     'options.answerLanguage': 'Ngôn ngữ trả lời',
     'options.role': 'Vai trò của bạn',
     'roleAsk.title': 'Bạn làm nghề gì?',
@@ -738,7 +738,7 @@ const MESSAGES = {
     'options.pageTools': 'Use page tools (WebMCP, experimental)',
     'options.pageToolsHint': 'When a page declares tools through WebMCP, API providers may call them on the open tab. Every call shows a confirmation card. Needs a browser with WebMCP, for now a Chrome trial.',
     'options.uiLanguage': 'Interface language',
-    'options.uiLanguageAuto': 'Automatic (browser language)',
+    'options.uiLanguageAuto': 'Automatic (region, then browser)',
     'options.answerLanguage': 'Answer language',
     'options.role': 'Your role',
     'roleAsk.title': 'What do you do?',
@@ -904,8 +904,40 @@ export const UI_LANGUAGES = Object.freeze([
 
 let locale = 'en';
 
+const REGION_LANGUAGES = Object.freeze({
+  'Asia/Ho_Chi_Minh': 'vi',
+  'Asia/Saigon': 'vi',
+  'Asia/Tokyo': 'ja',
+  'Asia/Seoul': 'ko',
+  'Asia/Bangkok': 'th',
+  'Asia/Shanghai': 'zh-cn',
+  'Asia/Taipei': 'zh-tw',
+  'Asia/Hong_Kong': 'zh-hk',
+  'Asia/Jakarta': 'id',
+  'Europe/Berlin': 'de',
+  'Europe/Paris': 'fr',
+  'Europe/Madrid': 'es',
+  'Europe/Lisbon': 'pt',
+  'America/Sao_Paulo': 'pt',
+});
+
 /**
- * Pick the interface locale from a stored choice, falling back to the browser language.
+ * List the languages to try in order: the one of the region the system clock is set to, then the browser's.
+ * @returns {Array<string>}
+ */
+export function preferredLanguages () {
+  let zone = '';
+  try {
+    zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  } catch {
+    // noop
+  }
+
+  return [REGION_LANGUAGES[zone], globalThis.navigator?.language].filter(Boolean).map((tag) => tag.toLowerCase());
+}
+
+/**
+ * Pick the interface locale from a stored choice, falling back to the region and then the browser language.
  * @param {string | undefined} choice
  * @returns {'vi' | 'en'}
  */
@@ -913,9 +945,9 @@ export function resolveLocale (choice) {
   if (choice && choice !== 'auto' && MESSAGES[choice]) {
     return choice;
   }
-  const browser = (globalThis.navigator?.language ?? 'en').toLowerCase();
+  const match = preferredLanguages().find((tag) => /^(vi|en)/.test(tag));
 
-  return browser.startsWith('vi') ? 'vi' : 'en';
+  return match?.startsWith('vi') ? 'vi' : 'en';
 }
 
 /**

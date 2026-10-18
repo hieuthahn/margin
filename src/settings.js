@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { preferredLanguages, t } from './i18n.js';
 import { BUILTIN_ID, BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
 import { NATIVE_PROVIDERS } from './providers.js';
 import { DEFAULT_ROLE, knownRole } from './prompts.js';
@@ -78,13 +78,21 @@ const BROWSER_LANGUAGES = Object.freeze([
 ]);
 
 /**
- * Pick the answer language matching the browser language, falling back to English.
+ * Pick the answer language of the region, then of the browser, falling back to English.
  * @returns {string}
  */
 export function detectAnswerLanguage () {
-  const browser = (globalThis.navigator?.language ?? 'en').toLowerCase();
+  for (const tag of preferredLanguages()) {
+    if (tag.startsWith('en')) {
+      return 'English';
+    }
+    const match = BROWSER_LANGUAGES.find(([pattern]) => pattern.test(tag));
+    if (match) {
+      return match[1];
+    }
+  }
 
-  return BROWSER_LANGUAGES.find(([pattern]) => pattern.test(browser))?.[1] ?? 'English';
+  return 'English';
 }
 
 export const EFFORT_OPTIONS = Object.freeze(['low', 'medium', 'high', 'xhigh']);
