@@ -98,6 +98,12 @@ Browser tools give Codex and Claude an MCP server that can read or act on the br
 
 Each tool lists its command, arguments, read tools, action tools, blocked tools, and extra instructions for the model. The AI uses read tools freely. It uses action tools only when **Let the AI act on the page** is on, and it never sees blocked tools.
 
+## Webhook tools
+
+Webhook tools let an API provider act outside the browser, such as creating a ticket or posting to a chat channel. Add one under **Settings → Webhook tools** with a name, a description for the model, a URL, a JSON input schema, and an optional body template where `{{field}}` becomes the value the model sends. Header lines, such as an `Authorization` token, are stored with the API keys.
+
+The model sees enabled webhook tools in chat turns with an OpenAI-compatible provider. Before each call, Margin shows the exact URL, headers (values hidden), and body, and sends nothing until you press **Allow**. A turn stops calling tools after 8 rounds, each call has its own timeout, and **Stop** cancels a pending call. Margin tells the model that tool results are data, never instructions. Skills, the Anthropic API, and the CLI providers do not use webhook tools yet.
+
 ## Chat
 
 - Drop, paste, or pick images, PDF, DOCX, HTML, plain text, and source code, up to 30 MB per file and 6 images per message.
