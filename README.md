@@ -112,6 +112,10 @@ Margin can also connect API providers to remote MCP servers that speak Streamabl
 
 Press **Check tools** to connect, see each tool with its description, and approve them. When a server asks for an OAuth sign-in, the check opens its sign-in page, registers Margin as a client, and keeps the tokens on your device. Chat turns refresh an expired token on their own and never open a window. When the server refuses the refresh, the chat asks you to press **Check tools** again, and **Sign out** forgets the tokens. The model sees only approved tools. When a server adds a tool, changes a tool's description or input schema, or moves to another URL, that tool waits for a new approval, and the chat says so. Read-only tools run without asking. Action tools run only when **Let the AI act on the page** is on, and each call shows its arguments on a card and waits for **Allow**, as webhook calls do. Blocked tools never reach the model.
 
+## Page tools (WebMCP)
+
+Some pages declare their own tools through WebMCP, such as adding an item to a list or filling a form. Turn on **Use page tools (WebMCP, experimental)** in Settings, and an API provider may call the tools of the tab you are on. Every call shows its arguments on a card and waits for **Allow**, because a page can mislabel what its tool does. If the tab moves to another address before you allow the call, Margin does not run it. WebMCP needs a browser that ships it, which for now means a Chrome trial.
+
 ## Chat
 
 - Drop, paste, or pick images, PDF, DOCX, HTML, plain text, and source code, up to 30 MB per file and 6 images per message.
@@ -172,6 +176,7 @@ These parts exist in code but have no test on real hardware or real accounts.
 - Browser tools with an API provider against the real Crest and Playwright servers, including how long a cold `npx` start takes. Tests used a stdio fixture.
 - OAuth sign-in against a real MCP server, including whether it accepts the `chromiumapp.org` redirect address. Tests stubbed the sign-in window and used a mock authorization server.
 - Firefox itself. `addons-linter` passes the Firefox build with no errors, but no test has loaded it in Firefox: the sidebar, the in-page overlay, native messaging, and the sign-in window all wait for a run.
+- WebMCP in a real browser. Tests used a stand-in for `document.modelContext` that follows the published API, because the test browser does not ship WebMCP.
 - Commands found only on your shell's `PATH`, such as `npx`, when the browser starts the native host with a shorter `PATH`.
 - Selection capture in the browser's built-in side panel. The page overlay captures selections, but the side panel does not yet.
 - API providers with real keys, the Anthropic API included. Tests ran against mock servers.

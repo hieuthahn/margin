@@ -38,6 +38,8 @@ Margin also contacts these, only when you act:
 - the URL of a webhook tool you added, each time you press **Allow** on the card that shows the exact request it will send.
 - an MCP server you added, when you press **Check tools**, and at each chat turn with an API provider while the server is on. Margin sends it the arguments of the tool calls the model makes: read-only tools you approved run without asking, and action tools wait for **Allow**.
 
+When you turn on page tools, the API provider you picked may ask to run a tool that the open page declared through WebMCP. Margin runs it in that page only after you press **Allow**, and sends the page's answer to that provider.
+
 ## Permissions
 
 | Permission | Manifest key | What Margin does with it |

@@ -38,6 +38,8 @@ Margin chỉ liên lạc với các bên dưới đây, và chỉ khi bạn thao
 - URL của tool webhook bạn đã thêm, mỗi lần bạn bấm **Cho phép** trên thẻ hiện đúng yêu cầu sẽ gửi.
 - MCP server bạn đã thêm, khi bạn bấm **Kiểm tra tool**, và ở mỗi lượt chat với provider API khi server đang bật. Margin gửi cho server tham số của các lần model gọi tool. Tool chỉ đọc bạn đã duyệt chạy không cần hỏi, còn tool thao tác chờ bạn bấm **Cho phép**.
 
+Khi bạn bật tool của trang, provider API bạn chọn có thể xin chạy một tool mà trang đang mở đã khai báo qua WebMCP. Margin chỉ chạy tool đó trong trang sau khi bạn bấm **Cho phép**, rồi gửi kết quả của trang cho provider đó.
+
 ## Quyền truy cập
 
 | Quyền | Khóa trong manifest | Margin dùng để làm gì |
