@@ -71,6 +71,7 @@ const presetNav = document.getElementById('presets');
 const slashMenu = document.getElementById('slash-menu');
 const queueList = document.getElementById('queue');
 const contextList = document.getElementById('context-chips');
+const PAGE_CHIP_ID = 'active-page';
 const fileInput = document.getElementById('attach-input');
 const micButton = document.getElementById('mic');
 const toolsChip = document.getElementById('tools-chip');
@@ -97,6 +98,8 @@ let menu = null;
 let modelOverride = null;
 let recognition = null;
 let pendingRetry = null;
+let pageTab = null;
+let pageExcluded = false;
 let voiceErrorCard = null;
 const errorRetries = new WeakMap();
 const errorFixes = new WeakMap();
@@ -961,6 +964,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
       conversation.sessions = { ...conversation.sessions, [reply.provider]: reply.sessionId };
     }
     replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, ...(turnUsage ? { usage: turnUsage } : {}) }));
+    renderContext();
     renderUsage();
   } catch (error) {
     const partial = renderer?.finish().markdown ?? '';
@@ -1098,6 +1102,39 @@ async function refreshSkills () {
  */
 function compactCount (count) {
   return count >= 1000 ? `${(count / 1000).toFixed(count >= 10000 ? 0 : 1)}k` : String(count);
+}
+
+/**
+ * Build the chip for the page the first message will carry, or its excluded form; none once the page was sent.
+ * @returns {HTMLElement | null}
+ */
+function buildPageChip () {
+  if (!pageTab || conversation?.messages.some((message) => message.role === 'assistant')) {
+    return null;
+  }
+  if (!pageExcluded) {
+    return buildChip({ id: PAGE_CHIP_ID, kind: 'page', name: pageTab.title || pageTab.url, url: pageTab.url, icon: pageTab.icon }, { removable: true });
+  }
+  const chip = buildChip({ id: PAGE_CHIP_ID, kind: 'page', name: t('context.pageOff') });
+  chip.classList.add('is-off');
+  const include = document.createElement('button');
+  include.type = 'button';
+  include.className = 'context-include';
+  include.textContent = t('context.pageOn');
+  chip.append(include);
+
+  return chip;
+}
+
+/**
+ * Read the active tab again so the page chip names the page the next message would carry.
+ * @returns {Promise<void>}
+ */
+async function refreshPageTab () {
+  const tab = await readActiveTab();
+  const [active] = tab ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
+  pageTab = tab ? { ...tab, icon: /^https?:/.test(active?.favIconUrl ?? '') ? active.favIconUrl : undefined } : null;
+  renderContext();
 }
 
 /**
@@ -1339,7 +1376,16 @@ roleAsk.addEventListener('click', (event) => {
   }
 });
 
-window.addEventListener('focus', () => renderShortcutNotice());
+window.addEventListener('focus', () => {
+  renderShortcutNotice();
+  refreshPageTab();
+});
+chrome.tabs.onActivated.addListener(() => refreshPageTab());
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'complete' || changeInfo.title) {
+    refreshPageTab();
+  }
+});
 const onboarding = mountOnboarding({
   root: onboardRoot,
   onChange (shown) {
@@ -1763,8 +1809,9 @@ async function listMentionTargets () {
  * Show the context chips above the composer.
  */
 function renderContext () {
-  contextList.replaceChildren(...contextItems.map((item) => buildChip(item, { removable: true })));
-  contextList.hidden = contextItems.length === 0;
+  const pageChip = buildPageChip();
+  contextList.replaceChildren(...(pageChip ? [pageChip] : []), ...contextItems.map((item) => buildChip(item, { removable: true })));
+  contextList.hidden = contextList.childElementCount === 0;
   updateSendState();
 }
 
@@ -1922,7 +1969,7 @@ async function sendFollowUp (question, items = []) {
     await recordMessage('user', question, extra);
     itemsOfMessage.set(conversation.messages.at(-1), items);
     attachUserActions(questionElement, conversation.messages.at(-1));
-    const tabLine = describeActiveTab(await readActiveTab());
+    const tabLine = pageExcluded ? '' : describeActiveTab(await readActiveTab());
     await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
 
     return;
@@ -1930,16 +1977,20 @@ async function sendFollowUp (question, items = []) {
 
   let content = [extra.contextText, question].filter(Boolean).join('\n\n');
   let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
-  try {
-    const material = await gatherMaterial('page');
-    setPageChip(material.title, material.url);
-    content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
-    origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
-  } catch (error) {
-    if (error.siteAccess) {
-      appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
-    } else if (error.allSites) {
-      appendMessage('meta', t('chat.tabHidden'));
+  if (pageExcluded) {
+    appendMessage('meta', t('chat.pageExcluded'));
+  } else {
+    try {
+      const material = await gatherMaterial('page');
+      setPageChip(material.title, material.url);
+      content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
+      origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
+    } catch (error) {
+      if (error.siteAccess) {
+        appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
+      } else if (error.allSites) {
+        appendMessage('meta', t('chat.tabHidden'));
+      }
     }
   }
   if (controller.signal.aborted) {
@@ -1971,6 +2022,8 @@ function resetThread () {
   emptyHint.hidden = false;
   jumpButton.classList.remove('visible');
   setPageChip('', '');
+  pageExcluded = false;
+  refreshPageTab();
   onboarding.refresh();
 }
 
@@ -2267,8 +2320,12 @@ slashMenu.addEventListener('click', (event) => {
 
 installAttachmentPreview(contextList, thread);
 contextList.addEventListener('click', (event) => {
-  const chip = event.target.closest('.context-remove')?.closest('.context-chip');
-  if (chip) {
+  const chip = event.target.closest('.context-remove, .context-include')?.closest('.context-chip');
+  if (chip?.dataset.id === PAGE_CHIP_ID) {
+    pageExcluded = !pageExcluded;
+    renderContext();
+    promptInput.focus();
+  } else if (chip) {
     contextItems.splice(contextItems.findIndex((item) => item.id === chip.dataset.id), 1);
     renderContext();
     promptInput.focus();
@@ -2542,5 +2599,6 @@ installTooltips();
 await refreshSkills();
 await refreshBar();
 await renderRoleAsk();
+await refreshPageTab();
 await onboarding.refresh();
 syncCliModels().catch(() => {});

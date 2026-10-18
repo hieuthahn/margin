@@ -5,6 +5,7 @@ const ICONS = Object.freeze({
   image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
   selection: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6.1H3"/><path d="M21 12.1H3"/><path d="M15.1 18H3"/></svg>',
   tab: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 4v5"/></svg>',
+  page: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 4v5"/></svg>',
 });
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
@@ -59,7 +60,7 @@ export function buildChip (entry, { removable = false } = {}) {
   if (entry.id) {
     chip.dataset.id = entry.id;
   }
-  const previewable = entry.kind !== 'tab';
+  const previewable = entry.kind !== 'tab' && entry.kind !== 'page';
   const open = document.createElement(previewable ? 'button' : 'span');
   open.className = 'context-open';
   if (previewable) {
@@ -80,7 +81,7 @@ export function buildChip (entry, { removable = false } = {}) {
   } else {
     open.insertAdjacentHTML('afterbegin', ICONS[entry.kind] ?? ICONS.file);
   }
-  if (entry.kind === 'tab' && entry.icon) {
+  if ((entry.kind === 'tab' || entry.kind === 'page') && entry.icon) {
     const favicon = document.createElement('img');
     favicon.className = 'context-favicon';
     favicon.alt = '';
