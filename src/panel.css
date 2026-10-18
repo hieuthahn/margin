@@ -1137,6 +1137,80 @@ html:not(.embedded) .full-button {
   min-width: 0;
 }
 
+.message.tool-call {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  font-size: 12.5px;
+}
+
+.tool-call-head {
+  margin: 0;
+  font-weight: 500;
+}
+
+.tool-call-request {
+  overflow-x: auto;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--code-text);
+  font: 11.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message.tool-call.is-allowed .tool-call-request,
+.message.tool-call.is-denied .tool-call-request {
+  display: none;
+}
+
+.message.tool-call.is-denied {
+  color: var(--text-muted);
+}
+
+.tool-call-actions {
+  display: flex;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
+.tool-call-action {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 160ms var(--ease-out);
+}
+
+.tool-call-action.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tool-call-action:hover {
+    background: var(--surface-hover);
+  }
+
+  .tool-call-action.is-primary:hover {
+    background: color-mix(in oklch, var(--accent) 88%, black);
+  }
+}
+
+.tool-call-action:active {
+  transform: scale(0.97);
+}
+
 .message.error {
   overflow-wrap: anywhere;
   padding: 8px 12px;

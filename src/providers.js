@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { runToolLoop } from './tool-loop.js';
 
 export const NATIVE_PROVIDERS = Object.freeze({
   chatgpt: { id: 'chatgpt', kind: 'native-cli', label: 'ChatGPT' },
@@ -279,20 +280,23 @@ function stripThinking (onText) {
 }
 
 /**
- * Read an OpenAI-compatible SSE stream and pass each content delta and the token usage on.
+ * Read an OpenAI-compatible SSE stream, passing each content delta and the token usage on and gathering tool calls.
  * @param {ReadableStream<Uint8Array>} body
  * @param {(text: string) => void} onText
  * @param {(usage: { input: number, output: number }) => void} onUsage
- * @returns {Promise<void>}
+ * @returns {Promise<import('./tool-loop.js').ModelTurn>}
  */
 async function readChatStream (body, onText, onUsage) {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
+  let text = '';
+  const calls = [];
+  const turn = () => ({ text, toolCalls: calls.filter((call) => call.name).map((call, index) => ({ ...call, id: call.id || `call_${index}` })) });
 
   for (;;) {
     const { value, done } = await reader.read();
     if (done) {
-      return;
+      return turn();
     }
     buffer += value;
     const lines = buffer.split(/\r?\n/);
@@ -305,7 +309,7 @@ async function readChatStream (body, onText, onUsage) {
       if (data === '[DONE]') {
         await reader.cancel().catch(() => {});
 
-        return;
+        return turn();
       }
       const chunk = JSON.parse(data);
       if (chunk.error) {
@@ -314,9 +318,16 @@ async function readChatStream (body, onText, onUsage) {
       if (chunk.usage?.prompt_tokens !== undefined || chunk.usage?.completion_tokens !== undefined) {
         onUsage({ input: chunk.usage.prompt_tokens ?? 0, output: chunk.usage.completion_tokens ?? 0 });
       }
-      const text = chunk.choices?.[0]?.delta?.content;
-      if (text) {
-        onText(text);
+      const delta = chunk.choices?.[0]?.delta;
+      if (delta?.content) {
+        text += delta.content;
+        onText(delta.content);
+      }
+      for (const part of delta?.tool_calls ?? []) {
+        const call = calls[part.index ?? calls.length] ??= { id: '', name: '', arguments: '' };
+        call.id ||= part.id ?? '';
+        call.name += part.function?.name ?? '';
+        call.arguments += part.function?.arguments ?? '';
       }
     }
   }
@@ -438,9 +449,9 @@ async function streamAnthropic ({ provider, model, effort, maxTokens, system, co
 }
 
 /**
- * Stream one chat reply from an OpenAI-compatible provider, retrying without images when the model rejects them.
+ * Stream a chat reply; with tools and a callTool handler, keep calling tools until the model answers.
  * @param {{
- *   provider: { baseUrl: string, apiKey?: string, kind?: 'openai-compat' | 'anthropic' },
+ *   provider: { baseUrl: string, apiKey: string, kind?: string },
  *   model: string,
  *   effort?: string,
  *   maxTokens?: number,
@@ -451,38 +462,59 @@ async function streamAnthropic ({ provider, model, effort, maxTokens, system, co
  *   onText: (text: string) => void,
  *   onNotice?: (label: string) => void,
  *   onUsage?: (usage: { input: number, output: number }) => void,
+ *   tools?: Array<object>,
+ *   callTool?: (call: import('./tool-loop.js').ToolCall) => Promise<string>,
+ *   onToolLimit?: () => void,
  * }} params
  * @returns {Promise<void>}
  */
-export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onNotice = () => {}, onUsage = () => {} }) {
+export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onNotice = () => {}, onUsage = () => {}, tools = [], callTool, onToolLimit = () => {} }) {
   if (provider.kind === 'anthropic') {
     return streamAnthropic({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage });
   }
-  const history = transcript.map((message) => ({ role: message.role, content: message.text }));
-  const send = (withImages) => fetch(endpoint(provider.baseUrl, 'chat/completions'), {
+  let withImages = true;
+  let wroteText = false;
+  const emit = stripThinking((text) => {
+    wroteText = true;
+    onText(text);
+  });
+  const userTurn = () => ({ role: 'user', content: toChatContent(content, withImages) });
+  const messages = [{ role: 'system', content: system }, ...transcript.map((message) => ({ role: message.role, content: message.text })), userTurn()];
+  const userIndex = messages.length - 1;
+  const send = (turnMessages, turnTools) => fetch(endpoint(provider.baseUrl, 'chat/completions'), {
     method: 'POST',
     headers: buildHeaders(provider.apiKey),
     signal,
-    body: JSON.stringify({
-      model,
-      stream: true,
-      messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: toChatContent(content, withImages) }],
-    }),
+    body: JSON.stringify({ model, stream: true, messages: turnMessages, ...(turnTools.length ? { tools: turnTools } : {}) }),
   });
-
-  let response;
-  try {
-    response = await send(true);
-    if (!response.ok && hasImages(content) && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403 && response.status !== 429) {
-      onNotice(t('notice.noImage'));
-      response = await send(false);
+  const requestTurn = async (turnMessages, turnTools) => {
+    let response;
+    try {
+      response = await send(turnMessages, turnTools);
+      if (!response.ok && withImages && hasImages(content) && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403 && response.status !== 429) {
+        onNotice(t('notice.noImage'));
+        withImages = false;
+        turnMessages[userIndex] = userTurn();
+        response = await send(turnMessages, turnTools);
+      }
+    } catch (error) {
+      throw networkError(error, provider.baseUrl);
     }
-  } catch (error) {
-    throw networkError(error, provider.baseUrl);
-  }
-  if (!response.ok) {
-    throw await responseError(response);
-  }
+    if (!response.ok) {
+      throw await responseError(response);
+    }
+    let separate = wroteText;
 
-  await readChatStream(response.body, stripThinking(onText), onUsage);
+    return readChatStream(response.body, (text) => {
+      emit(separate ? `\n\n${text}` : text);
+      separate = false;
+    }, onUsage);
+  };
+
+  if (!tools.length || !callTool) {
+    await requestTurn(messages, []);
+
+    return;
+  }
+  await runToolLoop({ messages, tools, requestTurn, callTool, onLimit: onToolLimit, signal });
 }

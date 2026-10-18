@@ -3,12 +3,14 @@ import { applyI18n, currentLocale, initI18n, t, UI_LANGUAGES } from './i18n.js';
 import { isMissingHost, syncCliModels } from './llm.js';
 import { mountSkillManager } from './options-skills.js';
 import { mountToolManager } from './options-tools.js';
+import { mountWebhookManager } from './options-webhooks.js';
+import { loadWebhookHeaders, loadWebhookTools, saveWebhookHeaders, saveWebhookTools } from './webhook-tools.js';
 import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { isMac, openShortcutSettings, readShortcut, suggestedShortcut } from './shortcut.js';
 import { installTooltips } from './tooltip.js';
-import { hasAllSites, requestNative, requestOrigin, setAllSites } from './permissions.js';
+import { hasAllSites, requestNative, requestOrigin, requestOrigins, setAllSites } from './permissions.js';
 import { DEFAULT_ROLE, ROLES } from './prompts.js';
 import { describePreset, fetchModels, isNativeProvider, modelEfforts, NATIVE_PROVIDERS, PROVIDER_PRESETS, providerKind, resolveEffort } from './providers.js';
 import {
@@ -79,6 +81,7 @@ const refreshModelsButton = document.getElementById('refresh-models');
 const saveButton = form.querySelector('.save');
 const openEditors = new Set();
 const toolManager = mountToolManager({ root: document.getElementById('tools'), onChange: () => changed() });
+const webhookManager = mountWebhookManager({ root: document.getElementById('webhooks'), onChange: () => changed() });
 const skillManager = mountSkillManager({
   root: document.getElementById('skills'),
   getTasks: () => listTasks(state?.customTasks ?? []),
@@ -586,8 +589,10 @@ function showModelsFetched () {
  * @param {Record<string, string>} keys
  * @param {Array<import('./skills.js').Skill>} skills
  * @param {Array<import('./browser-tools.js').BrowserTool>} tools
+ * @param {Array<import('./webhook-tools.js').WebhookTool>} [webhookTools]
+ * @param {Record<string, string>} [webhookHeaders]
  */
-function fillForm (settings, keys, skills, tools) {
+function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHeaders = {}) {
   state = {
     providers: structuredClone(settings.providers),
     chain: structuredClone(settings.providerChain),
@@ -605,6 +610,7 @@ function fillForm (settings, keys, skills, tools) {
   rolePicker.value = settings.role;
   skillManager.setSkills(skills);
   toolManager.setTools(tools);
+  webhookManager.set(webhookTools, webhookHeaders);
   renderProviders();
   renderTaskTable();
 }
@@ -635,6 +641,8 @@ function readForm () {
     keys: Object.fromEntries(Object.entries(state.keys).filter(([id, key]) => ids.has(id) && key.trim())),
     skills: compactSkills(skillManager.getSkills()),
     browserTools: toolManager.getTools(),
+    webhookTools: webhookManager.getTools(),
+    webhookHeaders: webhookManager.getHeaders(),
   };
 }
 
@@ -902,6 +910,7 @@ document.getElementById('add-provider').addEventListener('click', () => addProvi
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const webhookAccess = requestOrigins(webhookManager.getTools().filter((tool) => tool.enabled && URL.canParse(tool.url)).map((tool) => tool.url)).catch(() => false);
   const invalid = state.providers.find((provider) => !/^https?:\/\/\S+$/.test(provider.baseUrl));
   if (invalid) {
     status.textContent = t('options.needBaseUrl', { name: invalid.label });
@@ -915,7 +924,7 @@ form.addEventListener('submit', async (event) => {
 
     return;
   }
-  const skillProblem = skillManager.validate() || toolManager.validate();
+  const skillProblem = skillManager.validate() || toolManager.validate() || webhookManager.validate();
   if (skillProblem) {
     status.textContent = skillProblem;
 
@@ -927,6 +936,9 @@ form.addEventListener('submit', async (event) => {
   await saveProviderKeys(keys);
   await saveSkills(skillManager.getSkills());
   await saveBrowserTools(toolManager.getTools());
+  await saveWebhookTools(webhookManager.getTools());
+  await saveWebhookHeaders(webhookManager.getHeaders());
+  await webhookAccess;
   savedSnapshot = JSON.stringify(readForm());
   updateSaveState();
   status.textContent = t('options.saved');
@@ -958,7 +970,7 @@ document.getElementById('reset').addEventListener('click', () => {
   status.textContent = saveButton.disabled ? t('options.resetDefault') : t('options.resetPending');
 });
 
-fillForm(await loadSettings(), await loadProviderKeys(), await loadSkills(), await loadBrowserTools());
+fillForm(await loadSettings(), await loadProviderKeys(), await loadSkills(), await loadBrowserTools(), await loadWebhookTools(), await loadWebhookHeaders());
 savedSnapshot = JSON.stringify(readForm());
 updateSaveState();
 showModelsFetched();

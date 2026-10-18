@@ -14,6 +14,7 @@ import { mountOnboarding, needsOnboarding } from './onboarding.js';
 import { isMac, openShortcutSettings, readShortcut, suggestedShortcut } from './shortcut.js';
 import { installTooltips } from './tooltip.js';
 import { hostBrowserTools, loadBrowserTools, saveBrowserTools } from './browser-tools.js';
+import { loadWebhookHeaders, loadWebhookTools } from './webhook-tools.js';
 import { createDropdown } from './dropdown.js';
 import { buildChain, EFFORT_OPTIONS, cliModelName, effortOptions, loadCliModels, loadModelOverride, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride, saveSettings, taskLabel } from './settings.js';
 import { loadSkills, matchSlash, skillLabel } from './skills.js';
@@ -892,6 +893,44 @@ function shortReason (reason) {
 }
 
 /**
+ * Show the exact webhook request above a reply and wait for Allow or Deny; Stop counts as Deny.
+ * @param {HTMLElement} replyElement
+ * @param {{ tool: import('./webhook-tools.js').WebhookTool, request: import('./webhook-tools.js').WebhookRequest, signal: AbortSignal }} call
+ * @returns {Promise<boolean>}
+ */
+function confirmToolCall (replyElement, { tool, request, signal }) {
+  const card = document.createElement('div');
+  card.className = 'message tool-call enter';
+  card.setAttribute('role', 'alert');
+  card.innerHTML = '<p class="tool-call-head"></p><pre class="tool-call-request"></pre><div class="tool-call-actions"><button type="button" class="tool-call-action is-primary" data-tool-answer="allow"></button><button type="button" class="tool-call-action" data-tool-answer="deny"></button></div>';
+  card.querySelector('.tool-call-head').textContent = t('tool.confirm', { name: tool.name });
+  const headerLines = Object.keys(request.headers).map((name) => `${name}: ${/^content-type$/i.test(name) ? request.headers[name] : '••••'}`);
+  card.querySelector('.tool-call-request').textContent = [`${request.method} ${request.url}`, ...headerLines, ...(request.body ? ['', request.body] : [])].join('\n');
+  card.querySelector('[data-tool-answer="allow"]').textContent = t('tool.allow');
+  card.querySelector('[data-tool-answer="deny"]').textContent = t('tool.deny');
+  replyElement.before(card);
+  followBottom();
+
+  return new Promise((resolve) => {
+    const settle = (allowed) => {
+      signal.removeEventListener('abort', onAbort);
+      card.querySelector('.tool-call-actions').remove();
+      card.classList.add(allowed ? 'is-allowed' : 'is-denied');
+      card.querySelector('.tool-call-head').textContent = t(allowed ? 'tool.allowed' : 'tool.denied', { name: tool.name });
+      resolve(allowed);
+    };
+    const onAbort = () => settle(false);
+    signal.addEventListener('abort', onAbort, { once: true });
+    card.querySelector('.tool-call-actions').addEventListener('click', (event) => {
+      const answer = event.target.closest('[data-tool-answer]')?.dataset.toolAnswer;
+      if (answer) {
+        settle(answer === 'allow');
+      }
+    });
+  });
+}
+
+/**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
  * @param {{ profile: string, useBrowserTools: boolean }} route
@@ -903,7 +942,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
   pendingTurn = new Promise((resolve) => {
     settleTurn = resolve;
   });
-  const [settings, providerKeys, browserTools, { createStreamRenderer }] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadMarkdown()]);
+  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, { createStreamRenderer }] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMarkdown()]);
   for (const list of thread.querySelectorAll('.suggestions')) {
     list.remove();
   }
@@ -941,6 +980,9 @@ async function runTurn (content, { profile, useBrowserTools }) {
       transcript: priorTranscript(),
       allowActions: settings.allowActions,
       browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],
+      webhookTools: useBrowserTools ? webhookTools : [],
+      webhookHeaders,
+      confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {
         ensureRenderer();
@@ -957,6 +999,10 @@ async function runTurn (content, { profile, useBrowserTools }) {
           turnUsage = { input: event.input, output: event.output };
         } else if (event.type === 'activity') {
           activity.textContent = event.label;
+        } else if (event.type === 'notice' && event.code === 'tool-limit') {
+          replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
+        } else if (event.type === 'notice' && event.code === 'tool-access') {
+          replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
         } else if (event.type === 'notice' && event.code === 'tool-missing' && !noticedTools.has(event.label)) {
           noticedTools.add(event.label);
           replyElement.before(appendMessage('meta', t('chat.toolMissing', { name: event.label })));

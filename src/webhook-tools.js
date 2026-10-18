@@ -1,0 +1,216 @@
+import { TOOL_NAME_PATTERN } from './browser-tools.js';
+
+const TOOLS_KEY = 'webhookTools';
+const HEADERS_KEY = 'webhookHeaders';
+const RESULT_LIMIT = 8000;
+const DEFAULT_TIMEOUT_SECONDS = 20;
+const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w]*)\s*\}\}/g;
+
+/**
+ * @typedef {{
+ *   id: string,
+ *   name: string,
+ *   description: string,
+ *   inputSchema: string,
+ *   url: string,
+ *   method: 'POST' | 'GET',
+ *   bodyTemplate: string,
+ *   timeoutSeconds: number,
+ *   enabled: boolean,
+ * }} WebhookTool
+ */
+
+/**
+ * @typedef {{ url: string, method: 'POST' | 'GET', headers: Record<string, string>, body: string }} WebhookRequest
+ */
+
+/**
+ * Fill missing fields of a stored webhook tool.
+ * @param {Partial<WebhookTool>} raw
+ * @returns {WebhookTool}
+ */
+function normalizeWebhook (raw) {
+  const timeout = Number(raw.timeoutSeconds);
+
+  return {
+    id: String(raw.id ?? ''),
+    name: String(raw.name ?? '').trim(),
+    description: String(raw.description ?? ''),
+    inputSchema: String(raw.inputSchema ?? ''),
+    url: String(raw.url ?? '').trim(),
+    method: raw.method === 'GET' ? 'GET' : 'POST',
+    bodyTemplate: String(raw.bodyTemplate ?? ''),
+    timeoutSeconds: Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 120) : DEFAULT_TIMEOUT_SECONDS,
+    enabled: raw.enabled !== false,
+  };
+}
+
+/**
+ * Load the webhook tools.
+ * @returns {Promise<Array<WebhookTool>>}
+ */
+export async function loadWebhookTools () {
+  const stored = await chrome.storage.local.get(TOOLS_KEY);
+
+  return (stored[TOOLS_KEY] ?? []).map(normalizeWebhook);
+}
+
+/**
+ * Persist the webhook tools.
+ * @param {Array<WebhookTool>} tools
+ * @returns {Promise<void>}
+ */
+export async function saveWebhookTools (tools) {
+  await chrome.storage.local.set({ [TOOLS_KEY]: tools.map(normalizeWebhook) });
+}
+
+/**
+ * Load the header lines of each webhook tool, kept apart like API keys because they often carry tokens.
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function loadWebhookHeaders () {
+  const stored = await chrome.storage.local.get(HEADERS_KEY);
+
+  return stored[HEADERS_KEY] ?? {};
+}
+
+/**
+ * Persist the header lines of each webhook tool.
+ * @param {Record<string, string>} headers
+ * @returns {Promise<void>}
+ */
+export async function saveWebhookHeaders (headers) {
+  await chrome.storage.local.set({ [HEADERS_KEY]: headers });
+}
+
+/**
+ * Parse "Name: value" lines into a header record, skipping lines without a name.
+ * @param {string} text
+ * @returns {Record<string, string>}
+ */
+export function parseHeaderLines (text) {
+  const headers = {};
+  for (const line of String(text ?? '').split('\n')) {
+    const colon = line.indexOf(':');
+    const name = colon > 0 ? line.slice(0, colon).trim() : '';
+    if (/^[\w-]+$/.test(name)) {
+      headers[name] = line.slice(colon + 1).trim();
+    }
+  }
+
+  return headers;
+}
+
+/**
+ * Parse a tool's input schema, or return null when it is not a JSON object.
+ * @param {string} text
+ * @returns {object | null}
+ */
+export function parseSchema (text) {
+  if (!text.trim()) {
+    return { type: 'object', properties: {} };
+  }
+  try {
+    const schema = JSON.parse(text);
+
+    return schema && typeof schema === 'object' && !Array.isArray(schema) ? schema : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Return the first problem that would stop a webhook tool from being offered, or null.
+ * @param {Array<WebhookTool>} tools
+ * @param {Array<string>} takenNames - names already used by other tools
+ * @returns {{ tool: WebhookTool, problem: 'name' | 'duplicate' | 'url' | 'schema' } | null}
+ */
+export function findWebhookProblem (tools, takenNames = []) {
+  const seen = new Set(takenNames);
+  for (const tool of tools) {
+    if (!TOOL_NAME_PATTERN.test(tool.name)) {
+      return { tool, problem: 'name' };
+    }
+    if (seen.has(tool.name)) {
+      return { tool, problem: 'duplicate' };
+    }
+    seen.add(tool.name);
+    if (!URL.canParse(tool.url) || !/^https?:$/.test(new URL(tool.url).protocol)) {
+      return { tool, problem: 'url' };
+    }
+    if (!parseSchema(tool.inputSchema)) {
+      return { tool, problem: 'schema' };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Describe the enabled webhook tools in the OpenAI function-calling shape.
+ * @param {Array<WebhookTool>} tools
+ * @returns {Array<{ type: 'function', function: { name: string, description: string, parameters: object } }>}
+ */
+export function toFunctionTools (tools) {
+  return tools.filter((tool) => tool.enabled && !findWebhookProblem([tool])).map((tool) => ({
+    type: 'function',
+    function: { name: tool.name, description: tool.description, parameters: parseSchema(tool.inputSchema) },
+  }));
+}
+
+/**
+ * Fill a template's {{name}} placeholders from the arguments, encoding each value for where it lands.
+ * @param {string} template
+ * @param {Record<string, unknown>} args
+ * @param {(value: string) => string} encode
+ * @returns {string}
+ */
+function fill (template, args, encode) {
+  return template.replace(PLACEHOLDER, (_, key) => {
+    const value = args[key];
+    const text = value === undefined || value === null ? '' : typeof value === 'string' ? value : JSON.stringify(value);
+
+    return encode(text);
+  });
+}
+
+/**
+ * Build the exact request a webhook call will send, so the user approves what really goes out.
+ * @param {WebhookTool} tool
+ * @param {Record<string, unknown>} args
+ * @param {string} headerLines
+ * @returns {WebhookRequest}
+ */
+export function buildWebhookRequest (tool, args, headerLines = '') {
+  const url = fill(tool.url, args, encodeURIComponent);
+  const headers = parseHeaderLines(headerLines);
+  if (tool.method === 'GET') {
+    return { url, method: 'GET', headers, body: '' };
+  }
+  const body = tool.bodyTemplate.trim()
+    ? fill(tool.bodyTemplate, args, (text) => JSON.stringify(text).slice(1, -1))
+    : JSON.stringify(args);
+  if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  return { url, method: 'POST', headers, body };
+}
+
+/**
+ * Send a webhook request and return its status and text, cut to a size the model can read.
+ * @param {WebhookRequest} request
+ * @param {{ timeoutSeconds: number, signal: AbortSignal }} options
+ * @returns {Promise<{ status: number, text: string }>}
+ */
+export async function sendWebhook (request, { timeoutSeconds, signal }) {
+  const response = await fetch(request.url, {
+    method: request.method,
+    headers: request.headers,
+    body: request.method === 'GET' ? undefined : request.body,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutSeconds * 1000)]),
+  });
+  const text = await response.text();
+
+  return { status: response.status, text: text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}\n[cut at ${RESULT_LIMIT} characters]` : text };
+}

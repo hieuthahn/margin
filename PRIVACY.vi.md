@@ -1,6 +1,6 @@
 # Chính sách quyền riêng tư của Margin
 
-Cập nhật ngày 17 tháng 10 năm 2026. [English](PRIVACY.md)
+Cập nhật ngày 18 tháng 10 năm 2026. [English](PRIVACY.md)
 
 Margin không có server và không cần tài khoản. Nhóm tác giả không thu thập gì cả, kể cả số liệu phân tích, báo cáo lỗi hay số lần dùng. Margin chỉ gửi những gì bạn chia sẻ tới provider AI bạn chọn.
 
@@ -35,6 +35,7 @@ Margin chỉ liên lạc với các bên dưới đây, và chỉ khi bạn thao
 - dịch vụ nhận giọng nói của trình duyệt, khi bạn đọc bằng micro,
 - GitHub, khi bạn nhập skill từ link GitHub,
 - server icon của từng site, để hiện icon của tab trong danh sách `@`.
+- URL của tool webhook bạn đã thêm, mỗi lần bạn bấm **Cho phép** trên thẻ hiện đúng yêu cầu sẽ gửi.
 
 ## Quyền truy cập
 

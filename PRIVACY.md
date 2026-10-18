@@ -1,6 +1,6 @@
 # Margin privacy policy
 
-Updated on 17 October 2026. [Tiếng Việt](PRIVACY.vi.md)
+Updated on 18 October 2026. [Tiếng Việt](PRIVACY.vi.md)
 
 Margin has no server and no account. Its authors collect nothing: no analytics, no crash reports, no usage counts. Margin sends what you share only to the AI provider you choose.
 
@@ -35,6 +35,7 @@ Margin also contacts these, only when you act:
 - the browser's speech service, when you dictate with the microphone,
 - GitHub, when you import a skill from a GitHub link,
 - a site's icon server, to show the icon of a tab in the `@` list.
+- the URL of a webhook tool you added, each time you press **Allow** on the card that shows the exact request it will send.
 
 ## Permissions
 
