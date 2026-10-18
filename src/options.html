@@ -136,6 +136,16 @@
     .local-foot { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-block-start: 1px solid var(--border); }
     .local-foot .hint { flex: 1; margin: 0; }
     .tool-body { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .mcp-review { display: grid; gap: 8px; padding: 0 10px 10px; }
+    .mcp-review[hidden] { display: none; }
+    .mcp-review .hint { margin: 0; }
+    .mcp-tools { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .mcp-tool { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; font-size: 12px; }
+    .mcp-tool span { color: var(--text-muted); }
+    .mcp-tool small { grid-column: 1 / -1; color: var(--text-muted); overflow-wrap: anywhere; }
+    .mcp-tool:is(.is-new, .is-changed):not([data-kind="blocked"], [data-kind="unlisted"]) { border-color: var(--accent); }
+    .mcp-tool[data-kind="blocked"], .mcp-tool[data-kind="unlisted"] { opacity: .6; }
+    .mcp-review > .ghost { justify-self: start; }
     .tool-body .field.wide { grid-column: 1 / -1; }
     .tool-body textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; resize: vertical; }
     #status { color: var(--text-muted); font-size: 13px; }
@@ -226,6 +236,15 @@
         <ul class="provider-list" id="webhook-list"></ul>
         <div class="skill-tools">
           <button type="button" class="ghost" id="add-webhook" data-i18n="options.addWebhook"></button>
+        </div>
+      </fieldset>
+
+      <fieldset id="mcp">
+        <legend data-i18n="options.mcp"></legend>
+        <span class="hint" data-i18n="options.mcpHint"></span>
+        <ul class="provider-list" id="mcp-list"></ul>
+        <div class="skill-tools">
+          <button type="button" class="ghost" id="add-mcp" data-i18n="options.addMcp"></button>
         </div>
       </fieldset>
 

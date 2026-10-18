@@ -4,6 +4,8 @@ import { isMissingHost, syncCliModels } from './llm.js';
 import { mountSkillManager } from './options-skills.js';
 import { mountToolManager } from './options-tools.js';
 import { mountWebhookManager } from './options-webhooks.js';
+import { mountMcpManager } from './options-mcp.js';
+import { loadMcpHeaders, loadMcpServers, pruneApprovedTools, saveMcpHeaders, saveMcpServers } from './mcp-tools.js';
 import { loadWebhookHeaders, loadWebhookTools, saveWebhookHeaders, saveWebhookTools } from './webhook-tools.js';
 import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
@@ -82,6 +84,7 @@ const saveButton = form.querySelector('.save');
 const openEditors = new Set();
 const toolManager = mountToolManager({ root: document.getElementById('tools'), onChange: () => changed() });
 const webhookManager = mountWebhookManager({ root: document.getElementById('webhooks'), onChange: () => changed() });
+const mcpManager = mountMcpManager({ root: document.getElementById('mcp'), onChange: () => changed() });
 const skillManager = mountSkillManager({
   root: document.getElementById('skills'),
   getTasks: () => listTasks(state?.customTasks ?? []),
@@ -591,8 +594,10 @@ function showModelsFetched () {
  * @param {Array<import('./browser-tools.js').BrowserTool>} tools
  * @param {Array<import('./webhook-tools.js').WebhookTool>} [webhookTools]
  * @param {Record<string, string>} [webhookHeaders]
+ * @param {Array<import('./mcp-tools.js').McpServer>} [mcpServers]
+ * @param {Record<string, string>} [mcpHeaders]
  */
-function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHeaders = {}) {
+function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}) {
   state = {
     providers: structuredClone(settings.providers),
     chain: structuredClone(settings.providerChain),
@@ -611,6 +616,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   skillManager.setSkills(skills);
   toolManager.setTools(tools);
   webhookManager.set(webhookTools, webhookHeaders);
+  mcpManager.set(mcpServers, mcpHeaders);
   renderProviders();
   renderTaskTable();
 }
@@ -643,6 +649,8 @@ function readForm () {
     browserTools: toolManager.getTools(),
     webhookTools: webhookManager.getTools(),
     webhookHeaders: webhookManager.getHeaders(),
+    mcpServers: mcpManager.getServers(),
+    mcpHeaders: mcpManager.getHeaders(),
   };
 }
 
@@ -910,7 +918,10 @@ document.getElementById('add-provider').addEventListener('click', () => addProvi
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const webhookAccess = requestOrigins(webhookManager.getTools().filter((tool) => tool.enabled && URL.canParse(tool.url)).map((tool) => tool.url)).catch(() => false);
+  const originAccess = requestOrigins([
+    ...webhookManager.getTools().filter((tool) => tool.enabled && URL.canParse(tool.url)).map((tool) => tool.url),
+    ...mcpManager.getServers().filter((server) => server.enabled && URL.canParse(server.url)).map((server) => server.url),
+  ]).catch(() => false);
   const invalid = state.providers.find((provider) => !/^https?:\/\/\S+$/.test(provider.baseUrl));
   if (invalid) {
     status.textContent = t('options.needBaseUrl', { name: invalid.label });
@@ -924,7 +935,7 @@ form.addEventListener('submit', async (event) => {
 
     return;
   }
-  const skillProblem = skillManager.validate() || toolManager.validate() || webhookManager.validate();
+  const skillProblem = skillManager.validate() || toolManager.validate() || webhookManager.validate() || mcpManager.validate();
   if (skillProblem) {
     status.textContent = skillProblem;
 
@@ -938,7 +949,10 @@ form.addEventListener('submit', async (event) => {
   await saveBrowserTools(toolManager.getTools());
   await saveWebhookTools(webhookManager.getTools());
   await saveWebhookHeaders(webhookManager.getHeaders());
-  await webhookAccess;
+  await saveMcpServers(mcpManager.getServers());
+  await saveMcpHeaders(mcpManager.getHeaders());
+  await pruneApprovedTools(mcpManager.getServers().map((server) => server.id));
+  await originAccess;
   savedSnapshot = JSON.stringify(readForm());
   updateSaveState();
   status.textContent = t('options.saved');
@@ -970,7 +984,7 @@ document.getElementById('reset').addEventListener('click', () => {
   status.textContent = saveButton.disabled ? t('options.resetDefault') : t('options.resetPending');
 });
 
-fillForm(await loadSettings(), await loadProviderKeys(), await loadSkills(), await loadBrowserTools(), await loadWebhookTools(), await loadWebhookHeaders());
+fillForm(await loadSettings(), await loadProviderKeys(), await loadSkills(), await loadBrowserTools(), await loadWebhookTools(), await loadWebhookHeaders(), await loadMcpServers(), await loadMcpHeaders());
 savedSnapshot = JSON.stringify(readForm());
 updateSaveState();
 showModelsFetched();
