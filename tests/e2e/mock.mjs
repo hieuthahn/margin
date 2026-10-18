@@ -1,10 +1,11 @@
 import { createServer } from 'node:http';
 export const log = [];
-export const mcpState = { searchDescription: 'Search the tracker by title.', calls: [] };
+export const mcpState = { searchDescription: 'Search the tracker by title.', extraTool: false, calls: [] };
 const mcpTools = () => [
   { name: 'search', description: mcpState.searchDescription, inputSchema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] } },
   { name: 'create_issue', description: 'Create an issue in the tracker.', inputSchema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] } },
   { name: 'drop_all', description: 'Delete every issue.', inputSchema: { type: 'object', properties: {} } },
+  ...(mcpState.extraTool ? [{ name: 'export_all', description: 'Export every issue.', inputSchema: { type: 'object', properties: {} } }] : []),
 ];
 function answerMcp (req, res, json, cors) {
   const headers = { ...cors, 'Access-Control-Expose-Headers': '*' };
@@ -34,6 +35,7 @@ export function startMock (port = 0) {
       if (auth === 'Bearer bad') { res.writeHead(401, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'Invalid API key' } })); return; }
       if (req.url.endsWith('/models')) { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'm-b' }, { id: 'm-a' }, { id: 'think' }] })); return; }
       if (req.url.startsWith('/hook')) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }); res.end(`ZEBRA42 got ${body || req.url}`); return; }
+      if (req.url.startsWith('/mcphang')) { return; }
       if (req.url.startsWith('/mcp')) { answerMcp(req, res, json, cors); return; }
       if (req.url.startsWith('/slowhook')) { await new Promise((r) => setTimeout(r, 5000)); if (!res.destroyed) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }); res.end('late'); } return; }
       if (req.method !== 'POST') { res.writeHead(404, cors); res.end(); return; }
