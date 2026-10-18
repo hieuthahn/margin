@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 
 const ALL_SITES = Object.freeze(['http://*/*', 'https://*/*']);
+const HOST_NAME = 'dev.margin.host';
 const PERMISSION_ERROR = /must request permission to access|'activeTab' permission is required|Cannot access contents of url/i;
 
 /**
@@ -147,4 +148,16 @@ export async function withSiteAccess (url, read) {
 
     return read();
   }
+}
+
+/**
+ * Open a port to the native host, failing with a permission error until the user grants native messaging.
+ * @returns {chrome.runtime.Port}
+ */
+export function connectHost () {
+  if (typeof chrome.runtime.connectNative !== 'function') {
+    throw nativeAccessError();
+  }
+
+  return chrome.runtime.connectNative(HOST_NAME);
 }
