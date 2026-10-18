@@ -40,6 +40,10 @@ export async function controlOverlay (action, tabId) {
         transition: transform ${CLOSE_MS}ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear ${CLOSE_MS}ms !important;
         will-change: transform;
       }
+      :host([data-side="left"]) {
+        inset-inline: 0 auto !important;
+        transform: translate3d(-100%, 0, 0) !important;
+      }
       :host([data-open]) {
         transform: none !important;
         visibility: visible !important;
@@ -67,6 +71,7 @@ export async function controlOverlay (action, tabId) {
       }
       :host([data-resizing]) .grip::after { opacity: 1; }
       @media (hover: hover) and (pointer: fine) { .grip:hover::after { opacity: 1; } }
+      :host([data-side="left"]) .grip { inset-inline: auto -4px; }
       :host([data-full]) .grip { display: none; }
       :host([data-capture]) { visibility: hidden !important; }
       @media (prefers-reduced-motion: reduce) {
@@ -81,6 +86,7 @@ export async function controlOverlay (action, tabId) {
         box-shadow: -1px 0 0 oklch(0% 0 none / 0.08), -16px 0 40px oklch(0% 0 none / 0.14);
         color-scheme: normal;
       }
+      :host([data-side="left"]) .frame { box-shadow: 1px 0 0 oklch(0% 0 none / 0.08), 16px 0 40px oklch(0% 0 none / 0.14); }
     `;
     const frame = document.createElement('iframe');
     frame.className = 'frame';
@@ -104,7 +110,15 @@ export async function controlOverlay (action, tabId) {
         chrome.storage.local.set({ overlayWidth: width }).catch(() => {});
       }
     };
-    chrome.storage.local.get(['overlayWidth', 'uiLanguage']).then(({ overlayWidth, uiLanguage }) => {
+    const setSide = (side) => {
+      if (side === 'left') {
+        host.setAttribute('data-side', 'left');
+      } else {
+        host.removeAttribute('data-side');
+      }
+    };
+    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide']).then(({ overlayWidth, uiLanguage, sidebarSide }) => {
+      setSide(sidebarSide);
       if (overlayWidth) {
         setWidth(overlayWidth);
       }
@@ -117,7 +131,7 @@ export async function controlOverlay (action, tabId) {
       event.preventDefault();
       grip.setPointerCapture(event.pointerId);
       host.setAttribute('data-resizing', '');
-      const follow = (moveEvent) => setWidth(window.innerWidth - moveEvent.clientX);
+      const follow = (moveEvent) => setWidth(host.getAttribute('data-side') === 'left' ? moveEvent.clientX : window.innerWidth - moveEvent.clientX);
       const finish = () => {
         grip.removeEventListener('pointermove', follow);
         host.removeAttribute('data-resizing');
@@ -143,7 +157,7 @@ export async function controlOverlay (action, tabId) {
       }
       host.toggleAttribute('data-instant', instant);
       if (open) {
-        await loaded;
+        await Promise.all([loaded, settled]);
         await nextFrame();
         host.setAttribute('data-open', '');
         openedAt = performance.now();
@@ -169,6 +183,10 @@ export async function controlOverlay (action, tabId) {
     chrome.storage.onChanged.addListener((changes) => {
       if (changes.closeOnOutsideClick) {
         closeOnOutside = Boolean(changes.closeOnOutsideClick.newValue);
+      }
+      if (changes.sidebarSide) {
+        host.setAttribute('data-instant', '');
+        setSide(changes.sidebarSide.newValue);
       }
     });
     const closeFromOutside = () => {
