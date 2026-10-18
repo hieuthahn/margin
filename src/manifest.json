@@ -20,6 +20,7 @@
     "activeTab"
   ],
   "optional_permissions": [
+    "identity",
     "nativeMessaging",
     "tabGroups"
   ],
