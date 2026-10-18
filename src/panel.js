@@ -1013,7 +1013,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
         } else if (event.type === 'notice' && event.code.startsWith('mcp-')) {
           if (!mcpNotices.has(`${event.code}|${event.label}`)) {
             mcpNotices.add(`${event.code}|${event.label}`);
-            replyElement.before(appendMessage('meta', event.code === 'mcp-failed' ? t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) }) : t('chat.mcpReview', { name: event.label })));
+            replyElement.before(appendMessage('meta', t(`chat.${{ 'mcp-failed': 'mcpFailed', 'mcp-signin': 'mcpSignIn', 'mcp-review': 'mcpReview' }[event.code]}`, { name: event.label, reason: shortReason(event.reason ?? '') })));
           }
         } else if (event.type === 'notice' && event.code === 'tool-access') {
           replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
