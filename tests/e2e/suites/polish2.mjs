@@ -58,6 +58,16 @@ ok('hover zone does not cover the reply text', hit?.includes('assistant'), hit);
 await sw.evaluate(() => chrome.storage.local.remove('shortcutNoticeHidden')); await panel.evaluate(() => window.dispatchEvent(new Event('focus'))); await panel.waitForSelector('#shortcut-notice:not([hidden])');
 const [tab] = await Promise.all([context.waitForEvent('page', { timeout: 3000 }).catch(() => null), panel.click('.shortcut-change')]);
 ok('set shortcut opens the browser shortcuts page', tab ? tab.url().startsWith('chrome://extensions') : false, tab?.url());
+await panel.evaluate(() => {
+  chrome.commands.getAll = async () => [{ name: 'toggle-sidebar', shortcut: 'Alt+Shift+M' }];
+  globalThis.browser = { commands: { openShortcutSettings: async () => { globalThis.firefoxShortcutsOpened = true; } } };
+  window.dispatchEvent(new Event('focus'));
+});
+await panel.waitForFunction(() => document.querySelector('#shortcut-notice strong')?.textContent.includes('⌥⇧M'), null, { timeout: 3000 }).catch(() => {});
+const firefoxTitle = await panel.textContent('#shortcut-notice strong');
+await panel.click('.shortcut-change');
+const firefoxOpened = await panel.evaluate(() => { const opened = Boolean(globalThis.firefoxShortcutsOpened); delete globalThis.browser; return opened; });
+ok('Firefox shortcut reads in Mac symbols and opens Firefox shortcut settings', firefoxTitle.includes('⌥⇧M') && firefoxOpened, firefoxTitle);
 await tab?.close(); await page.bringToFront();
 await panel.click('.shortcut-dismiss'); await panel.waitForTimeout(300);
 ok('later hides the notice for good', await panel.$eval('#shortcut-notice', (e) => e.hidden) && (await sw.evaluate(() => chrome.storage.local.get('shortcutNoticeHidden'))).shortcutNoticeHidden === true);
