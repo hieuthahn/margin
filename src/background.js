@@ -85,6 +85,13 @@ function toggleSidebar (tab) {
     return;
   }
 
+  // Firefox gives an extension page inside a web page only content script APIs, so the in-page overlay cannot work there.
+  if (!chrome.sidePanel && globalThis.browser?.sidebarAction) {
+    globalThis.browser.sidebarAction.toggle().catch((error) => console.error('sidebar toggle failed', error));
+
+    return;
+  }
+
   const openPort = openPanels.get(tab.windowId);
   if (openPort) {
     openPort.postMessage({ type: 'close' });
@@ -98,10 +105,8 @@ function toggleSidebar (tab) {
     return;
   }
 
-  // Firefox has no side panel and opens its sidebar only while the click or shortcut handler is still running.
-  const opening = chrome.sidePanel ? chrome.sidePanel.open({ windowId: tab.windowId }) : globalThis.browser?.sidebarAction.open();
-  opening?.catch((error) => {
-    console.error('sidebar open failed', error);
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch((error) => {
+    console.error('sidePanel.open failed', error);
   });
 }
 
