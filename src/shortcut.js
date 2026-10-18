@@ -9,12 +9,25 @@ export function isMac () {
   return (navigator.userAgentData?.platform ?? navigator.platform ?? '').toLowerCase().startsWith('mac');
 }
 
+const MAC_KEYS = Object.freeze({ Command: '⌘', Ctrl: '⌘', MacCtrl: '⌃', Alt: '⌥', Shift: '⇧' });
+
+/**
+ * Write a shortcut the way this system labels keys, so Firefox's Alt+Shift+M reads ⌥⇧M on macOS.
+ * @param {string} combo
+ * @returns {string}
+ */
+export function formatShortcut (combo) {
+  return isMac() && combo.includes('+') ? combo.split('+').map((key) => MAC_KEYS[key] ?? key).join('') : combo;
+}
+
 /**
  * Return the shortcut the manifest suggests for this system.
  * @returns {string}
  */
 export function suggestedShortcut () {
-  return isMac() ? '⌘E' : 'Ctrl+E';
+  const keys = chrome.runtime.getManifest().commands?.[TOGGLE_COMMAND]?.suggested_key ?? {};
+
+  return formatShortcut((isMac() && keys.mac) || keys.default || '');
 }
 
 /**
@@ -28,7 +41,7 @@ export async function readShortcut () {
   ]);
   const toggle = commands.find((command) => command.name === TOGGLE_COMMAND);
 
-  return { shortcut: toggle?.shortcut ?? '', usedAt: stored.shortcutUsedAt ?? 0, noticeHidden: Boolean(stored.shortcutNoticeHidden) };
+  return { shortcut: formatShortcut(toggle?.shortcut ?? ''), usedAt: stored.shortcutUsedAt ?? 0, noticeHidden: Boolean(stored.shortcutNoticeHidden) };
 }
 
 /**
@@ -36,5 +49,10 @@ export async function readShortcut () {
  * @returns {Promise<void>}
  */
 export async function openShortcutSettings () {
+  if (globalThis.browser?.commands?.openShortcutSettings) {
+    await globalThis.browser.commands.openShortcutSettings();
+
+    return;
+  }
   await chrome.tabs.create({ url: SHORTCUTS_URL });
 }
