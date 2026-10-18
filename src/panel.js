@@ -460,29 +460,6 @@ function errorDetail (error) {
 }
 
 /**
- * Build the note shown when browser tools need native messaging in an API turn, with a button that asks for it.
- * @returns {HTMLElement}
- */
-function nativeToolsNotice () {
-  const note = appendMessage('meta', t('chat.toolsNoNative'));
-  const actions = document.createElement('div');
-  actions.className = 'error-actions';
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'error-action error-fix';
-  button.textContent = t('chat.toolsAllowNative');
-  button.addEventListener('click', async () => {
-    if (await requestNative().catch(() => false)) {
-      note.textContent = t('chat.toolsNativeGranted');
-    }
-  });
-  actions.append(button);
-  note.append(actions);
-
-  return note;
-}
-
-/**
  * Append a message element to the thread and return it.
  * @param {'user' | 'assistant' | 'meta' | 'error'} role
  * @param {string} text
@@ -1028,10 +1005,10 @@ async function runTurn (content, { profile, useBrowserTools }) {
           activity.textContent = event.label;
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
-        } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.native) {
-          if (!mcpNotices.has('native')) {
-            mcpNotices.add('native');
-            replyElement.before(nativeToolsNotice());
+        } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.local) {
+          if (!noticedTools.has(`local|${event.label}`)) {
+            noticedTools.add(`local|${event.label}`);
+            replyElement.before(appendMessage('meta', t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) })));
           }
         } else if (event.type === 'notice' && event.code.startsWith('mcp-')) {
           if (!mcpNotices.has(`${event.code}|${event.label}`)) {
