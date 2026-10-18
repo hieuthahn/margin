@@ -607,6 +607,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
     customTasks: structuredClone(settings.customTasks),
   };
   document.getElementById('allowActions').checked = settings.allowActions;
+  document.getElementById('pageTools').checked = settings.pageTools;
   document.getElementById('showTips').checked = !settings.toolTipsHidden;
   document.getElementById('closeOutside').checked = settings.closeOnOutsideClick;
   const choice = settings.languageChoice;
@@ -635,6 +636,7 @@ function readForm () {
   return {
     settings: {
       allowActions: document.getElementById('allowActions').checked,
+      pageTools: document.getElementById('pageTools').checked,
       toolTipsHidden: !document.getElementById('showTips').checked,
       closeOnOutsideClick: document.getElementById('closeOutside').checked,
       uiLanguage: uiLanguagePicker.value,
@@ -977,6 +979,7 @@ document.getElementById('reset').addEventListener('click', () => {
     };
   }
   document.getElementById('allowActions').checked = DEFAULT_SETTINGS.allowActions;
+  document.getElementById('pageTools').checked = DEFAULT_SETTINGS.pageTools;
   document.getElementById('showTips').checked = !DEFAULT_SETTINGS.toolTipsHidden;
   document.getElementById('closeOutside').checked = DEFAULT_SETTINGS.closeOnOutsideClick;
   languagePicker.value = DEFAULT_SETTINGS.language;

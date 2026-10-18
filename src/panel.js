@@ -16,6 +16,7 @@ import { installTooltips } from './tooltip.js';
 import { hostBrowserTools, loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { loadWebhookHeaders, loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
 import { loadMcpHeaders, loadMcpServers, saveMcpServers } from './mcp-tools.js';
+import { openPageTools } from './webmcp.js';
 import { createDropdown } from './dropdown.js';
 import { buildChain, EFFORT_OPTIONS, cliModelName, effortOptions, loadCliModels, loadModelOverride, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride, saveSettings, taskLabel } from './settings.js';
 import { loadSkills, matchSlash, skillLabel } from './skills.js';
@@ -985,6 +986,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
       webhookTools: useBrowserTools ? webhookTools : [],
       webhookHeaders,
       mcpServers: useBrowserTools ? mcpServers : [],
+      pageTools: useBrowserTools && settings.pageTools ? await openPageTools() : null,
       mcpHeaders,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
