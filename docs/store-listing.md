@@ -85,4 +85,4 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 - Margin does not use or transfer user data for purposes unrelated to its single purpose.
 - Margin does not use or transfer user data to determine creditworthiness or for lending.
 
-**Privacy policy URL.** Needs a public URL for `PRIVACY.md`, such as the file in the public repository.
+**Privacy policy URL.** https://gist.github.com/hieuthahn/a7b295c94ca8f203d561ac92d99acf3b holds `PRIVACY.md` and `PRIVACY.vi.md`, because the repository is private. Update the gist whenever either file changes, keeping its links to the other language as `#file-privacy-md` and `#file-privacy-vi-md`.
