@@ -42,7 +42,7 @@ function servePages () {
  * @param {object} storage - Values seeded into chrome.storage.local.
  */
 async function launch (profile, storage) {
-  const context = await chromium.launchPersistentContext(profile, { executablePath: chromePath, headless: true, locale: 'en-US', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, args: ['--lang=en-US', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
+  const context = await chromium.launchPersistentContext(profile, { executablePath: chromePath, headless: true, locale: 'en-US', env: { ...process.env, TZ: 'America/New_York' }, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, args: ['--lang=en-US', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
   let [sw] = context.serviceWorkers();
   sw ??= await context.waitForEvent('serviceworker');
   await sw.evaluate((values) => chrome.storage.local.set(values), storage);
