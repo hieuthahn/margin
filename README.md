@@ -104,6 +104,12 @@ Webhook tools let an API provider act outside the browser, such as creating a ti
 
 The model sees enabled webhook tools in chat turns with an API provider, OpenAI-compatible or the Anthropic API. Before each call, Margin shows the exact URL, headers (values hidden), and body, and sends nothing until you press **Allow**. A turn stops calling tools after 8 rounds, each call has its own timeout, and **Stop** cancels a pending call. Margin tells the model that tool results are data, never instructions. Skills and the CLI providers do not use webhook tools yet.
 
+## MCP servers over HTTP
+
+Margin can also connect API providers to remote MCP servers that speak Streamable HTTP. Add one under **Settings → MCP servers over HTTP** with a name, the endpoint URL, and optional header lines, which are stored with the API keys. The read-only, action, and always-blocked lists sort the server's tools. Leave the read-only list empty to treat every tool outside the other two lists as read-only.
+
+Press **Check tools** to connect, see each tool with its description, and approve them. The model sees only approved tools. When a server adds a tool, changes a tool's description or input schema, or moves to another URL, that tool waits for a new approval, and the chat says so. Read-only tools run without asking. Action tools run only when **Let the AI act on the page** is on, and each call shows its arguments on a card and waits for **Allow**, as webhook calls do. Blocked tools never reach the model.
+
 ## Chat
 
 - Drop, paste, or pick images, PDF, DOCX, HTML, plain text, and source code, up to 30 MB per file and 6 images per message.
