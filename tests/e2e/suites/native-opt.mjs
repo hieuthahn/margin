@@ -1,4 +1,4 @@
-import { setup, ok } from '../harness.mjs';
+import { setup, ok, ext } from '../harness.mjs';
 import { distDir } from '../paths.mjs';
 
 const { context, sw, panel, server } = await setup({
@@ -28,4 +28,19 @@ await panel.click('.message.error .error-fix');
 await panel.waitForTimeout(500);
 const calls = await panel.evaluate(() => globalThis.permissionCalls);
 ok('allow requests nativeMessaging from the click', calls.at(-1).permissions?.join() === 'nativeMessaging', JSON.stringify(calls));
+ok('identity is optional and not granted at install', manifest.optional_permissions.includes('identity') && !manifest.permissions.includes('identity') && !granted.permissions.includes('identity'));
+const opt = await context.newPage();
+await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.waitForSelector('#mcp');
+await opt.evaluate(() => {
+  globalThis.permissionCalls = [];
+  chrome.permissions.request = async (request) => { globalThis.permissionCalls.push(request); return true; };
+});
+await opt.click('#add-mcp');
+await opt.locator('#mcp-list [data-mcp-field=name]').fill('remote');
+await opt.locator('#mcp-list [data-mcp-field=url]').fill('https://mcp.example.invalid/mcp');
+await opt.click('#mcp-list [data-mcp-action=inspect]');
+await opt.waitForFunction(() => globalThis.permissionCalls.length > 0);
+const mcpAsk = await opt.evaluate(() => globalThis.permissionCalls[0]);
+ok('MCP check asks for identity with the origin when it is optional', mcpAsk.permissions?.includes('identity') && mcpAsk.origins?.includes('https://mcp.example.invalid/*'), JSON.stringify(mcpAsk));
 await context.close(); server.close();
