@@ -145,8 +145,8 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
   }
   const servers = [...(browserTools.length && await hasNative() ? localMcpServers(browserTools) : []), ...mcpServers];
   const session = confirmTool && servers.some((server) => server.enabled) ? await openMcpSession(servers, mcpHeaders, { allowActions, signal }) : null;
-  for (const { server, message } of session?.failed ?? []) {
-    onEvent({ type: 'notice', code: 'mcp-failed', label: server.name, reason: message, local: Boolean(server.command) });
+  for (const { server, message, signIn } of session?.failed ?? []) {
+    onEvent({ type: 'notice', code: signIn ? 'mcp-signin' : 'mcp-failed', label: server.name, reason: message, local: Boolean(server.command) });
   }
   for (const name of new Set((session?.held ?? []).map((tool) => tool.server.name))) {
     onEvent({ type: 'notice', code: 'mcp-review', label: name });
