@@ -88,7 +88,25 @@ async function open ({ stub }) {
   await panel.waitForFunction(() => document.querySelector('.onboard-door:has(.onboard-key) .onboard-status')?.textContent.includes('Chưa kết nối'));
   ok('B: bad key shows the reason', (await panel.textContent('.onboard-door:has(.onboard-key) .onboard-status')).includes('Invalid API key'));
   ok('B: privacy note shows', (await panel.textContent('.onboard-note')).includes('nhạy cảm'));
-  await panel.fill('.onboard-key', 'good-key'); await panel.click('.onboard-primary:has-text("Kết nối")');
+  ok('B: a refused key marks the field invalid', await panel.$eval('.onboard-key', (e) => e.getAttribute('aria-invalid') === 'true'));
+  const layout = await panel.evaluate(() => {
+    const height = (el) => Math.round(el.getBoundingClientRect().height);
+    const onboard = document.querySelector('#onboard').getBoundingClientRect();
+    const thread = document.querySelector('#thread').getBoundingClientRect();
+    return {
+      controls: [...document.querySelectorAll('.onboard-key, .onboard-door:has(.onboard-key) .onboard-primary, .onboard-link')].map(height),
+      badges: [...document.querySelectorAll('.onboard-step-n')].map((e) => Math.round(e.getBoundingClientRect().left)),
+      sides: [Math.round(onboard.left - thread.left), Math.round(thread.right - onboard.right)],
+    };
+  });
+  ok('B: step controls share one height', layout.controls.length === 3 && layout.controls.every((h) => h === layout.controls[0]), JSON.stringify(layout.controls));
+  ok('B: step numbers line up', layout.badges.length === 2 && layout.badges[0] === layout.badges[1], JSON.stringify(layout.badges));
+  ok('B: onboarding sits centered in the panel', Math.abs(layout.sides[0] - layout.sides[1]) <= 1, JSON.stringify(layout.sides));
+  await panel.fill('.onboard-key', 'half');
+  await sw.evaluate(() => chrome.storage.local.set({ providers: [] }));
+  await panel.waitForTimeout(300);
+  ok('B: a settings change keeps a half-typed key', (await panel.inputValue('.onboard-key')) === 'half');
+  await panel.fill('.onboard-key', 'export GEMINI_API_KEY="good-key"'); await panel.press('.onboard-key', 'Enter');
   await panel.waitForSelector('.message.meta:has-text("Đã sẵn sàng")', { timeout: 5000 });
   const stored = await sw.evaluate(() => chrome.storage.local.get(['providers', 'providerChain', 'providerKeys']));
   const gem = stored.providers[0];
@@ -99,5 +117,15 @@ async function open ({ stub }) {
   await panel.waitForSelector('.message.assistant:has-text("Xin chào")', { timeout: 8000 });
   const chat = log.filter((e) => e.url.endsWith('/chat/completions')).at(-1);
   ok('B: reply comes from Gemini with the key', chat.auth === 'Bearer good-key' && chat.json.model === 'm-a');
+  await context.close(); server.close();
+}
+
+{
+  const { server, context, panel } = await open({ stub: false });
+  await panel.waitForSelector('#onboard:not([hidden]) .onboard-key');
+  await panel.evaluate(() => { const input = document.querySelector('.onboard-key'); input.value = ' AIzaSyD-0123456789abcdefghijklmnopqrstu '; input.dispatchEvent(new Event('paste')); });
+  await panel.waitForSelector('.message.meta:has-text("Đã sẵn sàng")', { timeout: 5000 });
+  const chat = await (async () => { await panel.fill('#prompt', 'Xin chào'); await panel.press('#prompt', 'Enter'); await panel.waitForSelector('.message.assistant', { timeout: 8000 }); return log.filter((e) => e.url.endsWith('/chat/completions')).at(-1); })();
+  ok('C: pasting a Gemini-shaped key connects without a click', chat.auth === 'Bearer AIzaSyD-0123456789abcdefghijklmnopqrstu', chat.auth);
   await context.close(); server.close();
 }
