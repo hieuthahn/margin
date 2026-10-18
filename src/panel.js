@@ -5,6 +5,8 @@ import { contextText, imageBlocks, itemSummary, makeItem, readFileItem, selectio
 import { buildChip, buildMessageContext, installAttachmentPreview } from './attachments.js';
 import { gatherMaterial, getActiveTab, readTabMaterial } from './page-context.js';
 import { createComposer } from './composer-editor.js';
+import { suggestedSkill } from './page-suggestions.js';
+import { tablesToTsv } from './table-export.js';
 import { buildSystemPrompt, describeActiveTab, ROLES, withLanguage, wrapPageContent } from './prompts.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
 import { BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
@@ -71,6 +73,7 @@ const presetNav = document.getElementById('presets');
 const slashMenu = document.getElementById('slash-menu');
 const queueList = document.getElementById('queue');
 const contextList = document.getElementById('context-chips');
+const PAGE_CHIP_ID = 'active-page';
 const fileInput = document.getElementById('attach-input');
 const micButton = document.getElementById('mic');
 const toolsChip = document.getElementById('tools-chip');
@@ -97,6 +100,8 @@ let menu = null;
 let modelOverride = null;
 let recognition = null;
 let pendingRetry = null;
+let pageTab = null;
+let pageExcluded = false;
 let voiceErrorCard = null;
 const errorRetries = new WeakMap();
 const errorFixes = new WeakMap();
@@ -512,6 +517,7 @@ const TAB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" 
 const QUICK_ACTIONS = Object.freeze(['shorter', 'detailed', 'checklist']);
 const REWIND_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+const TABLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M3 15h18"/><path d="M10 4v16"/></svg>';
 const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></svg>';
 const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const STOP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
@@ -586,6 +592,27 @@ function saveMarkdown (title, markdown) {
 }
 
 /**
+ * Build the button that copies a reply's tables as tab-separated rows, which paste into a spreadsheet as cells.
+ * @param {() => string} replyText
+ * @returns {HTMLButtonElement}
+ */
+function buildTableCopyButton (replyText) {
+  const button = buildActionButton('reply-action reply-icon reply-table', TABLE_ICON);
+  button.title = t('action.copyTable');
+  button.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(tablesToTsv(replyText()));
+    button.innerHTML = CHECK_ICON;
+    button.title = t('action.copiedTable');
+    setTimeout(() => {
+      button.innerHTML = TABLE_ICON;
+      button.title = t('action.copyTable');
+    }, 1500);
+  });
+
+  return button;
+}
+
+/**
  * Render a finished assistant reply with its toolbar and, for the latest reply, follow-up suggestions.
  * @param {HTMLElement} element
  * @param {string} markdown
@@ -609,7 +636,8 @@ function addReplyActions (element, markdown, { providerLabel = '', suggestions =
   const shareButton = buildActionButton('reply-action reply-icon reply-share', SHARE_ICON);
   shareButton.title = t('action.share');
   shareButton.addEventListener('click', () => shareReply(shareButton, replyText()));
-  actions.append(copyButton, shareButton, ...QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
+  const tableButtons = tablesToTsv(markdown) ? [buildTableCopyButton(replyText)] : [];
+  actions.append(copyButton, ...tableButtons, shareButton, ...QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
   if (providerLabel) {
     const badge = document.createElement('span');
     badge.className = 'reply-provider';
@@ -961,6 +989,8 @@ async function runTurn (content, { profile, useBrowserTools }) {
       conversation.sessions = { ...conversation.sessions, [reply.provider]: reply.sessionId };
     }
     replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, ...(turnUsage ? { usage: turnUsage } : {}) }));
+    renderContext();
+    markFirstAnswer();
     renderUsage();
   } catch (error) {
     const partial = renderer?.finish().markdown ?? '';
@@ -1067,12 +1097,15 @@ async function runSkill (skill, note = '', items = []) {
  * Show one button per enabled skill above the thread.
  */
 function renderSkillButtons () {
-  const buttons = skills.filter((skill) => skill.enabled).map((skill) => {
+  const suggested = suggestedSkill(pageTab?.url);
+  const enabled = skills.filter((skill) => skill.enabled);
+  const ordered = [...enabled.filter((skill) => skill.id === suggested), ...enabled.filter((skill) => skill.id !== suggested)];
+  const buttons = ordered.map((skill) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'preset';
+    button.className = skill.id === suggested ? 'preset is-suggested' : 'preset';
     button.dataset.preset = skill.id;
-    button.title = `/${skill.slash}`;
+    button.title = skill.id === suggested ? `/${skill.slash} · ${t('preset.suggested')}` : `/${skill.slash}`;
     button.textContent = skillLabel(skill);
     button.disabled = Boolean(activeRequest);
 
@@ -1098,6 +1131,40 @@ async function refreshSkills () {
  */
 function compactCount (count) {
   return count >= 1000 ? `${(count / 1000).toFixed(count >= 10000 ? 0 : 1)}k` : String(count);
+}
+
+/**
+ * Build the chip for the page the first message will carry, or its excluded form; none once the page was sent.
+ * @returns {HTMLElement | null}
+ */
+function buildPageChip () {
+  if (!pageTab || conversation?.messages.some((message) => message.role === 'assistant')) {
+    return null;
+  }
+  if (!pageExcluded) {
+    return buildChip({ id: PAGE_CHIP_ID, kind: 'page', name: pageTab.title || pageTab.url, url: pageTab.url, icon: pageTab.icon }, { removable: true });
+  }
+  const chip = buildChip({ id: PAGE_CHIP_ID, kind: 'page', name: t('context.pageOff') });
+  chip.classList.add('is-off');
+  const include = document.createElement('button');
+  include.type = 'button';
+  include.className = 'context-include';
+  include.textContent = t('context.pageOn');
+  chip.append(include);
+
+  return chip;
+}
+
+/**
+ * Read the active tab again so the page chip names the page the next message would carry.
+ * @returns {Promise<void>}
+ */
+async function refreshPageTab () {
+  const tab = await readActiveTab();
+  const [active] = tab ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
+  pageTab = tab ? { ...tab, icon: /^https?:/.test(active?.favIconUrl ?? '') ? active.favIconUrl : undefined } : null;
+  renderContext();
+  renderSkillButtons();
 }
 
 /**
@@ -1307,12 +1374,23 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 /**
- * Ask once which role the user has, until they pick one here or in Settings.
+ * Remember that Margin answered once, so extras held back from the first open can appear.
+ */
+function markFirstAnswer () {
+  chrome.storage.local.get('firstAnswerAt').then(({ firstAnswerAt }) => {
+    if (!firstAnswerAt) {
+      chrome.storage.local.set({ firstAnswerAt: Date.now() });
+    }
+  });
+}
+
+/**
+ * Ask once which role the user has, after the first answer and until they pick one here or in Settings.
  * @returns {Promise<void>}
  */
 async function renderRoleAsk () {
-  const { role } = await chrome.storage.local.get('role');
-  roleAsk.hidden = role !== undefined;
+  const { role, firstAnswerAt } = await chrome.storage.local.get(['role', 'firstAnswerAt']);
+  roleAsk.hidden = role !== undefined || !firstAnswerAt;
   if (roleAsk.hidden || roleAsk.childElementCount) {
     return;
   }
@@ -1339,7 +1417,16 @@ roleAsk.addEventListener('click', (event) => {
   }
 });
 
-window.addEventListener('focus', () => renderShortcutNotice());
+window.addEventListener('focus', () => {
+  renderShortcutNotice();
+  refreshPageTab();
+});
+chrome.tabs.onActivated.addListener(() => refreshPageTab());
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'complete' || changeInfo.title) {
+    refreshPageTab();
+  }
+});
 const onboarding = mountOnboarding({
   root: onboardRoot,
   onChange (shown) {
@@ -1360,9 +1447,10 @@ const onboarding = mountOnboarding({
  * @returns {Promise<void>}
  */
 async function renderToolTips () {
-  const [{ toolTipsHidden }, tools] = await Promise.all([chrome.storage.local.get('toolTipsHidden'), loadBrowserTools()]);
-  toolTips.hidden = Boolean(toolTipsHidden) || onboardingShown;
-  tipsPill.hidden = !toolTipsHidden || onboardingShown;
+  const [{ toolTipsHidden, firstAnswerAt }, tools] = await Promise.all([chrome.storage.local.get(['toolTipsHidden', 'firstAnswerAt']), loadBrowserTools()]);
+  const collapsed = toolTipsHidden ?? !firstAnswerAt;
+  toolTips.hidden = collapsed || onboardingShown;
+  tipsPill.hidden = !collapsed || onboardingShown;
   if (toolTips.hidden) {
     return;
   }
@@ -1763,8 +1851,9 @@ async function listMentionTargets () {
  * Show the context chips above the composer.
  */
 function renderContext () {
-  contextList.replaceChildren(...contextItems.map((item) => buildChip(item, { removable: true })));
-  contextList.hidden = contextItems.length === 0;
+  const pageChip = buildPageChip();
+  contextList.replaceChildren(...(pageChip ? [pageChip] : []), ...contextItems.map((item) => buildChip(item, { removable: true })));
+  contextList.hidden = contextList.childElementCount === 0;
   updateSendState();
 }
 
@@ -1922,7 +2011,7 @@ async function sendFollowUp (question, items = []) {
     await recordMessage('user', question, extra);
     itemsOfMessage.set(conversation.messages.at(-1), items);
     attachUserActions(questionElement, conversation.messages.at(-1));
-    const tabLine = describeActiveTab(await readActiveTab());
+    const tabLine = pageExcluded ? '' : describeActiveTab(await readActiveTab());
     await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
 
     return;
@@ -1930,16 +2019,20 @@ async function sendFollowUp (question, items = []) {
 
   let content = [extra.contextText, question].filter(Boolean).join('\n\n');
   let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
-  try {
-    const material = await gatherMaterial('page');
-    setPageChip(material.title, material.url);
-    content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
-    origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
-  } catch (error) {
-    if (error.siteAccess) {
-      appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
-    } else if (error.allSites) {
-      appendMessage('meta', t('chat.tabHidden'));
+  if (pageExcluded) {
+    appendMessage('meta', t('chat.pageExcluded'));
+  } else {
+    try {
+      const material = await gatherMaterial('page');
+      setPageChip(material.title, material.url);
+      content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
+      origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
+    } catch (error) {
+      if (error.siteAccess) {
+        appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
+      } else if (error.allSites) {
+        appendMessage('meta', t('chat.tabHidden'));
+      }
     }
   }
   if (controller.signal.aborted) {
@@ -1971,6 +2064,8 @@ function resetThread () {
   emptyHint.hidden = false;
   jumpButton.classList.remove('visible');
   setPageChip('', '');
+  pageExcluded = false;
+  refreshPageTab();
   onboarding.refresh();
 }
 
@@ -2267,8 +2362,12 @@ slashMenu.addEventListener('click', (event) => {
 
 installAttachmentPreview(contextList, thread);
 contextList.addEventListener('click', (event) => {
-  const chip = event.target.closest('.context-remove')?.closest('.context-chip');
-  if (chip) {
+  const chip = event.target.closest('.context-remove, .context-include')?.closest('.context-chip');
+  if (chip?.dataset.id === PAGE_CHIP_ID) {
+    pageExcluded = !pageExcluded;
+    renderContext();
+    promptInput.focus();
+  } else if (chip) {
     contextItems.splice(contextItems.findIndex((item) => item.id === chip.dataset.id), 1);
     renderContext();
     promptInput.focus();
@@ -2354,13 +2453,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
     refreshBar();
   }
-  if (changes.browserTools || changes.toolTipsHidden) {
+  if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
     renderToolTips();
   }
   if (changes.providers || changes.providerChain) {
     onboarding.refresh();
   }
-  if (changes.role) {
+  if (changes.role || changes.firstAnswerAt) {
     renderRoleAsk();
   }
   if (changes.shortcutUsedAt || changes.shortcutNoticeHidden) {
@@ -2542,5 +2641,6 @@ installTooltips();
 await refreshSkills();
 await refreshBar();
 await renderRoleAsk();
+await refreshPageTab();
 await onboarding.refresh();
 syncCliModels().catch(() => {});

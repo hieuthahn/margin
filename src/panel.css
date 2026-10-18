@@ -445,6 +445,13 @@ html:not(.embedded) .full-button {
   transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease, transform 160ms var(--ease-out);
 }
 
+.preset.is-suggested {
+  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+  color: color-mix(in oklch, var(--accent) 75%, var(--text));
+  font-weight: 500;
+}
+
 .preset:disabled {
   opacity: 0.45;
   cursor: default;
@@ -2253,6 +2260,36 @@ body.busy.has-draft .send .stop-icon {
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
+.context-chip.is-off {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.context-include {
+  align-self: stretch;
+  padding: 0 10px;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.context-include:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .context-include:hover {
+    background: var(--surface-hover);
+  }
+}
+
 .context-open {
   display: inline-flex;
   flex: 1;
@@ -2321,7 +2358,8 @@ button.context-open:active:not(:disabled) {
 }
 
 .context-chip.is-selection svg,
-.context-chip.is-tab svg {
+.context-chip.is-tab svg,
+.context-chip.is-page svg {
   stroke: var(--accent);
 }
 
