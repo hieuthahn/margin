@@ -77,6 +77,7 @@ export function startMock (port = 0) {
       if (req.url.startsWith('/slowhook')) { await new Promise((r) => setTimeout(r, 5000)); if (!res.destroyed) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }); res.end('late'); } return; }
       if (req.method !== 'POST') { res.writeHead(404, cors); res.end(); return; }
       const model = json.model;
+      if (model === 'forbidden') { res.writeHead(403, cors); res.end(); return; }
       if (model === 'toolfail' && (json.messages ?? []).some((m) => m.role === 'tool')) { res.writeHead(500, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'upstream broke' } })); return; }
       if (model === 'toolcall' || model === 'toolloop' || model === 'toolfail') {
         res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' });
