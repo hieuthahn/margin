@@ -1,4 +1,6 @@
-import { Editor } from '@tiptap/core';
+import { Editor, Extension } from '@tiptap/core';
+import { Code } from '@tiptap/extension-code';
+import { Plugin } from '@tiptap/pm/state';
 import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
@@ -7,6 +9,27 @@ import StarterKit from '@tiptap/starter-kit';
 
 const MARKDOWN_PASTE = /^\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|```|~~~|\|.*\|)|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)/m;
 const LIST_ITEMS = Object.freeze(['listItem', 'taskItem']);
+
+/**
+ * Keep formatting from outliving the text that carried it.
+ */
+const MarkHygiene = Extension.create({
+  name: 'markHygiene',
+  addProseMirrorPlugins () {
+    return [new Plugin({
+      appendTransaction (transactions, oldState, newState) {
+        const { selection, storedMarks } = newState;
+        if (!storedMarks?.length || !selection.empty || !transactions.some((tr) => tr.docChanged) || newState.doc.content.size >= oldState.doc.content.size) {
+          return null;
+        }
+        const { nodeBefore, nodeAfter } = selection.$from;
+        const kept = storedMarks.filter((mark) => mark.isInSet(nodeBefore?.marks ?? []) || mark.isInSet(nodeAfter?.marks ?? []));
+
+        return kept.length === storedMarks.length ? null : newState.tr.setStoredMarks(kept);
+      },
+    })];
+  },
+});
 
 /**
  * Undo the escapes and link forms the serializer adds where plain Markdown reads the same: intraword underscores and bare URLs.
@@ -129,12 +152,14 @@ export function createComposer (host, { placeholder, attributes = {}, onSubmit, 
   const editor = new Editor({
     element: host,
     extensions: [
-      StarterKit.configure({ link: { openOnClick: false, autolink: false, linkOnPaste: false }, dropcursor: false }),
+      StarterKit.configure({ link: { openOnClick: false, autolink: false, linkOnPaste: false }, dropcursor: false, code: false }),
+      Code.extend({ inclusive: false }),
       TaskList,
       TaskItem.configure({ nested: true }),
       TableKit,
       Markdown.configure({ markedOptions: { gfm: true } }),
       Placeholder.configure({ placeholder }),
+      MarkHygiene,
     ],
     editorProps: {
       attributes: { spellcheck: 'true', 'aria-multiline': 'true', ...attributes },
