@@ -8,3 +8,4 @@ node_modules/
 .impeccable/
 tests/e2e/.dist-allsites/
 tests/e2e/out/
+dist-firefox/
