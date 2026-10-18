@@ -51,6 +51,18 @@ const stored = await read();
 ok('server saved without the header', stored.mcpServers?.[0]?.name === 'tracker' && !JSON.stringify(stored.mcpServers).includes('mcp-secret') && Object.values(stored.mcpHeaders ?? {})[0] === 'Authorization: Bearer mcp-secret', JSON.stringify(stored));
 ok('approval survives the save', Object.keys((await read()).mcpApproved ?? {}).length === 1);
 
+mcpState.extraTool = true;
+await row.locator('[data-mcp-action=edit]').click();
+await row.locator('[data-mcp-field=readTools]').fill('search');
+await row.locator('[data-mcp-action=inspect]').click();
+await opt.waitForFunction(() => document.querySelectorAll('.mcp-tool').length === 4, null, { timeout: 15000 });
+const withUnlisted = await opt.$$eval('.mcp-tool', (rows) => rows.map((r) => `${r.querySelector('strong').textContent}:${r.dataset.kind}:${r.className.match(/is-(\w+)/)[1]}`));
+ok('unlisted tool shows as new', withUnlisted.includes('export_all:unlisted:new'), withUnlisted.join());
+ok('no approve button when only unlisted or blocked tools are new', !(await opt.$('.mcp-review [data-mcp-action=approve]')));
+await row.locator('[data-mcp-field=readTools]').fill('');
+mcpState.extraTool = false;
+ok('form back to saved state', await opt.$eval('.save', (b) => b.disabled));
+
 const ask = async (text) => {
   await panel.click('#new-chat');
   await panel.fill('#prompt', text);
@@ -98,5 +110,12 @@ await ask('Server tắt');
 await waitReply();
 ok('unreachable server shows a note', (await metaText()).includes('Không kết nối được MCP server tracker'), await metaText());
 ok('turn still answers without its tools', !chats()[start].json.tools, JSON.stringify(chats()[start].json.tools));
+
+await patchServer({ url: `${base}/mcphang` });
+const hangStart = Date.now();
+await ask('Server treo');
+await waitReply();
+const waited = Date.now() - hangStart;
+ok('hanging server gives up within the turn timeout', waited < 12000 && (await metaText()).split('Không kết nối được MCP server tracker').length === 2, `${waited} ms`);
 
 await context.close(); server.close();

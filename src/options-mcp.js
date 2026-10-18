@@ -3,6 +3,7 @@ import { requestOrigins } from './permissions.js';
 import { t } from './i18n.js';
 
 const LIST_FIELDS = Object.freeze(['readTools', 'actionTools', 'blockedTools']);
+const USABLE_KINDS = Object.freeze(['read', 'action']);
 
 /**
  * Mount the editor for MCP servers reached over HTTP, with a check that lists their tools for approval.
@@ -90,7 +91,7 @@ export function mountMcpManager ({ root, onChange }) {
     tools.className = 'mcp-tools';
     tools.append(...rows);
     box.replaceChildren(note, tools);
-    if (review.tools?.some((tool) => tool.status !== 'approved' && tool.kind !== 'blocked')) {
+    if (review.tools?.some((tool) => tool.status !== 'approved' && USABLE_KINDS.includes(tool.kind))) {
       box.append(buildButton('approve', t('options.mcpApprove'), 'ghost'));
     }
   };
@@ -199,10 +200,10 @@ export function mountMcpManager ({ root, onChange }) {
     }
     if (action === 'approve') {
       const review = reviews.get(id);
-      await approveTools(server, review.tools.filter((tool) => tool.kind !== 'blocked'));
+      await approveTools(server, review.tools.filter((tool) => USABLE_KINDS.includes(tool.kind)));
       reviews.set(id, {
         message: t('options.mcpApproved'),
-        tools: review.tools.map((tool) => (tool.kind === 'blocked' ? tool : { ...tool, status: 'approved' })),
+        tools: review.tools.map((tool) => (USABLE_KINDS.includes(tool.kind) ? { ...tool, status: 'approved' } : tool)),
       });
       renderReview(item, server);
 
