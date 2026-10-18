@@ -293,6 +293,7 @@ async function connect (server, headerLines, { signal, timeout }) {
   try {
     await client.connect(transport, { timeout, signal });
   } catch (error) {
+    await transport.close().catch(() => {});
     throw transport.exitReason ? new Error(transport.exitReason) : error;
   }
 
