@@ -56,6 +56,24 @@ function resultText (result) {
 }
 
 /**
+ * Read a tool's input schema, which the page may hand over as JSON text; undefined marks one that does not parse.
+ * @param {unknown} schema
+ * @returns {object | null | undefined}
+ */
+function parseSchema (schema) {
+  if (typeof schema !== 'string') {
+    return schema && typeof schema === 'object' ? schema : null;
+  }
+  try {
+    const parsed = JSON.parse(schema);
+
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Read the WebMCP tools of the active tab for one turn; calls go back to that page only while it stays on the same address.
  * @returns {Promise<{ host: string, tools: Array<PageTool>, call: (tool: PageTool, args: Record<string, unknown>) => Promise<string> } | null>}
  */
@@ -68,11 +86,11 @@ export async function openPageTools () {
   const taken = new Set();
   const tools = (injection?.result ?? []).flatMap((tool) => {
     const functionName = `page__${tool.name}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
-    if (!tool.description || taken.has(functionName)) {
+    const schema = parseSchema(tool.inputSchema);
+    if (!tool.description || taken.has(functionName) || schema === undefined) {
       return [];
     }
     taken.add(functionName);
-    const schema = typeof tool.inputSchema === 'string' ? JSON.parse(tool.inputSchema) : tool.inputSchema;
 
     return [{ name: tool.name, description: tool.description, inputSchema: schema ?? { type: 'object', properties: {} }, functionName }];
   });
