@@ -5,7 +5,8 @@ const SERVERS_KEY = 'mcpServers';
 const HEADERS_KEY = 'mcpHeaders';
 const APPROVED_KEY = 'mcpApproved';
 const RESULT_LIMIT = 8000;
-const CONNECT_TIMEOUT_MS = 15000;
+const CHECK_TIMEOUT_MS = 15000;
+const TURN_TIMEOUT_MS = 5000;
 
 /**
  * @typedef {{
@@ -206,14 +207,14 @@ function functionName (server, name) {
  * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
  * @param {McpServer} server
  * @param {string} headerLines
- * @param {AbortSignal} signal
+ * @param {{ signal: AbortSignal, timeout: number }} options
  * @returns {Promise<import('@modelcontextprotocol/client').Client>}
  */
-async function connect (server, headerLines, signal) {
+async function connect (server, headerLines, { signal, timeout }) {
   const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client');
   const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: 'auto' } });
   const transport = new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: parseHeaderLines(headerLines), signal } });
-  await client.connect(transport, { timeout: CONNECT_TIMEOUT_MS, signal });
+  await client.connect(transport, { timeout, signal });
 
   return client;
 }
@@ -223,10 +224,11 @@ async function connect (server, headerLines, signal) {
  * @param {McpServer} server
  * @param {import('@modelcontextprotocol/client').Client} client
  * @param {Record<string, string>} approved
+ * @param {{ signal: AbortSignal, timeout: number }} options
  * @returns {Promise<Array<McpTool>>}
  */
-async function describeTools (server, client, approved) {
-  const { tools } = await client.listTools();
+async function describeTools (server, client, approved, options) {
+  const { tools } = await client.listTools(undefined, options);
 
   return Promise.all(tools.map(async (tool) => {
     const hash = await toolHash(tool);
@@ -252,10 +254,10 @@ async function describeTools (server, client, approved) {
  * @returns {Promise<Array<McpTool>>}
  */
 export async function inspectServer (server, headerLines) {
-  const controller = new AbortController();
-  const client = await connect(server, headerLines, controller.signal);
+  const options = { signal: new AbortController().signal, timeout: CHECK_TIMEOUT_MS };
+  const client = await connect(server, headerLines, options);
   try {
-    return await describeTools(server, client, approvedFor(await loadApprovedTools(), server));
+    return await describeTools(server, client, approvedFor(await loadApprovedTools(), server), options);
   } finally {
     await client.close().catch(() => {});
   }
@@ -294,9 +296,9 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
   const failed = [];
   await Promise.all(servers.filter((server) => server.enabled && !findMcpProblem([server])).map(async (server) => {
     try {
-      const client = await connect(server, headers[server.id] ?? '', signal);
+      const client = await connect(server, headers[server.id] ?? '', { signal, timeout: TURN_TIMEOUT_MS });
       clients.set(server.id, client);
-      for (const tool of await describeTools(server, client, approvedFor(approved, server))) {
+      for (const tool of await describeTools(server, client, approvedFor(approved, server), { signal, timeout: TURN_TIMEOUT_MS })) {
         const usable = tool.kind === 'read' || (tool.kind === 'action' && allowActions);
         if (!usable) {
           continue;
