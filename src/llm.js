@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { isBuiltinProvider, streamBuiltin } from './builtin-ai.js';
 import { isNativeProvider, modelEfforts, providerKind, resolveEffort, streamChat } from './providers.js';
 import { loadCliModels, saveCliModels } from './settings.js';
-import { connectHost, hasOrigin, hostOf, siteAccessError } from './permissions.js';
+import { connectHost, hasNative, hasOrigin, hostOf, siteAccessError } from './permissions.js';
 import { MAX_TOOL_ROUNDS, parseArguments } from './tool-loop.js';
 import { buildWebhookRequest, sendWebhook, toFunctionTools } from './webhook-tools.js';
 import { localMcpServers, openMcpSession } from './mcp-tools.js';
@@ -143,10 +143,10 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
   if (!config) {
     throw new Error(t('error.providerRemoved'));
   }
-  const servers = [...localMcpServers(browserTools), ...mcpServers];
+  const servers = [...(browserTools.length && await hasNative() ? localMcpServers(browserTools) : []), ...mcpServers];
   const session = confirmTool && servers.some((server) => server.enabled) ? await openMcpSession(servers, mcpHeaders, { allowActions, signal }) : null;
-  for (const { server, message, native } of session?.failed ?? []) {
-    onEvent({ type: 'notice', code: 'mcp-failed', label: server.name, reason: message, native });
+  for (const { server, message } of session?.failed ?? []) {
+    onEvent({ type: 'notice', code: 'mcp-failed', label: server.name, reason: message, local: Boolean(server.command) });
   }
   for (const name of new Set((session?.held ?? []).map((tool) => tool.server.name))) {
     onEvent({ type: 'notice', code: 'mcp-review', label: name });

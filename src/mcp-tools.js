@@ -363,7 +363,7 @@ function resultText (result) {
  * @returns {Promise<{
  *   tools: Array<McpTool>,
  *   held: Array<McpTool>,
- *   failed: Array<{ server: McpServer, message: string, native: boolean }>,
+ *   failed: Array<{ server: McpServer, message: string }>,
  *   instructions: Array<string>,
  *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<string>,
  *   close: () => Promise<void>,
@@ -391,7 +391,7 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
       if (signal.aborted) {
         throw error;
       }
-      failed.push({ server, message: error.message, native: Boolean(error.nativeAccess) });
+      failed.push({ server, message: error.message });
     }
   }));
   const order = (tool) => servers.indexOf(tool.server);
