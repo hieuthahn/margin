@@ -1,8 +1,25 @@
 import { createServer } from 'node:http';
 export const log = [];
+export const mcpState = { searchDescription: 'Search the tracker by title.', calls: [] };
+const mcpTools = () => [
+  { name: 'search', description: mcpState.searchDescription, inputSchema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] } },
+  { name: 'create_issue', description: 'Create an issue in the tracker.', inputSchema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] } },
+  { name: 'drop_all', description: 'Delete every issue.', inputSchema: { type: 'object', properties: {} } },
+];
+function answerMcp (req, res, json, cors) {
+  const headers = { ...cors, 'Access-Control-Expose-Headers': '*' };
+  if (req.method !== 'POST') { res.writeHead(405, headers); res.end(); return; }
+  if (req.headers.authorization !== 'Bearer mcp-secret') { res.writeHead(401, { ...headers, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'unauthorized' })); return; }
+  const reply = (result) => { res.writeHead(200, { ...headers, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: json.id, result })); };
+  if (json.method === 'initialize') { reply({ protocolVersion: json.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'mock-tracker', version: '1.0.0' } }); return; }
+  if (json.method?.startsWith('notifications/')) { res.writeHead(202, headers); res.end(); return; }
+  if (json.method === 'tools/list') { reply({ tools: mcpTools() }); return; }
+  if (json.method === 'tools/call') { mcpState.calls.push(json.params); reply({ content: [{ type: 'text', text: `MCP42 ${json.params.name} ${JSON.stringify(json.params.arguments)}` }] }); return; }
+  res.writeHead(404, headers); res.end();
+}
 export function startMock (port = 0) {
   const server = createServer((req, res) => {
-    const cors = req.url.startsWith('/nocors') ? {} : { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' };
+    const cors = req.url.startsWith('/nocors') ? {} : { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS' };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     let body = '';
     req.on('data', (c) => { body += c; });
@@ -17,6 +34,7 @@ export function startMock (port = 0) {
       if (auth === 'Bearer bad') { res.writeHead(401, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'Invalid API key' } })); return; }
       if (req.url.endsWith('/models')) { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'm-b' }, { id: 'm-a' }, { id: 'think' }] })); return; }
       if (req.url.startsWith('/hook')) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }); res.end(`ZEBRA42 got ${body || req.url}`); return; }
+      if (req.url.startsWith('/mcp')) { answerMcp(req, res, json, cors); return; }
       if (req.url.startsWith('/slowhook')) { await new Promise((r) => setTimeout(r, 5000)); if (!res.destroyed) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }); res.end('late'); } return; }
       if (req.method !== 'POST') { res.writeHead(404, cors); res.end(); return; }
       const model = json.model;
