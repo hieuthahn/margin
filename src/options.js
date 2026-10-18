@@ -918,10 +918,12 @@ document.getElementById('add-provider').addEventListener('click', () => addProvi
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const savedTools = JSON.stringify(JSON.parse(savedSnapshot).browserTools);
+  const toolsChanged = JSON.stringify(toolManager.getTools()) !== savedTools && toolManager.getTools().some((tool) => tool.enabled);
   const originAccess = requestOrigins([
     ...webhookManager.getTools().filter((tool) => tool.enabled && URL.canParse(tool.url)).map((tool) => tool.url),
     ...mcpManager.getServers().filter((server) => server.enabled && URL.canParse(server.url)).map((server) => server.url),
-  ]).catch(() => false);
+  ], toolsChanged ? ['nativeMessaging'] : []).catch(() => false);
   const invalid = state.providers.find((provider) => !/^https?:\/\/\S+$/.test(provider.baseUrl));
   if (invalid) {
     status.textContent = t('options.needBaseUrl', { name: invalid.label });

@@ -1,5 +1,6 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { parseHeaderLines } from './webhook-tools.js';
+import { connectHost } from './permissions.js';
 
 const SERVERS_KEY = 'mcpServers';
 const HEADERS_KEY = 'mcpHeaders';
@@ -7,6 +8,7 @@ const APPROVED_KEY = 'mcpApproved';
 const RESULT_LIMIT = 8000;
 const CHECK_TIMEOUT_MS = 15000;
 const TURN_TIMEOUT_MS = 5000;
+const LOCAL_TIMEOUT_MS = 20000;
 
 /**
  * @typedef {{
@@ -17,6 +19,9 @@ const TURN_TIMEOUT_MS = 5000;
  *   actionTools: Array<string>,
  *   blockedTools: Array<string>,
  *   enabled: boolean,
+ *   command?: string,
+ *   args?: Array<string>,
+ *   instructions?: string,
  * }} McpServer
  */
 
@@ -156,7 +161,7 @@ export function findMcpProblem (servers) {
       return { server, problem: 'duplicate' };
     }
     seen.add(server.name);
-    if (!URL.canParse(server.url) || !/^https?:$/.test(new URL(server.url).protocol)) {
+    if (!server.command && (!URL.canParse(server.url) || !/^https?:$/.test(new URL(server.url).protocol))) {
       return { server, problem: 'url' };
     }
   }
@@ -194,6 +199,74 @@ export function toolKind (server, name) {
 }
 
 /**
+ * Sort a browser tool's MCP tool the way the native host does for the CLIs: listing read or action tools scopes the rest out.
+ * @param {McpServer} server
+ * @param {string} name
+ * @returns {McpTool['kind']}
+ */
+function localToolKind (server, name) {
+  if (server.blockedTools.includes(name)) {
+    return 'blocked';
+  }
+  if (server.actionTools.includes(name)) {
+    return 'action';
+  }
+  const scoped = server.readTools.length + server.actionTools.length > 0;
+
+  return !scoped || server.readTools.includes(name) ? 'read' : 'unlisted';
+}
+
+/**
+ * Turn the browser tools a turn may start into MCP servers the native host runs over stdio.
+ * @param {Array<{ name: string, label?: string, command: string, args?: Array<string>, readTools?: Array<string>, actionTools?: Array<string>, blockedTools?: Array<string>, instructions?: string }>} tools
+ * @returns {Array<McpServer>}
+ */
+export function localMcpServers (tools) {
+  return tools.map((tool) => ({
+    ...normalizeServer({ ...tool, id: `local-${tool.name}`, url: '' }),
+    command: tool.command,
+    args: strings(tool.args),
+    instructions: String(tool.instructions ?? '').trim(),
+  }));
+}
+
+/**
+ * Carry one MCP server's JSON-RPC over a native host port that runs the server's command.
+ * @param {McpServer} server
+ * @returns {import('@modelcontextprotocol/client').Transport & { exitReason: string }}
+ */
+function nativeTransport (server) {
+  let port = null;
+  const transport = {
+    exitReason: '',
+    async start () {
+      port = connectHost();
+      port.onMessage.addListener((message) => {
+        if (message.type === 'mcp') {
+          transport.onmessage?.(message.message);
+        } else if (message.type === 'mcp-exit') {
+          transport.exitReason = message.message;
+        }
+      });
+      port.onDisconnect.addListener(() => {
+        transport.exitReason ||= chrome.runtime.lastError?.message ?? '';
+        transport.onclose?.();
+      });
+      port.postMessage({ type: 'mcp-stdio', command: server.command, args: server.args });
+    },
+    async send (message) {
+      port.postMessage({ type: 'mcp', message });
+    },
+    async close () {
+      port?.disconnect();
+      transport.onclose?.();
+    },
+  };
+
+  return transport;
+}
+
+/**
  * Name a server's tool for the model, which accepts only letters, digits, underscores and hyphens.
  * @param {McpServer} server
  * @param {string} name
@@ -212,9 +285,17 @@ function functionName (server, name) {
  */
 async function connect (server, headerLines, { signal, timeout }) {
   const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client');
-  const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: 'auto' } });
-  const transport = new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: parseHeaderLines(headerLines), signal } });
-  await client.connect(transport, { timeout, signal });
+  // Local servers such as Crest and Playwright speak the 2025 handshake, and some exit on the auto mode's discovery probe.
+  const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: server.command ? 'legacy' : 'auto' } });
+  const transport = server.command
+    ? nativeTransport(server)
+    : new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: parseHeaderLines(headerLines), signal } });
+  try {
+    await client.connect(transport, { timeout, signal });
+  } catch (error) {
+    await transport.close().catch(() => {});
+    throw transport.exitReason ? new Error(transport.exitReason) : error;
+  }
 
   return client;
 }
@@ -239,9 +320,9 @@ async function describeTools (server, client, approved, options) {
       name: tool.name,
       description: tool.description ?? '',
       inputSchema: tool.inputSchema ?? { type: 'object', properties: {} },
-      kind: toolKind(server, tool.name),
+      kind: server.command ? localToolKind(server, tool.name) : toolKind(server, tool.name),
       hash,
-      status: known === hash ? 'approved' : known ? 'changed' : 'new',
+      status: server.command || known === hash ? 'approved' : known ? 'changed' : 'new',
       functionName: functionName(server, tool.name),
     };
   }));
@@ -284,6 +365,7 @@ function resultText (result) {
  *   tools: Array<McpTool>,
  *   held: Array<McpTool>,
  *   failed: Array<{ server: McpServer, message: string }>,
+ *   instructions: Array<string>,
  *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<string>,
  *   close: () => Promise<void>,
  * }>}
@@ -295,10 +377,11 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
   const held = [];
   const failed = [];
   await Promise.all(servers.filter((server) => server.enabled && !findMcpProblem([server])).map(async (server) => {
+    const options = { signal, timeout: server.command ? LOCAL_TIMEOUT_MS : TURN_TIMEOUT_MS };
     try {
-      const client = await connect(server, headers[server.id] ?? '', { signal, timeout: TURN_TIMEOUT_MS });
+      const client = await connect(server, headers[server.id] ?? '', options);
       clients.set(server.id, client);
-      for (const tool of await describeTools(server, client, approvedFor(approved, server), { signal, timeout: TURN_TIMEOUT_MS })) {
+      for (const tool of await describeTools(server, client, approvedFor(approved, server), options)) {
         const usable = tool.kind === 'read' || (tool.kind === 'action' && allowActions);
         if (!usable) {
           continue;
@@ -312,11 +395,15 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
       failed.push({ server, message: error.message });
     }
   }));
+  const order = (tool) => servers.indexOf(tool.server);
+  const taken = new Set();
+  const offered = tools.sort((a, b) => order(a) - order(b)).filter((tool) => !taken.has(tool.functionName) && taken.add(tool.functionName));
 
   return {
-    tools,
+    tools: offered,
     held,
     failed,
+    instructions: servers.filter((server) => clients.has(server.id) && server.instructions).map((server) => server.instructions),
     call: async (tool, args) => resultText(await clients.get(tool.server.id).callTool({ name: tool.name, arguments: args }, { signal })),
     close: async () => {
       await Promise.all([...clients.values()].map((client) => client.close().catch(() => {})));

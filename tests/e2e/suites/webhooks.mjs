@@ -50,4 +50,20 @@ await opt.click('.save');
 await opt.waitForFunction(() => document.querySelector('.save').disabled);
 const cleared = await read();
 ok('remove clears the tool and its header', (cleared.webhookTools ?? []).length === 0 && Object.keys(cleared.webhookHeaders ?? {}).length === 0, JSON.stringify(cleared.webhookHeaders));
+ok('webhook saves never ask for native access', requested.every((r) => !r.permissions?.includes('nativeMessaging')), JSON.stringify(requested));
+await opt.evaluate(() => {
+  window.__requested = [];
+  chrome.permissions.request = async (wanted) => {
+    window.__requested.push(wanted);
+    return true;
+  };
+});
+await opt.click('#add-tool');
+const toolRow = opt.locator('#tool-list .tool').last();
+await toolRow.locator('[data-tool-field=name]').fill('echo-box');
+await toolRow.locator('[data-tool-field=command]').fill('/usr/bin/true');
+await opt.click('.save');
+await opt.waitForFunction(() => document.querySelector('.save').disabled);
+const lastAsk = (await opt.evaluate(() => window.__requested)).at(-1);
+ok('turning a browser tool on asks for native access on save', lastAsk?.permissions?.includes('nativeMessaging'), JSON.stringify(lastAsk));
 await context.close(); server.close();

@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 
 const ALL_SITES = Object.freeze(['http://*/*', 'https://*/*']);
+const HOST_NAME = 'dev.margin.host';
 const PERMISSION_ERROR = /must request permission to access|'activeTab' permission is required|Cannot access contents of url/i;
 
 /**
@@ -44,14 +45,15 @@ export async function requestOrigin (url) {
 }
 
 /**
- * Ask Chrome in one prompt for every origin in the list that is not granted yet; call it from a click handler.
+ * Ask Chrome in one prompt for every origin in the list, plus any optional permissions; call it from a click handler.
  * @param {Array<string>} urls
+ * @param {Array<string>} [permissions]
  * @returns {Promise<boolean>}
  */
-export async function requestOrigins (urls) {
+export async function requestOrigins (urls, permissions = []) {
   const patterns = [...new Set(urls.map(originPattern).filter(Boolean))];
 
-  return patterns.length ? chrome.permissions.request({ origins: patterns }) : true;
+  return patterns.length || permissions.length ? chrome.permissions.request({ origins: patterns, permissions }) : true;
 }
 
 /**
@@ -147,4 +149,16 @@ export async function withSiteAccess (url, read) {
 
     return read();
   }
+}
+
+/**
+ * Open a port to the native host, failing with a permission error until the user grants native messaging.
+ * @returns {chrome.runtime.Port}
+ */
+export function connectHost () {
+  if (typeof chrome.runtime.connectNative !== 'function') {
+    throw nativeAccessError();
+  }
+
+  return chrome.runtime.connectNative(HOST_NAME);
 }

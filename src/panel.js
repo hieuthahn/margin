@@ -1005,6 +1005,11 @@ async function runTurn (content, { profile, useBrowserTools }) {
           activity.textContent = event.label;
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
+        } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.local) {
+          if (!noticedTools.has(`local|${event.label}`)) {
+            noticedTools.add(`local|${event.label}`);
+            replyElement.before(appendMessage('meta', t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) })));
+          }
         } else if (event.type === 'notice' && event.code.startsWith('mcp-')) {
           if (!mcpNotices.has(`${event.code}|${event.label}`)) {
             mcpNotices.add(`${event.code}|${event.label}`);
