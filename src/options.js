@@ -76,6 +76,11 @@ const uiLanguagePicker = createDropdown({ options: [{ value: 'auto', label: t('o
 document.getElementById('ui-language-slot').append(uiLanguagePicker);
 document.getElementById('provider-preset-slot').append(presetPicker);
 document.getElementById('language-slot').append(languagePicker);
+const sidePicker = createDropdown({ options: [{ value: 'right', label: t('options.sideRight') }, { value: 'left', label: t('options.sideLeft') }], value: 'right', label: t('options.side'), id: 'side' });
+document.getElementById('side-slot').append(sidePicker);
+const browserPlacesSidebar = !chrome.sidePanel;
+sidePicker.hidden = browserPlacesSidebar;
+document.getElementById('side-hint').textContent = t(browserPlacesSidebar ? 'options.sideBrowserHint' : 'options.sideHint');
 const rolePicker = createDropdown({ options: ROLES.map((role) => ({ value: role.id, label: t(role.labelKey) })), value: DEFAULT_ROLE, label: t('options.role'), id: 'role' });
 document.getElementById('role-slot').append(rolePicker);
 const taskList = document.getElementById('task-list');
@@ -615,6 +620,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   languagePicker.value = choice;
   uiLanguagePicker.value = settings.uiLanguage;
   rolePicker.value = settings.role;
+  sidePicker.value = settings.sidebarSide;
   skillManager.setSkills(skills);
   toolManager.setTools(tools);
   webhookManager.set(webhookTools, webhookHeaders);
@@ -639,6 +645,7 @@ function readForm () {
       pageTools: document.getElementById('pageTools').checked,
       toolTipsHidden: !document.getElementById('showTips').checked,
       closeOnOutsideClick: document.getElementById('closeOutside').checked,
+      sidebarSide: sidePicker.value,
       uiLanguage: uiLanguagePicker.value,
       language: languagePicker.value,
       role: rolePicker.value,
@@ -985,6 +992,7 @@ document.getElementById('reset').addEventListener('click', () => {
   languagePicker.value = DEFAULT_SETTINGS.language;
   uiLanguagePicker.value = DEFAULT_SETTINGS.uiLanguage;
   rolePicker.value = DEFAULT_SETTINGS.role;
+  sidePicker.value = DEFAULT_SETTINGS.sidebarSide;
   renderProviders();
   renderTaskTable();
   updateSaveState();

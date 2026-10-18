@@ -131,6 +131,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   customTasks: [],
   toolTipsHidden: false,
   closeOnOutsideClick: false,
+  sidebarSide: 'right',
   providers: [],
   providerChain: DEFAULT_CHAIN,
 });
@@ -196,6 +197,7 @@ export async function loadSettings () {
     customTasks,
     toolTipsHidden: Boolean(stored.toolTipsHidden),
     closeOnOutsideClick: Boolean(stored.closeOnOutsideClick),
+    sidebarSide: stored.sidebarSide === 'left' ? 'left' : 'right',
     providers,
     providerChain,
   };
