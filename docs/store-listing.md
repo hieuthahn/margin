@@ -77,6 +77,7 @@ Run `npm run store:shots` to retake them, or name one, as in `npm run store:shot
 | `unlimitedStorage` | Chat history keeps image thumbnails and extracted document text, which can pass the default quota. |
 | Optional host access | Reads another site, calls an AI provider's API, calls the URL of a webhook tool the user added, or connects to an MCP server the user added, only after the user allows that site or turns on Read every site. |
 | Optional `nativeMessaging` | Talks to the optional native host that runs Codex and Claude Code, after the user allows it. |
+| Optional `identity` | Opens the sign-in page of an MCP server that uses OAuth when the user presses Check tools, and receives the code it sends back. |
 | Optional `tabGroups` | Lists the user's tab groups so they can add a whole group to the chat with @, asked together with Read every site. |
 
 **Remote code.** No. Every script ships inside the package.

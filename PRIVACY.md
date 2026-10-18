@@ -45,7 +45,8 @@ Margin also contacts these, only when you act:
 | Read the current page | `activeTab`, `scripting` | Reads the page you opened Margin on. |
 | Site access (optional) | `http://*/*`, `https://*/*` | Reads another site or calls a provider's API only after you allow that site, or after you turn on Read every site. |
 | Tab groups (optional) | `tabGroups` | Lists your tab groups for `@`, asked together with Read every site. Margin sees the address and title of a tab only on sites you allowed. |
-| Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex and Claude Code, only after you allow it. |
+| Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex, Claude Code, and your browser tools, only after you allow it. |
+| Sign-in window (optional) | `identity` | Opens the sign-in page of an MCP server that uses OAuth when you press **Check tools**. Margin keeps the tokens on your device, apart from the server list, and sends them only to that server. |
 | Storage and side panel | `storage`, `unlimitedStorage`, `sidePanel` | Stores the data above and shows the sidebar. |
 
 ## Children

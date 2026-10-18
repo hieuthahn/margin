@@ -45,7 +45,8 @@ Margin chỉ liên lạc với các bên dưới đây, và chỉ khi bạn thao
 | Đọc trang hiện tại | `activeTab`, `scripting` | Đọc trang bạn mở Margin. |
 | Quyền site (tùy chọn) | `http://*/*`, `https://*/*` | Chỉ đọc site khác hoặc gọi API của provider sau khi bạn cho phép site đó, hoặc sau khi bạn bật Cho phép đọc mọi trang. |
 | Nhóm tab (tùy chọn) | `tabGroups` | Liệt kê nhóm tab cho `@`, được hỏi cùng lúc với Cho phép đọc mọi trang. Margin chỉ thấy địa chỉ và tiêu đề của tab trên các site bạn đã cho phép. |
-| Native messaging (tùy chọn) | `nativeMessaging` | Giao tiếp với native host chạy Codex và Claude Code, chỉ sau khi bạn cho phép. |
+| Native messaging (tùy chọn) | `nativeMessaging` | Giao tiếp với native host chạy Codex, Claude Code và công cụ trình duyệt của bạn, chỉ sau khi bạn cho phép. |
+| Cửa sổ đăng nhập (tùy chọn) | `identity` | Mở trang đăng nhập của MCP server dùng OAuth khi bạn bấm **Kiểm tra tool**. Margin giữ token trên máy bạn, tách khỏi danh sách server, và chỉ gửi token cho đúng server đó. |
 | Lưu trữ và side panel | `storage`, `unlimitedStorage`, `sidePanel` | Lưu dữ liệu nêu trên và hiện sidebar. |
 
 ## Trẻ em
