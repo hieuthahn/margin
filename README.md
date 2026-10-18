@@ -20,7 +20,7 @@ Pick your role under **Settings → General**: developer, business analyst, desi
 
 A fresh install opens on a setup screen with three ways in. None of the first two needs a terminal.
 
-- **Free Gemini.** Open Google AI Studio, copy a key, paste it, and click Connect. Margin picks a Flash model. On the free tier, Google may use what you send and human reviewers may read it, so the screen warns against sensitive content.
+- **Free Gemini.** Open Google AI Studio, copy a key, and paste it. A pasted key that looks like a Gemini key connects on its own, and Enter or Connect works for any other. Margin picks a Flash model. On the free tier, Google may use what you send and human reviewers may read it, so the screen warns against sensitive content.
 - **On-device AI.** Chrome's built-in Gemini Nano runs on your machine after a one-time download. It needs 22 GB free, a GPU with more than 4 GB of VRAM or 16 GB of RAM and 4 CPU cores, and it answers only in English, Spanish, Japanese, German, or French. Margin cuts the middle of pages too long for it.
 - **ChatGPT Plus or Claude.** Follow the requirements and install steps below.
 
