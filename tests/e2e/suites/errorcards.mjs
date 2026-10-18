@@ -1,0 +1,43 @@
+import { setup, ok, ext } from '../harness.mjs';
+const { context, sw, page, panel, server } = await setup({ model: 'limited' });
+await panel.click('.shortcut-dismiss').catch(() => {});
+const cards = () => panel.$$eval('.message.error', (cs) => cs.map((c) => ({ text: c.querySelector('.error-text')?.textContent, count: c.querySelector('.error-count').hidden ? '' : c.querySelector('.error-count').textContent, repeat: c.classList.contains('is-repeat'), buttons: [...c.querySelectorAll('.error-action:not([hidden]), .error-setup')].map((b) => b.textContent) })));
+await panel.fill('#prompt', 'xin chào'); await panel.press('#prompt', 'Enter');
+await panel.waitForSelector('.message.error .error-retry');
+let list = await cards();
+ok('reply error shows retry', list.length === 1 && list[0].buttons.includes('Thử lại'), JSON.stringify(list));
+await panel.click('.message.error .error-retry');
+await panel.waitForFunction(() => document.querySelector('.message.error .error-count:not([hidden])'), null, { timeout: 10000 });
+list = await cards();
+ok('failing retry bumps the same card instead of stacking', list.length === 1 && list[0].count === '×2' && list[0].repeat, JSON.stringify(list));
+await sw.evaluate(async () => { const { providers } = await chrome.storage.local.get('providers'); providers[0].defaultModel = 'm-a'; await chrome.storage.local.set({ providers }); });
+await panel.click('.message.error .error-retry');
+await panel.waitForFunction(() => !document.querySelector('.message.error') && document.querySelector('.message.assistant .reply-actions, .message.assistant .actions'), null, { timeout: 15000 }).catch(() => {});
+ok('successful retry removes the card and shows the reply', (await cards()).length === 0 && (await panel.$$('.message.assistant')).length >= 1);
+
+await panel.evaluate(() => {
+  globalThis.fakeSpeechError = 'network';
+  globalThis.webkitSpeechRecognition = class extends EventTarget { static available () { return Promise.resolve('unavailable'); } start () { setTimeout(() => { this.dispatchEvent(Object.assign(new Event('error'), { error: globalThis.fakeSpeechError })); this.dispatchEvent(new Event('end')); }, 30); } stop () {} abort () {} };
+  globalThis.SpeechRecognition = globalThis.webkitSpeechRecognition;
+  document.getElementById('mic').hidden = false;
+});
+for (let i = 0; i < 3; i += 1) { await panel.click('#mic'); await panel.waitForTimeout(200); }
+list = (await cards()).filter((c) => c.text.includes('giọng nói'));
+ok('three identical voice errors merge into one card with ×3', list.length === 1 && list[0].count === '×3', JSON.stringify(list));
+await panel.click('.message.error:last-child .error-more');
+const detail = await panel.$eval('.message.error:last-child .error-detail', (d) => ({ shown: !d.hidden, text: d.textContent }));
+ok('details explain the network error and its code', detail.shown && detail.text.includes('Chromium') && detail.text.includes('Mã lỗi network'), detail.text.slice(0, 80));
+await panel.evaluate(() => { globalThis.fakeSpeechError = 'not-allowed'; });
+await panel.click('#mic'); await panel.waitForTimeout(250);
+list = await cards();
+const denied = list.at(-1);
+ok('denied mic shows grant, retry and details actions', denied.buttons.join('|') === 'Cấp quyền micro|Thử lại|Chi tiết', JSON.stringify(denied));
+const shot = await panel.locator('.message.error').last().boundingBox();
+await panel.click('.message.error:last-child .error-more');
+await page.screenshot({ path: 'errorcards.png', clip: { x: 480, y: shot.y - 10, width: 420, height: 330 }, scale: 'device' });
+await page.emulateMedia({ colorScheme: 'dark' }); await panel.waitForTimeout(100);
+await page.screenshot({ path: 'errorcards-dark.png', clip: { x: 480, y: shot.y - 10, width: 420, height: 330 }, scale: 'device' });
+const [tab] = await Promise.all([context.waitForEvent('page'), panel.click('.message.error:last-child .error-fix')]);
+await tab.waitForLoadState();
+ok('grant opens the settings microphone card', tab.url().endsWith('options.html#microphone') && Boolean(await tab.waitForSelector('#mic-permission:not([hidden])', { timeout: 5000 }).catch(() => null)), tab.url());
+await context.close(); server.close();

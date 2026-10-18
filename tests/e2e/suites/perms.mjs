@@ -1,0 +1,63 @@
+import { setup, ok, ext } from '../harness.mjs';
+import { distDir } from '../paths.mjs';
+const { context, sw, page, panel, server, port } = await setup({ extPath: distDir });
+const host = `127.0.0.1:${port}`;
+const manifest = await sw.evaluate(() => chrome.runtime.getManifest());
+const granted = await sw.evaluate(() => chrome.permissions.getAll());
+ok('manifest asks for no host at install, keeps activeTab and optional hosts', !manifest.host_permissions && manifest.permissions.includes('activeTab') && manifest.optional_host_permissions.join() === 'http://*/*,https://*/*' && granted.origins.length === 0, JSON.stringify({ origins: granted.origins }));
+
+const stub = (frame, answer) => frame.evaluate((answer) => {
+  globalThis.permissionCalls = [];
+  chrome.permissions.request = async (request) => { globalThis.permissionCalls.push(request); return answer; };
+}, answer);
+await stub(panel, false);
+await panel.click('.shortcut-dismiss').catch(() => {});
+await panel.click('.preset');
+await panel.waitForSelector('.message.error .error-fix:not([hidden])', { timeout: 10000 });
+const card = await panel.$eval('.message.error', (c) => ({ text: c.querySelector('.error-text').textContent, buttons: [...c.querySelectorAll('.error-action:not([hidden])')].map((b) => b.textContent) }));
+const calls = await panel.evaluate(() => globalThis.permissionCalls);
+ok('manifest keeps tabs out and tab groups optional', !manifest.permissions.includes('tabs') && !manifest.permissions.includes('tabGroups') && manifest.optional_permissions.includes('tabGroups'));
+ok('skill on a tab Chrome hides asks nothing before explaining', calls.length === 0, JSON.stringify(calls));
+ok('hidden tab card offers every-site access with retry', card.text === 'Margin chưa được phép đọc tab này.' && card.buttons[0] === 'Cho phép đọc mọi trang' && card.buttons.includes('Thử lại'), JSON.stringify(card));
+const sizes = await panel.$$eval('.message.error .error-action:not([hidden])', (bs) => bs.map((b) => ({ cls: b.classList.contains('error-action'), h: Math.round(b.getBoundingClientRect().height), top: Math.round(b.getBoundingClientRect().top) })));
+await panel.click('.message.error .error-more');
+const routes = await panel.$eval('.message.error .error-detail', (d) => ({ shown: !d.hidden, text: d.textContent }));
+ok('card details name the shortcut route', routes.shown && routes.text.includes('phím tắt'), routes.text.slice(0, 80));
+ok('allow button matches its sibling actions', sizes.every((s) => s.cls && s.h === sizes[0].h && s.top === sizes[0].top), JSON.stringify(sizes));
+await panel.click('.message.error .error-fix');
+await panel.waitForTimeout(300);
+const allowCall = (await panel.evaluate(() => globalThis.permissionCalls)).at(-1);
+ok('allow asks for every site and tab groups in one prompt', allowCall?.origins?.join() === 'http://*/*,https://*/*' && allowCall.permissions?.join() === 'tabGroups', JSON.stringify(allowCall));
+
+const other = await context.newPage(); await other.goto(`http://localhost:${port}/inner`); await page.bringToFront();
+await panel.click('#prompt'); await panel.waitForTimeout(200); await panel.locator('#prompt').pressSequentially('@');
+await panel.waitForSelector('#slash-menu:not([hidden]) .dd-opt');
+const labels = await panel.$$eval('#slash-menu .dd-opt-label', (ls) => ls.map((l) => l.textContent));
+ok('@ list leaves out hidden tabs and offers every-site access', !labels.includes('Roadmap') && labels.at(-1) === 'Cho phép đọc mọi trang', JSON.stringify(labels));
+await panel.evaluate(() => { globalThis.permissionCalls = []; });
+await panel.click('#slash-menu .dd-opt:has(.dd-opt-label:text-is("Cho phép đọc mọi trang"))');
+await panel.waitForTimeout(300);
+const mentionCall = (await panel.evaluate(() => globalThis.permissionCalls)).at(-1);
+ok('picking it asks for every site from the click', mentionCall?.origins?.join() === 'http://*/*,https://*/*', JSON.stringify(mentionCall));
+await panel.locator('#prompt').press('Meta+a'); await panel.locator('#prompt').press('Backspace');
+await panel.fill('#prompt', 'trang này nói gì'); await panel.press('#prompt', 'Enter');
+await panel.waitForFunction(() => document.querySelectorAll('.message.assistant').length >= 1, null, { timeout: 10000 });
+const meta = await panel.$$eval('.message.meta', (ms) => ms.map((m) => m.textContent));
+ok('chat without access still answers and says it ignored the page', meta.some((m) => m.includes('chưa được phép đọc tab này')), JSON.stringify(meta));
+
+await sw.evaluate(async (base) => { const { providers } = await chrome.storage.local.get('providers'); providers[0].baseUrl = base; await chrome.storage.local.set({ providers }); }, `http://${host}/nocors/v1`);
+await panel.waitForTimeout(300);
+await panel.fill('#prompt', 'provider không có CORS'); await panel.press('#prompt', 'Enter');
+await panel.waitForFunction(() => [...document.querySelectorAll('.message.error .error-text')].some((e) => e.textContent.includes('kết nối tới')), null, { timeout: 10000 }).catch(() => {});
+const providerCard = await panel.$$eval('.message.error', (cs) => cs.map((c) => ({ text: c.querySelector('.error-text').textContent, fix: c.querySelector('.error-fix:not([hidden])')?.textContent ?? '' }))).then((cs) => cs.at(-1));
+ok('blocked provider offers to allow its host', providerCard?.text === `Margin chưa có quyền kết nối tới ${host}.` && providerCard.fix === `Cho phép ${host}`, JSON.stringify(providerCard));
+
+const options = await context.newPage();
+await options.goto(`chrome-extension://${ext}/options.html`);
+await stub(options, true);
+const before = await options.$eval('#allSites', (b) => b.checked);
+await options.click('#allSites');
+await options.waitForTimeout(300);
+const optionCalls = await options.evaluate(() => globalThis.permissionCalls);
+ok('settings switch starts off and asks for every site and tab groups', before === false && optionCalls.at(-1)?.origins.join() === 'http://*/*,https://*/*' && optionCalls.at(-1)?.permissions?.join() === 'tabGroups', JSON.stringify(optionCalls));
+await context.close(); server.close();
