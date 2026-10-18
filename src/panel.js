@@ -944,6 +944,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
     settleTurn = resolve;
   });
   const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown()]);
+  const mcpNotices = new Set();
   for (const list of thread.querySelectorAll('.suggestions')) {
     list.remove();
   }
@@ -1004,10 +1005,11 @@ async function runTurn (content, { profile, useBrowserTools }) {
           activity.textContent = event.label;
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
-        } else if (event.type === 'notice' && event.code === 'mcp-failed') {
-          replyElement.before(appendMessage('meta', t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) })));
-        } else if (event.type === 'notice' && event.code === 'mcp-review') {
-          replyElement.before(appendMessage('meta', t('chat.mcpReview', { name: event.label })));
+        } else if (event.type === 'notice' && event.code.startsWith('mcp-')) {
+          if (!mcpNotices.has(`${event.code}|${event.label}`)) {
+            mcpNotices.add(`${event.code}|${event.label}`);
+            replyElement.before(appendMessage('meta', event.code === 'mcp-failed' ? t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) }) : t('chat.mcpReview', { name: event.label })));
+          }
         } else if (event.type === 'notice' && event.code === 'tool-access') {
           replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
         } else if (event.type === 'notice' && event.code === 'tool-missing' && !noticedTools.has(event.label)) {
