@@ -554,6 +554,72 @@ async function inspectDesignMd (markdown) {
   });
 }
 
+/**
+ * Shrink an MCP message that would overflow the browser's message limit, or turn it into an error for its request.
+ * @param {object} message
+ * @returns {object}
+ */
+function capMcpMessage (message) {
+  const content = message.result?.content;
+  if (Array.isArray(content)) {
+    const share = Math.floor(MAX_OUTGOING_BYTES / 2 / Math.max(content.length, 1));
+    const capped = { ...message, result: { ...message.result, content: content.map((part) => (part.type === 'text'
+      ? { type: 'text', text: part.text.length > share ? `${part.text.slice(0, share)}\n[cut to fit Margin's message limit]` : part.text }
+      : { type: 'text', text: `[${part.type} left out: too large for Margin's message limit]` })) } };
+    if (Buffer.byteLength(JSON.stringify(capped)) < MAX_OUTGOING_BYTES) {
+      return capped;
+    }
+  }
+
+  return { jsonrpc: '2.0', id: message.id, error: { code: -32000, message: 'The tool result was too large for Margin to pass on.' } };
+}
+
+/**
+ * Run one MCP server and relay its newline-delimited JSON-RPC between its stdio and the browser.
+ * @param {{ command?: string, args?: Array<string> }} request
+ */
+function relayMcp (request) {
+  const command = String(request.command ?? '').trim();
+  let finished = false;
+  const finish = (reason) => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    send({ type: 'mcp-exit', message: reason });
+    process.stdout.write('', () => process.exit(0));
+  };
+  if (!command || (command.startsWith('/') && !existsSync(command))) {
+    finish(`${command || 'The command'} is not installed on this computer.`);
+
+    return;
+  }
+  child = spawn(command, stringList(request.args), { cwd: homedir(), stdio: ['pipe', 'pipe', 'pipe'] });
+  let buffer = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk;
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines) {
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      send({ type: 'mcp', message: Buffer.byteLength(line) < MAX_OUTGOING_BYTES ? message : capMcpMessage(message) });
+    }
+  });
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => {
+    stderr = `${stderr}${chunk}`.slice(-2000);
+  });
+  child.on('error', (error) => finish(error.message));
+  child.on('close', (code) => finish(stderr.trim().split('\n').at(-1) || `The server stopped with code ${code}.`));
+}
+
 const RUNNERS = { chatgpt: runChatGpt, claude: runClaude };
 const PROVIDER_NAMES = { chatgpt: 'ChatGPT', claude: 'Claude' };
 
@@ -700,6 +766,10 @@ process.stdin.on('data', (chunk) => {
       inspectDesignMd(message.markdown)
         .catch((error) => send({ type: 'error', message: `Could not lint DESIGN.md: ${error.message}` }))
         .finally(() => process.stdout.write('', () => process.exit(0)));
+    } else if (message.type === 'mcp-stdio' && !child) {
+      relayMcp(message);
+    } else if (message.type === 'mcp' && child) {
+      child.stdin.write(`${JSON.stringify(message.message)}\n`);
     } else if (message.type === 'run' && !child) {
       runChain(message).finally(() => process.exit(0));
     }
