@@ -1,25 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { allSitesDir, distDir, repoDir } from './paths.mjs';
+import { mkdir, readdir } from 'node:fs/promises';
+import { buildExtension, prepareAllSites } from './prepare.mjs';
 
 const suitesDir = new URL('./suites/', import.meta.url).pathname;
 const outDir = new URL('./out/', import.meta.url).pathname;
 const args = process.argv.slice(2);
 const names = args.filter((a) => !a.startsWith('--'));
 const timeout = 240_000;
-
-/**
- * Copy dist with the every-site and optional grants a real user gives through prompts.
- */
-async function prepareAllSites () {
-  await rm(allSitesDir, { recursive: true, force: true });
-  await cp(distDir, allSitesDir, { recursive: true });
-  const manifest = JSON.parse(await readFile(`${allSitesDir}/manifest.json`, 'utf8'));
-  manifest.host_permissions = ['<all_urls>'];
-  manifest.permissions = [...new Set([...manifest.permissions, ...(manifest.optional_permissions ?? [])])];
-  delete manifest.optional_permissions;
-  await writeFile(`${allSitesDir}/manifest.json`, JSON.stringify(manifest, null, 2));
-}
 
 /**
  * Run one suite and count its PASS and FAIL lines.
@@ -41,8 +28,7 @@ function runSuite (file) {
 }
 
 if (!args.includes('--no-build')) {
-  const build = spawnSync(process.execPath, ['build.mjs'], { cwd: repoDir, stdio: 'inherit' });
-  if (build.status !== 0) process.exit(build.status ?? 1);
+  buildExtension();
 }
 await prepareAllSites();
 await mkdir(outDir, { recursive: true });
