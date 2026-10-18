@@ -1,5 +1,6 @@
 import { approveTools, findMcpProblem, inspectServer } from './mcp-tools.js';
 import { requestOrigins } from './permissions.js';
+import { hasMcpSignIn, signOutMcp } from './mcp-auth.js';
 import { t } from './i18n.js';
 
 const LIST_FIELDS = Object.freeze(['readTools', 'actionTools', 'blockedTools']);
@@ -91,8 +92,16 @@ export function mountMcpManager ({ root, onChange }) {
     tools.className = 'mcp-tools';
     tools.append(...rows);
     box.replaceChildren(note, tools);
+    const actions = document.createElement('div');
+    actions.className = 'mcp-actions';
     if (review.tools?.some((tool) => tool.status !== 'approved' && USABLE_KINDS.includes(tool.kind))) {
-      box.append(buildButton('approve', t('options.mcpApprove'), 'ghost'));
+      actions.append(buildButton('approve', t('options.mcpApprove'), 'ghost'));
+    }
+    if (review.signedIn) {
+      actions.append(buildButton('signout', t('options.mcpSignOut'), 'ghost'));
+    }
+    if (actions.childElementCount) {
+      box.append(actions);
     }
   };
 
@@ -149,7 +158,7 @@ export function mountMcpManager ({ root, onChange }) {
   };
 
   const inspect = async (item, server) => {
-    const access = requestOrigins([server.url]).catch(() => false);
+    const access = requestOrigins([server.url], ['identity']).catch(() => false);
     const button = item.querySelector('[data-mcp-action="inspect"]');
     button.disabled = true;
     reviews.set(server.id, { message: t('options.mcpChecking') });
@@ -159,7 +168,8 @@ export function mountMcpManager ({ root, onChange }) {
         throw new Error(t('options.mcpNoAccess', { host: new URL(server.url).host }));
       }
       const tools = await inspectServer(server, headers[server.id] ?? '');
-      reviews.set(server.id, { message: t('options.mcpFound', { n: tools.length }), tools });
+      const signedIn = await hasMcpSignIn(server);
+      reviews.set(server.id, { message: t(signedIn ? 'options.mcpFoundSignedIn' : 'options.mcpFound', { n: tools.length }), tools, signedIn });
     } catch (error) {
       reviews.set(server.id, { message: t('options.mcpCheckFailed', { reason: error.message }) });
     } finally {
@@ -198,10 +208,18 @@ export function mountMcpManager ({ root, onChange }) {
 
       return;
     }
+    if (action === 'signout') {
+      await signOutMcp(server);
+      reviews.set(id, { message: t('options.mcpSignedOut') });
+      renderReview(item, server);
+
+      return;
+    }
     if (action === 'approve') {
       const review = reviews.get(id);
       await approveTools(server, review.tools.filter((tool) => USABLE_KINDS.includes(tool.kind)));
       reviews.set(id, {
+        ...review,
         message: t('options.mcpApproved'),
         tools: review.tools.map((tool) => (USABLE_KINDS.includes(tool.kind) ? { ...tool, status: 'approved' } : tool)),
       });

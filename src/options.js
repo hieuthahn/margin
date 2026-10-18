@@ -6,6 +6,7 @@ import { mountToolManager } from './options-tools.js';
 import { mountWebhookManager } from './options-webhooks.js';
 import { mountMcpManager } from './options-mcp.js';
 import { loadMcpHeaders, loadMcpServers, pruneApprovedTools, saveMcpHeaders, saveMcpServers } from './mcp-tools.js';
+import { pruneMcpAuth } from './mcp-auth.js';
 import { loadWebhookHeaders, loadWebhookTools, saveWebhookHeaders, saveWebhookTools } from './webhook-tools.js';
 import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
@@ -954,6 +955,7 @@ form.addEventListener('submit', async (event) => {
   await saveMcpServers(mcpManager.getServers());
   await saveMcpHeaders(mcpManager.getHeaders());
   await pruneApprovedTools(mcpManager.getServers().map((server) => server.id));
+  await pruneMcpAuth(mcpManager.getServers().map((server) => server.id));
   await originAccess;
   savedSnapshot = JSON.stringify(readForm());
   updateSaveState();
