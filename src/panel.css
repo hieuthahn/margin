@@ -445,6 +445,13 @@ html:not(.embedded) .full-button {
   transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease, transform 160ms var(--ease-out);
 }
 
+.preset.is-suggested {
+  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+  color: color-mix(in oklch, var(--accent) 75%, var(--text));
+  font-weight: 500;
+}
+
 .preset:disabled {
   opacity: 0.45;
   cursor: default;

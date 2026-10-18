@@ -5,6 +5,8 @@ import { contextText, imageBlocks, itemSummary, makeItem, readFileItem, selectio
 import { buildChip, buildMessageContext, installAttachmentPreview } from './attachments.js';
 import { gatherMaterial, getActiveTab, readTabMaterial } from './page-context.js';
 import { createComposer } from './composer-editor.js';
+import { suggestedSkill } from './page-suggestions.js';
+import { tablesToTsv } from './table-export.js';
 import { buildSystemPrompt, describeActiveTab, ROLES, withLanguage, wrapPageContent } from './prompts.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
 import { BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
@@ -515,6 +517,7 @@ const TAB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" 
 const QUICK_ACTIONS = Object.freeze(['shorter', 'detailed', 'checklist']);
 const REWIND_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+const TABLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M3 15h18"/><path d="M10 4v16"/></svg>';
 const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></svg>';
 const EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const STOP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
@@ -589,6 +592,27 @@ function saveMarkdown (title, markdown) {
 }
 
 /**
+ * Build the button that copies a reply's tables as tab-separated rows, which paste into a spreadsheet as cells.
+ * @param {() => string} replyText
+ * @returns {HTMLButtonElement}
+ */
+function buildTableCopyButton (replyText) {
+  const button = buildActionButton('reply-action reply-icon reply-table', TABLE_ICON);
+  button.title = t('action.copyTable');
+  button.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(tablesToTsv(replyText()));
+    button.innerHTML = CHECK_ICON;
+    button.title = t('action.copiedTable');
+    setTimeout(() => {
+      button.innerHTML = TABLE_ICON;
+      button.title = t('action.copyTable');
+    }, 1500);
+  });
+
+  return button;
+}
+
+/**
  * Render a finished assistant reply with its toolbar and, for the latest reply, follow-up suggestions.
  * @param {HTMLElement} element
  * @param {string} markdown
@@ -612,7 +636,8 @@ function addReplyActions (element, markdown, { providerLabel = '', suggestions =
   const shareButton = buildActionButton('reply-action reply-icon reply-share', SHARE_ICON);
   shareButton.title = t('action.share');
   shareButton.addEventListener('click', () => shareReply(shareButton, replyText()));
-  actions.append(copyButton, shareButton, ...QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
+  const tableButtons = tablesToTsv(markdown) ? [buildTableCopyButton(replyText)] : [];
+  actions.append(copyButton, ...tableButtons, shareButton, ...QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
   if (providerLabel) {
     const badge = document.createElement('span');
     badge.className = 'reply-provider';
@@ -1071,12 +1096,15 @@ async function runSkill (skill, note = '', items = []) {
  * Show one button per enabled skill above the thread.
  */
 function renderSkillButtons () {
-  const buttons = skills.filter((skill) => skill.enabled).map((skill) => {
+  const suggested = suggestedSkill(pageTab?.url);
+  const enabled = skills.filter((skill) => skill.enabled);
+  const ordered = [...enabled.filter((skill) => skill.id === suggested), ...enabled.filter((skill) => skill.id !== suggested)];
+  const buttons = ordered.map((skill) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'preset';
+    button.className = skill.id === suggested ? 'preset is-suggested' : 'preset';
     button.dataset.preset = skill.id;
-    button.title = `/${skill.slash}`;
+    button.title = skill.id === suggested ? `/${skill.slash} · ${t('preset.suggested')}` : `/${skill.slash}`;
     button.textContent = skillLabel(skill);
     button.disabled = Boolean(activeRequest);
 
@@ -1135,6 +1163,7 @@ async function refreshPageTab () {
   const [active] = tab ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
   pageTab = tab ? { ...tab, icon: /^https?:/.test(active?.favIconUrl ?? '') ? active.favIconUrl : undefined } : null;
   renderContext();
+  renderSkillButtons();
 }
 
 /**
