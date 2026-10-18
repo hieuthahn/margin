@@ -123,7 +123,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
   if (!config) {
     throw new Error(t('error.providerRemoved'));
   }
-  const tools = confirmTool && providerKind(config) === 'openai-compat' ? toFunctionTools(webhookTools) : [];
+  const tools = confirmTool ? toFunctionTools(webhookTools) : [];
   let sent = false;
   await streamChat({
     tools,
