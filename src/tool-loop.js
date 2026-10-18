@@ -2,7 +2,7 @@ export const MAX_TOOL_ROUNDS = 8;
 
 /**
  * @typedef {{ id: string, name: string, arguments: string }} ToolCall
- * @typedef {{ text: string, toolCalls: Array<ToolCall> }} ModelTurn
+ * @typedef {{ text: string, toolCalls: Array<ToolCall>, raw?: Array<object> }} ModelTurn
  */
 
 /**
@@ -57,6 +57,7 @@ export async function runToolLoop ({ messages, tools, requestTurn, callTool, onL
       role: 'assistant',
       content: turn.text || null,
       tool_calls: turn.toolCalls.map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } })),
+      ...(turn.raw ? { raw: turn.raw } : {}),
     });
     for (const call of turn.toolCalls) {
       signal.throwIfAborted();

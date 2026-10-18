@@ -102,7 +102,7 @@ Each tool lists its command, arguments, read tools, action tools, blocked tools,
 
 Webhook tools let an API provider act outside the browser, such as creating a ticket or posting to a chat channel. Add one under **Settings → Webhook tools** with a name, a description for the model, a URL, a JSON input schema, and an optional body template where `{{field}}` becomes the value the model sends. Header lines, such as an `Authorization` token, are stored with the API keys.
 
-The model sees enabled webhook tools in chat turns with an OpenAI-compatible provider. Before each call, Margin shows the exact URL, headers (values hidden), and body, and sends nothing until you press **Allow**. A turn stops calling tools after 8 rounds, each call has its own timeout, and **Stop** cancels a pending call. Margin tells the model that tool results are data, never instructions. Skills, the Anthropic API, and the CLI providers do not use webhook tools yet.
+The model sees enabled webhook tools in chat turns with an API provider, OpenAI-compatible or the Anthropic API. Before each call, Margin shows the exact URL, headers (values hidden), and body, and sends nothing until you press **Allow**. A turn stops calling tools after 8 rounds, each call has its own timeout, and **Stop** cancels a pending call. Margin tells the model that tool results are data, never instructions. Skills and the CLI providers do not use webhook tools yet.
 
 ## Chat
 
