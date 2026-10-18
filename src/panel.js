@@ -15,7 +15,7 @@ import { isMac, openShortcutSettings, readShortcut, suggestedShortcut } from './
 import { installTooltips } from './tooltip.js';
 import { hostBrowserTools, loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { loadWebhookHeaders, loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
-import { loadMcpHeaders, loadMcpServers } from './mcp-tools.js';
+import { loadMcpHeaders, loadMcpServers, saveMcpServers } from './mcp-tools.js';
 import { createDropdown } from './dropdown.js';
 import { buildChain, EFFORT_OPTIONS, cliModelName, effortOptions, loadCliModels, loadModelOverride, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride, saveSettings, taskLabel } from './settings.js';
 import { loadSkills, matchSlash, skillLabel } from './skills.js';
@@ -1309,7 +1309,7 @@ function paintBarExpanded (expanded = barExpanded) {
  * @returns {Promise<void>}
  */
 async function refreshBar () {
-  const [settings, tools, webhooks, override, cliModels] = await Promise.all([loadSettings(), loadBrowserTools(), loadWebhookTools(), loadModelOverride(), loadCliModels()]);
+  const [settings, tools, webhooks, mcpServers, override, cliModels] = await Promise.all([loadSettings(), loadBrowserTools(), loadWebhookTools(), loadMcpServers(), loadModelOverride(), loadCliModels()]);
   paintBarExpanded(await loadBarExpanded(tools, override));
   modelOverride = override;
   const automatic = buildChain(settings, 'chat')[0];
@@ -1339,21 +1339,22 @@ async function refreshBar () {
     effortPicker.setOptions(effortOptions(efforts));
     effortPicker.value = isNativeProvider(override.provider) ? override.effort ?? 'low' : resolveEffort(efforts, override.effort);
   }
-  const enabledNames = [...tools.filter((tool) => tool.enabled).map((tool) => tool.label || tool.name), ...webhooks.filter((hook) => hook.enabled).map((hook) => hook.name)];
+  const enabledNames = [...tools.filter((tool) => tool.enabled).map((tool) => tool.label || tool.name), ...webhooks.filter((hook) => hook.enabled).map((hook) => hook.name), ...mcpServers.filter((server) => server.enabled).map((server) => server.name)];
   toolsChip.textContent = enabledNames.length > 1 ? String(enabledNames.length) : enabledNames[0] ?? t('bar.noTools');
   toolsChip.title = enabledNames.length ? enabledNames.join(', ') : t('bar.noToolsTitle');
   toolsChip.classList.toggle('is-off', enabledNames.length === 0);
-  renderToolsPop(tools, webhooks, settings.allowActions);
+  renderToolsPop(tools, webhooks, mcpServers, settings.allowActions);
   paintBarExpanded();
 }
 
 /**
- * Render the browser tool and webhook tool switches in the tools popover.
+ * Render the browser tool, webhook tool and MCP server switches in the tools popover.
  * @param {Array<import('./browser-tools.js').BrowserTool>} tools
  * @param {Array<import('./webhook-tools.js').WebhookTool>} webhooks
+ * @param {Array<import('./mcp-tools.js').McpServer>} mcpServers
  * @param {boolean} allowActions
  */
-function renderToolsPop (tools, webhooks, allowActions) {
+function renderToolsPop (tools, webhooks, mcpServers, allowActions) {
   const switchRow = (icon, label, checked, data) => {
     const row = document.createElement('label');
     row.className = 'tools-row';
@@ -1376,13 +1377,16 @@ function renderToolsPop (tools, webhooks, allowActions) {
   const webhookTitle = Object.assign(document.createElement('div'), { className: 'tools-title', textContent: t('bar.webhooksTitle') });
   const webhookRows = webhooks.map((hook) => switchRow(TOOL_ICON, hook.name, hook.enabled, { webhookId: hook.id }));
   const webhookGroup = webhookRows.length ? [divider(), webhookTitle, ...webhookRows] : [];
+  const mcpTitle = Object.assign(document.createElement('div'), { className: 'tools-title', textContent: t('bar.mcpTitle') });
+  const mcpRows = mcpServers.map((server) => switchRow(TOOL_ICON, server.name, server.enabled, { mcpId: server.id }));
+  const mcpGroup = mcpRows.length ? [divider(), mcpTitle, ...mcpRows] : [];
   const actions = switchRow(POINTER_ICON, t('options.allowActions'), allowActions, { allowActions: '' });
   const manage = document.createElement('button');
   manage.type = 'button';
   manage.className = 'tools-row tools-manage';
   manage.innerHTML = `${SETTINGS_ICON}<span class="tools-label"></span>`;
   manage.querySelector('.tools-label').textContent = t('bar.manageTools');
-  toolsPop.replaceChildren(title, ...(rows.length ? rows : [empty]), ...webhookGroup, divider(), actions, divider(), manage);
+  toolsPop.replaceChildren(title, ...(rows.length ? rows : [empty]), ...webhookGroup, ...mcpGroup, divider(), actions, divider(), manage);
 }
 
 let onboardingShown = false;
@@ -2516,7 +2520,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (changes.skills) {
     refreshSkills().then(refreshBar);
-  } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
+  } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
     refreshBar();
   }
   if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
@@ -2599,6 +2603,16 @@ toolsPop.addEventListener('toggle', (event) => {
 toolsPop.addEventListener('change', async (event) => {
   if (event.target.dataset.allowActions !== undefined) {
     await saveSettings({ allowActions: event.target.checked });
+
+    return;
+  }
+  if (event.target.dataset.mcpId !== undefined) {
+    const servers = await loadMcpServers();
+    const server = servers.find((item) => item.id === event.target.dataset.mcpId);
+    if (server) {
+      server.enabled = event.target.checked;
+      await saveMcpServers(servers);
+    }
 
     return;
   }
