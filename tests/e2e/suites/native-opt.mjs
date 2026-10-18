@@ -11,7 +11,7 @@ ok('native messaging is optional and not granted at install', !manifest.permissi
 await panel.waitForSelector('#onboard:not([hidden])', { timeout: 5000 });
 ok('panel starts and offers setup without the grant', true);
 await panel.click('.onboard-advanced summary');
-ok('CLI door offers the native grant', (await panel.$$eval('.onboard-advanced .onboard-primary', (bs) => bs.map((b) => b.textContent))).includes('Cho phép kết nối Codex và Claude'));
+ok('CLI door offers the native grant', (await panel.$$eval('.onboard-advanced .onboard-secondary', (bs) => bs.map((b) => b.textContent))).includes('Cho phép kết nối Codex và Claude'));
 
 await panel.evaluate(() => {
   globalThis.permissionCalls = [];
