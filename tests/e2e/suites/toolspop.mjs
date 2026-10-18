@@ -5,8 +5,8 @@ await sw.evaluate(() => chrome.storage.local.set({
   browserTools: [{ id: 'crest', preset: 'crest', enabled: true }],
   webhookTools: [{ id: 'h1', name: 'create_ticket', description: '', inputSchema: '', url: 'https://hooks.example.com/t', method: 'POST', bodyTemplate: '', timeoutSeconds: 20, enabled: true }],
 }));
-await panel.waitForFunction(() => document.querySelector('#tools-chip').textContent.includes('create_ticket'));
-ok('chip lists browser and webhook tools', (await text('#tools-chip')) === 'Crest, create_ticket', await text('#tools-chip'));
+await panel.waitForFunction(() => document.querySelector('#tools-chip').title.includes('create_ticket'));
+ok('chip counts browser and webhook tools', (await text('#tools-chip')) === '2' && (await panel.$eval('#tools-chip', (c) => c.title)) === 'Crest, create_ticket', await text('#tools-chip'));
 await panel.click('#tools-chip');
 await panel.waitForSelector('#tools-pop:popover-open');
 const titles = await panel.$$eval('#tools-pop .tools-title', (all) => all.map((e) => e.textContent));
@@ -14,9 +14,9 @@ ok('popover has a webhook group', titles.includes('Tool webhook'), JSON.stringif
 const rows = await panel.$$eval('#tools-pop .tools-row:has(input[data-tool-id]), #tools-pop .tools-row:has(input[data-webhook-id])', (all) => all.map((r) => ({ cls: r.className, h: Math.round(r.getBoundingClientRect().height) })));
 ok('webhook row matches the browser tool row', rows.length === 2 && new Set(rows.map((r) => `${r.cls}|${r.h}`)).size === 1, JSON.stringify(rows));
 await panel.locator('#tools-pop input[data-webhook-id="h1"]').uncheck();
-await panel.waitForFunction(() => !document.querySelector('#tools-chip').textContent.includes('create_ticket'));
+await panel.waitForFunction(() => !document.querySelector('#tools-chip').title.includes('create_ticket'));
 ok('webhook switch writes storage', (await sw.evaluate(() => chrome.storage.local.get('webhookTools'))).webhookTools[0].enabled === false);
 await panel.locator('#tools-pop input[data-tool-id="crest"]').uncheck();
 await panel.waitForFunction(() => document.querySelector('#tools-chip').classList.contains('is-off'));
-ok('chip says tools off only when both kinds are off', (await text('#tools-chip')) === 'Tắt công cụ');
+ok('chip says off only when both kinds are off', (await text('#tools-chip')) === 'Tắt');
 await context.close(); server.close();
