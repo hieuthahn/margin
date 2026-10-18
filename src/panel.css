@@ -3000,6 +3000,10 @@ button.context-open:active:not(:disabled) {
   margin-inline-end: auto;
 }
 
+#more-chip[hidden] {
+  display: none;
+}
+
 #more-chip svg {
   width: 14px;
   height: 14px;

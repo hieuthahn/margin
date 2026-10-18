@@ -1222,12 +1222,14 @@ function renderUsage () {
   if (!last) {
     usageLabel.textContent = '';
     usageLabel.title = '';
+    paintBarExpanded();
 
     return;
   }
   const total = replies.reduce((sum, message) => sum + message.usage.input + message.usage.output, 0);
   usageLabel.textContent = `↑${compactCount(last.input)} ↓${compactCount(last.output)}`;
   usageLabel.title = t('bar.usage', { input: last.input.toLocaleString(currentLocale()), output: last.output.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) });
+  paintBarExpanded();
 }
 
 /**
@@ -1279,12 +1281,17 @@ async function loadBarExpanded (tools, override) {
   return expanded;
 }
 
+let barExpanded = true;
+
 /**
- * Show or hide the extra chat bar controls behind the More button.
- * @param {boolean} expanded
+ * Show or hide the extra chat bar controls behind the More button, which only appears once two or more controls would hide.
+ * @param {boolean} [expanded]
  */
-function paintBarExpanded (expanded) {
-  composer.classList.toggle('is-compact', !expanded);
+function paintBarExpanded (expanded = barExpanded) {
+  barExpanded = expanded;
+  const extras = [!effortPicker.hidden, true, Boolean(usageLabel.textContent)].filter(Boolean).length;
+  moreChip.hidden = extras < 2;
+  composer.classList.toggle('is-compact', !moreChip.hidden && !expanded);
   moreChip.setAttribute('aria-expanded', String(expanded));
   moreChip.title = t(expanded ? 'bar.less' : 'bar.more');
   moreChip.setAttribute('aria-label', moreChip.title);
@@ -1326,9 +1333,11 @@ async function refreshBar () {
     effortPicker.value = isNativeProvider(override.provider) ? override.effort ?? 'low' : resolveEffort(efforts, override.effort);
   }
   const enabledNames = [...tools.filter((tool) => tool.enabled).map((tool) => tool.label || tool.name), ...webhooks.filter((hook) => hook.enabled).map((hook) => hook.name)];
-  toolsChip.textContent = enabledNames.length ? t('bar.tools', { names: enabledNames.join(', ') }) : t('bar.noTools');
+  toolsChip.textContent = enabledNames.length > 1 ? String(enabledNames.length) : enabledNames[0] ?? t('bar.noTools');
+  toolsChip.title = enabledNames.length ? enabledNames.join(', ') : t('bar.noToolsTitle');
   toolsChip.classList.toggle('is-off', enabledNames.length === 0);
   renderToolsPop(tools, webhooks, settings.allowActions);
+  paintBarExpanded();
 }
 
 /**
