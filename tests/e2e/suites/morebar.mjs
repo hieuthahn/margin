@@ -4,10 +4,13 @@ const { context, sw, page, panel, server } = await setup({ storage: {} });
 const shown = (selector) => panel.$eval(selector, (element) => getComputedStyle(element).display !== 'none' && element.getBoundingClientRect().width > 0);
 await panel.waitForFunction(() => document.getElementById('more-chip').title);
 
+ok('one extra control shows without the toggle', !await shown('#more-chip') && await shown('#tools-chip'));
+ok('first answer stored', (await sw.evaluate(() => chrome.storage.local.get('barExpanded'))).barExpanded === false);
+await sw.evaluate(() => chrome.storage.local.set({ modelOverride: { provider: 'ds', model: 'think' }, providers: [{ id: 'ds', preset: 'deepseek', label: 'DeepSeek', baseUrl: 'http://127.0.0.1:1/v1', defaultModel: 'm-a', models: ['m-a', 'think'], modelDetails: { think: { efforts: ['low', 'high'] } } }] }));
+await panel.waitForFunction(() => !document.getElementById('more-chip').hidden, null, { timeout: 5000 }).catch(() => {});
+ok('two extra controls bring the toggle back', await shown('#more-chip'), await panel.$eval('#effort-slot', (e) => e.innerHTML.slice(0, 80)));
 ok('new user starts compact', await panel.$eval('#composer', (element) => element.classList.contains('is-compact')));
 ok('tools chip hidden', !await shown('#tools-chip'));
-ok('more chip visible', await shown('#more-chip'));
-ok('first answer stored', (await sw.evaluate(() => chrome.storage.local.get('barExpanded'))).barExpanded === false);
 
 const box = (selector) => panel.$eval(selector, (element) => { const rect = element.getBoundingClientRect(); return { height: rect.height, className: element.className }; });
 await panel.click('#more-chip');
@@ -28,8 +31,6 @@ ok('expanded state persists', !await second.$eval('#composer', (element) => elem
 await panel.click('#more-chip');
 await panel.waitForFunction(() => document.getElementById('composer').classList.contains('is-compact'));
 ok('click collapses', !await shown('#tools-chip'));
-await sw.evaluate(() => chrome.storage.local.set({ modelOverride: { provider: 'ds', model: 'm-a' } }));
-await panel.waitForTimeout(300);
 ok('effort hidden while compact', !await shown('#effort-slot'));
 
 await sw.evaluate(() => chrome.storage.local.remove('barExpanded'));

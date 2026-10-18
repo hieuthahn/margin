@@ -4,7 +4,7 @@ const text = (sel) => panel.$eval(sel, (e) => e.textContent.trim());
 ok('model shows automatic', (await panel.$eval('#model-picker .dd-text', (i) => i.textContent)) === 'Tự động');
 ok('skills chip removed', (await panel.$$('#skills-chip')).length === 0);
 ok('model trigger text not selectable', await panel.$eval('#model-picker .dd-trigger', (e) => getComputedStyle(e).userSelect === 'none'));
-ok('tools chip empty state', (await text('#tools-chip')) === 'Tắt công cụ');
+ok('tools chip empty state', (await text('#tools-chip')) === 'Tắt');
 ok('mic shown when speech API exists', !(await panel.$eval('#mic', (m) => m.hidden)));
 ok('effort hidden for API model', await panel.$eval('#effort-picker', (e) => e.hidden));
 await panel.click('#model-picker .dd-trigger'); await panel.waitForSelector('.dd-pop:popover-open .dd-opt');
@@ -25,7 +25,7 @@ await panel.click('#tools-chip');
 await panel.waitForSelector('#tools-pop:popover-open');
 await panel.locator('#tools-pop input[data-tool-id="crest"]').uncheck();
 await panel.waitForTimeout(400);
-ok('tool toggle writes storage', (await sw.evaluate(() => chrome.storage.local.get('browserTools'))).browserTools[0].enabled === false && (await text('#tools-chip')) === 'Tắt công cụ');
+ok('tool toggle writes storage', (await sw.evaluate(() => chrome.storage.local.get('browserTools'))).browserTools[0].enabled === false && (await text('#tools-chip')) === 'Tắt');
 await page.keyboard.press('Escape');
 await sw.evaluate(() => chrome.storage.local.set({
   providerChain: [{ id: 'ds', enabled: true }, { id: 'chatgpt', enabled: true }, { id: 'claude', enabled: true }],
