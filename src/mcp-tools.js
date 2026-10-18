@@ -1,6 +1,7 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { parseHeaderLines } from './webhook-tools.js';
 import { connectHost } from './permissions.js';
+import { mcpAuthProvider } from './mcp-auth.js';
 
 const SERVERS_KEY = 'mcpServers';
 const HEADERS_KEY = 'mcpHeaders';
@@ -280,24 +281,38 @@ function functionName (server, name) {
  * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
  * @param {McpServer} server
  * @param {string} headerLines
- * @param {{ signal: AbortSignal, timeout: number }} options
+ * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean }} options
  * @returns {Promise<import('@modelcontextprotocol/client').Client>}
  */
-async function connect (server, headerLines, { signal, timeout }) {
-  const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client');
-  // Local servers such as Crest and Playwright speak the 2025 handshake, and some exit on the auto mode's discovery probe.
-  const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: server.command ? 'legacy' : 'auto' } });
-  const transport = server.command
-    ? nativeTransport(server)
-    : new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: parseHeaderLines(headerLines), signal } });
-  try {
-    await client.connect(transport, { timeout, signal });
-  } catch (error) {
-    await transport.close().catch(() => {});
-    throw transport.exitReason ? new Error(transport.exitReason) : error;
-  }
+async function connect (server, headerLines, { signal, timeout, interactive = false }) {
+  const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import('@modelcontextprotocol/client');
+  const authProvider = server.command ? null : mcpAuthProvider(server, { interactive });
+  const open = async () => {
+    // Local servers such as Crest and Playwright speak the 2025 handshake, and some exit on the auto mode's discovery probe.
+    const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: server.command ? 'legacy' : 'auto' } });
+    const transport = server.command
+      ? nativeTransport(server)
+      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, requestInit: { headers: parseHeaderLines(headerLines), signal } });
+    try {
+      await client.connect(transport, { timeout, signal });
+    } catch (error) {
+      await transport.close().catch(() => {});
+      throw Object.assign(transport.exitReason ? new Error(transport.exitReason) : error, { transport });
+    }
 
-  return client;
+    return client;
+  };
+  try {
+    return await open();
+  } catch (error) {
+    const code = authProvider?.signedInCode();
+    if (!(error instanceof UnauthorizedError) || !code) {
+      throw error;
+    }
+    await error.transport.finishAuth(code);
+
+    return open();
+  }
 }
 
 /**
@@ -335,7 +350,7 @@ async function describeTools (server, client, approved, options) {
  * @returns {Promise<Array<McpTool>>}
  */
 export async function inspectServer (server, headerLines) {
-  const options = { signal: new AbortController().signal, timeout: CHECK_TIMEOUT_MS };
+  const options = { signal: new AbortController().signal, timeout: CHECK_TIMEOUT_MS, interactive: true };
   const client = await connect(server, headerLines, options);
   try {
     return await describeTools(server, client, approvedFor(await loadApprovedTools(), server), options);
@@ -364,7 +379,7 @@ function resultText (result) {
  * @returns {Promise<{
  *   tools: Array<McpTool>,
  *   held: Array<McpTool>,
- *   failed: Array<{ server: McpServer, message: string }>,
+ *   failed: Array<{ server: McpServer, message: string, signIn: boolean }>,
  *   instructions: Array<string>,
  *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<string>,
  *   close: () => Promise<void>,
@@ -392,7 +407,7 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
       if (signal.aborted) {
         throw error;
       }
-      failed.push({ server, message: error.message });
+      failed.push({ server, message: error.message, signIn: Boolean(error.needsSignIn || error.cause?.needsSignIn) });
     }
   }));
   const order = (tool) => servers.indexOf(tool.server);
