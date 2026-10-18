@@ -15,6 +15,7 @@ import { isMac, openShortcutSettings, readShortcut, suggestedShortcut } from './
 import { installTooltips } from './tooltip.js';
 import { hostBrowserTools, loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { loadWebhookHeaders, loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
+import { loadMcpHeaders, loadMcpServers } from './mcp-tools.js';
 import { createDropdown } from './dropdown.js';
 import { buildChain, EFFORT_OPTIONS, cliModelName, effortOptions, loadCliModels, loadModelOverride, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride, saveSettings, taskLabel } from './settings.js';
 import { loadSkills, matchSlash, skillLabel } from './skills.js';
@@ -942,7 +943,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
   pendingTurn = new Promise((resolve) => {
     settleTurn = resolve;
   });
-  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, { createStreamRenderer }] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMarkdown()]);
+  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown()]);
   for (const list of thread.querySelectorAll('.suggestions')) {
     list.remove();
   }
@@ -982,6 +983,8 @@ async function runTurn (content, { profile, useBrowserTools }) {
       browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],
       webhookTools: useBrowserTools ? webhookTools : [],
       webhookHeaders,
+      mcpServers: useBrowserTools ? mcpServers : [],
+      mcpHeaders,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {
@@ -1001,6 +1004,10 @@ async function runTurn (content, { profile, useBrowserTools }) {
           activity.textContent = event.label;
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
+        } else if (event.type === 'notice' && event.code === 'mcp-failed') {
+          replyElement.before(appendMessage('meta', t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) })));
+        } else if (event.type === 'notice' && event.code === 'mcp-review') {
+          replyElement.before(appendMessage('meta', t('chat.mcpReview', { name: event.label })));
         } else if (event.type === 'notice' && event.code === 'tool-access') {
           replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
         } else if (event.type === 'notice' && event.code === 'tool-missing' && !noticedTools.has(event.label)) {
