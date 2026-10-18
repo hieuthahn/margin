@@ -171,6 +171,7 @@ These parts exist in code but have no test on real hardware or real accounts.
 - MCP servers for browsers other than Crest.
 - Browser tools with an API provider against the real Crest and Playwright servers, including how long a cold `npx` start takes. Tests used a stdio fixture.
 - OAuth sign-in against a real MCP server, including whether it accepts the `chromiumapp.org` redirect address. Tests stubbed the sign-in window and used a mock authorization server.
+- Firefox itself. `addons-linter` passes the Firefox build with no errors, but no test has loaded it in Firefox: the sidebar, the in-page overlay, native messaging, and the sign-in window all wait for a run.
 - Commands found only on your shell's `PATH`, such as `npx`, when the browser starts the native host with a shorter `PATH`.
 - Selection capture in the browser's built-in side panel. The page overlay captures selections, but the side panel does not yet.
 - API providers with real keys, the Anthropic API included. Tests ran against mock servers.
@@ -185,6 +186,8 @@ These parts exist in code but have no test on real hardware or real accounts.
 ## Publish
 
 Run `npm run package` to build `margin-<version>.zip` for the Chrome Web Store. The package drops the manifest `key`, so the store assigns its own extension ID. [docs/store-listing.md](docs/store-listing.md) holds the listing text and the privacy answers the store asks for.
+
+Run `npm run package:firefox` to build `margin-firefox-<version>.zip` for addons.mozilla.org, from the same code. It writes `dist-firefox/`, which you can load in Firefox 140 or later from `about:debugging`. Firefox shows Margin in its sidebar instead of a side panel, uses an event page instead of a service worker, and grants the sign-in permission without asking. The installer writes the native host manifest for Firefox when it finds a Firefox profile folder, so Codex, Claude Code, and browser tools work there too.
 
 ## License
 
