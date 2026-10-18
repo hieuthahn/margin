@@ -26,7 +26,7 @@ When you ask Margin something, it sends the AI provider the material that questi
 
 Margin sends it to the first provider in your list. When that provider fails, Margin tries the next enabled one, so the same material can reach a second provider. Turn off any provider you do not want to receive it.
 
-When you turn on a browser tool, Codex or Claude can read your open tabs through that tool's MCP server and send what they read to OpenAI or Anthropic. They act on pages only when **Let the AI act on the page** is on.
+When you turn on a browser tool, Codex, Claude, or the API provider you picked can read your open tabs through that tool's MCP server and send what they read to that provider. They act on pages only when **Let the AI act on the page** is on.
 
 Each provider handles your data under its own terms. The free Gemini tier lets Google use what you send to improve its products, and human reviewers may read it. ChatGPT and Claude through the native host send data to OpenAI and Anthropic under your own sign-in. Chrome's on-device Gemini Nano and local providers such as Ollama and LM Studio keep everything on your machine.
 

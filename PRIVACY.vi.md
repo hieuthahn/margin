@@ -26,7 +26,7 @@ Khi bạn hỏi, Margin gửi cho provider AI những gì câu hỏi đó cần:
 
 Margin gửi tới provider đầu tiên trong danh sách. Khi provider đó lỗi, Margin thử provider kế tiếp đang bật, nên cùng nội dung có thể tới provider thứ hai. Hãy tắt provider nào bạn không muốn nhận dữ liệu.
 
-Khi bạn bật công cụ trình duyệt, Codex hoặc Claude có thể đọc các tab đang mở qua MCP server của công cụ đó và gửi nội dung đọc được tới OpenAI hoặc Anthropic. Chúng chỉ thao tác trên trang khi bạn bật **Cho phép AI thao tác trang**.
+Khi bạn bật công cụ trình duyệt, Codex, Claude hoặc provider API bạn chọn có thể đọc các tab đang mở qua MCP server của công cụ đó và gửi nội dung đọc được tới provider đó. Chúng chỉ thao tác trên trang khi bạn bật **Cho phép AI thao tác trang**.
 
 Mỗi provider xử lý dữ liệu theo điều khoản riêng. Gói Gemini miễn phí cho phép Google dùng nội dung bạn gửi để cải thiện sản phẩm, và người đánh giá của Google có thể đọc nó. ChatGPT và Claude qua native host gửi dữ liệu tới OpenAI và Anthropic bằng tài khoản bạn đã đăng nhập. Gemini Nano chạy trên máy của Chrome và các provider cục bộ như Ollama, LM Studio giữ mọi thứ trên máy bạn.
 

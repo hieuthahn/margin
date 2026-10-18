@@ -94,9 +94,11 @@ Import only skills from sources you trust, and read the instructions before you 
 
 ## Browser tools
 
-Browser tools give Codex and Claude an MCP server that can read or act on the browser. Margin includes a preset for Crest, and you can add the server of any other browser under **Settings → Browser tools**.
+Browser tools give the AI an MCP server that can read or act on the browser. Margin includes a preset for Crest, and you can add the server of any other browser under **Settings → Browser tools**.
 
-Each tool lists its command, arguments, read tools, action tools, blocked tools, and extra instructions for the model. The AI uses read tools freely. It uses action tools only when **Let the AI act on the page** is on, and it never sees blocked tools.
+Each tool lists its command, arguments, read tools, action tools, blocked tools, and extra instructions for the model. The AI uses read tools freely. It uses action tools only when **Let the AI act on the page** is on, and it never sees blocked tools. Once you list read or action tools, the AI sees only the listed ones.
+
+API providers use browser tools too. The native host starts each enabled tool's command for the turn and passes its messages to Margin, so this path needs the native host installed and native access allowed, as Codex and Claude do. With an API provider, each action call also shows its arguments on a card and waits for **Allow**. A tool result larger than about 450 KB is cut before it reaches Margin.
 
 ## Webhook tools
 
@@ -167,6 +169,8 @@ These parts exist in code but have no test on real hardware or real accounts.
 - Importing from `~/.codex/skills`, because the test machine has no such folder.
 - Dragging rows on a touch screen.
 - MCP servers for browsers other than Crest.
+- Browser tools with an API provider against the real Crest and Playwright servers, including how long a cold `npx` start takes. Tests used a stdio fixture.
+- Commands found only on your shell's `PATH`, such as `npx`, when the browser starts the native host with a shorter `PATH`.
 - Selection capture in the browser's built-in side panel. The page overlay captures selections, but the side panel does not yet.
 - API providers with real keys, the Anthropic API included. Tests ran against mock servers.
 - Gemini with a real key, including the model id format its list returns.
