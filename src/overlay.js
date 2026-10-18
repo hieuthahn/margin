@@ -96,7 +96,8 @@ export async function controlOverlay (action, tabId) {
     const grip = document.createElement('div');
     grip.className = 'grip';
     const gripTitles = { vi: 'Kéo để đổi độ rộng, nhấp đúp để về mặc định', en: 'Drag to resize, double-click to reset' };
-    const browserLocale = navigator.language.toLowerCase().startsWith('vi') ? 'vi' : 'en';
+    const vietnamClock = ['Asia/Ho_Chi_Minh', 'Asia/Saigon'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const browserLocale = vietnamClock || navigator.language.toLowerCase().startsWith('vi') ? 'vi' : 'en';
     grip.title = gripTitles[browserLocale];
     shadow.append(style, grip, frame);
 
