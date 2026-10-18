@@ -45,14 +45,15 @@ export async function requestOrigin (url) {
 }
 
 /**
- * Ask Chrome in one prompt for every origin in the list that is not granted yet; call it from a click handler.
+ * Ask Chrome in one prompt for every origin in the list, plus any optional permissions; call it from a click handler.
  * @param {Array<string>} urls
+ * @param {Array<string>} [permissions]
  * @returns {Promise<boolean>}
  */
-export async function requestOrigins (urls) {
+export async function requestOrigins (urls, permissions = []) {
   const patterns = [...new Set(urls.map(originPattern).filter(Boolean))];
 
-  return patterns.length ? chrome.permissions.request({ origins: patterns }) : true;
+  return patterns.length || permissions.length ? chrome.permissions.request({ origins: patterns, permissions }) : true;
 }
 
 /**
