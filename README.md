@@ -110,7 +110,7 @@ The model sees enabled webhook tools in chat turns with an API provider, OpenAI-
 
 Margin can also connect API providers to remote MCP servers that speak Streamable HTTP. Add one under **Settings → MCP servers over HTTP** with a name, the endpoint URL, and optional header lines, which are stored with the API keys. The read-only, action, and always-blocked lists sort the server's tools. Leave the read-only list empty to treat every tool outside the other two lists as read-only.
 
-Press **Check tools** to connect, see each tool with its description, and approve them. The model sees only approved tools. When a server adds a tool, changes a tool's description or input schema, or moves to another URL, that tool waits for a new approval, and the chat says so. Read-only tools run without asking. Action tools run only when **Let the AI act on the page** is on, and each call shows its arguments on a card and waits for **Allow**, as webhook calls do. Blocked tools never reach the model.
+Press **Check tools** to connect, see each tool with its description, and approve them. When a server asks for an OAuth sign-in, the check opens its sign-in page, registers Margin as a client, and keeps the tokens on your device. Chat turns refresh an expired token on their own and never open a window. When the server refuses the refresh, the chat asks you to press **Check tools** again, and **Sign out** forgets the tokens. The model sees only approved tools. When a server adds a tool, changes a tool's description or input schema, or moves to another URL, that tool waits for a new approval, and the chat says so. Read-only tools run without asking. Action tools run only when **Let the AI act on the page** is on, and each call shows its arguments on a card and waits for **Allow**, as webhook calls do. Blocked tools never reach the model.
 
 ## Chat
 
@@ -170,6 +170,7 @@ These parts exist in code but have no test on real hardware or real accounts.
 - Dragging rows on a touch screen.
 - MCP servers for browsers other than Crest.
 - Browser tools with an API provider against the real Crest and Playwright servers, including how long a cold `npx` start takes. Tests used a stdio fixture.
+- OAuth sign-in against a real MCP server, including whether it accepts the `chromiumapp.org` redirect address. Tests stubbed the sign-in window and used a mock authorization server.
 - Commands found only on your shell's `PATH`, such as `npx`, when the browser starts the native host with a shorter `PATH`.
 - Selection capture in the browser's built-in side panel. The page overlay captures selections, but the side panel does not yet.
 - API providers with real keys, the Anthropic API included. Tests ran against mock servers.
