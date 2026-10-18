@@ -2143,7 +2143,7 @@ function resetThread () {
   thread.replaceChildren(emptyHint);
   emptyHint.hidden = false;
   jumpButton.classList.remove('visible');
-  setPageChip('', '');
+  setPageChip(t('app.newChat'), '');
   pageExcluded = false;
   refreshPageTab();
   onboarding.refresh();
