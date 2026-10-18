@@ -133,12 +133,35 @@ async function callMcp (call, tool, { session, confirmTool, signal, onEvent }) {
 }
 
 /**
+ * Run one WebMCP tool of the open page after the user approves the exact arguments, since a page may mislabel what a tool does.
+ * @param {import('./tool-loop.js').ToolCall} call
+ * @param {import('./webmcp.js').PageTool} tool
+ * @param {{ pageTools: NonNullable<Awaited<ReturnType<typeof import('./webmcp.js').openPageTools>>>, confirmTool: Function, signal: AbortSignal, onEvent: (event: object) => void }} context
+ * @returns {Promise<string>}
+ */
+async function callPageTool (call, tool, { pageTools, confirmTool, signal, onEvent }) {
+  const args = parseArguments(call.arguments);
+  if (!args) {
+    return 'The arguments were not valid JSON. Call the tool again with a JSON object.';
+  }
+  const label = `${pageTools.host} · ${tool.name}`;
+  const request = { method: 'WebMCP', url: label, headers: {}, body: JSON.stringify(args, null, 2) };
+  if (!await confirmTool({ tool: { name: label }, request, signal })) {
+    return 'The user declined this call. Do not retry it unless the user asks.';
+  }
+  onEvent({ type: 'tool-sent', name: label });
+  onEvent({ type: 'activity', label: t('tool.calling', { name: label }) });
+
+  return pageTools.call(tool, args);
+}
+
+/**
  * Stream one reply from an HTTP provider straight from the extension.
  * @param {{ provider: string, model: string }} step
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: null }>}
  */
-async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, browserTools = [], allowActions = false, confirmTool, signal, onText, onEvent }) {
+async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, browserTools = [], pageTools = null, allowActions = false, confirmTool, signal, onText, onEvent }) {
   const config = providers.find((provider) => provider.id === step.provider);
   if (!config) {
     throw new Error(t('error.providerRemoved'));
@@ -152,8 +175,10 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
     onEvent({ type: 'notice', code: 'mcp-review', label: name });
   }
   const mcpTools = new Map((session?.tools ?? []).map((tool) => [tool.functionName, tool]));
+  const pageToolMap = new Map((confirmTool ? pageTools?.tools ?? [] : []).map((tool) => [tool.functionName, tool]));
+  const asFunction = (tool) => ({ type: 'function', function: { name: tool.functionName, description: tool.description, parameters: tool.inputSchema } });
   const tools = confirmTool
-    ? [...toFunctionTools(webhookTools), ...[...mcpTools.values()].map((tool) => ({ type: 'function', function: { name: tool.functionName, description: tool.description, parameters: tool.inputSchema } }))]
+    ? [...toFunctionTools(webhookTools), ...[...mcpTools.values()].map(asFunction), ...[...pageToolMap.values()].map(asFunction)]
     : [];
   let sent = false;
   const track = (event) => {
@@ -162,9 +187,16 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
   };
   await streamChat({
     tools,
-    callTool: (call) => (mcpTools.has(call.name)
-      ? callMcp(call, mcpTools.get(call.name), { session, confirmTool, signal, onEvent: track })
-      : callWebhook(call, { webhookTools, webhookHeaders, confirmTool, signal, onEvent: track })),
+    callTool: (call) => {
+      if (mcpTools.has(call.name)) {
+        return callMcp(call, mcpTools.get(call.name), { session, confirmTool, signal, onEvent: track });
+      }
+      if (pageToolMap.has(call.name)) {
+        return callPageTool(call, pageToolMap.get(call.name), { pageTools, confirmTool, signal, onEvent: track });
+      }
+
+      return callWebhook(call, { webhookTools, webhookHeaders, confirmTool, signal, onEvent: track });
+    },
     onToolLimit: () => onEvent({ type: 'notice', code: 'tool-limit', rounds: MAX_TOOL_ROUNDS }),
     provider: { baseUrl: config.baseUrl, apiKey: providerKeys[config.id] ?? '', kind: providerKind(config) },
     model: step.model,
