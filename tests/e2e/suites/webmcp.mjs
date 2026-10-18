@@ -5,10 +5,11 @@ await page.evaluate(() => {
   window.__calls = [];
   document.modelContext = {
     async registerTool (tool) { tools.set(tool.name, tool); },
-    async getTools () { return [...tools.values()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema: JSON.stringify(inputSchema), origin: location.origin, window })); },
+    async getTools () { return [...tools.values()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema: typeof inputSchema === 'string' ? inputSchema : JSON.stringify(inputSchema), origin: location.origin, window })); },
     async executeTool (tool, input) { window.__calls.push({ name: tool.name, input }); return tools.get(tool.name).execute(input); },
   };
   document.modelContext.registerTool({ name: 'add-todo', description: 'Add an item to the todo list', inputSchema: { type: 'object', properties: { title: { type: 'string' } } }, execute: ({ title }) => ({ content: [{ type: 'text', text: `Added ${title} ZEBRA42` }] }) });
+  document.modelContext.registerTool({ name: 'broken', description: 'Has a schema that is not JSON', inputSchema: '{not json', execute: () => 'BROKEN' });
   document.modelContext.registerTool({ name: 'cart.checkout', description: 'Pay for the cart', inputSchema: { type: 'object', properties: {} }, execute: () => 'PAID' });
 });
 const ask = async (text) => {
@@ -30,7 +31,7 @@ start = chats().length;
 await ask('Thêm việc kiwi');
 await panel.waitForSelector('.message.tool-call .tool-call-action', { timeout: 10000 });
 const offered = (chats()[start].json.tools ?? []).map((tool) => tool.function.name);
-ok('page tools reach the model with safe names', offered.join() === 'page__add-todo,page__cart_checkout', offered.join());
+ok('page tools reach the model with safe names, and a tool with a broken schema stays out', offered.join() === 'page__add-todo,page__cart_checkout', offered.join());
 const card = await panel.$eval('.message.tool-call', (c) => c.textContent);
 ok('every page tool call asks first and names the page', card.includes(`127.0.0.1:${port} · add-todo`) && card.includes('kiwi'), card);
 ok('nothing runs before approval', (await pageCalls()) === 0);
