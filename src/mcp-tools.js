@@ -1,0 +1,323 @@
+import { TOOL_NAME_PATTERN } from './browser-tools.js';
+import { parseHeaderLines } from './webhook-tools.js';
+
+const SERVERS_KEY = 'mcpServers';
+const HEADERS_KEY = 'mcpHeaders';
+const APPROVED_KEY = 'mcpApproved';
+const RESULT_LIMIT = 8000;
+const CONNECT_TIMEOUT_MS = 15000;
+
+/**
+ * @typedef {{
+ *   id: string,
+ *   name: string,
+ *   url: string,
+ *   readTools: Array<string>,
+ *   actionTools: Array<string>,
+ *   blockedTools: Array<string>,
+ *   enabled: boolean,
+ * }} McpServer
+ */
+
+/**
+ * @typedef {{
+ *   server: McpServer,
+ *   name: string,
+ *   description: string,
+ *   inputSchema: object,
+ *   kind: 'read' | 'action' | 'blocked' | 'unlisted',
+ *   hash: string,
+ *   status: 'approved' | 'new' | 'changed',
+ *   functionName: string,
+ * }} McpTool
+ */
+
+/**
+ * Keep only trimmed string items of a list.
+ * @param {unknown} list
+ * @returns {Array<string>}
+ */
+function strings (list) {
+  return Array.isArray(list) ? list.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim()) : [];
+}
+
+/**
+ * Fill missing fields of a stored MCP server.
+ * @param {Partial<McpServer>} raw
+ * @returns {McpServer}
+ */
+function normalizeServer (raw) {
+  return {
+    id: String(raw.id ?? ''),
+    name: String(raw.name ?? '').trim(),
+    url: String(raw.url ?? '').trim(),
+    readTools: strings(raw.readTools),
+    actionTools: strings(raw.actionTools),
+    blockedTools: strings(raw.blockedTools),
+    enabled: raw.enabled !== false,
+  };
+}
+
+/**
+ * Load the MCP servers reached over HTTP.
+ * @returns {Promise<Array<McpServer>>}
+ */
+export async function loadMcpServers () {
+  const stored = await chrome.storage.local.get(SERVERS_KEY);
+
+  return (stored[SERVERS_KEY] ?? []).map(normalizeServer);
+}
+
+/**
+ * Persist the MCP servers.
+ * @param {Array<McpServer>} servers
+ * @returns {Promise<void>}
+ */
+export async function saveMcpServers (servers) {
+  await chrome.storage.local.set({ [SERVERS_KEY]: servers.map(normalizeServer) });
+}
+
+/**
+ * Load each server's header lines, kept apart like API keys because they often carry tokens.
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function loadMcpHeaders () {
+  const stored = await chrome.storage.local.get(HEADERS_KEY);
+
+  return stored[HEADERS_KEY] ?? {};
+}
+
+/**
+ * Persist each server's header lines.
+ * @param {Record<string, string>} headers
+ * @returns {Promise<void>}
+ */
+export async function saveMcpHeaders (headers) {
+  await chrome.storage.local.set({ [HEADERS_KEY]: headers });
+}
+
+/**
+ * Load the approved tool hashes of each server, with the URL they were approved at.
+ * @returns {Promise<Record<string, { url: string, tools: Record<string, string> }>>}
+ */
+async function loadApprovedTools () {
+  const stored = await chrome.storage.local.get(APPROVED_KEY);
+
+  return stored[APPROVED_KEY] ?? {};
+}
+
+/**
+ * Return a server's approved hashes by tool name; a changed URL voids them, since another server may answer there.
+ * @param {Awaited<ReturnType<typeof loadApprovedTools>>} approved
+ * @param {McpServer} server
+ * @returns {Record<string, string>}
+ */
+function approvedFor (approved, server) {
+  const entry = approved[server.id];
+
+  return entry?.url === server.url ? entry.tools : {};
+}
+
+/**
+ * Approve the current definition of each listed tool, replacing what the server had approved before.
+ * @param {McpServer} server
+ * @param {Array<McpTool>} tools
+ * @returns {Promise<void>}
+ */
+export async function approveTools (server, tools) {
+  const approved = await loadApprovedTools();
+  approved[server.id] = { url: server.url, tools: Object.fromEntries(tools.map((tool) => [tool.name, tool.hash])) };
+  await chrome.storage.local.set({ [APPROVED_KEY]: approved });
+}
+
+/**
+ * Drop the approvals of servers that no longer exist.
+ * @param {Array<string>} serverIds
+ * @returns {Promise<void>}
+ */
+export async function pruneApprovedTools (serverIds) {
+  const approved = await loadApprovedTools();
+  await chrome.storage.local.set({ [APPROVED_KEY]: Object.fromEntries(Object.entries(approved).filter(([id]) => serverIds.includes(id))) });
+}
+
+/**
+ * Return the first problem that would stop a server from being used, or null.
+ * @param {Array<McpServer>} servers
+ * @returns {{ server: McpServer, problem: 'name' | 'duplicate' | 'url' } | null}
+ */
+export function findMcpProblem (servers) {
+  const seen = new Set();
+  for (const server of servers) {
+    if (!TOOL_NAME_PATTERN.test(server.name)) {
+      return { server, problem: 'name' };
+    }
+    if (seen.has(server.name)) {
+      return { server, problem: 'duplicate' };
+    }
+    seen.add(server.name);
+    if (!URL.canParse(server.url) || !/^https?:$/.test(new URL(server.url).protocol)) {
+      return { server, problem: 'url' };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Hash what a model reads about a tool, so a changed description or schema needs approval again.
+ * @param {{ name: string, description?: string, inputSchema?: object }} tool
+ * @returns {Promise<string>}
+ */
+export async function toolHash (tool) {
+  const text = JSON.stringify({ name: tool.name, description: tool.description ?? '', inputSchema: tool.inputSchema ?? {} });
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Sort a tool into read, action, blocked or unlisted by the server's lists; an empty read list means every other tool reads.
+ * @param {McpServer} server
+ * @param {string} name
+ * @returns {McpTool['kind']}
+ */
+export function toolKind (server, name) {
+  if (server.blockedTools.includes(name)) {
+    return 'blocked';
+  }
+  if (server.actionTools.includes(name)) {
+    return 'action';
+  }
+
+  return server.readTools.length === 0 || server.readTools.includes(name) ? 'read' : 'unlisted';
+}
+
+/**
+ * Name a server's tool for the model, which accepts only letters, digits, underscores and hyphens.
+ * @param {McpServer} server
+ * @param {string} name
+ * @returns {string}
+ */
+function functionName (server, name) {
+  return `${server.name}__${name}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+}
+
+/**
+ * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
+ * @param {McpServer} server
+ * @param {string} headerLines
+ * @param {AbortSignal} signal
+ * @returns {Promise<import('@modelcontextprotocol/client').Client>}
+ */
+async function connect (server, headerLines, signal) {
+  const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client');
+  const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: 'auto' } });
+  const transport = new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: parseHeaderLines(headerLines), signal } });
+  await client.connect(transport, { timeout: CONNECT_TIMEOUT_MS, signal });
+
+  return client;
+}
+
+/**
+ * List a server's tools with their kind, hash and approval status.
+ * @param {McpServer} server
+ * @param {import('@modelcontextprotocol/client').Client} client
+ * @param {Record<string, string>} approved
+ * @returns {Promise<Array<McpTool>>}
+ */
+async function describeTools (server, client, approved) {
+  const { tools } = await client.listTools();
+
+  return Promise.all(tools.map(async (tool) => {
+    const hash = await toolHash(tool);
+    const known = approved[tool.name];
+
+    return {
+      server,
+      name: tool.name,
+      description: tool.description ?? '',
+      inputSchema: tool.inputSchema ?? { type: 'object', properties: {} },
+      kind: toolKind(server, tool.name),
+      hash,
+      status: known === hash ? 'approved' : known ? 'changed' : 'new',
+      functionName: functionName(server, tool.name),
+    };
+  }));
+}
+
+/**
+ * Connect to a server once and list its tools, for the settings page's review.
+ * @param {McpServer} server
+ * @param {string} headerLines
+ * @returns {Promise<Array<McpTool>>}
+ */
+export async function inspectServer (server, headerLines) {
+  const controller = new AbortController();
+  const client = await connect(server, headerLines, controller.signal);
+  try {
+    return await describeTools(server, client, approvedFor(await loadApprovedTools(), server));
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+/**
+ * Turn an MCP tool result into text for the model, cut to a size it can read.
+ * @param {{ content?: Array<{ type: string, text?: string }>, isError?: boolean }} result
+ * @returns {string}
+ */
+function resultText (result) {
+  const text = (result.content ?? []).map((part) => (part.type === 'text' ? part.text : `[${part.type}]`)).join('\n');
+  const capped = text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}\n[cut at ${RESULT_LIMIT} characters]` : text;
+
+  return result.isError ? `The tool reported an error:\n${capped}` : capped;
+}
+
+/**
+ * Open every enabled server for one turn; tools that are blocked, unlisted, unapproved or changed stay out.
+ * @param {Array<McpServer>} servers
+ * @param {Record<string, string>} headers
+ * @param {{ allowActions: boolean, signal: AbortSignal }} options
+ * @returns {Promise<{
+ *   tools: Array<McpTool>,
+ *   held: Array<McpTool>,
+ *   failed: Array<{ server: McpServer, message: string }>,
+ *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<string>,
+ *   close: () => Promise<void>,
+ * }>}
+ */
+export async function openMcpSession (servers, headers, { allowActions, signal }) {
+  const approved = await loadApprovedTools();
+  const clients = new Map();
+  const tools = [];
+  const held = [];
+  const failed = [];
+  await Promise.all(servers.filter((server) => server.enabled && !findMcpProblem([server])).map(async (server) => {
+    try {
+      const client = await connect(server, headers[server.id] ?? '', signal);
+      clients.set(server.id, client);
+      for (const tool of await describeTools(server, client, approvedFor(approved, server))) {
+        const usable = tool.kind === 'read' || (tool.kind === 'action' && allowActions);
+        if (!usable) {
+          continue;
+        }
+        (tool.status === 'approved' ? tools : held).push(tool);
+      }
+    } catch (error) {
+      if (signal.aborted) {
+        throw error;
+      }
+      failed.push({ server, message: error.message });
+    }
+  }));
+
+  return {
+    tools,
+    held,
+    failed,
+    call: async (tool, args) => resultText(await clients.get(tool.server.id).callTool({ name: tool.name, arguments: args }, { signal })),
+    close: async () => {
+      await Promise.all([...clients.values()].map((client) => client.close().catch(() => {})));
+    },
+  };
+}

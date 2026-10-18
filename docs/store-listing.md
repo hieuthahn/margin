@@ -75,15 +75,15 @@ Run `npm run store:shots` to retake them, or name one, as in `npm run store:shot
 | `sidePanel` | Shows Margin in the browser's side panel on pages that cannot host the overlay. |
 | `storage` | Keeps settings, skills, API keys, and chat history on the device. |
 | `unlimitedStorage` | Chat history keeps image thumbnails and extracted document text, which can pass the default quota. |
-| Optional host access | Reads another site, calls an AI provider's API, or calls the URL of a webhook tool the user added, only after the user allows that site or turns on Read every site. |
+| Optional host access | Reads another site, calls an AI provider's API, calls the URL of a webhook tool the user added, or connects to an MCP server the user added, only after the user allows that site or turns on Read every site. |
 | Optional `nativeMessaging` | Talks to the optional native host that runs Codex and Claude Code, after the user allows it. |
 | Optional `tabGroups` | Lists the user's tab groups so they can add a whole group to the chat with @, asked together with Read every site. |
 
 **Remote code.** No. Every script ships inside the package.
 
-**Data usage.** Margin handles website content and the user's messages and files, and sends them only to the AI provider the user picks, to answer the user's request, and to the URL of a webhook tool the user added, each time the user approves the exact request. The developer collects, stores, and receives none of it. Check these certifications:
+**Data usage.** Margin handles website content and the user's messages and files, and sends them only to the AI provider the user picks, to answer the user's request, to the URL of a webhook tool the user added, each time the user approves the exact request, and to an MCP server the user added and whose tools the user approved. The developer collects, stores, and receives none of it. Check these certifications:
 
-- Margin does not sell or transfer user data to third parties, apart from the AI provider the user chose for the request and the webhook URLs the user added and approved.
+- Margin does not sell or transfer user data to third parties, apart from the AI provider the user chose for the request and the webhook URLs and MCP servers the user added and approved.
 - Margin does not use or transfer user data for purposes unrelated to its single purpose.
 - Margin does not use or transfer user data to determine creditworthiness or for lending.
 
