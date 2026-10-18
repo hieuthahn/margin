@@ -2997,7 +2997,11 @@ button.context-open:active:not(:disabled) {
   place-items: center;
   width: 28px;
   padding: 0;
-  margin-inline-end: auto;
+}
+
+#mic:not([hidden]),
+#mic[hidden] + #send {
+  margin-inline-start: auto;
 }
 
 #more-chip[hidden] {
