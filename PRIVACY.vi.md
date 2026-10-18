@@ -36,6 +36,7 @@ Margin chỉ liên lạc với các bên dưới đây, và chỉ khi bạn thao
 - GitHub, khi bạn nhập skill từ link GitHub,
 - server icon của từng site, để hiện icon của tab trong danh sách `@`.
 - URL của tool webhook bạn đã thêm, mỗi lần bạn bấm **Cho phép** trên thẻ hiện đúng yêu cầu sẽ gửi.
+- MCP server bạn đã thêm, khi bạn bấm **Kiểm tra tool**, và ở mỗi lượt chat với provider API khi server đang bật. Margin gửi cho server tham số của các lần model gọi tool. Tool chỉ đọc bạn đã duyệt chạy không cần hỏi, còn tool thao tác chờ bạn bấm **Cho phép**.
 
 ## Quyền truy cập
 

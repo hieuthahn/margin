@@ -36,6 +36,7 @@ Margin also contacts these, only when you act:
 - GitHub, when you import a skill from a GitHub link,
 - a site's icon server, to show the icon of a tab in the `@` list.
 - the URL of a webhook tool you added, each time you press **Allow** on the card that shows the exact request it will send.
+- an MCP server you added, when you press **Check tools**, and at each chat turn with an API provider while the server is on. Margin sends it the arguments of the tool calls the model makes: read-only tools you approved run without asking, and action tools wait for **Allow**.
 
 ## Permissions
 
