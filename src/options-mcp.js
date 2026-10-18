@@ -158,7 +158,7 @@ export function mountMcpManager ({ root, onChange }) {
   };
 
   const inspect = async (item, server) => {
-    const access = requestOrigins([server.url], ['identity']).catch(() => false);
+    const access = requestOrigins([server.url], chrome.runtime.getManifest().optional_permissions?.includes('identity') ? ['identity'] : []).catch(() => false);
     const button = item.querySelector('[data-mcp-action="inspect"]');
     button.disabled = true;
     reviews.set(server.id, { message: t('options.mcpChecking') });

@@ -6,6 +6,8 @@ LEGACY_HOST_NAME="dev.crest_ai_sidebar.host"
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # One extension ID per line: the pinned unpacked build, plus the Chrome Web Store ID once it exists.
 ALLOWED_ORIGINS="$(grep -Eo '^[a-p]{32}' "$REPO_DIR/native-host/extension-id.txt" | sed 's|.*|"chrome-extension://&/"|' | paste -sd, - | sed 's/,/, /g')"
+# Firefox names an extension by its gecko ID, the line with an @.
+FIREFOX_IDS="$(grep -Eo '^[^[:space:]]+@[^[:space:]]+' "$REPO_DIR/native-host/extension-id.txt" | sed 's|.*|"&"|' | paste -sd, - | sed 's/,/, /g' || true)"
 NODE_BIN="$(command -v node)"
 CLAUDE_BIN="${MARGIN_CLAUDE_BIN:-$HOME/.local/bin/claude}"
 CODEX_BIN="${MARGIN_CODEX_BIN:-$(command -v codex || true)}"
@@ -30,8 +32,7 @@ DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
 if [ ! -x "$CLAUDE_BIN" ] && [ -z "$CODEX_BIN" ]; then
-  echo "Found neither Claude Code at $CLAUDE_BIN nor Codex on PATH. Set MARGIN_CLAUDE_BIN or MARGIN_CODEX_BIN and rerun." >&2
-  exit 1
+  echo "Found neither Claude Code at $CLAUDE_BIN nor Codex on PATH, so only browser tools for API providers will work. Set MARGIN_CLAUDE_BIN or MARGIN_CODEX_BIN and rerun to add them." >&2
 fi
 [ -x "$CLAUDE_BIN" ] || CLAUDE_BIN=""
 
@@ -41,13 +42,18 @@ for dir in "${BROWSER_DIRS[@]}"; do
     TARGETS+=("$APP_SUPPORT/$dir/NativeMessagingHosts")
   fi
 done
-if [ ${#TARGETS[@]} -eq 0 ]; then
+FIREFOX_TARGET=""
+if [ -d "$APP_SUPPORT/Firefox" ] && [ -n "$FIREFOX_IDS" ]; then
+  FIREFOX_TARGET="$APP_SUPPORT/Mozilla/NativeMessagingHosts"
+fi
+if [ ${#TARGETS[@]} -eq 0 ] && [ -z "$FIREFOX_TARGET" ]; then
   echo "Found no Chromium browser data folder under $APP_SUPPORT." >&2
   exit 1
 fi
 if [ "$DRY_RUN" = 1 ]; then
   echo "Would install into:"
-  printf '  %s\n' "${TARGETS[@]}"
+  [ ${#TARGETS[@]} -eq 0 ] || printf '  %s\n' "${TARGETS[@]}"
+  [ -z "$FIREFOX_TARGET" ] || printf '  %s (Firefox)\n' "$FIREFOX_TARGET"
   exit 0
 fi
 
@@ -64,7 +70,7 @@ exec "$NODE_BIN" "$REPO_DIR/native-host/host.mjs"
 EOF
 chmod +x "$WRAPPER"
 
-for target in "${TARGETS[@]}"; do
+for target in ${TARGETS[@]+"${TARGETS[@]}"}; do
   mkdir -p "$target"
   cat > "$target/$HOST_NAME.json" <<EOF
 {
@@ -78,6 +84,20 @@ EOF
   rm -f "$target/$LEGACY_HOST_NAME.json"
   echo "  manifest: $target/$HOST_NAME.json"
 done
+
+if [ -n "$FIREFOX_TARGET" ]; then
+  mkdir -p "$FIREFOX_TARGET"
+  cat > "$FIREFOX_TARGET/$HOST_NAME.json" <<EOF
+{
+  "name": "$HOST_NAME",
+  "description": "Runs Claude Code, Codex and browser tools for the Margin extension",
+  "path": "$WRAPPER",
+  "type": "stdio",
+  "allowed_extensions": [$FIREFOX_IDS]
+}
+EOF
+  echo "  manifest: $FIREFOX_TARGET/$HOST_NAME.json"
+fi
 
 echo "Installed $HOST_NAME"
 echo "  wrapper:  $WRAPPER"

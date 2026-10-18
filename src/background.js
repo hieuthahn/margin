@@ -9,7 +9,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'update') {
     healOpenSidebars();
   }
-  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+  chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
 });
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -98,8 +98,10 @@ function toggleSidebar (tab) {
     return;
   }
 
-  chrome.sidePanel.open({ windowId: tab.windowId }).catch((error) => {
-    console.error('sidePanel.open failed', error);
+  // Firefox has no side panel and opens its sidebar only while the click or shortcut handler is still running.
+  const opening = chrome.sidePanel ? chrome.sidePanel.open({ windowId: tab.windowId }) : globalThis.browser?.sidebarAction.open();
+  opening?.catch((error) => {
+    console.error('sidebar open failed', error);
   });
 }
 

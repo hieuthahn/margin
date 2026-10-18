@@ -31,7 +31,9 @@ await opt.waitForFunction(() => /Server có|Không kiểm tra/.test(document.que
 const hint = await opt.textContent('.mcp-review .hint');
 ok('check signs in through OAuth and lists tools', hint.startsWith('Đã đăng nhập') && (await opt.$$eval('.mcp-tool', (r) => r.length)) === 3, hint);
 ok('one sign-in window, one registration, PKCE verified', (await opt.evaluate(() => window.__signIns)) === 1 && oauthState.registered === 1 && oauthState.issued === 1, JSON.stringify(oauthState));
-ok('check asks for identity with the origin', (await opt.evaluate(() => window.__requested)).some((r) => r.permissions?.includes('identity')));
+const identityOptional = await opt.evaluate(() => Boolean(chrome.runtime.getManifest().optional_permissions?.includes('identity')));
+const identityAsked = (await opt.evaluate(() => window.__requested)).some((r) => r.permissions?.includes('identity'));
+ok('check asks for identity exactly when the manifest keeps it optional', identityAsked === identityOptional, JSON.stringify({ identityOptional, identityAsked }));
 const stored = Object.values(await auth())[0];
 ok('tokens kept apart from the server list', stored?.tokens?.access_token === 'at-1' && stored.url === `${base}/mcpauth` && !JSON.stringify((await sw.evaluate(() => chrome.storage.local.get('mcpServers'))).mcpServers ?? []).includes('at-1'), JSON.stringify(stored?.tokens));
 const actionHeights = await opt.$$eval('.mcp-actions button', (bs) => bs.map((b) => `${b.className}|${Math.round(b.getBoundingClientRect().height)}`));
