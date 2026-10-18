@@ -1,0 +1,8 @@
+margin-*.zip
+package.tmp/
+dist/
+dist.next/
+dist.old/
+node_modules/
+.DS_Store
+.impeccable/

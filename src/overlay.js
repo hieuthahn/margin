@@ -1,0 +1,300 @@
+/**
+ * Open, close or hide the in-page sidebar; injected into the tab, so it must stay self-contained.
+ * @param {'toggle' | 'open' | 'restore' | 'close' | 'heal' | 'capture-hide' | 'capture-show'} action
+ * @param {number} [tabId]
+ * @returns {Promise<boolean>} whether the sidebar is open afterwards
+ */
+export async function controlOverlay (action, tabId) {
+  const HOST_TAG = 'margin-sidebar';
+  const STALE_TAGS = 'margin-sidebar, crest-ai-sidebar';
+  const OPEN_MS = 280;
+  const CLOSE_MS = 200;
+  const DOUBLE_CLICK_MS = 260;
+  const SETTLE_MS = 600;
+  const DEFAULT_WIDTH = 400;
+  const MIN_WIDTH = 320;
+  const alive = () => Boolean(globalThis.chrome?.runtime?.id);
+  const tellBackground = (message) => {
+    if (alive()) {
+      chrome.runtime.sendMessage(message).catch(() => {});
+    }
+  };
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  const build = () => {
+    const host = document.createElement(HOST_TAG);
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent = `
+      :host {
+        all: initial !important;
+        position: fixed !important;
+        inset-block: 0 !important;
+        inset-inline: auto 0 !important;
+        z-index: 2147483647 !important;
+        display: block !important;
+        width: min(var(--margin-width, ${DEFAULT_WIDTH}px), 100vw) !important;
+        height: 100vh !important;
+        transform: translate3d(100%, 0, 0) !important;
+        visibility: hidden !important;
+        transition: transform ${CLOSE_MS}ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear ${CLOSE_MS}ms !important;
+        will-change: transform;
+      }
+      :host([data-open]) {
+        transform: none !important;
+        visibility: visible !important;
+        transition: transform ${OPEN_MS}ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s !important;
+      }
+      :host([data-full]) { width: 100vw !important; }
+      :host([data-instant]), :host([data-capture]) { transition: none !important; }
+      :host([data-resizing]) .frame { pointer-events: none; }
+      .grip {
+        position: absolute;
+        inset-block: 0;
+        inset-inline: -4px auto;
+        z-index: 1;
+        width: 8px;
+        cursor: ew-resize;
+      }
+      .grip::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline: 3px;
+        background: oklch(51.1% 0.23 277 / 0.6);
+        opacity: 0;
+        transition: opacity 150ms ease;
+      }
+      :host([data-resizing]) .grip::after { opacity: 1; }
+      @media (hover: hover) and (pointer: fine) { .grip:hover::after { opacity: 1; } }
+      :host([data-full]) .grip { display: none; }
+      :host([data-capture]) { visibility: hidden !important; }
+      @media (prefers-reduced-motion: reduce) {
+        :host { transform: none !important; opacity: 0; transition: opacity ${CLOSE_MS}ms ease, visibility 0s linear ${CLOSE_MS}ms !important; }
+        :host([data-open]) { opacity: 1; transition: opacity ${OPEN_MS}ms ease, visibility 0s !important; }
+      }
+      .frame {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        box-shadow: -1px 0 0 oklch(0% 0 none / 0.08), -16px 0 40px oklch(0% 0 none / 0.14);
+        color-scheme: normal;
+      }
+    `;
+    const frame = document.createElement('iframe');
+    frame.className = 'frame';
+    frame.allow = 'clipboard-write; microphone; language-model; web-share';
+    frame.title = 'Margin';
+    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}`);
+    const grip = document.createElement('div');
+    grip.className = 'grip';
+    const gripTitles = { vi: 'Kéo để đổi độ rộng, nhấp đúp để về mặc định', en: 'Drag to resize, double-click to reset' };
+    const browserLocale = navigator.language.toLowerCase().startsWith('vi') ? 'vi' : 'en';
+    grip.title = gripTitles[browserLocale];
+    shadow.append(style, grip, frame);
+
+    let width = DEFAULT_WIDTH;
+    const setWidth = (next) => {
+      width = Math.round(Math.min(Math.max(next, MIN_WIDTH), window.innerWidth * 0.9));
+      host.style.setProperty('--margin-width', `${width}px`);
+    };
+    const saveWidth = () => {
+      if (alive()) {
+        chrome.storage.local.set({ overlayWidth: width }).catch(() => {});
+      }
+    };
+    chrome.storage.local.get(['overlayWidth', 'uiLanguage']).then(({ overlayWidth, uiLanguage }) => {
+      if (overlayWidth) {
+        setWidth(overlayWidth);
+      }
+      if (gripTitles[uiLanguage]) {
+        grip.title = gripTitles[uiLanguage];
+      }
+    }).catch(() => {});
+
+    grip.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      grip.setPointerCapture(event.pointerId);
+      host.setAttribute('data-resizing', '');
+      const follow = (moveEvent) => setWidth(window.innerWidth - moveEvent.clientX);
+      const finish = () => {
+        grip.removeEventListener('pointermove', follow);
+        host.removeAttribute('data-resizing');
+        saveWidth();
+      };
+      grip.addEventListener('pointermove', follow);
+      grip.addEventListener('pointerup', finish, { once: true });
+      grip.addEventListener('pointercancel', finish, { once: true });
+    });
+    grip.addEventListener('dblclick', () => {
+      setWidth(DEFAULT_WIDTH);
+      saveWidth();
+    });
+
+    const loaded = new Promise((resolve) => {
+      frame.addEventListener('load', resolve, { once: true });
+      setTimeout(resolve, 600);
+    });
+
+    const setOpen = async (open, { instant = false } = {}) => {
+      if (!host.isConnected) {
+        document.documentElement.append(host);
+      }
+      host.toggleAttribute('data-instant', instant);
+      if (open) {
+        await loaded;
+        await nextFrame();
+        host.setAttribute('data-open', '');
+        openedAt = performance.now();
+        frame.focus();
+        frame.contentWindow?.postMessage({ type: 'margin:opened' }, new URL(frame.src).origin);
+      } else {
+        host.removeAttribute('data-open');
+        if (host.contains(document.activeElement) || document.activeElement === host) {
+          document.activeElement.blur();
+        }
+      }
+      tellBackground({ type: 'overlay-state', open });
+
+      return open;
+    };
+
+    let closeOnOutside = false;
+    let openedAt = -Infinity;
+    let pressed = null;
+    chrome.storage.local.get('closeOnOutsideClick').then(({ closeOnOutsideClick }) => {
+      closeOnOutside = Boolean(closeOnOutsideClick);
+    }).catch(() => {});
+    chrome.storage.onChanged.addListener((changes) => {
+      if (changes.closeOnOutsideClick) {
+        closeOnOutside = Boolean(changes.closeOnOutsideClick.newValue);
+      }
+    });
+    const closeFromOutside = () => {
+      if (alive() && closeOnOutside && host.hasAttribute('data-open')) {
+        setOpen(false);
+      }
+    };
+    let closeTimer = 0;
+    window.addEventListener('pointerdown', (event) => {
+      clearTimeout(closeTimer);
+      pressed = event.button === 0 && !event.composedPath().includes(host) ? { x: event.clientX, y: event.clientY } : null;
+    }, true);
+    window.addEventListener('pointerup', (event) => {
+      const start = pressed;
+      pressed = null;
+      // A drag, a double-click or a fresh selection feeds the chat context, so only a lone plain click closes.
+      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) {
+        closeTimer = setTimeout(() => {
+          if (String(getSelection() ?? '').trim() === '') {
+            closeFromOutside();
+          }
+        }, DOUBLE_CLICK_MS);
+      }
+    }, true);
+    // A click into a page iframe never reaches this document and leaves activeElement on the sidebar; a page script stealing focus moves it elsewhere.
+    const closeIfPageFrameFocused = () => {
+      setTimeout(() => {
+        if (!pressed && document.hasFocus() && document.activeElement === host && performance.now() - openedAt > SETTLE_MS) {
+          closeFromOutside();
+        }
+      }, 0);
+    };
+
+    let lastSelection = '';
+    let selectionTimer = 0;
+    const shareSelection = () => {
+      const text = String(getSelection() ?? '').trim();
+      if (!host.hasAttribute('data-open') || text.length < 3 || text === lastSelection) {
+        return;
+      }
+      lastSelection = text;
+      frame.contentWindow?.postMessage({ type: 'margin:selection', text: text.slice(0, 50000), url: location.href }, new URL(frame.src).origin);
+    };
+    document.addEventListener('selectionchange', () => {
+      if (!alive()) {
+        return;
+      }
+      clearTimeout(selectionTimer);
+      selectionTimer = setTimeout(shareSelection, 350);
+    });
+
+    window.addEventListener('message', (event) => {
+      if (!alive() || event.source !== frame.contentWindow) {
+        return;
+      }
+      if (event.data?.type === 'margin:close') {
+        setOpen(false);
+      } else if (event.data?.type === 'margin:blur') {
+        closeIfPageFrameFocused();
+      } else if (event.data?.type === 'margin:set-full') {
+        host.toggleAttribute('data-full', Boolean(event.data.full));
+      }
+    });
+
+    return {
+      isOpen: () => host.hasAttribute('data-open'),
+      setOpen,
+      setCaptureHidden: async (hidden) => {
+        host.toggleAttribute('data-capture', hidden);
+        await nextFrame();
+        await nextFrame();
+      },
+    };
+  };
+
+  if (!globalThis.__marginOverlay) {
+    // After an extension update this script runs in a fresh isolated world, so the old sidebar element is orphaned.
+    const stale = [...document.querySelectorAll(STALE_TAGS)];
+    const wasOpen = stale.some((host) => host.hasAttribute('data-open'));
+    for (const host of stale) {
+      host.remove();
+    }
+    if (action.startsWith('capture') || (action === 'heal' && !wasOpen)) {
+      return false;
+    }
+    if (wasOpen && (action === 'toggle' || action === 'close')) {
+      tellBackground({ type: 'overlay-state', open: false });
+
+      return false;
+    }
+    globalThis.__marginOverlay = build();
+    if (wasOpen) {
+      return globalThis.__marginOverlay.setOpen(true, { instant: true });
+    }
+  }
+  const overlay = globalThis.__marginOverlay;
+
+  switch (action) {
+    case 'toggle':
+      return overlay.setOpen(!overlay.isOpen());
+    case 'open':
+      return overlay.setOpen(true);
+    case 'heal':
+      return overlay.isOpen();
+    case 'restore':
+      return overlay.isOpen() || overlay.setOpen(true, { instant: true });
+    case 'close':
+      return overlay.setOpen(false);
+    case 'capture-hide':
+      await overlay.setCaptureHidden(true);
+
+      return overlay.isOpen();
+    case 'capture-show':
+      await overlay.setCaptureHidden(false);
+
+      return overlay.isOpen();
+    default:
+      return overlay.isOpen();
+  }
+}
+
+/**
+ * Tell whether the in-page sidebar can be injected into a tab with this URL.
+ * @param {string | undefined} url
+ * @returns {boolean}
+ */
+export function canHostOverlay (url) {
+  return /^https?:\/\//.test(url ?? '') && !/^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/.test(url);
+}

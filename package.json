@@ -1,0 +1,31 @@
+{
+  "name": "margin",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "package": "node package.mjs"
+  },
+  "dependencies": {
+    "@google/design.md": "^0.4.0",
+    "@mozilla/readability": "^0.6.0",
+    "@tiptap/core": "3.31.4",
+    "@tiptap/extension-list": "3.31.4",
+    "@tiptap/extension-table": "3.31.4",
+    "@tiptap/extensions": "3.31.4",
+    "@tiptap/markdown": "3.31.4",
+    "@tiptap/pm": "3.31.4",
+    "@tiptap/starter-kit": "3.31.4",
+    "dompurify": "^3.4.17",
+    "highlight.js": "^11.12.0",
+    "marked": "^18.1.1",
+    "mermaid": "11.17.2",
+    "pdfjs-dist": "5.7.284"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

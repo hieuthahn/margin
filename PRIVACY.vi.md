@@ -1,0 +1,55 @@
+# Chính sách quyền riêng tư của Margin
+
+Cập nhật ngày 17 tháng 10 năm 2026. [English](PRIVACY.md)
+
+Margin không có server và không cần tài khoản. Nhóm tác giả không thu thập gì cả, kể cả số liệu phân tích, báo cáo lỗi hay số lần dùng. Margin chỉ gửi những gì bạn chia sẻ tới provider AI bạn chọn.
+
+## Dữ liệu nằm lại trên máy bạn
+
+Margin lưu những thứ sau trong bộ nhớ cục bộ của extension:
+
+- cài đặt, skill và định nghĩa công cụ trình duyệt,
+- API key, lưu tách khỏi cài đặt khác để file xuất và log không bao giờ chứa key,
+- lịch sử chat, tối đa 300 cuộc gần nhất, kèm ảnh thu nhỏ và phần chữ trích từ tài liệu.
+
+Xóa một cuộc chat trong danh sách lịch sử, hoặc gỡ extension để xóa toàn bộ dữ liệu nó đã lưu.
+
+Khi bạn dùng ChatGPT hoặc Claude qua native host, Margin giữ một thư mục làm việc ở `~/Library/Application Support/Margin/sessions`. Codex và Claude Code cũng lưu file phiên riêng theo quy định của từng công cụ.
+
+## Dữ liệu rời khỏi máy bạn
+
+Khi bạn hỏi, Margin gửi cho provider AI những gì câu hỏi đó cần:
+
+- tin nhắn của bạn và các tin trước đó trong cuộc chat,
+- chữ của trang đang mở, cùng ảnh chụp màn hình và style tính toán của trang cho skill cần chúng, như `/design`,
+- đoạn chữ bạn bôi đen, tab bạn thêm bằng `@` và file bạn đính kèm.
+
+Margin gửi tới provider đầu tiên trong danh sách. Khi provider đó lỗi, Margin thử provider kế tiếp đang bật, nên cùng nội dung có thể tới provider thứ hai. Hãy tắt provider nào bạn không muốn nhận dữ liệu.
+
+Khi bạn bật công cụ trình duyệt, Codex hoặc Claude có thể đọc các tab đang mở qua MCP server của công cụ đó và gửi nội dung đọc được tới OpenAI hoặc Anthropic. Chúng chỉ thao tác trên trang khi bạn bật **Cho phép AI thao tác trang**.
+
+Mỗi provider xử lý dữ liệu theo điều khoản riêng. Gói Gemini miễn phí cho phép Google dùng nội dung bạn gửi để cải thiện sản phẩm, và người đánh giá của Google có thể đọc nó. ChatGPT và Claude qua native host gửi dữ liệu tới OpenAI và Anthropic bằng tài khoản bạn đã đăng nhập. Gemini Nano chạy trên máy của Chrome và các provider cục bộ như Ollama, LM Studio giữ mọi thứ trên máy bạn.
+
+Margin chỉ liên lạc với các bên dưới đây, và chỉ khi bạn thao tác:
+
+- dịch vụ nhận giọng nói của trình duyệt, khi bạn đọc bằng micro,
+- GitHub, khi bạn nhập skill từ link GitHub,
+- server icon của từng site, để hiện icon của tab trong danh sách `@`.
+
+## Quyền truy cập
+
+| Quyền | Khóa trong manifest | Margin dùng để làm gì |
+| --- | --- | --- |
+| Đọc trang hiện tại | `activeTab`, `scripting` | Đọc trang bạn mở Margin. |
+| Quyền site (tùy chọn) | `http://*/*`, `https://*/*` | Chỉ đọc site khác hoặc gọi API của provider sau khi bạn cho phép site đó, hoặc sau khi bạn bật Cho phép đọc mọi trang. |
+| Nhóm tab (tùy chọn) | `tabGroups` | Liệt kê nhóm tab cho `@`, được hỏi cùng lúc với Cho phép đọc mọi trang. Margin chỉ thấy địa chỉ và tiêu đề của tab trên các site bạn đã cho phép. |
+| Native messaging (tùy chọn) | `nativeMessaging` | Giao tiếp với native host chạy Codex và Claude Code, chỉ sau khi bạn cho phép. |
+| Lưu trữ và side panel | `storage`, `unlimitedStorage`, `sidePanel` | Lưu dữ liệu nêu trên và hiện sidebar. |
+
+## Trẻ em
+
+Margin là công cụ làm việc, không hướng tới trẻ em.
+
+## Thay đổi
+
+Mọi thay đổi chính sách sẽ được ghi vào file này kèm ngày mới.

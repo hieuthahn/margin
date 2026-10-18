@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "version": "0.1.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "scripting",
+    "unlimitedStorage",
+    "activeTab"
+  ],
+  "optional_permissions": [
+    "nativeMessaging",
+    "tabGroups"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "24": "icons/icon-24.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "options_page": "options.html",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "panel.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "commands": {
+    "toggle-sidebar": {
+      "suggested_key": {
+        "default": "Ctrl+E",
+        "mac": "Command+E"
+      },
+      "description": "__MSG_commandToggle__"
+    }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy36vk2713MwwkgT3L8+6myYrIWtCiq48+SJPbFmudHJZN2fALPL9RTu2hiln6aduwd4jzdr1LPAm+rxHzU0QIRA50Rbt+Z/5EG1IihdI1j6LgtOB7o821w3brxpeiQYv547i9a+8+B/AX5C2lFJsotuAmX42kowNn7yUdR3hq40TfzGuy2DS5UFCYAkWXrwlHn0ifzHG+N1SCO76UGYpiMh/dev+TmygZqJZ3Hm3yL12Gf7vBZTxxBhRrerDG6E36vXsz/F5Z/HHjiwjZYO0C3xlaf+cu0Jdj8s8VkcaL1QpsD0E1qSj+oiVMXoLV55BtAwCZTosiM29dRh4+CsGOQIDAQAB"
+}
