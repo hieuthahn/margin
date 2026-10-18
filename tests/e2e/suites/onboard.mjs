@@ -76,8 +76,12 @@ async function open ({ stub }) {
   await panel.fill('#prompt', 'Xin chào'); await panel.press('#prompt', 'Enter');
   await panel.waitForSelector('.message.error .error-setup', { timeout: 8000 });
   ok('B: send error offers free setup', await panel.locator('.error-setup').isVisible(), await panel.textContent('.message.error'));
+  const noAiCard = await panel.textContent('.message.error .error-text');
+  ok('B: send error says no AI is connected, without host jargon', noAiCard.includes('chưa kết nối AI') && !/native host|install\.sh/i.test(noAiCard), noAiCard);
+  ok('B: no fallback note between missing CLIs', !(await panel.$$eval('.message.meta', (m) => m.map((x) => x.textContent).join(' | '))).includes('native host'));
   await panel.click('.error-setup');
   ok('B: offer returns to onboarding', await panel.locator('#onboard').isVisible());
+  ok('B: empty chat header names a new chat', (await panel.textContent('#page-chip-label')) === 'Cuộc trò chuyện mới');
   await panel.click('.onboard-primary:has-text("Kết nối")');
   ok('B: empty key asks for a key', (await panel.textContent('.onboard-door:has(.onboard-key) .onboard-status')).includes('dán mã'));
   await panel.fill('.onboard-key', 'bad'); await panel.click('.onboard-primary:has-text("Kết nối")');

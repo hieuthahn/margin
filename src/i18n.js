@@ -1,6 +1,7 @@
 const MESSAGES = {
   vi: {
     'app.noPage': 'Chưa đọc trang nào',
+    'app.newChat': 'Cuộc trò chuyện mới',
     'toolbar.history': 'Lịch sử chat',
     'toolbar.newChat': 'Cuộc trò chuyện mới',
     'toolbar.settings': 'Cài đặt',
@@ -227,6 +228,7 @@ const MESSAGES = {
     'options.allSitesHint': 'Bật để Margin đọc trang và tab @ mà không hỏi từng trang, và giữ sidebar khi chuyển sang trang khác. Khi tắt, Margin chỉ đọc trang bạn mở nó bằng phím tắt hoặc biểu tượng, và hỏi trước khi đọc trang khác.',
     'error.refused': 'Model từ chối trả lời yêu cầu này. Thử diễn đạt lại hoặc chọn model khác.',
     'error.hostMissing': 'Chưa cài native host. Chạy: bash native-host/install.sh trong thư mục extension rồi tải lại extension. Hoặc thêm một provider API trong Cài đặt.',
+    'error.noAi': 'Margin chưa kết nối AI nào. Bấm Thiết lập AI miễn phí để bắt đầu trong 1 phút.',
     'error.hostForbidden': 'Native host từ chối extension này. Kiểm tra extension ID trong native-host/extension-id.txt.',
     'error.localForbidden': '{url} từ chối Margin (HTTP 403) vì chưa cho phép origin của extension. Ollama: chạy lại với OLLAMA_ORIGINS=chrome-extension://* (Firefox: moz-extension://*). LM Studio: bật Enable CORS.',
     'error.connectLocal': 'Không kết nối được {url}. Kiểm tra server đang chạy và cho phép origin chrome-extension:// (Ollama: OLLAMA_ORIGINS, LM Studio: Enable CORS).',
@@ -442,6 +444,7 @@ const MESSAGES = {
   },
   en: {
     'app.noPage': 'No page read yet',
+    'app.newChat': 'New chat',
     'toolbar.history': 'Chat history',
     'toolbar.newChat': 'New chat',
     'toolbar.settings': 'Settings',
@@ -668,6 +671,7 @@ const MESSAGES = {
     'options.allSitesHint': 'Turn on so Margin reads pages and @ tabs without asking for each site, and keeps the sidebar open when you move to another site. When off, Margin reads only the page you opened it on with the shortcut or the icon, and asks before reading any other site.',
     'error.refused': 'The model declined this request. Try rephrasing it or pick another model.',
     'error.hostMissing': 'The native host is not installed. Run bash native-host/install.sh in the extension folder and reload the extension, or add an API provider in Settings.',
+    'error.noAi': 'Margin is not connected to an AI yet. Click Set up free AI to start in one minute.',
     'error.hostForbidden': 'The native host rejected this extension. Check the extension ID in native-host/extension-id.txt.',
     'error.localForbidden': '{url} refused Margin (HTTP 403) because it does not allow the extension origin yet. Ollama: restart it with OLLAMA_ORIGINS=chrome-extension://* (Firefox: moz-extension://*). LM Studio: turn on Enable CORS.',
     'error.connectLocal': 'Could not connect to {url}. Check that the server is running and allows the chrome-extension:// origin (Ollama: OLLAMA_ORIGINS, LM Studio: Enable CORS).',

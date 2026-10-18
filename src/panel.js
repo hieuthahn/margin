@@ -1022,7 +1022,7 @@ async function runTurn (content, { profile, useBrowserTools }) {
         } else if (event.type === 'notice' && event.code === 'tool-missing' && !noticedTools.has(event.label)) {
           noticedTools.add(event.label);
           replyElement.before(appendMessage('meta', t('chat.toolMissing', { name: event.label })));
-        } else if (event.type === 'fallback') {
+        } else if (event.type === 'fallback' && !(onboardingShown && isMissingHost(event.reason))) {
           if (renderer) {
             renderer = null;
             body.remove();
@@ -1065,8 +1065,9 @@ async function runTurn (content, { profile, useBrowserTools }) {
     if (controller.signal.aborted) {
       appendMessage('meta', t('chat.stopped'));
     } else {
-      const errorElement = showError(describeError(error), {
-        detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error),
+      const noAi = onboardingShown && isMissingHost(error);
+      const errorElement = showError(noAi ? t('error.noAi') : describeError(error), {
+        detail: noAi ? t('error.hostMissing') : error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error),
         action: permissionAction(error),
         retry: async (card) => {
           if (!activeRequest && await runTurn(content, { profile, useBrowserTools })) {
@@ -2142,7 +2143,7 @@ function resetThread () {
   thread.replaceChildren(emptyHint);
   emptyHint.hidden = false;
   jumpButton.classList.remove('visible');
-  setPageChip('', '');
+  setPageChip(t('app.newChat'), '');
   pageExcluded = false;
   refreshPageTab();
   onboarding.refresh();
