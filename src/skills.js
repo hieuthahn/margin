@@ -73,7 +73,7 @@ const TASKS_INSTRUCTION = [
   '   Tasks are work to build or change. Put every decision and unanswered question under Risks and open questions instead; when they block the work, add one first task to settle them with whoever owns the answer.',
   '3. **Tests**: up to 5 checks that prove the work is done, as a checklist. Each names an action and the result to see, like "Export at 2x: the PNG is twice as wide as at 1x".',
   '4. **Risks and open questions**: at most 5, the ones that change the estimate most first.',
-  'Mark any task the material does not state with "(inferred)". Split an [L] task into smaller ones when the material gives enough detail.',
+  'Mark "(inferred)" only on a task the material neither asks for nor implies, such as docs or a refactor you add; a step that carries out what the material asks is not inferred. Split an [L] task into smaller ones when the material gives enough detail.',
 ].join('\n');
 
 /** @type {ReadonlyArray<Skill>} */
