@@ -94,7 +94,7 @@ Import only skills from sources you trust, and read the instructions before you 
 
 ## Browser tools
 
-Browser tools give the AI an MCP server that can read or act on the browser. Margin includes a preset for Crest, and you can add the server of any other browser under **Settings → Browser tools**.
+Browser tools give the AI an MCP server that can read or act on the browser. Margin includes a preset for Crest, switched off until you turn it on, and you can add the server of any other browser under **Settings → Browser tools**.
 
 Each tool lists its command, arguments, read tools, action tools, blocked tools, and extra instructions for the model. The AI uses read tools freely. It uses action tools only when **Let the AI act on the page** is on, and it never sees blocked tools. Once you list read or action tools, the AI sees only the listed ones.
 

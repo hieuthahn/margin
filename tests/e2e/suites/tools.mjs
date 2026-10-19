@@ -11,6 +11,7 @@ await sw.evaluate(() => chrome.storage.local.clear());
 const opt = await context.newPage(); opt.on('dialog', (d) => d.accept());
 await opt.goto(`chrome-extension://${ext}/options.html`); await opt.waitForSelector('.tool');
 ok('crest preset listed', (await opt.$$eval('.tool strong', (s) => s.map((x) => x.textContent))).join() === 'Crest');
+ok('crest preset starts off', !await opt.locator('.tool').first().locator('[data-tool-field=enabled]').isChecked());
 await opt.click('#add-tool');
 const row = opt.locator('.tool').last();
 await row.locator('[data-tool-field=label]').fill('Echo Box');
