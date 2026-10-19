@@ -24,9 +24,10 @@ import { state } from './panel-state.js';
 /**
  * Shorten a provider failure reason for display.
  * @param {string} reason
+ * @param {string} [generic] what to show when the reason matches no known cause
  * @returns {string}
  */
-export function shortReason (reason) {
+export function shortReason (reason, generic = t('reason.failed')) {
   if (/usage limit|rate limit|quota|429|exceeded|too many/i.test(reason)) {
     return t('reason.quota');
   }
@@ -39,8 +40,11 @@ export function shortReason (reason) {
   if (/log ?in|auth|unauthori/i.test(reason)) {
     return t('reason.login');
   }
+  if (reason === t('error.nativeAccess')) {
+    return t('reason.noAccess');
+  }
 
-  return reason.split('\n')[0].slice(0, 80);
+  return generic;
 }
 
 /**
@@ -159,12 +163,12 @@ export async function runTurn (content, { profile, useBrowserTools }) {
         } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.local) {
           if (!noticedTools.has(`local|${event.label}`)) {
             noticedTools.add(`local|${event.label}`);
-            replyElement.before(appendMessage('meta', t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) })));
+            replyElement.before(appendMessage('meta', t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason, event.reason.split('\n')[0].slice(0, 80)) })));
           }
         } else if (event.type === 'notice' && event.code.startsWith('mcp-')) {
           if (!mcpNotices.has(`${event.code}|${event.label}`)) {
             mcpNotices.add(`${event.code}|${event.label}`);
-            replyElement.before(appendMessage('meta', t(`chat.${{ 'mcp-failed': 'mcpFailed', 'mcp-signin': 'mcpSignIn', 'mcp-review': 'mcpReview' }[event.code]}`, { name: event.label, reason: shortReason(event.reason ?? '') })));
+            replyElement.before(appendMessage('meta', t(`chat.${{ 'mcp-failed': 'mcpFailed', 'mcp-signin': 'mcpSignIn', 'mcp-review': 'mcpReview' }[event.code]}`, { name: event.label, reason: shortReason(event.reason ?? '', (event.reason ?? '').split('\n')[0].slice(0, 80)) })));
           }
         } else if (event.type === 'notice' && event.code === 'tool-access') {
           replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
@@ -178,6 +182,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
             replyElement.append(typing);
           }
           const note = appendMessage('meta', t('chat.fallback', { from: providerLabel(settings, event.from), reason: shortReason(event.reason), to: providerLabel(settings, event.to) }));
+          note.title = event.reason;
           replyElement.before(note);
         }
       },

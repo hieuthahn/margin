@@ -174,6 +174,8 @@ export const EN_PANEL = Object.freeze({
     'reason.noHost': 'has no native host installed',
     'reason.badKey': 'rejected the API key',
     'reason.login': 'is not signed in',
+    'reason.noAccess': 'is not allowed to connect yet',
+    'reason.failed': 'failed',
     'chat.fallback': '{from} {reason}, switching to {to}.',
     'chat.stopped': 'Stopped.',
     'chat.reading': 'Reading the page…',
