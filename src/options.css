@@ -86,6 +86,7 @@ input[type="password"], input[type="url"] { padding: 6px 8px; border: 1px solid 
 .shortcut-text { flex: 1 1 220px; min-width: 0; }
 .shortcut-text strong { font-weight: 500; }
 .shortcut-key { min-width: 44px; padding: 3px 8px; border: 1px solid var(--border-strong); border-block-end-width: 2px; border-radius: 7px; background: var(--surface-raised); font: 500 13px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+.shortcut-key.is-recording { border-color: var(--accent); color: var(--accent); font-family: inherit; }
 .shortcut-key.is-missing { border-color: color-mix(in oklch, var(--danger) 45%, var(--border)); color: var(--danger); font-family: inherit; }
 .shortcut-steps { margin: 4px 0 0; padding-inline-start: 20px; }
 .actions-row { display: flex; align-items: center; gap: 12px; }
