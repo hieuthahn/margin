@@ -5,6 +5,7 @@ import { holdDiagramSpace, renderDiagrams } from './diagrams.js';
 
 export { copyCodeBlock, toggleCodeBlock } from './code-blocks.js';
 export { renderDiagrams, toggleDiagramCode } from './diagrams.js';
+import { correctScopeCounts } from './scope-count.js';
 import { parseSuggestions, visibleReply } from './suggestions.js';
 import { linkifyTimestamps } from './timestamps.js';
 
@@ -267,9 +268,14 @@ export function createStreamRenderer (container, streamOptions = {}) {
       return drained.promise;
     },
     finish () {
-      const markdown = visibleReply(raw);
+      const streamed = visibleReply(raw);
+      const markdown = correctScopeCounts(streamed);
       cancelAnimationFrame(frame);
-      committed.append(markdownToFragment(markdown.slice(committedLength), options));
+      if (markdown === streamed) {
+        committed.append(markdownToFragment(markdown.slice(committedLength), options));
+      } else {
+        committed.replaceChildren(markdownToFragment(markdown, options));
+      }
       committedLength = markdown.length;
       tail.replaceChildren();
       finished = true;
