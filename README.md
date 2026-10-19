@@ -59,9 +59,9 @@ The installer writes one manifest into each Chromium data folder it finds: Chrom
 
 When Claude Code or Codex lives somewhere unusual, set `MARGIN_CLAUDE_BIN` or `MARGIN_CODEX_BIN` before you run the installer. The native host accepts every extension ID listed in `native-host/extension-id.txt`, one per line.
 
-Press <kbd>Cmd</kbd>+<kbd>E</kbd> on macOS or <kbd>Ctrl</kbd>+<kbd>E</kbd> on Windows and Linux, or click the toolbar icon, to open and close the sidebar. It opens on the right of web pages, or on the left if you pick that under **Settings → General → Sidebar position**.
+Press <kbd>Alt</kbd>+<kbd>M</kbd> (<kbd>⌥</kbd><kbd>M</kbd> on macOS) in Chrome and Firefox alike, or click the toolbar icon, to open and close the sidebar. It opens on the right of web pages, or on the left if you pick that under **Settings → General → Sidebar position**.
 
-A browser leaves the shortcut empty when another extension holds the key, and some browsers keep the key for themselves. Margin warns in the sidebar when the shortcut is empty, and shows a hint until the shortcut fires once. **Settings → General** shows the current key and opens `chrome://extensions/shortcuts`, where you set a new one. Extensions cannot set shortcuts in code.
+A browser leaves the shortcut empty when another extension holds the key, and some browsers keep the key for themselves. Margin warns in the sidebar when the shortcut is empty, and shows a hint until the shortcut fires once. **Settings → General** shows the current key. In Chrome, **Change shortcut** opens `chrome://extensions/shortcuts`, because Chrome lets no extension set its own shortcut. In Firefox, Margin records the next keys you press and sets them itself, replacing the old key.
 
 ## Providers
 
@@ -193,7 +193,7 @@ These parts exist in code but have no test on real hardware or real accounts.
 
 Run `npm run package` to build `margin-<version>.zip` for the Chrome Web Store. The package drops the manifest `key`, so the store assigns its own extension ID. [docs/store-listing.md](docs/store-listing.md) holds the listing text and the privacy answers the store asks for.
 
-Run `npm run package:firefox` to build `margin-firefox-<version>.zip` for addons.mozilla.org, from the same code. It writes `dist-firefox/`, which you can load in Firefox 140 or later from `about:debugging`. Firefox shows Margin in its sidebar on every page instead of the in-page overlay, because Firefox gives an extension page inside a web page only content script APIs. Its toggle shortcut is Alt+Shift+M (⌥⇧M on macOS), because Firefox keeps every combination the browser already uses and Command+E never reached Margin in Zen. It also uses an event page instead of a service worker, and grants the sign-in permission without asking. The installer writes the native host manifest for Firefox when it finds a Firefox profile folder, so Codex, Claude Code, and browser tools work there too.
+Run `npm run package:firefox` to build `margin-firefox-<version>.zip` for addons.mozilla.org, from the same code. It writes `dist-firefox/`, which you can load in Firefox 140 or later from `about:debugging`. Firefox shows Margin in its sidebar on every page instead of the in-page overlay, because Firefox gives an extension page inside a web page only content script APIs. It also uses an event page instead of a service worker, and grants the sign-in permission without asking. The installer writes the native host manifest for Firefox when it finds a Firefox profile folder, so Codex, Claude Code, and browser tools work there too.
 
 ## License
 
