@@ -64,6 +64,9 @@ async function markTab (tabId, open) {
  * @returns {Promise<void>}
  */
 async function runOverlay (tabId, action) {
+  if (!chrome.sidePanel) {
+    return;
+  }
   await chrome.scripting.executeScript({ target: { tabId }, func: controlOverlay, args: [action, tabId] });
 }
 
@@ -99,12 +102,18 @@ function toggleSidebar (tab) {
     return;
   }
 
-  if (canHostOverlay(tab.url)) {
+  if (canHostOverlay(tab.url) && chrome.sidePanel) {
     runOverlay(tab.id, 'toggle').catch((error) => console.error('overlay toggle failed', error));
 
     return;
   }
 
+  // Safari has no side panel API, and its page process crashes when the overlay frames the panel, so it gets a small window.
+  if (!chrome.sidePanel) {
+    chrome.windows.create({ url: chrome.runtime.getURL('panel.html'), type: 'popup', width: 420, height: 760 }).catch((error) => console.error('panel window failed', error));
+
+    return;
+  }
   chrome.sidePanel.open({ windowId: tab.windowId }).catch((error) => {
     console.error('sidePanel.open failed', error);
   });

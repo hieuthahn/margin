@@ -10,3 +10,5 @@ tests/e2e/.dist-allsites/
 tests/e2e/out/
 dist-firefox/
 notes/
+dist-safari/
+safari-app/

@@ -80,6 +80,9 @@ export async function pruneMcpAuth (serverIds) {
  * @returns {Promise<string>}
  */
 async function signInWindow (authorizationUrl, redirectUrl) {
+  if (!chrome.identity?.launchWebAuthFlow) {
+    throw new Error('This browser cannot open the sign-in window for MCP servers.');
+  }
   const state = authorizationUrl.searchParams.get('state');
   const answer = new URL(await chrome.identity.launchWebAuthFlow({ url: authorizationUrl.href, interactive: true }));
   if (!answer.href.startsWith(redirectUrl) || answer.searchParams.get('state') !== state) {

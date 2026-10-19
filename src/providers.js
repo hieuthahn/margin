@@ -2,11 +2,14 @@ import { t } from './i18n.js';
 import { anthropicDetails, streamAnthropic } from './providers-anthropic.js';
 import { buildHeaders, endpoint, networkError, responseError } from './providers-http.js';
 import { runToolLoop } from './tool-loop.js';
+import { declaresPermission } from './platform.js';
 
-export const NATIVE_PROVIDERS = Object.freeze({
+const CLI_PROVIDERS = Object.freeze({
   chatgpt: { id: 'chatgpt', kind: 'native-cli', label: 'ChatGPT' },
   claude: { id: 'claude', kind: 'native-cli', label: 'Claude' },
 });
+
+export const NATIVE_PROVIDERS = declaresPermission('nativeMessaging') ? CLI_PROVIDERS : Object.freeze({});
 
 export const PROVIDER_PRESETS = Object.freeze([
   { preset: 'xai', label: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', keyUrl: 'https://console.x.ai' },

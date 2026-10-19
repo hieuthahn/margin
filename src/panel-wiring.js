@@ -36,7 +36,7 @@ export function wireThreadAndComposer () {
   }
   updateSendState();
   state.promptInput.focus();
-  requestIdleCallback(() => loadMarkdown());
+  (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
   thread.addEventListener('scroll', () => {
     const distance = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
     state.stickToBottom = distance < STICKY_THRESHOLD_PX;

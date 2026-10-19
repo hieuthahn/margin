@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { declaresPermission } from './platform.js';
 
 const ALL_SITES = Object.freeze(['http://*/*', 'https://*/*']);
 const HOST_NAME = 'dev.margin.host';
@@ -53,7 +54,7 @@ export async function requestOrigin (url) {
 export async function requestOrigins (urls, permissions = []) {
   const patterns = [...new Set(urls.map(originPattern).filter(Boolean))];
 
-  return patterns.length || permissions.length ? chrome.permissions.request({ origins: patterns, permissions }) : true;
+  return patterns.length || permissions.length ? chrome.permissions.request({ origins: patterns, permissions: permissions.filter(declaresPermission) }) : true;
 }
 
 /**
@@ -71,9 +72,9 @@ export function hasAllSites () {
  */
 export async function setAllSites (enabled) {
   if (enabled) {
-    return chrome.permissions.request({ origins: [...ALL_SITES], permissions: ['tabGroups'] });
+    return chrome.permissions.request({ origins: [...ALL_SITES], permissions: ['tabGroups'].filter(declaresPermission) });
   }
-  await chrome.permissions.remove({ origins: [...ALL_SITES], permissions: ['tabGroups'] });
+  await chrome.permissions.remove({ origins: [...ALL_SITES], permissions: ['tabGroups'].filter(declaresPermission) });
 
   return false;
 }
@@ -82,8 +83,8 @@ export async function setAllSites (enabled) {
  * Tell whether the user let Margin talk to the native host that runs Codex and Claude Code.
  * @returns {Promise<boolean>}
  */
-export function hasNative () {
-  return chrome.permissions.contains({ permissions: ['nativeMessaging'] });
+export async function hasNative () {
+  return declaresPermission('nativeMessaging') && chrome.permissions.contains({ permissions: ['nativeMessaging'] });
 }
 
 /**
@@ -156,7 +157,7 @@ export async function withSiteAccess (url, read) {
  * @returns {chrome.runtime.Port}
  */
 export function connectHost () {
-  if (typeof chrome.runtime.connectNative !== 'function') {
+  if (typeof chrome.runtime.connectNative !== 'function' || !declaresPermission('nativeMessaging')) {
     throw nativeAccessError();
   }
 
