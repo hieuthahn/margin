@@ -26,6 +26,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 > - Requirements turns a brief into a list a developer can estimate from, with priorities, open questions, and a quoted source line for each requirement.
 > - Summary condenses an article, a doc, or a video transcript into a TL;DR and one key point per section.
 > - Design reads a website's styles and writes a DESIGN.md with its palette, type scale, radius, and spacing.
+> - Tasks breaks an issue, a pull request, or a spec into sized tasks, with the tests that prove the work.
 >
 > Ask follow-up questions, attach files, add other tabs with @, and write your own skills.
 >
