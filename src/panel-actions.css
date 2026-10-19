@@ -1,0 +1,186 @@
+.design-md {
+  margin-block-start: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.design-md-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.design-md-status {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.design-md-status.passed {
+  color: oklch(52.8% 0.121 155);
+}
+
+.design-md-status.has-errors {
+  color: var(--danger);
+}
+
+.design-md-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 10px;
+}
+
+.design-md-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 160ms var(--ease-out);
+}
+
+.design-md-download:first-child {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.design-md-download:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .design-md-download:not(:first-child):hover {
+    background: var(--surface-hover);
+  }
+}
+
+.design-md-download svg {
+  width: 13px;
+  height: 13px;
+}
+
+.design-md-findings {
+  margin-block-start: 10px;
+  font-size: 12px;
+}
+
+.design-md-findings summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.design-md-findings ul {
+  margin: 6px 0 8px;
+  padding-inline-start: 18px;
+}
+
+.design-md-findings li[data-severity="error"] {
+  color: var(--danger);
+}
+
+@media (prefers-color-scheme: dark) {
+  .design-md-status.passed {
+    color: oklch(78.5% 0.135 159.5);
+  }
+}
+
+.message.user {
+  margin-block-end: 20px;
+}
+
+.message.user::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -8px -14px -30px min(-24px, calc(100% - 140px));
+}
+
+.user-actions {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  display: flex;
+  gap: 2px;
+  padding-block-start: 2px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms ease 350ms, visibility 0s linear 500ms;
+}
+
+.message.user:focus-within .user-actions {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .message.user:hover .user-actions {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+}
+
+.user-action {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .user-action:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+
+.user-action:active {
+  transform: scale(0.97);
+}
+
+.user-action svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.user-stop {
+  display: none;
+}
+
+.message.user.is-pending .user-stop {
+  display: grid;
+}
+
+.user-stop svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+@media (hover: none) {
+  .user-actions {
+    opacity: 1;
+    visibility: visible;
+  }
+}
