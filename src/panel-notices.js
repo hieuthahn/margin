@@ -186,9 +186,9 @@ export function tipsDock () {
  */
 export function genieFrames (scale) {
   return [
-    { transform: 'none', opacity: 1, filter: 'blur(0)', borderRadius: '14px' },
-    { offset: 0.45, transform: 'scale(0.9, 0.38)', opacity: 0.85, filter: 'blur(0.5px)', borderRadius: '20px' },
-    { transform: scale, opacity: 0, filter: 'blur(2px)', borderRadius: '999px' },
+    { transform: 'none', opacity: 1 },
+    { offset: 0.45, transform: 'scale(0.9, 0.38)', opacity: 0.85 },
+    { transform: scale, opacity: 0 },
   ];
 }
 
