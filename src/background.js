@@ -105,6 +105,12 @@ function toggleSidebar (tab) {
     return;
   }
 
+  // Safari has no side panel API, so pages the overlay cannot enter get the panel in a small window.
+  if (!chrome.sidePanel) {
+    chrome.windows.create({ url: chrome.runtime.getURL('panel.html'), type: 'popup', width: 420, height: 760 }).catch((error) => console.error('panel window failed', error));
+
+    return;
+  }
   chrome.sidePanel.open({ windowId: tab.windowId }).catch((error) => {
     console.error('sidePanel.open failed', error);
   });
