@@ -61,7 +61,9 @@ const sidePicker = createDropdown({ options: [{ value: 'right', label: t('option
 document.getElementById('side-slot').append(sidePicker);
 const browserPlacesSidebar = !chrome.sidePanel;
 sidePicker.hidden = browserPlacesSidebar;
-document.getElementById('side-hint').textContent = t(browserPlacesSidebar ? 'options.sideBrowserHint' : 'options.sideHint');
+const sideHint = document.getElementById('side-hint');
+sideHint.hidden = !browserPlacesSidebar;
+sideHint.textContent = browserPlacesSidebar ? t('options.sideBrowserHint') : '';
 const rolePicker = createDropdown({ options: ROLES.map((role) => ({ value: role.id, label: t(role.labelKey) })), value: DEFAULT_ROLE, label: t('options.role'), id: 'role' });
 document.getElementById('role-slot').append(rolePicker);
 const taskList = document.getElementById('task-list');

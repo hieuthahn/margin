@@ -22,7 +22,7 @@ await options.waitForSelector('#side-slot .dd-trigger');
 ok('side picker defaults to right', (await options.textContent('#side-slot .dd-text')) === 'Bên phải');
 const sizes = await options.$$eval('.role-row .dd-trigger', (all) => all.map((e) => Math.round(e.getBoundingClientRect().height)));
 ok('side picker matches the role picker height', sizes.length === 2 && sizes[0] === sizes[1], JSON.stringify(sizes));
-ok('hint names the browser side panel', (await options.textContent('#side-hint')).includes('side panel'));
+ok('side picker shows no hint under it', await options.$eval('#side-hint', (e) => e.hidden && !e.textContent));
 await options.click('#side-slot .dd-trigger');
 await options.click('#side-slot .dd-opt:has-text("Bên trái")');
 await options.click('.save');

@@ -9,7 +9,6 @@ export const VI_SETTINGS = Object.freeze({
     'options.side': 'Vị trí sidebar',
     'options.sideRight': 'Bên phải',
     'options.sideLeft': 'Bên trái',
-    'options.sideHint': 'Áp dụng cho sidebar nằm trong trang web. Với side panel của trình duyệt, vị trí theo cài đặt của trình duyệt.',
     'options.sideBrowserHint': 'Trình duyệt này tự quyết vị trí sidebar. Đổi trong cài đặt của trình duyệt.',
     'preset.suggested': 'Gợi ý cho trang này',
     'options.allSites': 'Cho phép đọc mọi trang',
