@@ -15,8 +15,6 @@ const firefox = {
   permissions: [...rest.permissions.filter((permission) => permission !== 'sidePanel'), 'identity'],
   optional_permissions: rest.optional_permissions.filter((permission) => permission !== 'identity'),
   background: { scripts: [rest.background.service_worker], type: 'module' },
-  // Firefox never hands an extension a combination the browser already uses, and Command+E stayed dead in Zen.
-  commands: { ...rest.commands, 'toggle-sidebar': { ...rest.commands['toggle-sidebar'], suggested_key: { default: 'Alt+Shift+M' } } },
   sidebar_action: { default_panel: sidePanel.default_path, default_title: rest.action.default_title, default_icon: rest.action.default_icon, open_at_install: false },
   browser_specific_settings: { gecko: { id: FIREFOX_ID, strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } },
 };

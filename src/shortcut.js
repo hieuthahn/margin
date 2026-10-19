@@ -12,7 +12,7 @@ export function isMac () {
 const MAC_KEYS = Object.freeze({ Command: '⌘', Ctrl: '⌘', MacCtrl: '⌃', Alt: '⌥', Shift: '⇧' });
 
 /**
- * Write a shortcut the way this system labels keys, so Firefox's Alt+Shift+M reads ⌥⇧M on macOS.
+ * Write a shortcut the way this system labels keys, so Alt+M reads ⌥M on macOS.
  * @param {string} combo
  * @returns {string}
  */
@@ -45,10 +45,56 @@ export async function readShortcut () {
 }
 
 /**
- * Open the browser page where the user assigns extension shortcuts; extensions cannot set them in code.
+ * Tell whether Margin may set its own shortcut, which Firefox allows and Chrome does not.
+ * @returns {boolean}
+ */
+export function canSetShortcut () {
+  return typeof globalThis.browser?.commands?.update === 'function';
+}
+
+const NAMED_KEYS = Object.freeze({ Comma: 'Comma', Period: 'Period', Space: 'Space', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' });
+
+/**
+ * Turn a key press into a manifest shortcut such as Alt+M, or '' while only modifiers are down or none is held.
+ * @param {KeyboardEvent} event
+ * @returns {string}
+ */
+export function comboFromKeyEvent (event) {
+  const key = /^Key[A-Z]$/.test(event.code) ? event.code.slice(3)
+    : /^Digit\d$/.test(event.code) ? event.code.slice(5)
+      : /^F([1-9]|1[0-2])$/.test(event.code) ? event.code
+        : NAMED_KEYS[event.code];
+  const modifiers = [
+    event.metaKey && 'Command',
+    event.ctrlKey && (isMac() ? 'MacCtrl' : 'Ctrl'),
+    event.altKey && 'Alt',
+    event.shiftKey && 'Shift',
+  ].filter(Boolean);
+  const held = modifiers.some((modifier) => modifier !== 'Shift');
+
+  return key && (held || /^F\d/.test(key)) ? [...modifiers, key].join('+') : '';
+}
+
+/**
+ * Assign the toggle shortcut where the browser allows it, and teach the new key until it fires.
+ * @param {string} combo
+ * @returns {Promise<void>}
+ */
+export async function setShortcut (combo) {
+  await globalThis.browser.commands.update({ name: TOGGLE_COMMAND, shortcut: combo });
+  await chrome.storage.local.remove(['shortcutUsedAt', 'shortcutNoticeHidden']);
+}
+
+/**
+ * Open where the user assigns the shortcut: Margin's own recorder in Firefox, the browser's page elsewhere.
  * @returns {Promise<void>}
  */
 export async function openShortcutSettings () {
+  if (canSetShortcut()) {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('options.html#shortcut') });
+
+    return;
+  }
   if (globalThis.browser?.commands?.openShortcutSettings) {
     await globalThis.browser.commands.openShortcutSettings();
 

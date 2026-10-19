@@ -1,4 +1,4 @@
-import { isMac, readShortcut, suggestedShortcut } from './shortcut.js';
+import { canSetShortcut, isMac, readShortcut, suggestedShortcut } from './shortcut.js';
 import { EASE_DRAWER, roleAsk, shortcutNotice, TIPS_COLLAPSE_MS, TIPS_EXPAND_MS, tipsPill, toolTips } from './panel-dom.js';
 import { t } from './i18n.js';
 import { buildActionButton } from './panel-messages.js';
@@ -31,7 +31,7 @@ export async function renderShortcutNotice () {
   shortcutNotice.title = missing ? '' : body.textContent;
   const steps = document.createElement('ol');
   steps.className = 'shortcut-steps';
-  steps.hidden = !missing;
+  steps.hidden = !missing || canSetShortcut();
   steps.append(...['shortcut.step1', 'shortcut.step2', 'shortcut.step3'].map((step) => {
     const item = document.createElement('li');
     item.textContent = t(step, { example: isMac() ? '⌥⌘E' : 'Ctrl+Shift+E' });
