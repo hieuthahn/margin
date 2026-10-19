@@ -1,4 +1,4 @@
-import { setup, ok, ext } from '../harness.mjs';
+import { setup, ok, ext, showPane } from '../harness.mjs';
 const { context, sw, page, panel, server, chats } = await setup();
 await sw.evaluate(() => chrome.storage.local.set({
   providerChain: [{ id: 'chatgpt', enabled: true }, { id: 'claude', enabled: true }, { id: 'ds', enabled: true }],
@@ -7,7 +7,7 @@ await sw.evaluate(() => chrome.storage.local.set({
 }));
 const opt = await context.newPage();
 opt.on('dialog', (d) => d.accept());
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#tasks`);
 await opt.waitForSelector('.task');
 const read = () => sw.evaluate(() => chrome.storage.local.get(null));
 const card = (id) => opt.locator(`.task[data-task="${id}"]`);
@@ -40,6 +40,7 @@ await card(customId).locator('[data-task-name]').fill('Dịch thuật');
 await card(customId).locator('.dd[data-provider=ds]').locator('input').fill('think');
 await opt.keyboard.press('Escape');
 
+await showPane(opt, 'skills');
 await opt.locator('.skill[data-id=summary] [data-skill-action=edit]').click();
 await opt.locator('.skill[data-id=summary] .dd[data-skill-field=profile]').click();
 const profiles = await opt.$$eval('.dd-pop:popover-open .dd-opt', (os) => os.map((o) => o.textContent.trim()));
@@ -55,7 +56,7 @@ await save();
   ok('slider effort saved', s.taskModels.summary.claude.effort === 'high' && s.taskModels.requirements.chatgpt.effort === 'high' && s.taskModels.requirements.chatgpt.model === 'gpt-x');
   ok('skill profile saved', JSON.stringify(s.skills).includes(customId));
 }
-await opt.reload(); await opt.waitForSelector('.task');
+await opt.reload(); await opt.waitForSelector('.task', { state: 'attached' });
 ok('custom task survives reload', (await card(customId).locator('[data-task-name]').inputValue()) === 'Dịch thuật');
 ok('reload keeps snapshot clean', await opt.$eval('.save', (b) => b.disabled));
 
@@ -66,7 +67,7 @@ await panel.click('.preset:has-text("Tóm tắt")');
 await panel.waitForFunction(() => document.querySelector('.message.assistant .reply-actions'), null, { timeout: 15000 }).catch(async () => console.log('panel state', await panel.evaluate(() => document.querySelector('#messages, main')?.innerText.slice(-600)), chats().map((c) => c.json.model)));
 ok('skill runs on its custom task model', chats().at(-1).json.model === 'think', chats().at(-1).json.model);
 
-await opt.reload(); await opt.waitForSelector('.task');
+await opt.reload(); await showPane(opt, 'tasks');
 await card(customId).locator('[data-action=remove-task]').click();
 ok('custom card removed', (await opt.locator(`.task[data-task="${customId}"]`).count()) === 0);
 await save();

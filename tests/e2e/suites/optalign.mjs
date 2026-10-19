@@ -2,7 +2,7 @@ import { setup, ok, ext } from '../harness.mjs';
 const { context, server } = await setup();
 const page = await context.newPage();
 await page.setViewportSize({ width: 700, height: 900 });
-await page.goto(`chrome-extension://${ext}/options.html`);
+await page.goto(`chrome-extension://${ext}/options.html#tools`);
 await page.click('#add-tool'); await page.waitForTimeout(300);
 const rows = await page.$$eval('.provider-body', (bodies) => bodies.filter((b) => !b.hidden).map((b) => {
   const fields = [...b.querySelectorAll(':scope > .field')].map((f) => { const c = f.querySelector('input, textarea, .dd'); const r = c?.getBoundingClientRect(); const fr = f.getBoundingClientRect(); return r ? { top: Math.round(fr.top), bottom: Math.round(r.bottom), ctrlTop: Math.round(r.top) } : null; }).filter(Boolean);

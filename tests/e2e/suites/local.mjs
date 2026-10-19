@@ -5,7 +5,7 @@ const context = await chromium.launchPersistentContext(await nativeHostProfile()
 let [sw] = context.serviceWorkers(); sw ??= await context.waitForEvent('serviceworker');
 const ok = (l, c, x = '') => console.log(c ? 'PASS' : 'FAIL', l, x);
 const opt = await context.newPage();
-await opt.goto(`chrome-extension://${ext}/options.html`); await opt.waitForSelector('.skill');
+await opt.goto(`chrome-extension://${ext}/options.html#skills`); await opt.waitForSelector('.skill');
 await opt.click('#pick-local-skills');
 await opt.waitForSelector('#local-skills[open] .local-item', { timeout: 10000 }).catch(async () => console.log('status', await opt.textContent('#status')));
 const groups = await opt.$$eval('.local-group', (g) => g.map((x) => x.textContent));

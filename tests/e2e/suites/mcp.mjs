@@ -7,7 +7,7 @@ const patchServer = (patch) => sw.evaluate((p) => chrome.storage.local.get('mcpS
 
 const opt = await context.newPage();
 opt.on('dialog', (d) => d.accept());
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#tools`);
 await opt.waitForSelector('#mcp');
 await opt.evaluate(() => {
   window.__requested = [];

@@ -1,3 +1,4 @@
+import { showPane } from '../harness.mjs';
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
 const server = await startMock();
@@ -20,7 +21,7 @@ const ok = (label, cond, extra = '') => console.log(cond ? 'PASS' : 'FAIL', labe
 await store({ providerMode: 'chatgpt' });
 const opt = await context.newPage();
 opt.on('dialog', (d) => d.accept());
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#providers`);
 await opt.waitForSelector('.provider');
 const rows = await opt.$$eval('.provider', (items) => items.map((i) => [i.querySelector('strong').textContent, i.querySelector('[data-field=enabled]').checked]));
 ok('migration chatgpt-only', JSON.stringify(rows) === JSON.stringify([['ChatGPT', true], ['Claude', false]]), JSON.stringify(rows));
@@ -56,6 +57,7 @@ for (let i = 0; i < 3; i++) { await xai.locator('[data-drag-handle]').focus(); a
 await opt.locator('.provider', { hasText: 'ChatGPT' }).locator('[data-field=enabled]').uncheck();
 const heads = await opt.$$eval('.task[data-task="summary"] .route-provider', (t) => t.map((x) => x.textContent));
 ok('task rows follow enabled order', JSON.stringify(heads) === JSON.stringify(['Grok (xAI)', 'DeepSeek']), JSON.stringify(heads));
+await showPane(opt, 'general');
 await opt.click('#language');
 await opt.waitForSelector('.dd-pop:popover-open');
 await opt.keyboard.press('ArrowDown'); await opt.keyboard.press('Enter');
@@ -70,7 +72,7 @@ ok('providerMode removed', !('providerMode' in saved));
 ok('keys stored apart', saved.providerKeys && Object.values(saved.providerKeys).sort().join() === 'k,k2' && !JSON.stringify(saved.providers).includes('"k"'), JSON.stringify(saved.providerKeys));
 ok('chain order', saved.providerChain.map((s) => `${s.id.split('-')[0]}:${s.enabled}`).join() === 'xai:true,chatgpt:false,claude:false,deepseek:true', saved.providerChain.map((s) => `${s.id.split('-')[0]}:${s.enabled}`).join());
 ok('save disabled after save', await opt.$eval('.save', (b) => b.disabled));
-await opt.reload(); await opt.waitForSelector('.provider');
+await opt.reload(); await opt.waitForSelector('.provider', { state: 'attached' });
 ok('reload keeps snapshot clean', await opt.$eval('.save', (b) => b.disabled));
 
 // 3. panel embedded in a real page: fallback xai(429) -> deepseek
@@ -123,8 +125,8 @@ await panel.waitForTimeout(500);
 const last = await panel.$$eval('.message', (m) => m.at(-1).textContent);
 ok('stop shows Đã dừng', last.includes('Đã dừng'), JSON.stringify(last.slice(0, 80)));
 await page.screenshot({ path: 'panel.png' });
-await opt.bringToFront(); await opt.setViewportSize({ width: 760, height: 1100 }); await opt.locator('.provider').last().locator('[data-action=edit]').click();
+await opt.bringToFront(); await opt.setViewportSize({ width: 760, height: 1100 }); await showPane(opt, 'providers'); await opt.locator('.provider').last().locator('[data-action=edit]').click();
 await opt.click('#provider-preset-slot input'); await opt.waitForTimeout(250); await opt.screenshot({ path: 'dd-preset.png' }); await opt.keyboard.press('Escape');
-await opt.locator('.provider', { hasText: 'ChatGPT' }).locator('[data-field=enabled]').check(); await opt.waitForTimeout(250); await opt.locator('.task').first().screenshot({ path: 'dd-effort.png' });
+await opt.locator('.provider', { hasText: 'ChatGPT' }).locator('[data-field=enabled]').check(); await opt.waitForTimeout(250); await showPane(opt, 'tasks'); await opt.locator('.task').first().screenshot({ path: 'dd-effort.png' });
 await opt.emulateMedia({ colorScheme: 'dark' }); await opt.locator('.dd[data-provider][data-models-of]').first().locator('input').click(); await opt.waitForTimeout(250); await opt.screenshot({ path: 'dd-model-dark.png' });
 await context.close(); server.close();

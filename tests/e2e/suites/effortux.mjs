@@ -3,7 +3,7 @@ const { context, sw, server } = await setup();
 await sw.evaluate(() => chrome.storage.local.set({ providerChain: [{ id: 'chatgpt', enabled: true }, { id: 'ds', enabled: true }], cliModels: { chatgpt: [{ id: 'gpt-6-luna', displayName: 'GPT-6 Luna', efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'medium' }], fetchedAt: Date.now() } }));
 const opt = await context.newPage();
 await opt.setViewportSize({ width: 760, height: 900 });
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#tasks`);
 await opt.waitForSelector('.effort-track');
 const row = opt.locator('.task[data-task="summary"] .route').first();
 const track = row.locator('.effort-track');

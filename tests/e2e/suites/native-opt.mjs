@@ -30,7 +30,7 @@ const calls = await panel.evaluate(() => globalThis.permissionCalls);
 ok('allow requests nativeMessaging from the click', calls.at(-1).permissions?.join() === 'nativeMessaging', JSON.stringify(calls));
 ok('identity is optional and not granted at install', manifest.optional_permissions.includes('identity') && !manifest.permissions.includes('identity') && !granted.permissions.includes('identity'));
 const opt = await context.newPage();
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#tools`);
 await opt.waitForSelector('#mcp');
 await opt.evaluate(() => {
   globalThis.permissionCalls = [];

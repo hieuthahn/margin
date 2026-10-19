@@ -22,7 +22,7 @@ await store({ providers: [{ id: 'ds', preset: 'deepseek', label: 'DeepSeek', bas
 
 const opt = await context.newPage();
 opt.on('dialog', (d) => d.accept());
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#skills`);
 await opt.waitForSelector('.skill');
 const names = () => opt.$$eval('.skill .provider-name strong', (s) => s.map((x) => x.textContent));
 ok('built-ins listed', (await names()).join() === 'Tóm tắt,Yêu cầu khách hàng,Design system,Chia việc', (await names()).join());

@@ -2,7 +2,7 @@ import { setup, ok, ext } from '../harness.mjs';
 const { context, sw, server } = await setup();
 const opt = await context.newPage();
 opt.on('dialog', (d) => d.accept());
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#tools`);
 await opt.waitForSelector('#webhooks');
 const read = () => sw.evaluate(() => chrome.storage.local.get(['webhookTools', 'webhookHeaders', 'settings', 'providerKeys']));
 await opt.evaluate(() => {

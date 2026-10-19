@@ -5,7 +5,7 @@ const base = `http://127.0.0.1:${port}`;
 const auth = async () => (await sw.evaluate(() => chrome.storage.local.get('mcpAuth'))).mcpAuth ?? {};
 const opt = await context.newPage();
 opt.on('dialog', (d) => d.accept());
-await opt.goto(`chrome-extension://${ext}/options.html`);
+await opt.goto(`chrome-extension://${ext}/options.html#tools`);
 await opt.waitForSelector('#mcp');
 await opt.evaluate(() => {
   window.__requested = [];
