@@ -16,6 +16,7 @@ import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { recommendedTool } from './tool-recommendations.js';
 import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
 import { loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
+import { showView } from './panel-history.js';
 import { state } from './panel-state.js';
 
 /**
@@ -306,7 +307,8 @@ export function wireBarAndTools () {
   });
   toolsPop.addEventListener('click', (event) => {
     if (event.target.closest('.tools-manage')) {
-      chrome.runtime.openOptionsPage();
+      toolsPop.hidePopover();
+      showView('settings', 'tools');
     }
   });
   micButton.hidden = !(globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition);

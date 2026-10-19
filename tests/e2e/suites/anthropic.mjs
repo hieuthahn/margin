@@ -34,7 +34,7 @@ await context.route('https://api.anthropic.com/**', async (route) => {
 
 await sw.evaluate(() => chrome.storage.local.set({ providerChain: [{ id: 'ds', enabled: true }, { id: 'chatgpt', enabled: true }, { id: 'claude', enabled: false }] }));
 const options = await context.newPage();
-await options.goto(`chrome-extension://${ext}/options.html`);
+await options.goto(`chrome-extension://${ext}/options.html#providers`);
 const presetLabels = await options.evaluate(() => [...document.querySelectorAll('#provider-preset-slot [role="option"], #provider-preset-slot option')].map((o) => o.textContent));
 await options.evaluate(() => { const picker = document.querySelector('#provider-preset-slot .dd'); picker.value = 'anthropic'; });
 await options.click('#add-provider');

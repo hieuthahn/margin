@@ -32,118 +32,146 @@
       <p class="mic-status" id="mic-status" role="status" hidden></p>
     </section>
 
-    <form id="options">
-      <fieldset>
-        <legend data-i18n="options.providers"></legend>
-        <span class="hint" data-i18n="options.providersHint"></span>
-        <ul class="provider-list" id="provider-list"></ul>
-        <div class="provider-add">
-          <div id="provider-preset-slot" class="provider-add-pick"></div>
-          <button type="button" class="ghost" id="add-provider" data-i18n="options.addProvider"></button>
-        </div>
-        <span class="hint" data-i18n="options.keysHint"></span>
-      </fieldset>
-
-      <fieldset>
-        <legend data-i18n="options.taskModels"></legend>
-        <span class="hint" data-i18n="options.taskModelsHint"></span>
-        <ul class="task-list" id="task-list"></ul>
-        <div class="task-tools">
-          <button type="button" class="ghost" id="add-task" data-i18n="options.addTask"></button>
-          <button type="button" class="ghost" id="refresh-models" data-i18n="options.refreshModels"></button>
-          <span class="hint" id="models-status" aria-live="polite"></span>
-        </div>
-      </fieldset>
-
-      <fieldset id="skills">
-        <legend data-i18n="options.skills"></legend>
-        <span class="hint" data-i18n="options.skillsHint"></span>
-        <ul class="provider-list" id="skill-list"></ul>
-        <div class="skill-tools">
-          <button type="button" class="ghost" id="add-skill" data-i18n="options.addSkill"></button>
-          <button type="button" class="ghost" id="pick-local-skills" data-i18n="options.pickLocal"></button>
-          <button type="button" class="ghost" id="import-skill-file" data-i18n="options.importFile"></button>
-          <button type="button" class="ghost" id="export-skills" data-i18n="options.exportSkills"></button>
-          <input type="file" id="skill-file" accept=".md,.txt,.json,text/markdown,application/json" multiple hidden>
-        </div>
-        <div class="provider-add skill-url">
-          <input type="url" id="skill-url" data-i18n-placeholder="options.importUrlPlaceholder" data-i18n-aria="options.importUrl" autocomplete="off" spellcheck="false">
-          <button type="button" class="ghost" id="import-skill-url" data-i18n="options.importUrl"></button>
-        </div>
-        <span class="hint" data-i18n="options.importHint"></span>
-        <dialog class="local-skills" id="local-skills" data-i18n-aria="options.pickLocal">
-          <div class="local-head">
-            <strong data-i18n="options.pickLocalTitle"></strong>
-            <input type="search" id="local-skill-search" data-i18n-placeholder="options.searchSkills" autocomplete="off" spellcheck="false">
-          </div>
-          <div class="local-list" id="local-skill-list"></div>
-          <div class="local-foot">
-            <span class="hint" id="local-skill-count"></span>
-            <button type="button" class="reset" id="local-skill-cancel" data-i18n="options.cancel"></button>
-            <button type="button" class="save-like" id="local-skill-import" disabled></button>
-          </div>
-        </dialog>
-      </fieldset>
-
-      <fieldset id="tools">
-        <legend data-i18n="options.tools"></legend>
-        <span class="hint" data-i18n="options.toolsHint"></span>
-        <ul class="provider-list" id="tool-list"></ul>
-        <div class="skill-tools">
-          <button type="button" class="ghost" id="add-tool" data-i18n="options.addTool"></button>
-        </div>
-      </fieldset>
-
-      <fieldset id="webhooks">
-        <legend data-i18n="options.webhooks"></legend>
-        <span class="hint" data-i18n="options.webhooksHint"></span>
-        <ul class="provider-list" id="webhook-list"></ul>
-        <div class="skill-tools">
-          <button type="button" class="ghost" id="add-webhook" data-i18n="options.addWebhook"></button>
-        </div>
-      </fieldset>
-
-      <fieldset id="mcp">
-        <legend data-i18n="options.mcp"></legend>
-        <span class="hint" data-i18n="options.mcpHint"></span>
-        <ul class="provider-list" id="mcp-list"></ul>
-        <div class="skill-tools">
-          <button type="button" class="ghost" id="add-mcp" data-i18n="options.addMcp"></button>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend data-i18n="options.general"></legend>
-        <label class="choice"><input type="checkbox" id="allowActions">
-          <span><strong data-i18n="options.allowActions"></strong><span class="hint" data-i18n="options.allowActionsHint"></span></span></label>
-        <label class="choice"><input type="checkbox" id="pageTools">
-          <span><strong data-i18n="options.pageTools"></strong><span class="hint" data-i18n="options.pageToolsHint"></span></span></label>
-        <label class="choice"><input type="checkbox" id="showTips">
-          <span><strong data-i18n="options.showTips"></strong><span class="hint" data-i18n="options.showTipsHint"></span></span></label>
-        <label class="choice"><input type="checkbox" id="allSites">
-          <span><strong data-i18n="options.allSites"></strong><span class="hint" data-i18n="options.allSitesHint"></span></span></label>
-        <label class="choice"><input type="checkbox" id="closeOutside">
-          <span><strong data-i18n="options.closeOutside"></strong><span class="hint" data-i18n="options.closeOutsideHint"></span></span></label>
-        <div class="shortcut-row">
-          <div class="shortcut-text"><strong data-i18n="options.shortcut"></strong><span class="hint" id="shortcut-status"></span></div>
-          <kbd class="shortcut-key" id="shortcut-key"></kbd>
-          <button type="button" class="ghost" id="change-shortcut" data-i18n="shortcut.change"></button>
-        </div>
-        <ol class="hint shortcut-steps" id="shortcut-steps" hidden></ol>
-        <div class="language-row role-row">
-          <div><strong data-i18n="options.role"></strong><div id="role-slot"></div></div>
-          <div><strong data-i18n="options.side"></strong><div id="side-slot"></div><span class="hint" id="side-hint"></span></div>
-        </div>
-        <div class="language-row">
-          <div><strong data-i18n="options.uiLanguage"></strong><div id="ui-language-slot"></div></div>
-          <div><strong data-i18n="options.answerLanguage"></strong><div id="language-slot"></div></div>
-        </div>
-      </fieldset>
-
+    <form id="options" class="settings-layout">
+      <nav class="settings-nav" data-i18n-aria="options.navAria">
+        <a href="#general" data-pane-link="general"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="options.general"></span></a>
+        <a href="#providers" data-pane-link="providers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg><span data-i18n="options.providers"></span></a>
+        <a href="#tasks" data-pane-link="tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg><span data-i18n="options.navTasks"></span></a>
+        <a href="#skills" data-pane-link="skills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-2 2.5h3L12 7"/><path d="M10 14v-3"/><path d="M14 14v-3"/><path d="M11 19c-1.7 0-3-1.3-3-3v-2h8v2c0 1.7-1.3 3-3 3Z"/><path d="M12 22v-3"/></svg><span data-i18n="options.skills"></span></a>
+        <a href="#tools" data-pane-link="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span data-i18n="options.navTools"></span></a>
+      </nav>
+      <div class="settings-panes">
+        <section class="settings-pane" id="pane-general" data-pane="general" aria-labelledby="pane-general-title" hidden>
+          <header class="pane-head">
+            <h2 id="pane-general-title" data-i18n="options.general"></h2>
+          </header>
+          <fieldset class="group">
+            <legend data-i18n="options.groupBasics"></legend>
+            <div class="language-row role-row">
+              <div><strong data-i18n="options.role"></strong><div id="role-slot"></div></div>
+              <div><strong data-i18n="options.side"></strong><div id="side-slot"></div><span class="hint" id="side-hint"></span></div>
+            </div>
+            <div class="language-row">
+              <div><strong data-i18n="options.uiLanguage"></strong><div id="ui-language-slot"></div></div>
+              <div><strong data-i18n="options.answerLanguage"></strong><div id="language-slot"></div></div>
+            </div>
+            <div class="shortcut-row">
+              <div class="shortcut-text"><strong data-i18n="options.shortcut"></strong><span class="hint" id="shortcut-status"></span></div>
+              <kbd class="shortcut-key" id="shortcut-key"></kbd>
+              <button type="button" class="ghost" id="change-shortcut" data-i18n="shortcut.change"></button>
+            </div>
+            <ol class="hint shortcut-steps" id="shortcut-steps" hidden></ol>
+          </fieldset>
+          <fieldset class="group">
+            <legend data-i18n="options.groupBehavior"></legend>
+            <label class="choice"><input type="checkbox" id="allowActions">
+              <span><strong data-i18n="options.allowActions"></strong><span class="hint" data-i18n="options.allowActionsHint"></span></span></label>
+            <label class="choice"><input type="checkbox" id="pageTools">
+              <span><strong data-i18n="options.pageTools"></strong><span class="hint" data-i18n="options.pageToolsHint"></span></span></label>
+            <label class="choice"><input type="checkbox" id="showTips">
+              <span><strong data-i18n="options.showTips"></strong><span class="hint" data-i18n="options.showTipsHint"></span></span></label>
+            <label class="choice"><input type="checkbox" id="allSites">
+              <span><strong data-i18n="options.allSites"></strong><span class="hint" data-i18n="options.allSitesHint"></span></span></label>
+            <label class="choice"><input type="checkbox" id="closeOutside">
+              <span><strong data-i18n="options.closeOutside"></strong><span class="hint" data-i18n="options.closeOutsideHint"></span></span></label>
+          </fieldset>
+        </section>
+        <section class="settings-pane" id="pane-providers" data-pane="providers" aria-labelledby="pane-providers-title" hidden>
+          <header class="pane-head">
+            <h2 id="pane-providers-title" data-i18n="options.providers"></h2>
+          <p class="hint pane-hint" data-i18n="options.providersHint"></p>
+          </header>
+          <fieldset class="group" aria-labelledby="pane-providers-title">
+            <ul class="provider-list" id="provider-list"></ul>
+            <div class="provider-add">
+              <div id="provider-preset-slot" class="provider-add-pick"></div>
+              <button type="button" class="ghost" id="add-provider" data-i18n="options.addProvider"></button>
+            </div>
+            <span class="hint" data-i18n="options.keysHint"></span>
+          </fieldset>
+        </section>
+        <section class="settings-pane" id="pane-tasks" data-pane="tasks" aria-labelledby="pane-tasks-title" hidden>
+          <header class="pane-head">
+            <h2 id="pane-tasks-title" data-i18n="options.taskModels"></h2>
+          <p class="hint pane-hint" data-i18n="options.taskModelsHint"></p>
+          </header>
+          <fieldset class="group" aria-labelledby="pane-tasks-title">
+            <ul class="task-list" id="task-list"></ul>
+            <div class="task-tools">
+              <button type="button" class="ghost" id="add-task" data-i18n="options.addTask"></button>
+              <button type="button" class="ghost" id="refresh-models" data-i18n="options.refreshModels"></button>
+              <span class="hint" id="models-status" aria-live="polite"></span>
+            </div>
+          </fieldset>
+        </section>
+        <section class="settings-pane" id="pane-skills" data-pane="skills" aria-labelledby="pane-skills-title" hidden>
+          <header class="pane-head">
+            <h2 id="pane-skills-title" data-i18n="options.skills"></h2>
+          <p class="hint pane-hint" data-i18n="options.skillsHint"></p>
+          </header>
+          <fieldset class="group" aria-labelledby="pane-skills-title" id="skills">
+            <ul class="provider-list" id="skill-list"></ul>
+            <div class="skill-tools">
+              <button type="button" class="ghost" id="add-skill" data-i18n="options.addSkill"></button>
+              <button type="button" class="ghost" id="pick-local-skills" data-i18n="options.pickLocal"></button>
+              <button type="button" class="ghost" id="import-skill-file" data-i18n="options.importFile"></button>
+              <button type="button" class="ghost" id="export-skills" data-i18n="options.exportSkills"></button>
+              <input type="file" id="skill-file" accept=".md,.txt,.json,text/markdown,application/json" multiple hidden>
+            </div>
+            <div class="provider-add skill-url">
+              <input type="url" id="skill-url" data-i18n-placeholder="options.importUrlPlaceholder" data-i18n-aria="options.importUrl" autocomplete="off" spellcheck="false">
+              <button type="button" class="ghost" id="import-skill-url" data-i18n="options.importUrl"></button>
+            </div>
+            <span class="hint" data-i18n="options.importHint"></span>
+            <dialog class="local-skills" id="local-skills" data-i18n-aria="options.pickLocal">
+              <div class="local-head">
+                <strong data-i18n="options.pickLocalTitle"></strong>
+                <input type="search" id="local-skill-search" data-i18n-placeholder="options.searchSkills" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="local-list" id="local-skill-list"></div>
+              <div class="local-foot">
+                <span class="hint" id="local-skill-count"></span>
+                <button type="button" class="reset" id="local-skill-cancel" data-i18n="options.cancel"></button>
+                <button type="button" class="save-like" id="local-skill-import" disabled></button>
+              </div>
+            </dialog>
+          </fieldset>
+        </section>
+        <section class="settings-pane" id="pane-tools" data-pane="tools" aria-labelledby="pane-tools-title" hidden>
+          <header class="pane-head">
+            <h2 id="pane-tools-title" data-i18n="options.navTools"></h2>
+          <p class="hint pane-hint" data-i18n="options.toolsPaneHint"></p>
+          </header>
+          <fieldset class="group" id="tools">
+            <legend data-i18n="options.tools"></legend>
+            <span class="hint" data-i18n="options.toolsHint"></span>
+            <ul class="provider-list" id="tool-list"></ul>
+            <div class="skill-tools">
+              <button type="button" class="ghost" id="add-tool" data-i18n="options.addTool"></button>
+            </div>
+          </fieldset>
+          <fieldset class="group" id="webhooks">
+            <legend data-i18n="options.webhooks"></legend>
+            <span class="hint" data-i18n="options.webhooksHint"></span>
+            <ul class="provider-list" id="webhook-list"></ul>
+            <div class="skill-tools">
+              <button type="button" class="ghost" id="add-webhook" data-i18n="options.addWebhook"></button>
+            </div>
+          </fieldset>
+          <fieldset class="group" id="mcp">
+            <legend data-i18n="options.mcp"></legend>
+            <span class="hint" data-i18n="options.mcpHint"></span>
+            <ul class="provider-list" id="mcp-list"></ul>
+            <div class="skill-tools">
+              <button type="button" class="ghost" id="add-mcp" data-i18n="options.addMcp"></button>
+            </div>
+          </fieldset>
+        </section>
+      </div>
       <div class="actions-row">
         <button class="save" type="submit" data-i18n="options.save"></button>
         <button class="reset" id="reset" type="button" data-i18n="options.reset"></button>
-        <span id="status"></span>
+        <span id="status" role="status"></span>
       </div>
     </form>
   </main>

@@ -4,7 +4,7 @@ const context = await chromium.launchPersistentContext('', { executablePath: chr
 let [sw] = context.serviceWorkers(); sw ??= await context.waitForEvent('serviceworker');
 const ok = (l, c, x = '') => console.log(c ? 'PASS' : 'FAIL', l, x);
 const opt = await context.newPage();
-await opt.goto(`chrome-extension://${ext}/options.html`); await opt.waitForSelector('.skill');
+await opt.goto(`chrome-extension://${ext}/options.html#skills`); await opt.waitForSelector('.skill');
 await opt.locator('#skills').scrollIntoViewIfNeeded();
 const h = await opt.locator('.skill').nth(0).locator('[data-drag-handle]').boundingBox();
 const target = await opt.locator('.skill').nth(1).boundingBox();

@@ -18,3 +18,7 @@ export async function setup ({ model = 'm-a', userDataDir = '', storage = { barE
 
   return { context, sw, page, panel, server, port, chats, lastUser };
 }
+export async function showPane (page, key) {
+  await page.evaluate((k) => { location.hash = k; }, key);
+  await page.waitForSelector(`#pane-${key}:not([hidden])`);
+}
