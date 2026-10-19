@@ -194,7 +194,7 @@ export function wireBarAndTools () {
     }
     if (changes.skills || changes.role) {
       refreshSkills().then(refreshBar);
-    } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
+    } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
       refreshBar();
     }
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
