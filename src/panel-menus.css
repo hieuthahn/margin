@@ -211,18 +211,6 @@
   font-size: 12px;
 }
 
-.slash-command.is-mention {
-  display: grid;
-  place-items: center;
-  inline-size: 22px;
-  block-size: 22px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-}
 
 .mention-icon {
   display: grid;
