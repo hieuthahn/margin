@@ -1,11 +1,12 @@
 import { canSetShortcut, isMac, readShortcut, suggestedShortcut } from './shortcut.js';
-import { EASE_DRAWER, roleAsk, shortcutNotice, TIPS_COLLAPSE_MS, TIPS_EXPAND_MS, tipsPill, toolTips } from './panel-dom.js';
+import { EASE_DRAWER, emptyHint, roleAsk, shortcutNotice, TIPS_COLLAPSE_MS, TIPS_EXPAND_MS, tipsPill, toolTips } from './panel-dom.js';
 import { t } from './i18n.js';
 import { buildActionButton } from './panel-messages.js';
 import { ROLES } from './prompts.js';
 import { loadBrowserTools } from './browser-tools.js';
 import { RECOMMENDED_TOOLS, TOOL_NEEDS } from './tool-recommendations.js';
 import { state } from './panel-state.js';
+import { followBottom } from './panel-session.js';
 
 /**
  * Warn when the toggle shortcut is unassigned, and teach it until it fires once, since a browser may swallow the key.
@@ -186,10 +187,23 @@ export function tipsDock () {
  */
 export function genieFrames (scale) {
   return [
-    { transform: 'none', opacity: 1, filter: 'blur(0)', borderRadius: '14px' },
-    { offset: 0.45, transform: 'scale(0.9, 0.38)', opacity: 0.85, filter: 'blur(0.5px)', borderRadius: '20px' },
-    { transform: scale, opacity: 0, filter: 'blur(2px)', borderRadius: '999px' },
+    { transform: 'none', opacity: 1 },
+    { offset: 0.45, transform: 'scale(0.9, 0.38)', opacity: 0.85 },
+    { transform: scale, opacity: 0 },
   ];
+}
+
+/**
+ * Slide the empty state from where it stood to where it stands now, so a scroll clamp reads as motion.
+ * @param {number} topBefore
+ */
+export function glideEmptyFrom (topBefore) {
+  const shift = topBefore - emptyHint.getBoundingClientRect().top;
+  if (Math.abs(shift) >= 1 && !reduceMotion()) {
+    // The shift widens the thread's scroll area, so hold followBottom off until it settles.
+    state.holdScrollUntil = performance.now() + TIPS_EXPAND_MS;
+    emptyHint.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: TIPS_EXPAND_MS, easing: EASE_DRAWER });
+  }
 }
 
 /**
@@ -208,10 +222,12 @@ export async function collapseTips () {
     ], { duration: 220, delay: TIPS_COLLAPSE_MS * 0.45, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' });
     await card.finished.catch(() => {});
   }
+  const topBefore = emptyHint.getBoundingClientRect().top;
   toolTips.hidden = true;
   toolTips.style.transformOrigin = '';
   tipsPill.classList.remove('is-docking');
   tipsPill.hidden = false;
+  glideEmptyFrom(topBefore);
   await chrome.storage.local.set({ toolTipsHidden: true });
 }
 
@@ -220,8 +236,12 @@ export async function collapseTips () {
  * @returns {Promise<void>}
  */
 export async function expandTips () {
-  if (!reduceMotion()) {
-    const { origin, scale } = tipsDock();
+  const dock = reduceMotion() ? null : tipsDock();
+  followBottom();
+  glideEmptyFrom(state.tipsAnchorTop ?? emptyHint.getBoundingClientRect().top);
+  state.tipsAnchorTop = null;
+  if (dock) {
+    const { origin, scale } = dock;
     toolTips.style.transformOrigin = origin;
     tipsPill.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease', fill: 'forwards' });
     await toolTips.animate(genieFrames(scale).reverse(), { duration: TIPS_EXPAND_MS, easing: EASE_DRAWER }).finished.catch(() => {});

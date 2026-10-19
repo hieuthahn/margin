@@ -1,4 +1,4 @@
-import { composer, contextItems, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, presetNav, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, presetNav, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, followBottom, renderQueue, resumeConversation, stopAll, submitText, updateSendState } from './panel-session.js';
 import { runUserAction } from './panel-messages.js';
 import { seekVideo } from './timestamps.js';
@@ -194,7 +194,7 @@ export function wireBarAndTools () {
     }
     if (changes.skills || changes.role) {
       refreshSkills().then(refreshBar);
-    } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
+    } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
       refreshBar();
     }
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
@@ -233,6 +233,7 @@ export function wireBarAndTools () {
     }
   });
   tipsPill.addEventListener('click', () => {
+    state.tipsAnchorTop = emptyHint.getBoundingClientRect().top;
     state.expandTipsNext = true;
     chrome.storage.local.set({ toolTipsHidden: false });
   });
