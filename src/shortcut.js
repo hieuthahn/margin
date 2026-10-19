@@ -12,7 +12,7 @@ export function isMac () {
 const MAC_KEYS = Object.freeze({ Command: '⌘', Ctrl: '⌘', MacCtrl: '⌃', Alt: '⌥', Shift: '⇧' });
 
 /**
- * Write a shortcut the way this system labels keys, so Firefox's Alt+Shift+M reads ⌥⇧M on macOS.
+ * Write a shortcut the way this system labels keys, so Alt+M reads ⌥M on macOS.
  * @param {string} combo
  * @returns {string}
  */

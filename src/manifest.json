@@ -57,8 +57,8 @@
   "commands": {
     "toggle-sidebar": {
       "suggested_key": {
-        "default": "Ctrl+E",
-        "mac": "Command+E"
+        "default": "Alt+M",
+        "mac": "Alt+M"
       },
       "description": "__MSG_commandToggle__"
     }
