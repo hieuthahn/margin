@@ -245,15 +245,31 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
 }
 
 .diagram-canvas {
+  --pele-bg: transparent;
+  --pele-fg: var(--text);
+  --pele-muted: var(--text-muted);
+  --pele-line: var(--text-muted);
+  --pele-surface: var(--surface-muted);
+  --pele-surface-alt: var(--surface-hover);
+  --pele-border: var(--accent);
+  --pele-accent: var(--accent);
+  --pele-radius: 6px;
   padding: 12px;
   overflow-x: auto;
 }
 
 .diagram-canvas svg {
   display: block;
-  max-width: none;
-  height: auto;
   margin: 0 auto;
+}
+
+.diagram-canvas .pele {
+  flex-shrink: 1;
+  fill: var(--_fg);
+  stroke: none;
+  stroke-width: 1;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
 }
 
 .diagram + .code-block {
