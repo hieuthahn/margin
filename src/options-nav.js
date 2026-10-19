@@ -52,7 +52,11 @@ export function isTrustedFrame () {
  * Show one settings pane at a time, following the address hash so links and reloads keep the place.
  */
 export function mountSectionNav () {
-  document.documentElement.classList.toggle('embedded', new URLSearchParams(location.search).has('embedded'));
+  const embedded = new URLSearchParams(location.search).has('embedded');
+  document.documentElement.classList.toggle('embedded', embedded);
+  if (embedded) {
+    window.addEventListener('blur', () => window.parent.postMessage({ type: 'margin:blur' }, location.origin));
+  }
   showPane(location.hash.slice(1));
   window.addEventListener('hashchange', () => {
     showPane(location.hash.slice(1));

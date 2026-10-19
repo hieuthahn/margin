@@ -33,6 +33,14 @@ const frame = page.frames().find((f) => f.url().includes('panel.html'));
 await frame.waitForSelector('#prompt');
 await frame.click('#prompt'); await page.waitForTimeout(300);
 ok('clicking inside the sidebar keeps it open', await isOpen());
+for (let i = 0; i < 3; i++) {
+  await frame.click('#open-options'); await page.waitForTimeout(500);
+}
+const settings = frame.childFrames().find((f) => f.url().includes('options.html'));
+await settings.waitForSelector('.settings-nav');
+await settings.click('.settings-nav a[data-pane-link="providers"]'); await page.waitForTimeout(500);
+ok('opening and clicking inside the settings view keeps it open', await isOpen());
+await frame.click('#settings-back'); await page.waitForTimeout(300);
 await frame.fill('#prompt', 'Xem @'); await page.waitForTimeout(400);
 const menuOpen = () => frame.$eval('#slash-menu', (m) => !m.hidden);
 const had = await menuOpen();

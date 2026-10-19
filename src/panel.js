@@ -53,8 +53,13 @@ state.pendingRetry = null;
 state.pageTab = null;
 state.pageExcluded = false;
 state.voiceErrorCard = null;
+const reportBlurUnlessFocusStays = () => setTimeout(() => {
+  if (!document.hasFocus()) {
+    window.parent.postMessage({ type: 'margin:blur' }, '*');
+  }
+}, 0);
 if (embedded) {
-  window.addEventListener('blur', () => window.parent.postMessage({ type: 'margin:blur' }, '*'));
+  window.addEventListener('blur', reportBlurUnlessFocusStays);
 }
 state.QUICK_ACTIONS = Object.freeze(['shorter', 'detailed', 'checklist']);
 state.barExpanded = true;
@@ -144,8 +149,13 @@ document.getElementById('settings-tab').addEventListener('click', () => {
   chrome.tabs.create({ url: chrome.runtime.getURL(`options.html${pane}`) });
 });
 window.addEventListener('message', (event) => {
-  if (event.source === settingsFrame.contentWindow && event.data?.type === 'margin:ui-language') {
+  if (event.source !== settingsFrame.contentWindow) {
+    return;
+  }
+  if (event.data?.type === 'margin:ui-language') {
     location.reload();
+  } else if (event.data?.type === 'margin:blur' && embedded) {
+    reportBlurUnlessFocusStays();
   }
 });
 installTooltips();
