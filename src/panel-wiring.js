@@ -1,0 +1,327 @@
+import { composer, contextItems, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, presetNav, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { connectToBackground, followBottom, renderQueue, resumeConversation, stopAll, submitText, updateSendState } from './panel-session.js';
+import { runUserAction } from './panel-messages.js';
+import { seekVideo } from './timestamps.js';
+import { errorDetail, showError } from './panel-errors.js';
+import { t } from './i18n.js';
+import { addFiles, closeMenu, pickMenu, renderContext, takeContext, toggleDictation, updateMenu } from './panel-composer.js';
+import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-bar.js';
+import { installAttachmentPreview } from './attachments.js';
+import { saveConversation } from './history-store.js';
+import { selectionItem } from './context-items.js';
+import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
+import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
+import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
+import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
+import { recommendedTool } from './tool-recommendations.js';
+import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
+import { loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
+import { state } from './panel-state.js';
+
+/**
+ * Wire the thread, queue, quick tasks, slash menu, context chips and file drops.
+ */
+export function wireThreadAndComposer () {
+  if (embedded) {
+    document.documentElement.classList.add('embedded');
+    window.addEventListener('message', (event) => {
+      if (event.source === window.parent && event.data?.type === 'margin:opened' && historyView.hidden) {
+        state.promptInput.focus();
+      }
+    });
+    resumeConversation();
+  } else {
+    connectToBackground();
+  }
+  updateSendState();
+  state.promptInput.focus();
+  requestIdleCallback(() => loadMarkdown());
+  thread.addEventListener('scroll', () => {
+    const distance = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
+    state.stickToBottom = distance < STICKY_THRESHOLD_PX;
+    jumpButton.classList.toggle('visible', !state.stickToBottom);
+  }, { passive: true });
+  new ResizeObserver(followBottom).observe(thread);
+  new MutationObserver(followBottom).observe(thread, { childList: true, subtree: true, characterData: true });
+  thread.addEventListener('click', (event) => {
+    const codeExpand = event.target.closest('.code-expand');
+    if (codeExpand) {
+      loadMarkdown().then(({ toggleCodeBlock }) => toggleCodeBlock(codeExpand));
+
+      return;
+    }
+    const diagramToggle = event.target.closest('.diagram-toggle');
+    if (diagramToggle) {
+      loadMarkdown().then(({ toggleDiagramCode }) => toggleDiagramCode(diagramToggle));
+
+      return;
+    }
+    const codeCopy = event.target.closest('.code-copy');
+    if (codeCopy) {
+      loadMarkdown().then(({ copyCodeBlock }) => copyCodeBlock(codeCopy));
+
+      return;
+    }
+    const followUp = event.target.closest('.quick-action, .suggestion');
+    if (followUp) {
+      submitText(followUp.dataset.prompt);
+
+      return;
+    }
+    const userAction = event.target.closest('[data-user-action]');
+    if (userAction) {
+      runUserAction(userAction);
+
+      return;
+    }
+    const timestamp = event.target.closest('.timestamp');
+    if (timestamp && state.conversation?.url) {
+      const seek = (card) => seekVideo(state.conversation.url, Number(timestamp.dataset.seconds)).then(() => card?.remove(), (error) => {
+        showError(t('chat.timestampFailed', { time: timestamp.textContent }), { detail: errorDetail(error), retry: seek });
+      });
+      seek();
+    }
+  });
+  jumpButton.addEventListener('click', () => {
+    state.stickToBottom = true;
+    thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' });
+  });
+  queueList.addEventListener('click', (event) => {
+    const row = event.target.closest('.queued');
+    if (!row) {
+      return;
+    }
+    const [{ text, items }] = queue.splice(Number(row.dataset.index), 1);
+    renderQueue();
+    if (event.target.closest('.queued-edit')) {
+      contextItems.push(...items);
+      renderContext();
+      state.promptInput.value = text;
+      updateSendState();
+      state.promptInput.focus();
+    }
+  });
+  presetNav.addEventListener('click', (event) => {
+    const skill = state.skills.find((item) => item.id === event.target.closest('.preset')?.dataset.preset);
+    if (skill && !state.activeRequest) {
+      runSkill(skill);
+    }
+  });
+  slashMenu.addEventListener('pointerdown', (event) => event.preventDefault());
+  slashMenu.addEventListener('click', (event) => {
+    const option = event.target.closest('.dd-opt');
+    if (option) {
+      pickMenu(Number(option.dataset.index));
+    }
+  });
+  installAttachmentPreview(contextList, thread);
+  contextList.addEventListener('click', (event) => {
+    const chip = event.target.closest('.context-remove, .context-include')?.closest('.context-chip');
+    if (chip?.dataset.id === PAGE_CHIP_ID) {
+      state.pageExcluded = !state.pageExcluded;
+      renderContext();
+      state.promptInput.focus();
+    } else if (chip) {
+      contextItems.splice(contextItems.findIndex((item) => item.id === chip.dataset.id), 1);
+      renderContext();
+      state.promptInput.focus();
+    }
+  });
+  document.getElementById('attach').addEventListener('click', () => fileInput.click());
+  composer.addEventListener('pointerdown', (event) => {
+    if (state.promptInput.element.contains(event.target) || event.target.closest('button, input, a, .dd, .context-chip, .slash-menu, [popover]')) {
+      return;
+    }
+    event.preventDefault();
+    state.promptInput.focus();
+  });
+  fileInput.addEventListener('change', () => {
+    addFiles(fileInput.files);
+    fileInput.value = '';
+  });
+  composer.addEventListener('dragover', (event) => {
+    if (event.dataTransfer?.types.includes('Files')) {
+      event.preventDefault();
+      composer.classList.add('is-dropping');
+    }
+  });
+  composer.addEventListener('dragleave', () => composer.classList.remove('is-dropping'));
+  composer.addEventListener('drop', (event) => {
+    composer.classList.remove('is-dropping');
+    if (event.dataTransfer?.files.length) {
+      event.preventDefault();
+      addFiles(event.dataTransfer.files);
+    }
+  });
+  thread.addEventListener('change', async (event) => {
+    const box = event.target.closest('.task-check');
+    const reply = box?.closest('.message.assistant');
+    const record = reply && replyRecords.get(reply);
+    if (!record || !state.conversation) {
+      return;
+    }
+    const index = [...reply.querySelectorAll('.task-check')].indexOf(box);
+    const { toggleTask } = await loadMarkdown();
+    const text = toggleTask(record.text, index, box.checked, reply.querySelectorAll('.task-check').length);
+    if (text !== null) {
+      record.text = text;
+      await saveConversation(state.conversation);
+    }
+  });
+}
+
+/**
+ * Wire the chat bar pickers, tool tips, tools popover, microphone and send.
+ */
+export function wireBarAndTools () {
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || event.data?.type !== 'margin:selection' || typeof event.data.text !== 'string') {
+      return;
+    }
+    const item = selectionItem(event.data.text, String(event.data.url ?? ''));
+    const index = contextItems.findIndex((existing) => existing.kind === 'selection');
+    if (index === -1) {
+      contextItems.push(item);
+    } else {
+      contextItems.splice(index, 1, item);
+    }
+    renderContext();
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') {
+      return;
+    }
+    if (changes.skills || changes.role) {
+      refreshSkills().then(refreshBar);
+    } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
+      refreshBar();
+    }
+    if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
+      renderToolTips();
+    }
+    if (changes.providers || changes.providerChain) {
+      state.onboarding.refresh();
+    }
+    if (changes.role || changes.firstAnswerAt) {
+      renderRoleAsk();
+    }
+    if (changes.shortcutUsedAt || changes.shortcutNoticeHidden) {
+      renderShortcutNotice();
+    }
+  });
+  state.modelPicker.addEventListener('change', async () => {
+    if (state.modelPicker.value === 'auto') {
+      await saveModelOverride(null);
+
+      return;
+    }
+    const [provider, ...rest] = state.modelPicker.value.split('|');
+    const model = rest.join('|');
+    const [settings, models] = await Promise.all([loadSettings(), loadCliModels()]);
+    const wanted = settings.taskModels.chat[provider]?.effort;
+    const apiEfforts = isNativeProvider(provider) ? [] : modelEfforts(settings.providers.find((item) => item.id === provider), model);
+    const effort = isNativeProvider(provider) ? supportedEffort(models[provider].find((item) => item.id === model), wanted ?? 'low') : resolveEffort(apiEfforts, wanted);
+    await saveModelOverride({ provider, model, ...(effort ? { effort } : {}) });
+  });
+  moreChip.addEventListener('click', () => {
+    chrome.storage.local.set({ barExpanded: moreChip.getAttribute('aria-expanded') !== 'true' });
+  });
+  state.effortPicker.addEventListener('change', async () => {
+    if (state.modelOverride) {
+      await saveModelOverride({ ...state.modelOverride, effort: state.effortPicker.value });
+    }
+  });
+  tipsPill.addEventListener('click', () => {
+    state.expandTipsNext = true;
+    chrome.storage.local.set({ toolTipsHidden: false });
+  });
+  toolTips.addEventListener('click', async (event) => {
+    const need = event.target.closest('[data-tip-need]');
+    const add = event.target.closest('[data-tip-tool]');
+    const feature = event.target.closest('[data-tip-feature]');
+    if (feature?.dataset.tipFeature === 'attach') {
+      fileInput.click();
+    } else if (feature?.dataset.tipFeature === 'mention') {
+      state.promptInput.setText('@');
+      state.promptInput.focus();
+      updateSendState();
+      updateMenu();
+    } else if (need) {
+      state.tipNeed = need.dataset.tipNeed;
+      renderToolTips();
+    } else if (add) {
+      const tools = await loadBrowserTools();
+      const tool = recommendedTool(add.dataset.tipTool);
+      if (!tools.some((item) => item.name === tool.name)) {
+        await saveBrowserTools([...tools, tool]);
+      }
+    } else if (event.target.closest('.tips-hide')) {
+      await collapseTips();
+    }
+  });
+  toolsPop.addEventListener('beforetoggle', (event) => {
+    if (event.newState === 'open') {
+      const chip = toolsChip.getBoundingClientRect();
+      toolsPop.style.left = `${Math.max(8, chip.left)}px`;
+      toolsPop.style.bottom = `${innerHeight - chip.top + 6}px`;
+    }
+  });
+  toolsPop.addEventListener('toggle', (event) => {
+    if (event.newState === 'open') {
+      toolsPop.style.left = `${Math.max(8, Math.min(toolsChip.getBoundingClientRect().left, innerWidth - toolsPop.offsetWidth - 8))}px`;
+    }
+  });
+  toolsPop.addEventListener('change', async (event) => {
+    if (event.target.dataset.allowActions !== undefined) {
+      await saveSettings({ allowActions: event.target.checked });
+
+      return;
+    }
+    if (event.target.dataset.mcpId !== undefined) {
+      const servers = await loadMcpServers();
+      const server = servers.find((item) => item.id === event.target.dataset.mcpId);
+      if (server) {
+        server.enabled = event.target.checked;
+        await saveMcpServers(servers);
+      }
+
+      return;
+    }
+    if (event.target.dataset.webhookId !== undefined) {
+      const webhooks = await loadWebhookTools();
+      const hook = webhooks.find((item) => item.id === event.target.dataset.webhookId);
+      if (hook) {
+        hook.enabled = event.target.checked;
+        await saveWebhookTools(webhooks);
+      }
+
+      return;
+    }
+    const tools = await loadBrowserTools();
+    const tool = tools.find((item) => item.id === event.target.dataset.toolId);
+    if (tool) {
+      tool.enabled = event.target.checked;
+      await saveBrowserTools(tools);
+    }
+  });
+  toolsPop.addEventListener('click', (event) => {
+    if (event.target.closest('.tools-manage')) {
+      chrome.runtime.openOptionsPage();
+    }
+  });
+  micButton.hidden = !(globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition);
+  micButton.addEventListener('click', toggleDictation);
+  composer.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const question = state.promptInput.value.trim();
+    const hasContext = contextItems.some((item) => !item.loading && !item.error);
+    if (!question && !hasContext) {
+      stopAll();
+
+      return;
+    }
+    state.promptInput.setText('');
+    closeMenu();
+    submitText(question || t('context.defaultQuestion'), takeContext());
+  });
+}
