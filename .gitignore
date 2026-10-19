@@ -9,3 +9,4 @@ node_modules/
 tests/e2e/.dist-allsites/
 tests/e2e/out/
 dist-firefox/
+notes/
