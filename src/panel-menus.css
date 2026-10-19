@@ -95,13 +95,13 @@
   box-shadow: var(--shadow-float);
   font-size: 13px;
   opacity: 0;
-  transform: translateY(-4px) scale(0.97);
+  transform: translateY(-4px);
   transform-origin: top center;
   transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete;
 }
 
 .dd-pop[data-side="top"] {
-  transform: translateY(4px) scale(0.97);
+  transform: translateY(4px);
   transform-origin: bottom center;
 }
 
@@ -113,11 +113,11 @@
 @starting-style {
   .dd-pop:popover-open {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translateY(-4px);
   }
 
   .dd-pop[data-side="top"]:popover-open {
-    transform: translateY(4px) scale(0.97);
+    transform: translateY(4px);
   }
 }
 
