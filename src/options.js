@@ -5,6 +5,7 @@ import { mountSkillManager } from './options-skills.js';
 import { mountToolManager } from './options-tools.js';
 import { mountWebhookManager } from './options-webhooks.js';
 import { mountMcpManager } from './options-mcp.js';
+import { isTrustedFrame, mountSectionNav, showPaneOf } from './options-nav.js';
 import { mountProviderList } from './options-providers.js';
 import { mountShortcutRow } from './options-shortcut.js';
 import { mountTaskTable } from './options-tasks.js';
@@ -32,8 +33,13 @@ import {
 } from './settings.js';
 import { compactSkills, loadSkills, saveSkills } from './skills.js';
 
+if (!isTrustedFrame()) {
+  document.body.replaceChildren();
+  throw new Error('Margin settings load only as a tab or inside Margin.');
+}
 await initI18n();
 applyI18n();
+mountSectionNav();
 
 const form = document.getElementById('options');
 const status = document.getElementById('status');
@@ -219,6 +225,13 @@ function readForm () {
  */
 function updateSaveState () {
   saveButton.disabled = JSON.stringify(readForm()) === savedSnapshot;
+  const unsaved = t('options.unsaved');
+  if (!saveButton.disabled && !status.textContent) {
+    status.textContent = unsaved;
+  } else if (saveButton.disabled && status.textContent === unsaved) {
+    status.textContent = '';
+  }
+  status.classList.toggle('is-unsaved', status.textContent === unsaved);
 }
 
 /**
@@ -295,6 +308,7 @@ form.addEventListener('submit', async (event) => {
   const unnamed = state.customTasks.find((task) => !task.label.trim());
   if (unnamed) {
     status.textContent = t('options.needTaskName');
+    showPaneOf(taskList);
     taskList.querySelector(`[data-task-name="${unnamed.id}"]`)?.focus();
 
     return;
@@ -322,6 +336,7 @@ form.addEventListener('submit', async (event) => {
   updateSaveState();
   status.textContent = t('options.saved');
   if (uiLanguageChanged) {
+    window.parent.postMessage({ type: 'margin:ui-language' }, location.origin);
     location.reload();
   }
 });
