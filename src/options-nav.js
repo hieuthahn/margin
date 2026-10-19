@@ -56,6 +56,11 @@ export function mountSectionNav () {
   document.documentElement.classList.toggle('embedded', embedded);
   if (embedded) {
     window.addEventListener('blur', () => window.parent.postMessage({ type: 'margin:blur' }, location.origin));
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        window.parent.postMessage({ type: 'margin:close-settings' }, location.origin);
+      }
+    });
   }
   showPane(location.hash.slice(1));
   window.addEventListener('hashchange', () => {

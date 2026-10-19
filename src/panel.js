@@ -154,6 +154,9 @@ window.addEventListener('message', (event) => {
   }
   if (event.data?.type === 'margin:ui-language') {
     location.reload();
+  } else if (event.data?.type === 'margin:close-settings') {
+    showView('chat');
+    optionsButton.focus();
   } else if (event.data?.type === 'margin:blur' && embedded) {
     reportBlurUnlessFocusStays();
   }
