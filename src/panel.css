@@ -194,6 +194,37 @@ html {
   display: none;
 }
 
+.shortcut-notice.is-compact {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+}
+
+.shortcut-notice.is-compact strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.shortcut-notice.is-compact .shortcut-actions {
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin-block-start: 0;
+}
+
+.shortcut-notice.is-compact .shortcut-change,
+.shortcut-notice.is-compact .shortcut-dismiss {
+  height: 24px;
+  padding: 0 8px;
+}
+
+.shortcut-notice.is-compact .shortcut-change {
+  background: transparent;
+  color: var(--accent);
+}
+
 .shortcut-notice.is-warning {
   border-color: color-mix(in oklch, var(--danger) 35%, var(--border));
 }

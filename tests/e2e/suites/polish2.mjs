@@ -6,6 +6,8 @@ ok('test browser assigned a shortcut', Boolean(sc), sc);
 await panel.waitForSelector('#shortcut-notice:not([hidden])');
 ok('notice teaches the shortcut until it fires', (await panel.textContent('#shortcut-notice')).includes(sc), await panel.textContent('#shortcut-notice strong'));
 ok('try hint hides the steps', await panel.$eval('.shortcut-steps', (e) => e.hidden));
+const tryBox = await panel.$eval('#shortcut-notice', (e) => ({ height: e.getBoundingClientRect().height, body: e.querySelector('p').hidden, tip: e.title }));
+ok('try hint fits one row', tryBox.height <= 40 && tryBox.body && tryBox.tip.includes(sc), JSON.stringify(tryBox));
 await page.screenshot({ path: 'shortcut-try.png', clip: { x: FX, y: 0, width: 420, height: 260 } });
 await sw.evaluate(() => chrome.storage.local.set({ shortcutUsedAt: Date.now() }));
 await panel.waitForTimeout(300);
