@@ -110,8 +110,7 @@ export function showMenu (mode, options) {
     option.innerHTML = '<span class="slash-command"></span><span class="dd-opt-text"><span class="dd-opt-label"></span><span class="dd-opt-hint"></span></span>';
     option.querySelector('.slash-command').textContent = entry.token;
     if (mode === 'mention') {
-      option.querySelector('.slash-command').classList.add('is-mention');
-      option.querySelector('.slash-command').after(buildMentionIcon(entry));
+      option.querySelector('.slash-command').replaceWith(buildMentionIcon(entry));
       if (entry.added) {
         option.classList.add('is-added');
         option.insertAdjacentHTML('beforeend', `<span class="mention-added" aria-hidden="true">${CHECK_ICON}</span>`);

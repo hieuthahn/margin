@@ -9,7 +9,6 @@ export const EN_SETTINGS = Object.freeze({
     'options.side': 'Sidebar position',
     'options.sideRight': 'Right',
     'options.sideLeft': 'Left',
-    'options.sideHint': 'Applies to the sidebar inside web pages. The browser side panel follows the browser setting.',
     'options.sideBrowserHint': 'This browser picks the sidebar side itself. Change it in the browser settings.',
     'preset.suggested': 'Suggested for this page',
     'options.allSites': 'Read every site',
