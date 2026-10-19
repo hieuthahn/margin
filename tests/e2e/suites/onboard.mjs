@@ -49,7 +49,7 @@ async function open ({ stub }) {
   ok('A: on-device warns about Vietnamese', (await panel.textContent('.onboard-warn')).includes('Tiếng Việt'));
   await page.screenshot({ path: 'onboard.png', clip: { x: 480, y: 0, width: 420, height: 1000 } });
   await panel.click('.onboard-primary:has-text("Bật AI trên máy")');
-  await panel.waitForSelector('.message.meta:has-text("Đã sẵn sàng")', { timeout: 5000 });
+  await panel.waitForSelector('.message.meta:has-text("Xong. Hỏi gì đó")', { timeout: 5000 });
   const { providerChain, modelOverride } = await sw.evaluate(() => chrome.storage.local.get(['providerChain', 'modelOverride']));
   ok('A: builtin goes first and enabled', providerChain[0].id === 'builtin' && providerChain[0].enabled, JSON.stringify(providerChain));
   ok('A: CLIs switch off without the host', providerChain.filter((s) => s.id !== 'builtin').every((s) => !s.enabled));
@@ -107,7 +107,7 @@ async function open ({ stub }) {
   await panel.waitForTimeout(300);
   ok('B: a settings change keeps a half-typed key', (await panel.inputValue('.onboard-key')) === 'half');
   await panel.fill('.onboard-key', 'export GEMINI_API_KEY="good-key"'); await panel.press('.onboard-key', 'Enter');
-  await panel.waitForSelector('.message.meta:has-text("Đã sẵn sàng")', { timeout: 5000 });
+  await panel.waitForSelector('.message.meta:has-text("Xong. Hỏi gì đó")', { timeout: 5000 });
   const stored = await sw.evaluate(() => chrome.storage.local.get(['providers', 'providerChain', 'providerKeys']));
   const gem = stored.providers[0];
   ok('B: Gemini provider saved with a picked model', gem?.preset === 'gemini' && gem.defaultModel === 'm-a' && gem.label === 'Gemini', JSON.stringify(gem));
@@ -124,7 +124,7 @@ async function open ({ stub }) {
   const { server, context, panel } = await open({ stub: false });
   await panel.waitForSelector('#onboard:not([hidden]) .onboard-key');
   await panel.evaluate(() => { const input = document.querySelector('.onboard-key'); input.value = ' AIzaSyD-0123456789abcdefghijklmnopqrstu '; input.dispatchEvent(new Event('paste')); });
-  await panel.waitForSelector('.message.meta:has-text("Đã sẵn sàng")', { timeout: 5000 });
+  await panel.waitForSelector('.message.meta:has-text("Xong. Hỏi gì đó")', { timeout: 5000 });
   const chat = await (async () => { await panel.fill('#prompt', 'Xin chào'); await panel.press('#prompt', 'Enter'); await panel.waitForSelector('.message.assistant', { timeout: 8000 }); return log.filter((e) => e.url.endsWith('/chat/completions')).at(-1); })();
   ok('C: pasting a Gemini-shaped key connects without a click', chat.auth === 'Bearer AIzaSyD-0123456789abcdefghijklmnopqrstu', chat.auth);
   await context.close(); server.close();

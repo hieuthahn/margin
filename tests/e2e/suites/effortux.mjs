@@ -44,7 +44,7 @@ await opt.mouse.move(0, 0); await opt.waitForTimeout(300);
 await track.hover({ position: { x: 5, y: 16 } });
 await opt.waitForSelector('.tip', { state: 'visible', timeout: 3000 }).catch(() => {});
 const tip = await opt.evaluate(() => [...document.querySelectorAll('.tip')].map((e) => e.textContent).join('|'));
-ok('hovering the slider shows a short explanation', tip.startsWith('Model nghĩ kỹ cỡ nào') && tip.length < 90, tip);
+ok('hovering the slider shows a short explanation', tip.startsWith('Model suy nghĩ kỹ đến đâu') && tip.length < 90, tip);
 await opt.mouse.down(); await opt.mouse.move((await track.boundingBox()).x + 60, (await track.boundingBox()).y + 16, { steps: 5 }); await opt.waitForTimeout(700);
 ok('tooltip stays hidden while dragging', await opt.evaluate(() => ![...document.querySelectorAll('.tip')].some((e) => e.matches(':popover-open'))));
 await opt.mouse.up();
