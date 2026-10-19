@@ -6,7 +6,7 @@ export const VI_PANEL = Object.freeze({
     'toolbar.settings': 'Cài đặt',
     'toolbar.expand': 'Mở rộng toàn trang',
     'toolbar.collapse': 'Thu về sidebar',
-    'toolbar.close': 'Đóng (⌘E)',
+    'toolbar.close': 'Đóng (Alt+M)',
     'presets.aria': 'Tác vụ nhanh',
     'task.summary': 'Tóm tắt',
     'task.requirements': 'Yêu cầu khách hàng',

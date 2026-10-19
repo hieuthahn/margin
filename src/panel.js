@@ -105,7 +105,7 @@ state.onboarding = mountOnboarding({
 wireThreadAndComposer();
 wireBarAndTools();
 document.addEventListener('keydown', (event) => {
-  if (!embedded && event.metaKey && event.key.toLowerCase() === 'e') {
+  if (!embedded && event.altKey && event.code === 'KeyM') {
     event.preventDefault();
     closePanel();
   } else if (event.key === 'Escape' && !historyView.hidden) {

@@ -6,7 +6,7 @@ export const EN_PANEL = Object.freeze({
     'toolbar.settings': 'Settings',
     'toolbar.expand': 'Expand to full page',
     'toolbar.collapse': 'Back to sidebar',
-    'toolbar.close': 'Close (⌘E)',
+    'toolbar.close': 'Close (Alt+M)',
     'presets.aria': 'Quick tasks',
     'task.summary': 'Summarize',
     'task.requirements': 'Client requirements',
