@@ -77,13 +77,13 @@ function normalizeTool (raw) {
 }
 
 /**
- * Load the browser tools; a fresh install gets the Crest preset, which the host skips when Crest is absent.
+ * Load the browser tools; a fresh install lists the Crest preset switched off, since most users run no Crest.
  * @returns {Promise<Array<BrowserTool>>}
  */
 export async function loadBrowserTools () {
   const { browserTools } = await chrome.storage.local.get('browserTools');
 
-  return (browserTools ?? [crestPreset()]).map(normalizeTool);
+  return (browserTools ?? [{ ...crestPreset(), enabled: false }]).map(normalizeTool);
 }
 
 /**
