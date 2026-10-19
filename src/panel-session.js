@@ -156,7 +156,7 @@ export function endRequest (controller) {
  * Scroll the thread to the bottom when the user has not scrolled away.
  */
 export function followBottom () {
-  if (state.stickToBottom) {
+  if (state.stickToBottom && !(performance.now() < state.holdScrollUntil)) {
     thread.scrollTop = thread.scrollHeight;
   }
 }
