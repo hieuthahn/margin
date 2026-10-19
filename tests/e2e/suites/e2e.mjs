@@ -106,7 +106,7 @@ await store({ taskModels: { ...saved.taskModels, chat: { ...saved.taskModels.cha
 await ask('Xuất design');
 await panel.waitForSelector('.design-md-status', { timeout: 15000 });
 await panel.waitForFunction(() => !/Đang kiểm tra/.test(document.querySelector('.design-md-status').textContent), null, { timeout: 8000 });
-ok('lint card says install host', (await panel.textContent('.design-md-status')) === 'Cài native host để kiểm tra lint và xuất token', await panel.textContent('.design-md-status'));
+ok('lint card says install host', (await panel.textContent('.design-md-status')) === 'Cài native host để chạy lint và xuất token', await panel.textContent('.design-md-status'));
 
 // 5. CLI first without native host -> falls back to HTTP with readable reason
 const cfg = await read();
