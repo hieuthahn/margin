@@ -3,6 +3,7 @@ import { isBuiltinProvider, streamBuiltin } from './builtin-ai.js';
 import { isNativeProvider, modelEfforts, providerKind, resolveEffort, streamChat } from './providers.js';
 import { loadCliModels, saveCliModels } from './settings.js';
 import { connectHost, hasNative, hasOrigin, hostOf, siteAccessError } from './permissions.js';
+import { declaresPermission } from './platform.js';
 import { MAX_TOOL_ROUNDS, parseArguments } from './tool-loop.js';
 import { buildWebhookRequest, sendWebhook, toFunctionTools } from './webhook-tools.js';
 import { localMcpServers, openMcpSession } from './mcp-tools.js';
@@ -303,7 +304,7 @@ export function inspectDesignMd (markdown) {
  * @returns {Promise<boolean>}
  */
 export async function hostInstalled () {
-  if (typeof chrome.runtime.connectNative !== 'function') {
+  if (typeof chrome.runtime.connectNative !== 'function' || !declaresPermission('nativeMessaging')) {
     return false;
   }
   try {
