@@ -10,7 +10,10 @@ await issue.goto('https://github.com/acme/app/issues/7');
 await issue.bringToFront();
 await panel.waitForSelector('.preset.is-suggested', { timeout: 5000 });
 const first = await panel.$eval('.preset', (b) => ({ id: b.dataset.preset, suggested: b.classList.contains('is-suggested'), title: b.title }));
-ok('a GitHub issue puts the requirements skill first and marks it', first.id === 'requirements' && first.suggested && first.title.includes('Gợi ý'), JSON.stringify(first));
+ok('a GitHub issue puts the task breakdown first for a developer and marks it', first.id === 'tasks' && first.suggested && first.title.includes('Gợi ý'), JSON.stringify(first));
+await sw.evaluate(() => chrome.storage.local.set({ role: 'analyst' }));
+await panel.waitForFunction(() => document.querySelector('.preset')?.dataset.preset === 'requirements', null, { timeout: 5000 }).catch(() => {});
+ok('an analyst gets the requirements skill first on the same issue', await panel.$eval('.preset', (b) => b.dataset.preset === 'requirements' && b.classList.contains('is-suggested')));
 const sizes = await panel.$$eval('.preset', (bs) => [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().height)))]);
 ok('suggested skill keeps the preset height', sizes.length === 1, JSON.stringify(sizes));
 

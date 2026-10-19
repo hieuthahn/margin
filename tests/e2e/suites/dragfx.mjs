@@ -14,7 +14,7 @@ for (let i = 1; i <= 6; i++) await opt.mouse.move(h.x + h.width / 2, h.y + h.hei
 await opt.waitForTimeout(40);
 const mid = await opt.evaluate(() => ({ anims: document.getAnimations().length, nums: [...document.querySelectorAll('.skill .drag-index')].map((n) => n.textContent).join(), handleY: document.querySelector('.skill.is-dragging [data-drag-handle]').getBoundingClientRect().top }));
 ok('siblings slide during drag', mid.anims > 0, JSON.stringify(mid));
-ok('numbers renumber live', mid.nums === '1,2,3');
+ok('numbers renumber live', mid.nums === '1,2,3,4');
 ok('row follows pointer', Math.abs(mid.handleY + h.height / 2 - y) < 8, `${mid.handleY + h.height / 2} vs ${y}`);
 await opt.waitForTimeout(260);
 await opt.locator('#skills').screenshot({ path: 'dragfx-mid.png' });

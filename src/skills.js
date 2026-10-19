@@ -66,11 +66,21 @@ const DESIGN_INSTRUCTION = [
   '- Use only values present in the computed-style data or clearly visible in the screenshot, preferring CSS custom property values. Never invent brand colors.',
 ].join('\n');
 
+const TASKS_INSTRUCTION = [
+  'Break the work this material describes (an issue, pull request, spec or ticket) into tasks a developer can pick up today.',
+  '1. **Goal**: one sentence on what is true once every task is done.',
+  '2. **Tasks**: a checklist ("- [ ] ...") in the order to do them. Each task is one verb-first sentence under 15 words, then its size: [S] under 2 hours, [M] about half a day, [L] a day or more. Name files, endpoints or components only when the material names them, in `inline code`.',
+  '3. **Tests**: up to 5 checks that prove the work is done, as a checklist.',
+  '4. **Risks and open questions**: at most 5, the ones that change the estimate most first.',
+  'Mark any task the material does not state with "(inferred)". Split an [L] task into smaller ones when the material gives enough detail.',
+].join('\n');
+
 /** @type {ReadonlyArray<Skill>} */
 export const BUILTIN_SKILLS = Object.freeze([
   { id: 'summary', label: '', labelKey: 'task.summary', slash: 'summary', instruction: SUMMARY_INSTRUCTION, needs: 'page', profile: 'summary', enabled: true, source: 'builtin' },
   { id: 'requirements', label: '', labelKey: 'task.requirements', slash: 'requirements', instruction: REQUIREMENTS_INSTRUCTION, needs: 'page', profile: 'requirements', enabled: true, source: 'builtin' },
   { id: 'design', label: '', labelKey: 'task.design', slash: 'design', instruction: DESIGN_INSTRUCTION, needs: 'design', profile: 'design', enabled: true, source: 'builtin' },
+  { id: 'tasks', label: '', labelKey: 'task.tasks', slash: 'tasks', instruction: TASKS_INSTRUCTION, needs: 'page', profile: 'requirements', enabled: true, source: 'builtin' },
 ].map(Object.freeze));
 
 /**

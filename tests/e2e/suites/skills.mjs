@@ -25,7 +25,7 @@ opt.on('dialog', (d) => d.accept());
 await opt.goto(`chrome-extension://${ext}/options.html`);
 await opt.waitForSelector('.skill');
 const names = () => opt.$$eval('.skill .provider-name strong', (s) => s.map((x) => x.textContent));
-ok('built-ins listed', (await names()).join() === 'Tóm tắt,Yêu cầu khách hàng,Design system', (await names()).join());
+ok('built-ins listed', (await names()).join() === 'Tóm tắt,Yêu cầu khách hàng,Design system,Chia việc', (await names()).join());
 
 await opt.click('#add-skill');
 const customId = await opt.locator('.skill').last().getAttribute('data-id');
@@ -36,8 +36,8 @@ await custom.locator('[data-skill-field=instruction]').fill('LIST RISKS NOW');
 ok('slash normalized', (await custom.locator('.provider-name span').textContent()).startsWith('/rui-ro'), await custom.locator('.provider-name span').textContent());
 
 await opt.setInputFiles('#skill-file', [`${dir}/risk-SKILL.md`, `${dir}/extract_wisdom/system.md`]);
-await opt.waitForFunction(() => document.querySelectorAll('.skill').length === 6);
-ok('imports added', (await names()).slice(4).join() === 'Soát bảo mật,fabric pattern', (await names()).join());
+await opt.waitForFunction(() => document.querySelectorAll('.skill').length === 7);
+ok('imports added', (await names()).slice(5).join() === 'Soát bảo mật,fabric pattern', (await names()).join());
 const fabricText = await opt.locator('.skill').last().locator('[data-skill-field=instruction]').inputValue();
 ok('fabric INPUT stripped, editor open', fabricText.includes('FABRIC BODY') && !fabricText.includes('INPUT:') && await opt.locator('.skill').last().locator('.skill-body').isVisible());
 ok('imported shown before save', (await opt.textContent('#status')).includes('Đọc từng hướng dẫn'), await opt.textContent('#status'));
@@ -48,7 +48,7 @@ await summary.locator('[data-skill-field=instruction]').fill('EDITED SUMMARY');
 ok('restore enabled after edit', !(await summary.locator('[data-skill-action=restore]').isDisabled()));
 await summary.locator('[data-skill-action=restore]').click();
 ok('restore brings default back', (await opt.locator('.skill', { hasText: 'Tóm tắt' }).locator('[data-skill-field=instruction]').inputValue()).startsWith('Summarize this material for a reader'));
-await opt.locator('.skill', { hasText: 'Yêu cầu khách hàng' }).locator('[data-skill-field=enabled]').uncheck();
+await opt.locator('.skill[data-id="requirements"]').locator('[data-skill-field=enabled]').uncheck();
 
 await custom.locator('[data-skill-field=slash]').fill('summary');
 await opt.click('.save');
@@ -72,7 +72,7 @@ await page.evaluate((src) => { const f = document.createElement('iframe'); f.src
 const panel = await (await (await page.waitForSelector('#crest')).contentFrame());
 await panel.waitForSelector('.preset');
 const buttons = () => panel.$$eval('.preset', (b) => b.map((x) => x.textContent));
-ok('panel buttons follow skills', (await buttons()).join() === 'Tóm tắt,Design system,Rủi ro,Soát bảo mật,fabric pattern', (await buttons()).join());
+ok('panel buttons follow skills', (await buttons()).join() === 'Tóm tắt,Design system,Chia việc,Rủi ro,Soát bảo mật,fabric pattern', (await buttons()).join());
 
 await panel.click('.preset:has-text("Rủi ro")');
 await panel.waitForFunction(() => document.querySelectorAll('.message.assistant .reply-actions').length === 1, null, { timeout: 15000 });

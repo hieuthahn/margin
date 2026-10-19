@@ -11,8 +11,9 @@ Each job is one button in the sidebar and one slash command in the chat.
 - **`/requirements`** turns a client brief into a list a developer can estimate from. Each requirement gets an ID, a Must, Should, or Could priority, and a quoted line from the source. Open questions come ranked by how much they change the estimate, and anything the brief does not state carries an "(inferred)" mark.
 - **`/summary`** condenses an article, a doc, or a video transcript into a TL;DR and one key point per section, plus a checklist of actions when the source supports one. Video points start with a timestamp.
 - **`/design`** reads a website's computed styles and a screenshot and writes a `DESIGN.md` with its palette, type scale, radius, and spacing.
+- **`/tasks`** breaks an issue, a pull request, or a spec into a checklist of tasks in the order to do them. Each task carries a size from S to L, and the list ends with the tests that prove the work and the risks that move the estimate.
 
-Ask follow-up questions in the chat, attach files, or add other tabs with `@`. Edit the three skills, or add your own for other kinds of work under [Skills](#skills).
+Ask follow-up questions in the chat, attach files, or add other tabs with `@`. Edit the four skills, or add your own for other kinds of work under [Skills](#skills).
 
 Pick your role under **Settings → General**: developer, business analyst, designer, freelancer, or other. Margin tells the model who it is helping. The role starts as developer, and Margin asks for it once, after its first answer.
 
@@ -81,7 +82,7 @@ Each task card lists the enabled providers with a model picker. Codex, Claude, a
 
 ## Skills
 
-Margin ships the three skills above. Edit, reorder, turn off, or reset any of them under **Settings → Skills**.
+Margin ships the four skills above. Edit, reorder, turn off, or reset any of them under **Settings → Skills**.
 
 Add skills from four sources:
 
@@ -120,7 +121,7 @@ Some pages declare their own tools through WebMCP, such as adding an item to a l
 
 - Drop, paste, or pick images, PDF, DOCX, HTML, plain text, and source code, up to 30 MB per file and 6 images per message.
 - The composer shows the page your first message will carry. Remove that chip to ask without the page, and press Add back to include it again.
-- On a GitHub issue, a Jira or Linear ticket, a Google Doc, or a Notion page, the Requirements button moves first and is marked as suggested. A YouTube video suggests Summary.
+- On a GitHub issue, a Jira or Linear ticket, a Google Doc, or a Notion page, the Requirements button moves first and is marked as suggested. On a GitHub issue or pull request, a Jira or Linear ticket, Tasks moves first instead when your role is developer, the default role. A YouTube video suggests Summary.
 - Select text on the page, and it joins the chat context on its own.
 - Type `@` to add another tab or a whole tab group, and type `/` to run a skill. The list shows each site's icon, colors tab groups, and checks tabs you already added. Pick a checked tab or group again to remove it. Tab chips show the site's icon too.
 - Click an attached file or image to preview it. Tab chips show the page address on hover instead. Images show as thumbnails, short text shows under your message, and PDF, Word, code, and long text open in a preview window. A PDF renders its pages while the chat is open. After a reload, history keeps a thumbnail for images and the extracted text for documents.

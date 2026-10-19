@@ -96,6 +96,7 @@ const messageOfElement = new WeakMap();
 const itemsOfMessage = new WeakMap();
 let stickToBottom = true;
 let skills = [];
+let role = '';
 const noticedTools = new Set();
 const replyRecords = new WeakMap();
 const queue = [];
@@ -1161,7 +1162,7 @@ async function runSkill (skill, note = '', items = []) {
  * Show one button per enabled skill above the thread.
  */
 function renderSkillButtons () {
-  const suggested = suggestedSkill(pageTab?.url);
+  const suggested = suggestedSkill(pageTab?.url, role);
   const enabled = skills.filter((skill) => skill.enabled);
   const ordered = [...enabled.filter((skill) => skill.id === suggested), ...enabled.filter((skill) => skill.id !== suggested)];
   const buttons = ordered.map((skill) => {
@@ -1184,7 +1185,7 @@ function renderSkillButtons () {
  * @returns {Promise<void>}
  */
 async function refreshSkills () {
-  skills = await loadSkills();
+  [skills, { role }] = await Promise.all([loadSkills(), loadSettings()]);
   renderSkillButtons();
 }
 
@@ -2532,7 +2533,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') {
     return;
   }
-  if (changes.skills) {
+  if (changes.skills || changes.role) {
     refreshSkills().then(refreshBar);
   } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'toolTipsHidden', 'barExpanded'].some((key) => changes[key])) {
     refreshBar();
