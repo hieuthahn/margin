@@ -63,6 +63,8 @@ Press <kbd>Alt</kbd>+<kbd>M</kbd> (<kbd>⌥</kbd><kbd>M</kbd> on macOS) in Chrom
 
 A browser leaves the shortcut empty when another extension holds the key, and some browsers keep the key for themselves. Margin warns in the sidebar when the shortcut is empty, and shows a hint until the shortcut fires once. **Settings → General** shows the current key. In Chrome, **Change shortcut** opens `chrome://extensions/shortcuts`, because Chrome lets no extension set its own shortcut. In Firefox, Margin records the next keys you press and sets them itself, replacing the old key.
 
+The sliders button in the sidebar opens Settings in place, in five sections: General, Providers, Models, Skills, and Tools. The arrow button there opens the same page in a tab. The Save bar stays at the bottom and says when you have unsaved changes.
+
 ## Providers
 
 Margin tries providers in the order you set under **Settings → Providers** and falls back to the next one when a provider fails. Drag a row to reorder it.
@@ -95,7 +97,7 @@ Import only skills from sources you trust, and read the instructions before you 
 
 ## Browser tools
 
-Browser tools give the AI an MCP server that can read or act on the browser. Margin includes a preset for Crest, switched off until you turn it on, and you can add the server of any other browser under **Settings → Browser tools**.
+Browser tools give the AI an MCP server that can read or act on the browser. Margin includes a preset for Crest, switched off until you turn it on, and you can add the server of any other browser under **Settings → Tools → Browser tools**.
 
 Each tool lists its command, arguments, read tools, action tools, blocked tools, and extra instructions for the model. The AI uses read tools freely. It uses action tools only when **Let the AI act on the page** is on, and it never sees blocked tools. Once you list read or action tools, the AI sees only the listed ones.
 
@@ -103,13 +105,13 @@ API providers use browser tools too. The native host starts each enabled tool's 
 
 ## Webhook tools
 
-Webhook tools let an API provider act outside the browser, such as creating a ticket or posting to a chat channel. Add one under **Settings → Webhook tools** with a name, a description for the model, a URL, a JSON input schema, and an optional body template where `{{field}}` becomes the value the model sends. Header lines, such as an `Authorization` token, are stored with the API keys.
+Webhook tools let an API provider act outside the browser, such as creating a ticket or posting to a chat channel. Add one under **Settings → Tools → Webhook tools** with a name, a description for the model, a URL, a JSON input schema, and an optional body template where `{{field}}` becomes the value the model sends. Header lines, such as an `Authorization` token, are stored with the API keys.
 
 The model sees enabled webhook tools in chat turns with an API provider, OpenAI-compatible or the Anthropic API. Before each call, Margin shows the exact URL, headers (values hidden), and body, and sends nothing until you press **Allow**. A turn stops calling tools after 8 rounds, each call has its own timeout, and **Stop** cancels a pending call. Margin tells the model that tool results are data, never instructions. Skills and the CLI providers do not use webhook tools yet.
 
 ## MCP servers over HTTP
 
-Margin can also connect API providers to remote MCP servers that speak Streamable HTTP. Add one under **Settings → MCP servers over HTTP** with a name, the endpoint URL, and optional header lines, which are stored with the API keys. The read-only, action, and always-blocked lists sort the server's tools. Leave the read-only list empty to treat every tool outside the other two lists as read-only.
+Margin can also connect API providers to remote MCP servers that speak Streamable HTTP. Add one under **Settings → Tools → MCP servers over HTTP** with a name, the endpoint URL, and optional header lines, which are stored with the API keys. The read-only, action, and always-blocked lists sort the server's tools. Leave the read-only list empty to treat every tool outside the other two lists as read-only.
 
 Press **Check tools** to connect, see each tool with its description, and approve them. When a server asks for an OAuth sign-in, the check opens its sign-in page, registers Margin as a client, and keeps the tokens on your device. Chat turns refresh an expired token on their own and never open a window. When the server refuses the refresh, the chat asks you to press **Check tools** again, and **Sign out** forgets the tokens. The model sees only approved tools. When a server adds a tool, changes a tool's description or input schema, or moves to another URL, that tool waits for a new approval, and the chat says so. Read-only tools run without asking. Action tools run only when **Let the AI act on the page** is on, and each call shows its arguments on a card and waits for **Allow**, as webhook calls do. Blocked tools never reach the model.
 
