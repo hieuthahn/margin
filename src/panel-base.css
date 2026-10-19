@@ -140,6 +140,7 @@ html {
   margin: 0;
   padding: 4px 8px;
   white-space: pre-line;
+  overflow-wrap: anywhere;
   overflow: visible;
   border: 1px solid var(--border-strong);
   border-radius: 7px;

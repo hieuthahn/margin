@@ -16,4 +16,7 @@ await panel.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new Fil
 await panel.waitForSelector('#context-chips .context-chip:not(.is-page) .context-open:not([disabled])');
 await panel.hover('#context-chips .context-chip:not(.is-page) .context-open'); await panel.waitForTimeout(300);
 ok('attachment chip gets the quick tooltip', (await panel.textContent('.tip')) === 'Xem trước ghi-chu.txt' && await panel.$eval('.tip', (t) => t.matches(':popover-open')));
+await panel.evaluate(() => { const b = document.getElementById('new-chat'); b.title = 'https://claude.ai/artifact/QRuMVTuQrVhXEQNfx8ysab?sk=TCpL3xEU5LXh12HkSLAmCA'; });
+await panel.hover('#attach'); await panel.waitForTimeout(80); await panel.hover('#new-chat'); await panel.waitForTimeout(300);
+ok('a long URL wraps inside its tooltip', await panel.$eval('.tip', (t) => t.textContent.startsWith('https://') && t.scrollWidth <= t.clientWidth + 1));
 await context.close(); server.close();
