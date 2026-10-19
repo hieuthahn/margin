@@ -1,7 +1,7 @@
 import { applyI18n, initI18n, t } from './i18n.js';
 import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
-import { chatBack, composer, embedded, emptyHint, fullButton, historySearch, historyToggle, historyView, onboardRoot, roleAsk, shortcutNotice } from './panel-dom.js';
+import { chatBack, composer, embedded, emptyHint, fullButton, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
 import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-composer.js';
 import { closePanel, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
@@ -108,7 +108,7 @@ document.addEventListener('keydown', (event) => {
   if (!embedded && event.altKey && event.code === 'KeyM') {
     event.preventDefault();
     closePanel();
-  } else if (event.key === 'Escape' && !historyView.hidden) {
+  } else if (event.key === 'Escape' && (!historyView.hidden || !settingsView.hidden)) {
     showView('chat');
   }
 });
@@ -137,8 +137,16 @@ document.getElementById('new-chat').addEventListener('click', () => {
   resetThread();
   showView('chat');
 });
-document.getElementById('open-options').addEventListener('click', () => {
-  chrome.runtime.openOptionsPage();
+optionsButton.addEventListener('click', () => showView(settingsView.hidden ? 'settings' : 'chat'));
+document.getElementById('settings-back').addEventListener('click', () => showView('chat'));
+document.getElementById('settings-tab').addEventListener('click', () => {
+  const pane = settingsFrame.contentWindow?.location.hash ?? '';
+  chrome.tabs.create({ url: chrome.runtime.getURL(`options.html${pane}`) });
+});
+window.addEventListener('message', (event) => {
+  if (event.source === settingsFrame.contentWindow && event.data?.type === 'margin:ui-language') {
+    location.reload();
+  }
 });
 installTooltips();
 await refreshSkills();

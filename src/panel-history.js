@@ -4,7 +4,7 @@ import { addReplyActions, appendMessage, attachUserActions, recordMessage } from
 import { showMessageContext } from './panel-composer.js';
 import { beginRequest, endRequest, followBottom, rememberConversation, setPageChip } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
-import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, replyRecords, thread } from './panel-dom.js';
+import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { currentLocale, t } from './i18n.js';
@@ -279,19 +279,36 @@ export async function renderHistory ({ stagger = false } = {}) {
 }
 
 /**
- * Switch between the chat and history views.
- * @param {'chat' | 'history'} view
+ * Switch between the chat, the history list and the settings, opening settings at a pane when one is named.
+ * @param {'chat' | 'history' | 'settings'} view
+ * @param {string} [pane]
  */
-export function showView (view) {
-  const showHistory = view === 'history';
-  historyView.hidden = !showHistory;
-  chatView.hidden = showHistory;
-  historyToggle.setAttribute('aria-pressed', String(showHistory));
-  if (showHistory) {
+export function showView (view, pane = '') {
+  historyView.hidden = view !== 'history';
+  settingsView.hidden = view !== 'settings';
+  chatView.hidden = view !== 'chat';
+  historyToggle.setAttribute('aria-pressed', String(view === 'history'));
+  optionsButton.setAttribute('aria-pressed', String(view === 'settings'));
+  if (view === 'history') {
     chatBack.hidden = true;
     renderHistory({ stagger: true });
     historySearch.focus();
+  } else if (view === 'settings') {
+    openSettingsFrame(pane);
   } else {
     state.promptInput.focus();
   }
+}
+
+/**
+ * Load the settings page into the sidebar once, keeping unsaved edits while the user goes back and forth.
+ * @param {string} pane
+ */
+function openSettingsFrame (pane) {
+  if (!settingsFrame.getAttribute('src')) {
+    settingsFrame.src = chrome.runtime.getURL(`options.html?embedded=1${pane ? `#${pane}` : ''}`);
+  } else if (pane) {
+    settingsFrame.contentWindow.location.hash = pane;
+  }
+  settingsFrame.focus();
 }

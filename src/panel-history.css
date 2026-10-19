@@ -248,3 +248,24 @@ kbd {
     animation-name: block-in;
   }
 }
+
+.settings-bar {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--border);
+}
+
+.settings-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: var(--surface);
+  color-scheme: normal;
+}
