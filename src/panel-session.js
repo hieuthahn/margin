@@ -1,0 +1,178 @@
+import { contextItems, embedded, pageChip, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, thread } from './panel-dom.js';
+import { listConversations } from './history-store.js';
+import { openConversation, sendFollowUp } from './panel-history.js';
+import { t } from './i18n.js';
+import { matchSlash } from './skills.js';
+import { runSkill } from './panel-bar.js';
+import { setBusy } from './panel-messages.js';
+import { state } from './panel-state.js';
+
+/**
+ * Register this panel with the service worker, reconnecting whenever the worker restarts.
+ * @returns {Promise<void>}
+ */
+export async function connectToBackground () {
+  const { id: windowId } = await chrome.windows.getCurrent();
+  const port = chrome.runtime.connect({ name: 'margin-panel' });
+  port.postMessage({ type: 'panel-ready', windowId });
+  port.onMessage.addListener((message) => {
+    if (message?.type === 'close') {
+      closePanel();
+    }
+  });
+  port.onDisconnect.addListener(() => {
+    connectToBackground();
+  });
+}
+
+/**
+ * Close the side panel at once, or ask the page to slide the in-page sidebar away.
+ */
+export function closePanel () {
+  if (embedded) {
+    window.parent.postMessage({ type: 'margin:close' }, '*');
+
+    return;
+  }
+  window.close();
+}
+
+/**
+ * Remember which conversation this tab shows, so the in-page sidebar reopens it after navigation.
+ * @param {string | null} conversationId
+ * @returns {Promise<void>}
+ */
+export async function rememberConversation (conversationId) {
+  const resumeKey = await resumeKeyPromise;
+  if (!resumeKey) {
+    return;
+  }
+  if (conversationId) {
+    await chrome.storage.session.set({ [resumeKey]: conversationId });
+  } else {
+    await chrome.storage.session.remove(resumeKey);
+  }
+}
+
+/**
+ * Reopen the conversation this tab showed before it navigated.
+ * @returns {Promise<void>}
+ */
+export async function resumeConversation () {
+  const resumeKey = await resumeKeyPromise;
+  if (!resumeKey) {
+    return;
+  }
+  const { [resumeKey]: conversationId } = await chrome.storage.session.get(resumeKey);
+  const stored = conversationId && (await listConversations()).find((candidate) => candidate.id === conversationId);
+  if (stored && !state.conversation) {
+    await openConversation(stored);
+  }
+}
+
+/**
+ * Enable the send button only when there is text to send or a reply to stop.
+ */
+export function updateSendState () {
+  const hasDraft = !state.promptInput.isEmpty || contextItems.some((item) => !item.loading && !item.error);
+  document.body.classList.toggle('has-draft', hasDraft);
+  sendButton.disabled = !state.activeRequest && !hasDraft;
+  sendButton.setAttribute('aria-label', t(!state.activeRequest ? 'composer.send' : hasDraft ? 'composer.queue' : 'composer.stop'));
+}
+
+/**
+ * Show the messages waiting for the current reply to finish; clicking one puts it back in the composer.
+ */
+export function renderQueue () {
+  queueList.replaceChildren(...queue.map(({ text, items }, index) => {
+    const row = document.createElement('div');
+    row.className = 'queued';
+    row.dataset.index = String(index);
+    row.innerHTML = '<span class="queued-label"></span><span class="queued-text"></span><button type="button" class="queued-edit"></button><button type="button" class="queued-remove"></button>';
+    row.querySelector('.queued-label').textContent = t('queue.label', { n: index + 1 });
+    row.querySelector('.queued-text').textContent = items.length ? `${text} · ${t('queue.withContext', { n: items.length })}` : text;
+    row.querySelector('.queued-edit').textContent = t('queue.edit');
+    row.querySelector('.queued-remove').textContent = '×';
+    row.querySelector('.queued-remove').setAttribute('aria-label', t('queue.remove'));
+
+    return row;
+  }));
+  queueList.hidden = queue.length === 0;
+}
+
+/**
+ * Stop the reply in flight and drop everything waiting behind it.
+ */
+export function stopAll () {
+  queue.length = 0;
+  renderQueue();
+  state.activeRequest?.abort();
+}
+
+/**
+ * Send a message now, or queue it while a reply is running, then work through the queue in order.
+ * @param {string} text
+ * @returns {Promise<void>}
+ */
+export async function submitText (text, items = []) {
+  if (state.activeRequest) {
+    queue.push({ text, items });
+    renderQueue();
+
+    return;
+  }
+  let next = { text, items };
+  while (next) {
+    const called = matchSlash(next.text, state.skills);
+    await (called ? runSkill(called.skill, called.note, next.items) : sendFollowUp(next.text, next.items));
+    next = queue.shift();
+    renderQueue();
+  }
+}
+
+/**
+ * Mark the panel busy before page reading starts, so stop works during it too.
+ * @returns {AbortController}
+ */
+export function beginRequest () {
+  state.activeRequest = new AbortController();
+  setBusy(true);
+
+  return state.activeRequest;
+}
+
+/**
+ * Clear the busy state of a request that ended before a reply started.
+ * @param {AbortController} controller
+ */
+export function endRequest (controller) {
+  if (state.activeRequest === controller) {
+    state.activeRequest = null;
+    setBusy(false);
+  }
+}
+
+/**
+ * Scroll the thread to the bottom when the user has not scrolled away.
+ */
+export function followBottom () {
+  if (state.stickToBottom) {
+    thread.scrollTop = thread.scrollHeight;
+  }
+}
+
+/**
+ * Show the page a conversation is about in the toolbar.
+ * @param {string} title
+ * @param {string} url
+ */
+export function setPageChip (title, url) {
+  const label = title || t('app.noPage');
+  if (pageChipLabel.textContent !== label) {
+    pageChipLabel.classList.remove('changed');
+    void pageChipLabel.offsetWidth;
+    pageChipLabel.classList.add('changed');
+  }
+  pageChipLabel.textContent = label;
+  pageChip.title = url ?? '';
+}

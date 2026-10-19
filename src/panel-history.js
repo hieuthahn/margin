@@ -1,0 +1,297 @@
+import { buildChain, loadSettings, taskLabel } from './settings.js';
+import { isNativeProvider } from './providers.js';
+import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
+import { showMessageContext } from './panel-composer.js';
+import { beginRequest, endRequest, followBottom, rememberConversation, setPageChip } from './panel-session.js';
+import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
+import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, replyRecords, thread } from './panel-dom.js';
+import { describeActiveTab, wrapPageContent } from './prompts.js';
+import { readActiveTab, runTurn } from './panel-turn.js';
+import { currentLocale, t } from './i18n.js';
+import { gatherMaterial } from './page-context.js';
+import { hostOf } from './permissions.js';
+import { createConversation, listConversations, removeConversation } from './history-store.js';
+import { refreshPageTab, renderUsage } from './panel-bar.js';
+import { youTubeVideoId } from './timestamps.js';
+import { state } from './panel-state.js';
+
+/**
+ * Tell whether the first provider for chat is a CLI that can resume this conversation, so page text need not be re-sent.
+ * @returns {Promise<boolean>}
+ */
+export async function primaryKeepsSession () {
+  const [primary] = buildChain(await loadSettings(), 'chat', state.modelOverride);
+
+  return Boolean(primary && isNativeProvider(primary.provider)) && Object.values(state.conversation?.sessions ?? {}).some(Boolean);
+}
+
+/**
+ * Send a follow-up question, attaching page text when the conversation is new.
+ * @param {string} question
+ * @returns {Promise<void>}
+ */
+export async function sendFollowUp (question, items = []) {
+  state.stickToBottom = true;
+  const questionElement = appendMessage('user', question);
+  showMessageContext(questionElement, items);
+  const controller = beginRequest();
+  const hasSession = await primaryKeepsSession();
+  const extra = { context: items.map(itemSummary), contextText: contextText(items) };
+  const withItems = (text) => {
+    const images = imageBlocks(items);
+
+    return images.length ? [...images, { type: 'text', text }] : text;
+  };
+
+  if (hasSession && state.conversation.messages.some((message) => message.role === 'assistant')) {
+    await recordMessage('user', question, extra);
+    itemsOfMessage.set(state.conversation.messages.at(-1), items);
+    attachUserActions(questionElement, state.conversation.messages.at(-1));
+    const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
+    await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
+
+    return;
+  }
+
+  let content = [extra.contextText, question].filter(Boolean).join('\n\n');
+  let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
+  if (state.pageExcluded) {
+    appendMessage('meta', t('chat.pageExcluded'));
+  } else {
+    try {
+      const material = await gatherMaterial('page');
+      setPageChip(material.title, material.url);
+      content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
+      origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
+    } catch (error) {
+      if (error.siteAccess) {
+        appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
+      } else if (error.allSites) {
+        appendMessage('meta', t('chat.tabHidden'));
+      }
+    }
+  }
+  if (controller.signal.aborted) {
+    appendMessage('meta', t('chat.stopped'));
+    endRequest(controller);
+
+    return;
+  }
+  if (!state.conversation) {
+    state.conversation = createConversation(origin);
+    rememberConversation(state.conversation.id);
+  }
+  await recordMessage('user', question, extra);
+  itemsOfMessage.set(state.conversation.messages.at(-1), items);
+  attachUserActions(questionElement, state.conversation.messages.at(-1));
+  await runTurn(withItems(content), { profile: 'chat', useBrowserTools: true });
+}
+
+/**
+ * Clear the thread back to the empty state.
+ */
+export function resetThread () {
+  chatBack.hidden = true;
+  state.activeRequest?.abort();
+  state.conversation = null;
+  rememberConversation(null);
+  state.stickToBottom = true;
+  thread.replaceChildren(emptyHint);
+  emptyHint.hidden = false;
+  jumpButton.classList.remove('visible');
+  setPageChip(t('app.newChat'), '');
+  state.pageExcluded = false;
+  refreshPageTab();
+  state.onboarding.refresh();
+}
+
+/**
+ * Add a button under an error that opens the free setup, for users with no working AI yet.
+ * @param {HTMLElement} errorElement
+ */
+export function offerSetup (errorElement) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'error-setup';
+  button.textContent = t('onboard.offer');
+  button.addEventListener('click', () => {
+    resetThread();
+    onboardRoot.querySelector('button, input')?.focus();
+  });
+  (errorElement.querySelector('.error-actions') ?? errorElement).append(button);
+}
+
+/**
+ * Show a stored conversation in the chat view so it can be continued.
+ * @param {import('./history-store.js').Conversation} stored
+ */
+export async function openConversation (stored) {
+  const { markdownToFragment, renderDiagrams } = await loadMarkdown();
+  resetThread();
+  state.conversation = structuredClone(stored);
+  rememberConversation(state.conversation.id);
+  state.conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
+  setPageChip(stored.title, stored.url);
+  const lastAssistant = state.conversation.messages.findLast((message) => message.role === 'assistant');
+  for (const message of state.conversation.messages) {
+    const element = appendMessage(message.role, message.role === 'assistant' ? '' : message.text, { animate: false });
+    if (message.role === 'user') {
+      showMessageContext(element, withAttachmentText(message.context ?? [], message.contextText));
+      attachUserActions(element, message);
+    } else if (message.role === 'assistant') {
+      const body = document.createElement('div');
+      body.append(markdownToFragment(message.text, { timestamps: Boolean(youTubeVideoId(stored.url ?? '')) }));
+      element.append(body);
+      replyRecords.set(element, message);
+      addReplyActions(element, message.text, {
+        providerLabel: message.provider,
+        suggestions: message === lastAssistant ? message.suggestions : [],
+        usage: message.usage ?? null,
+      });
+    }
+  }
+  renderDiagrams(thread).catch(() => {});
+  showView('chat');
+  state.stickToBottom = true;
+  followBottom();
+  renderUsage();
+}
+
+/**
+ * Format a timestamp as a short Vietnamese relative time.
+ * @param {number} timestamp
+ * @returns {string}
+ */
+export function formatRelativeTime (timestamp) {
+  const minutes = Math.round((Date.now() - timestamp) / 60000);
+  if (minutes < 1) {
+    return t('time.justNow');
+  }
+  if (minutes < 60) {
+    return t('time.minutesAgo', { n: minutes });
+  }
+  if (minutes < 24 * 60) {
+    return t('time.hoursAgo', { n: Math.round(minutes / 60) });
+  }
+
+  return new Date(timestamp).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short' });
+}
+
+/**
+ * Name the day group a timestamp belongs to.
+ * @param {number} timestamp
+ * @returns {string}
+ */
+export function dayGroup (timestamp) {
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  if (timestamp >= startOfToday) {
+    return t('group.today');
+  }
+  if (timestamp >= startOfToday - 86400000) {
+    return t('group.yesterday');
+  }
+  if (timestamp >= startOfToday - 7 * 86400000) {
+    return t('group.week');
+  }
+
+  return t('group.older');
+}
+
+/**
+ * Build one history row.
+ * @param {import('./history-store.js').Conversation} stored
+ * @returns {HTMLElement}
+ */
+export function buildHistoryItem (stored) {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = stored.id === state.conversation?.id ? 'history-item current' : 'history-item';
+
+  const title = document.createElement('span');
+  title.className = 'history-title';
+  title.textContent = stored.title || t('history.untitled');
+
+  const host = stored.url ? new URL(stored.url).hostname.replace(/^www\./, '') : '';
+  const meta = document.createElement('span');
+  meta.className = 'history-meta';
+  meta.textContent = [stored.preset, host, formatRelativeTime(stored.updatedAt)].filter(Boolean).join(' · ');
+
+  const remove = document.createElement('span');
+  remove.className = 'history-delete';
+  remove.role = 'button';
+  remove.tabIndex = 0;
+  remove.title = t('history.delete');
+  remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  remove.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    await removeConversation(stored.id);
+    if (stored.id === state.conversation?.id) {
+      resetThread();
+    }
+    renderHistory();
+  });
+
+  item.append(title, meta, remove);
+  item.addEventListener('click', async () => {
+    await openConversation(stored);
+    chatBack.hidden = false;
+  });
+
+  return item;
+}
+
+/**
+ * Render the history list, filtered by the search box.
+ * @returns {Promise<void>}
+ */
+export async function renderHistory ({ stagger = false } = {}) {
+  const query = historySearch.value.trim().toLowerCase();
+  const conversations = (await listConversations()).filter((stored) => !query
+    || stored.title.toLowerCase().includes(query)
+    || stored.url.toLowerCase().includes(query)
+    || stored.messages.some((message) => message.text.toLowerCase().includes(query)));
+
+  if (conversations.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'history-empty';
+    empty.textContent = t(query ? 'history.noMatch' : 'history.empty');
+    historyList.replaceChildren(empty);
+
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  let currentGroup = '';
+  for (const stored of conversations) {
+    const group = dayGroup(stored.updatedAt);
+    if (group !== currentGroup) {
+      currentGroup = group;
+      const heading = document.createElement('div');
+      heading.className = 'history-group';
+      heading.textContent = group;
+      fragment.append(heading);
+    }
+    fragment.append(buildHistoryItem(stored));
+  }
+  [...fragment.children].forEach((element, index) => element.style.setProperty('--index', String(index)));
+  historyList.classList.toggle('stagger', stagger);
+  historyList.replaceChildren(fragment);
+}
+
+/**
+ * Switch between the chat and history views.
+ * @param {'chat' | 'history'} view
+ */
+export function showView (view) {
+  const showHistory = view === 'history';
+  historyView.hidden = !showHistory;
+  chatView.hidden = showHistory;
+  historyToggle.setAttribute('aria-pressed', String(showHistory));
+  if (showHistory) {
+    chatBack.hidden = true;
+    renderHistory({ stagger: true });
+    historySearch.focus();
+  } else {
+    state.promptInput.focus();
+  }
+}

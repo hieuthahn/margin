@@ -1,0 +1,252 @@
+import { t } from './i18n.js';
+import { describeError, isMissingHost, streamReply } from './llm.js';
+import { followBottom } from './panel-session.js';
+import { buildChain, cliModelName, loadCliModels, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion } from './settings.js';
+import { hostBrowserTools, loadBrowserTools } from './browser-tools.js';
+import { loadWebhookHeaders, loadWebhookTools } from './webhook-tools.js';
+import { loadMcpHeaders, loadMcpServers } from './mcp-tools.js';
+import { loadMarkdown, noticedTools, replyRecords, thread } from './panel-dom.js';
+import { addReplyActions, appendMessage, priorTranscript, recordMessage, setBusy } from './panel-messages.js';
+import { youTubeVideoId } from './timestamps.js';
+import { buildSystemPrompt, withLanguage } from './prompts.js';
+import { openPageTools } from './webmcp.js';
+import { isNativeProvider } from './providers.js';
+import { isBuiltinProvider } from './builtin-ai.js';
+import { renderContext } from './panel-composer.js';
+import { markFirstAnswer } from './panel-notices.js';
+import { renderUsage } from './panel-bar.js';
+import { errorDetail, permissionAction, showError } from './panel-errors.js';
+import { needsOnboarding } from './onboarding.js';
+import { offerSetup } from './panel-history.js';
+import { getActiveTab } from './page-context.js';
+import { state } from './panel-state.js';
+
+/**
+ * Shorten a provider failure reason for display.
+ * @param {string} reason
+ * @returns {string}
+ */
+export function shortReason (reason) {
+  if (/usage limit|rate limit|quota|429|exceeded|too many/i.test(reason)) {
+    return t('reason.quota');
+  }
+  if (isMissingHost(reason)) {
+    return t('reason.noHost');
+  }
+  if (/HTTP 40[13]|invalid api key|incorrect api key/i.test(reason)) {
+    return t('reason.badKey');
+  }
+  if (/log ?in|auth|unauthori/i.test(reason)) {
+    return t('reason.login');
+  }
+
+  return reason.split('\n')[0].slice(0, 80);
+}
+
+/**
+ * Show the exact webhook request above a reply and wait for Allow or Deny; Stop counts as Deny.
+ * @param {HTMLElement} replyElement
+ * @param {{ tool: import('./webhook-tools.js').WebhookTool, request: import('./webhook-tools.js').WebhookRequest, signal: AbortSignal }} call
+ * @returns {Promise<boolean>}
+ */
+export function confirmToolCall (replyElement, { tool, request, signal }) {
+  const card = document.createElement('div');
+  card.className = 'message tool-call enter';
+  card.setAttribute('role', 'alert');
+  card.innerHTML = '<p class="tool-call-head"></p><pre class="tool-call-request"></pre><div class="tool-call-actions"><button type="button" class="tool-call-action is-primary" data-tool-answer="allow"></button><button type="button" class="tool-call-action" data-tool-answer="deny"></button></div>';
+  card.querySelector('.tool-call-head').textContent = t('tool.confirm', { name: tool.name });
+  const headerLines = Object.keys(request.headers).map((name) => `${name}: ${/^content-type$/i.test(name) ? request.headers[name] : '••••'}`);
+  card.querySelector('.tool-call-request').textContent = [`${request.method} ${request.url}`, ...headerLines, ...(request.body ? ['', request.body] : [])].join('\n');
+  card.querySelector('[data-tool-answer="allow"]').textContent = t('tool.allow');
+  card.querySelector('[data-tool-answer="deny"]').textContent = t('tool.deny');
+  replyElement.before(card);
+  followBottom();
+
+  return new Promise((resolve) => {
+    const settle = (allowed) => {
+      signal.removeEventListener('abort', onAbort);
+      card.querySelector('.tool-call-actions').remove();
+      card.classList.add(allowed ? 'is-allowed' : 'is-denied');
+      card.querySelector('.tool-call-head').textContent = t(allowed ? 'tool.allowed' : 'tool.denied', { name: tool.name });
+      resolve(allowed);
+    };
+    const onAbort = () => settle(false);
+    signal.addEventListener('abort', onAbort, { once: true });
+    card.querySelector('.tool-call-actions').addEventListener('click', (event) => {
+      const answer = event.target.closest('[data-tool-answer]')?.dataset.toolAnswer;
+      if (answer) {
+        settle(answer === 'allow');
+      }
+    });
+  });
+}
+
+/**
+ * Send one user turn through the provider chain and stream the reply into the thread.
+ * @param {string | Array<object>} content
+ * @param {{ profile: string, useBrowserTools: boolean }} route
+ * @returns {Promise<boolean>} false when the turn ended in an error or was stopped
+ */
+export async function runTurn (content, { profile, useBrowserTools }) {
+  let ok = true;
+  let settleTurn;
+  state.pendingTurn = new Promise((resolve) => {
+    settleTurn = resolve;
+  });
+  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown()]);
+  const mcpNotices = new Set();
+  for (const list of thread.querySelectorAll('.suggestions')) {
+    list.remove();
+  }
+  const replyElement = appendMessage('assistant');
+  const typing = document.createElement('div');
+  typing.className = 'reply-pending';
+  typing.innerHTML = '<span class="typing"><span></span><span></span><span></span></span><span class="activity"></span>';
+  replyElement.append(typing);
+  const activity = typing.querySelector('.activity');
+  const body = document.createElement('div');
+  let renderer = null;
+  let turnUsage = null;
+  let modelVersion = '';
+  const controller = state.activeRequest ?? new AbortController();
+  state.activeRequest = controller;
+  setBusy(true);
+
+  const ensureRenderer = () => {
+    if (!renderer) {
+      typing.remove();
+      replyElement.append(body);
+      renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(state.conversation?.url ?? '')) });
+    }
+  };
+
+  try {
+    const reply = await streamReply({
+      chain: buildChain(settings, profile, state.modelOverride),
+      language: settings.language,
+      providers: settings.providers,
+      providerKeys,
+      system: buildSystemPrompt(settings.language, settings.role),
+      content: withLanguage(content, settings.language),
+      sessions: state.conversation.sessions ?? {},
+      transcript: priorTranscript(),
+      allowActions: settings.allowActions,
+      browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],
+      webhookTools: useBrowserTools ? webhookTools : [],
+      webhookHeaders,
+      mcpServers: useBrowserTools ? mcpServers : [],
+      pageTools: useBrowserTools && settings.pageTools ? await openPageTools() : null,
+      mcpHeaders,
+      confirmTool: (call) => confirmToolCall(replyElement, call),
+      signal: controller.signal,
+      onText: (text) => {
+        ensureRenderer();
+        renderer.push(text);
+      },
+      onEvent: (event) => {
+        if (event.type === 'provider') {
+          modelVersion = '';
+          activity.textContent = `${providerLabel(settings, event.provider)} · ${event.model}`;
+        } else if (event.type === 'model-version') {
+          modelVersion = event.version;
+          rememberModelVersion(event.provider, event.model, event.version);
+        } else if (event.type === 'usage') {
+          turnUsage = { input: event.input, output: event.output };
+        } else if (event.type === 'activity') {
+          activity.textContent = event.label;
+        } else if (event.type === 'notice' && event.code === 'tool-limit') {
+          replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
+        } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.local) {
+          if (!noticedTools.has(`local|${event.label}`)) {
+            noticedTools.add(`local|${event.label}`);
+            replyElement.before(appendMessage('meta', t('chat.mcpFailed', { name: event.label, reason: shortReason(event.reason) })));
+          }
+        } else if (event.type === 'notice' && event.code.startsWith('mcp-')) {
+          if (!mcpNotices.has(`${event.code}|${event.label}`)) {
+            mcpNotices.add(`${event.code}|${event.label}`);
+            replyElement.before(appendMessage('meta', t(`chat.${{ 'mcp-failed': 'mcpFailed', 'mcp-signin': 'mcpSignIn', 'mcp-review': 'mcpReview' }[event.code]}`, { name: event.label, reason: shortReason(event.reason ?? '') })));
+          }
+        } else if (event.type === 'notice' && event.code === 'tool-access') {
+          replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
+        } else if (event.type === 'notice' && event.code === 'tool-missing' && !noticedTools.has(event.label)) {
+          noticedTools.add(event.label);
+          replyElement.before(appendMessage('meta', t('chat.toolMissing', { name: event.label })));
+        } else if (event.type === 'fallback' && !(state.onboardingShown && isMissingHost(event.reason))) {
+          if (renderer) {
+            renderer = null;
+            body.remove();
+            replyElement.append(typing);
+          }
+          const note = appendMessage('meta', t('chat.fallback', { from: providerLabel(settings, event.from), reason: shortReason(event.reason), to: providerLabel(settings, event.to) }));
+          replyElement.before(note);
+        }
+      },
+    });
+
+    ensureRenderer();
+    await renderer.drain();
+    const { markdown, suggestions } = renderer.finish();
+    loadMarkdown().then(({ renderDiagrams }) => renderDiagrams(replyElement)).catch(() => {});
+    const models = await loadCliModels();
+    const versionKey = `${reply.provider}:${reply.model}`;
+    const modelLabel = isNativeProvider(reply.provider)
+      ? cliModelName(reply.provider, reply.model, { ...models, versions: { ...models.versions, ...(modelVersion ? { [versionKey]: modelVersion } : {}) } }).label
+      : reply.model;
+    const replyLabel = isBuiltinProvider(reply.provider) ? providerLabel(settings, reply.provider) : `${providerLabel(settings, reply.provider)} · ${modelLabel}`;
+    const costNote = t(isBuiltinProvider(reply.provider) ? 'usage.free' : isNativeProvider(reply.provider) ? 'usage.inPlan' : 'usage.api');
+    addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
+    followBottom();
+    if (reply.sessionId) {
+      state.conversation.sessions = { ...state.conversation.sessions, [reply.provider]: reply.sessionId };
+    }
+    replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, ...(turnUsage ? { usage: turnUsage } : {}) }));
+    renderContext();
+    markFirstAnswer();
+    renderUsage();
+  } catch (error) {
+    const partial = renderer?.finish().markdown ?? '';
+    if (!partial) {
+      replyElement.remove();
+    } else {
+      replyRecords.set(replyElement, await recordMessage('assistant', partial));
+    }
+    ok = false;
+    if (controller.signal.aborted) {
+      appendMessage('meta', t('chat.stopped'));
+    } else {
+      const noAi = state.onboardingShown && isMissingHost(error);
+      const errorElement = showError(noAi ? t('error.noAi') : describeError(error), {
+        detail: noAi ? t('error.hostMissing') : error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error),
+        action: permissionAction(error),
+        retry: async (card) => {
+          if (!state.activeRequest && await runTurn(content, { profile, useBrowserTools })) {
+            card.remove();
+          }
+        },
+      });
+      if (await needsOnboarding() && !errorElement.querySelector('.error-setup')) {
+        offerSetup(errorElement);
+      }
+    }
+  } finally {
+    state.activeRequest = null;
+    setBusy(false);
+    settleTurn();
+  }
+
+  return ok;
+}
+
+/**
+ * Return the active tab title and URL, or null for non-web tabs.
+ * @returns {Promise<{ title: string, url: string } | null>}
+ */
+export async function readActiveTab () {
+  try {
+    const tab = await getActiveTab();
+
+    return { title: tab.title ?? '', url: tab.url };
+  } catch {
+    return null;
+  }
+}
