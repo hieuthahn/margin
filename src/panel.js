@@ -1410,6 +1410,7 @@ async function renderShortcutNotice () {
   const missing = !shortcut;
   shortcutNotice.hidden = noticeHidden || usedAt > 0 || (!missing && onboardingShown);
   shortcutNotice.classList.toggle('is-warning', missing);
+  shortcutNotice.classList.toggle('is-compact', !missing);
   if (shortcutNotice.hidden) {
     shortcutNotice.replaceChildren();
 
@@ -1420,6 +1421,8 @@ async function renderShortcutNotice () {
   title.textContent = t(missing ? 'shortcut.missingTitle' : 'shortcut.tryTitle', { key });
   const body = document.createElement('p');
   body.textContent = t(missing ? 'shortcut.missingBody' : 'shortcut.tryBody', { key });
+  body.hidden = !missing;
+  shortcutNotice.title = missing ? '' : body.textContent;
   const steps = document.createElement('ol');
   steps.className = 'shortcut-steps';
   steps.hidden = !missing;
