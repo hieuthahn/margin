@@ -34,7 +34,6 @@ export async function controlOverlay (action, tabId) {
         z-index: 2147483647 !important;
         display: block !important;
         width: min(var(--margin-width, ${DEFAULT_WIDTH}px), 100vw) !important;
-        height: 100vh !important;
         transform: translate3d(100%, 0, 0) !important;
         visibility: hidden !important;
         transition: transform ${CLOSE_MS}ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear ${CLOSE_MS}ms !important;

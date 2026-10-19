@@ -55,7 +55,7 @@ export async function responseError (response, baseUrl) {
     return Object.assign(new Error(t('error.localForbidden', { url: baseUrl })), { status: 403 });
   }
   const body = await response.text().catch(() => '');
-  let detail = body.slice(0, 300);
+  let detail = /^\s*</.test(body) ? response.statusText : body.slice(0, 300);
   try {
     const parsed = JSON.parse(body);
     detail = parsed.error?.message ?? parsed.message ?? parsed.detail ?? detail;

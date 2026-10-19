@@ -4,6 +4,7 @@ export const BUILTIN_ID = 'builtin';
 export const BUILTIN_MODEL = 'on-device';
 const LANGUAGE_CODES = Object.freeze({ English: 'en', Español: 'es', 日本語: 'ja', Deutsch: 'de', Français: 'fr' });
 const KEEP_TAIL_CHARS = 2000;
+const AVAILABILITY_TIMEOUT_MS = 3000;
 
 /**
  * Tell whether a provider id is the browser's built-in model.
@@ -43,8 +44,10 @@ export async function builtinAvailability (language) {
   if (!('LanguageModel' in globalThis)) {
     return 'unavailable';
   }
+  // Some Chromium builds never settle this promise, which would leave onboarding blank forever.
+  const giveUp = new Promise((resolve) => setTimeout(() => resolve('unavailable'), AVAILABILITY_TIMEOUT_MS));
   try {
-    return await globalThis.LanguageModel.availability(sessionOptions(language));
+    return await Promise.race([globalThis.LanguageModel.availability(sessionOptions(language)), giveUp]);
   } catch {
     return 'unavailable';
   }

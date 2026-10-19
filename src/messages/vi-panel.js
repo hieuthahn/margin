@@ -174,6 +174,8 @@ export const VI_PANEL = Object.freeze({
     'reason.noHost': 'chưa cài native host',
     'reason.badKey': 'key không hợp lệ',
     'reason.login': 'chưa đăng nhập',
+    'reason.noAccess': 'chưa được phép kết nối',
+    'reason.failed': 'gặp lỗi',
     'chat.fallback': '{from} {reason}, chuyển sang {to}.',
     'chat.stopped': 'Đã dừng.',
     'chat.reading': 'Đang đọc trang…',
