@@ -45,6 +45,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 > - Yêu cầu biến brief thành danh sách developer ước lượng được, kèm độ ưu tiên, câu hỏi mở và câu trích nguồn cho từng yêu cầu.
 > - Tóm tắt rút gọn bài viết, tài liệu hay transcript video thành TL;DR và một ý chính cho mỗi phần.
 > - Design đọc style của website và viết DESIGN.md gồm bảng màu, thang chữ, bo góc và khoảng cách.
+> - Chia việc tách issue, pull request hay spec thành các task có ước lượng, kèm phần kiểm thử chứng minh việc đã xong.
 >
 > Hỏi tiếp trong chat, đính kèm file, thêm tab khác bằng @ và tự viết skill riêng.
 >
