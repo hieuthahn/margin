@@ -1,4 +1,4 @@
-import { buildDesignMdCard, extractDesignMd } from './design-md.js';
+import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { createConversation, listConversations, removeConversation, saveConversation } from './history-store.js';
 import { describeError, isMissingHost, streamReply, syncCliModels } from './llm.js';
 import { contextText, imageBlocks, itemSummary, makeItem, readFileItem, selectionItem, withAttachmentText } from './context-items.js';
@@ -659,11 +659,12 @@ function addReplyActions (element, markdown, { providerLabel = '', suggestions =
     element.append(buildDesignMdCard(designMd));
   }
   element.append(actions);
+  const shownSuggestions = designMd ? withoutDownloadAsks(suggestions) : suggestions;
 
-  if (suggestions.length > 0) {
+  if (shownSuggestions.length > 0) {
     const list = document.createElement('div');
     list.className = 'suggestions';
-    list.append(...suggestions.map((text, index) => {
+    list.append(...shownSuggestions.map((text, index) => {
       const chip = buildActionButton('suggestion', `${SPARKLE_ICON}<span></span>`, { prompt: text });
       chip.querySelector('span').textContent = text;
       chip.style.setProperty('--index', String(index));

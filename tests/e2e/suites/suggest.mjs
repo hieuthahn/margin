@@ -1,6 +1,6 @@
 import { setup, ok } from '../harness.mjs';
 
-const { context, page, panel, server } = await setup({ model: 'table' });
+const { context, sw, page, panel, server } = await setup({ model: 'table' });
 await panel.waitForSelector('.preset');
 ok('a plain page suggests nothing', !(await panel.$('.preset.is-suggested')));
 
@@ -26,4 +26,10 @@ await panel.evaluate(() => { navigator.clipboard.writeText = async (text) => { g
 await panel.click('.message.assistant .reply-table');
 const copied = await panel.evaluate(() => globalThis.copied);
 ok('table copy writes tab-separated rows', copied === 'ID\tYêu cầu\nF1\tĐăng nhập Google', JSON.stringify(copied));
+await sw.evaluate(async () => { const { providers } = await chrome.storage.local.get('providers'); await chrome.storage.local.set({ providers: providers.map((p) => ({ ...p, defaultModel: 'designsuggest' })) }); });
+await panel.waitForTimeout(400);
+await panel.fill('#prompt', 'design'); await panel.press('#prompt', 'Enter');
+await panel.waitForSelector('.message.assistant .design-md', { timeout: 15000 });
+const chips = await panel.$$eval('.message.assistant:last-of-type .suggestion', (cs) => cs.map((c) => c.textContent));
+ok('a DESIGN.md reply drops follow-ups asking for a download', chips.length === 1 && chips[0].includes('primary'), JSON.stringify(chips));
 await context.close(); server.close();

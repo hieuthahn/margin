@@ -21,6 +21,17 @@ export function extractDesignMd (markdown) {
   return match ? `${match[2].trim()}\n` : null;
 }
 
+const DOWNLOAD_ASK = /download|tải|\bsave\b|\bfiles?\b|tệp|tập tin/i;
+
+/**
+ * Drop follow-ups that ask for a file the DESIGN.md card already offers as a download.
+ * @param {Array<string>} suggestions
+ * @returns {Array<string>}
+ */
+export function withoutDownloadAsks (suggestions) {
+  return suggestions.filter((text) => !DOWNLOAD_ASK.test(text));
+}
+
 /**
  * Save text as a file through a temporary link.
  * @param {string} filename
