@@ -61,6 +61,7 @@ const sidePicker = createDropdown({ options: [{ value: 'right', label: t('option
 document.getElementById('side-slot').append(sidePicker);
 const browserPlacesSidebar = !chrome.sidePanel;
 sidePicker.hidden = browserPlacesSidebar;
+document.getElementById('privacy-link').href = t('options.privacyUrl');
 const sideHint = document.getElementById('side-hint');
 sideHint.hidden = !browserPlacesSidebar;
 sideHint.textContent = browserPlacesSidebar ? t('options.sideBrowserHint') : '';
@@ -304,6 +305,14 @@ form.addEventListener('submit', async (event) => {
   const invalid = state.providers.find((provider) => !/^https?:\/\/\S+$/.test(provider.baseUrl));
   if (invalid) {
     status.textContent = t('options.needBaseUrl', { name: invalid.label });
+
+    return;
+  }
+  const enabledIds = new Set(state.chain.filter((step) => step.enabled).map((step) => step.id));
+  const modelless = state.providers.find((provider) => enabledIds.has(provider.id) && !provider.defaultModel && !state.taskModels.chat?.[provider.id]?.model);
+  if (modelless) {
+    status.textContent = t('options.needModel', { name: modelless.label });
+    showPaneOf(providerRoot);
 
     return;
   }
