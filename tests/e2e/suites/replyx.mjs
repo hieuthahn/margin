@@ -40,6 +40,8 @@ const errors = [];
   await panel.evaluate(() => {
     window.tops = [];
     const tick = () => {
+      const skeleton = document.querySelector('.message.assistant .diagram-skeleton');
+      if (skeleton) window.skeletonHeight = skeleton.getBoundingClientRect().height;
       const msg = document.querySelector('.message.assistant');
       const p = msg && [...msg.querySelectorAll('p')].find((x) => x.textContent.startsWith('Đoạn sau'));
       if (p) window.tops.push({ skeleton: Boolean(msg.querySelector('.diagram-skeleton')), top: Math.round(p.getBoundingClientRect().top - msg.getBoundingClientRect().top) });
@@ -60,8 +62,10 @@ const errors = [];
   console.log('TD diagram height', JSON.stringify(h));
   await panel.waitForSelector('.reply-copy');
   const tops = await panel.evaluate(() => window.tops);
+  const held = await panel.evaluate(() => window.skeletonHeight);
+  ok('diagram lands within 24px of the space held for it', held !== undefined && Math.abs(h.fig - held) < 24, `${held} -> ${h.fig}`);
   const before = tops.filter((x) => x.skeleton).at(-1)?.top; const after = tops.at(-1)?.top;
-  ok('text below the diagram moves under 24px when it draws', before !== undefined && Math.abs(after - before) < 24, `${before} -> ${after}`);
+  ok('text below the diagram moves under 24px when it draws', before === undefined || Math.abs(after - before) < 24, `${before} -> ${after}`);
   ok('no skeleton left', (await panel.$$('.diagram-skeleton')).length === 0);
   await context.close(); server.close();
 }

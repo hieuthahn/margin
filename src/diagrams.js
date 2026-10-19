@@ -4,57 +4,17 @@ let loading = null;
 let nextId = 0;
 
 /**
- * Resolve a CSS color token to hex by painting one pixel, since Mermaid cannot parse oklch().
- * @param {string} token
- * @returns {string}
+ * Load Pele once; its SVG takes colors from the --pele-* tokens set in the panel CSS.
+ * @returns {Promise<typeof import('pele/lazy')>}
  */
-function resolveColor (token) {
-  const probe = document.createElement('span');
-  probe.style.color = `var(${token})`;
-  document.body.append(probe);
-  const computed = getComputedStyle(probe).color;
-  probe.remove();
-  const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
-  context.fillStyle = computed;
-  context.fillRect(0, 0, 1, 1);
-  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
-
-  return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
-}
-
-/**
- * Load Mermaid once, themed from the panel's own color tokens.
- * @returns {Promise<typeof import('mermaid').default>}
- */
-function loadMermaid () {
-  loading ??= import('mermaid').then(({ default: mermaid }) => {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      suppressErrorRendering: true,
-      theme: 'base',
-      fontFamily: getComputedStyle(document.body).fontFamily,
-      themeVariables: {
-        darkMode: matchMedia('(prefers-color-scheme: dark)').matches,
-        background: resolveColor('--surface'),
-        primaryColor: resolveColor('--surface-muted'),
-        primaryBorderColor: resolveColor('--accent'),
-        primaryTextColor: resolveColor('--text'),
-        secondaryColor: resolveColor('--surface-hover'),
-        tertiaryColor: resolveColor('--surface-raised'),
-        lineColor: resolveColor('--text-muted'),
-        textColor: resolveColor('--text'),
-        fontSize: '13px',
-      },
-    });
-
-    return mermaid;
-  });
+function loadPele () {
+  loading ??= import('pele/lazy');
 
   return loading;
 }
 
 const SHIMMER_MS = 1400;
+const CANVAS_PADDING_PX = 12;
 const SETTLE_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 const LABEL_PATTERN = /\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|"[^"]*"|\|[^|]*\|/g;
@@ -96,7 +56,7 @@ function flowchartRanks (lines) {
 }
 
 /**
- * Guess the drawn height of a Mermaid diagram from its source, fitted to measured renders in the panel.
+ * Guess the drawn height of a diagram from its Mermaid source, fitted to Pele renders in the panel.
  * @param {string} code
  * @returns {number}
  */
@@ -105,11 +65,11 @@ export function estimateDiagramHeight (code) {
   const head = lines.shift() ?? '';
   let height = 260;
   if (/^sequenceDiagram/.test(head)) {
-    height = 228 + 46 * lines.filter((line) => /^[\w-]+\s*[-.]*[-=]>>?|^[\w-]+\s*-[-x)]/.test(line)).length;
+    height = 180 + 33 * lines.filter((line) => /^[\w-]+\s*[-.]*[-=]>>?|^[\w-]+\s*-[-x)]/.test(line)).length;
   } else if (/^(flowchart|graph)\s+(LR|RL)/.test(head)) {
-    height = 140;
+    height = 118;
   } else if (/^(flowchart|graph)/.test(head)) {
-    height = 30 + 98 * flowchartRanks(lines);
+    height = 26 + 92 * flowchartRanks(lines);
   }
 
   return Math.min(720, Math.max(120, height));
@@ -166,21 +126,19 @@ export async function renderDiagrams (root) {
   for (const block of blocks) {
     block.dataset.diagram = 'pending';
   }
-  const mermaid = await loadMermaid();
+  const { renderAsync } = await loadPele();
+  const fontFamily = getComputedStyle(document.body).fontFamily;
   for (const block of blocks) {
     const skeleton = block.previousElementSibling?.classList.contains('diagram-skeleton') ? block.previousElementSibling : null;
     try {
-      const { svg } = await mermaid.render(`margin-diagram-${nextId++}`, block.querySelector('pre code').textContent);
+      const maxWidth = Math.max(160, block.parentElement.clientWidth - CANVAS_PADDING_PX * 2);
+      const { svg, width } = await renderAsync(block.querySelector('pre code').textContent, { idPrefix: `margin-diagram-${nextId++}-`, fontFamily, fontSize: 13, maxWidth, links: false, images: false });
       const figure = document.createElement('figure');
       figure.className = 'diagram';
       const canvas = document.createElement('div');
       canvas.className = 'diagram-canvas';
       canvas.innerHTML = svg;
-      const drawing = canvas.querySelector('svg');
-      const naturalWidth = drawing?.viewBox.baseVal.width;
-      if (naturalWidth) {
-        drawing.style.width = `${Math.ceil(naturalWidth)}px`;
-      }
+      canvas.querySelector('svg').style.width = `${Math.ceil(width)}px`;
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'diagram-toggle';
