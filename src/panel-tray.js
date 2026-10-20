@@ -1,8 +1,7 @@
 const OPEN_EASING = 'cubic-bezier(0.34, 1.32, 0.64, 1)';
 const BEAM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CLOSE_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
-const ROW_FLARE_PX = 36;
-const EDGE_PX = 8;
+const SCREEN_EDGE_PX = 6;
 const LIFT_PX = 10;
 
 /**
@@ -72,64 +71,53 @@ export function buildTray ({ id, label, group, items }) {
 }
 
 /**
- * Widen each row over the one below it, and bow its outer items down so the top edge curves like a lit cone.
- * @param {Array<HTMLElement>} rows rows top first
- * @param {number} room
+ * Bow the outer items of each row down a little, so the top edge curves like the rim of a lit cone.
+ * @param {Array<HTMLElement>} rows
  */
-function flare (rows, room) {
+function bow (rows) {
   for (const row of rows) {
-    row.style.columnGap = '';
-  }
-  for (let index = rows.length - 2; index >= 0; index -= 1) {
-    const row = rows[index];
-    const count = row.children.length;
-    const want = rows[index + 1].offsetWidth + ROW_FLARE_PX;
-    if (count > 1 && row.offsetWidth < want) {
-      const items = [...row.children].reduce((sum, item) => sum + item.offsetWidth, 0);
-      row.style.columnGap = `${Math.max(Math.min((want - items) / (count - 1), (room - items) / (count - 1)), 6)}px`;
-    }
-    const middle = (count - 1) / 2;
+    const middle = (row.children.length - 1) / 2;
     for (const [position, item] of [...row.children].entries()) {
-      item.style.translate = `0 ${Math.round(Math.abs(position - middle) ** 2 * 4)}px`;
+      item.style.translate = `0 ${Math.round(Math.abs(position - middle) ** 2 * 3)}px`;
     }
   }
 }
 
 /**
- * Float the tray above its toggle, centre each row on the toggle as far as the panel allows, and aim the beam.
+ * Float the tray above its toggle across the whole window, centre each row on the toggle as far as the window allows, and aim the beam.
  * @param {HTMLElement} tray
  * @param {HTMLElement} toggle
  * @param {HTMLElement} host
  */
 export function placeTray (tray, toggle, host) {
-  const room = host.clientWidth - EDGE_PX * 2;
+  const box = host.getBoundingClientRect();
+  const room = document.documentElement.clientWidth - SCREEN_EDGE_PX * 2;
   let rows = [...tray.querySelectorAll('.preset-row')];
+  tray.style.left = `${SCREEN_EDGE_PX - box.left}px`;
+  tray.style.width = `${room}px`;
   if (rows.some((row) => row.scrollWidth > room) && rows.some((row) => row.children.length > 2)) {
     const items = rows.flatMap((row) => [...row.children]);
     rows.forEach((row) => row.remove());
     rows = packRows(items, 2);
     tray.append(...rows);
   }
-  tray.style.left = `${EDGE_PX}px`;
-  tray.style.width = `${room}px`;
-  flare(rows, room);
-  const box = host.getBoundingClientRect();
+  bow(rows);
   const anchor = toggle.getBoundingClientRect();
-  const apex = anchor.left + anchor.width / 2 - box.left - EDGE_PX;
+  const apex = anchor.left + anchor.width / 2 - SCREEN_EDGE_PX;
+  let reach = 0;
   for (const row of rows) {
-    row.style.marginInlineStart = `${Math.max(0, Math.min(apex - row.offsetWidth / 2, room - row.offsetWidth))}px`;
+    const start = Math.max(0, Math.min(apex - row.offsetWidth / 2, room - row.offsetWidth));
+    row.style.marginInlineStart = `${start}px`;
+    reach = Math.max(reach, apex - start, start + row.offsetWidth - apex);
   }
-  const top = rows[0];
-  const topLeft = Number.parseFloat(top.style.marginInlineStart);
   tray.style.bottom = `${box.bottom - anchor.top + LIFT_PX}px`;
   tray.style.setProperty('--apex', `${apex}px`);
-  tray.style.setProperty('--beam-left', `${topLeft}px`);
-  tray.style.setProperty('--beam-right', `${topLeft + top.offsetWidth}px`);
+  tray.style.setProperty('--reach', `${reach}px`);
   tray.style.setProperty('--drop', `${LIFT_PX}px`);
 }
 
 /**
- * Measure how far each item sits from the toggle, tip rows first.
+ * Measure how far each item sits from the toggle, tip rows first and the middle of each row before its ends.
  * @param {HTMLElement} tray
  * @param {HTMLElement} toggle
  * @returns {Array<{ item: HTMLElement, from: string, row: number }>}
@@ -143,12 +131,12 @@ function offsetsFrom (tray, toggle) {
     const dx = origin.left + origin.width / 2 - (box.left + box.width / 2);
     const dy = origin.top + origin.height / 2 - (box.top + box.height / 2);
 
-    return { item, row: index, from: `translate(${dx}px, ${dy}px) scale(0.4)` };
-  }));
+    return { item, row: index, spread: Math.abs(dx), from: `translate(${dx}px, ${dy}px) scale(0.4)` };
+  })).sort((a, b) => a.row - b.row || a.spread - b.spread);
 }
 
 /**
- * Light the beam, then fan the items out of the toggle row by row from the tip.
+ * Open the beam from its middle outward, then fan the items out of the toggle from the tip and the middle.
  * @param {HTMLElement} tray
  * @param {HTMLElement} toggle
  */
@@ -156,7 +144,7 @@ export function fanOut (tray, toggle) {
   if (reducedMotion()) {
     return;
   }
-  tray.querySelector('.preset-beam').animate([{ opacity: 0, transform: 'scaleY(0.15)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: BEAM_EASING });
+  tray.querySelector('.preset-beam').animate([{ opacity: 0, transform: 'scale(0.08, 0.3)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: BEAM_EASING });
   for (const [order, { item, row, from }] of offsetsFrom(tray, toggle).entries()) {
     item.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 40 + row * 50 + order * 12, easing: OPEN_EASING, fill: 'backwards' });
   }
@@ -173,7 +161,7 @@ export async function foldAway (tray, toggle) {
   tray.inert = true;
   if (!reducedMotion() && toggle?.isConnected) {
     const animations = offsetsFrom(tray, toggle).map(({ item, from }) => item.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from }], { duration: 180, easing: CLOSE_EASING, fill: 'forwards' }));
-    animations.push(tray.querySelector('.preset-beam').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scaleY(0.15)' }], { duration: 220, easing: CLOSE_EASING, fill: 'forwards' }));
+    animations.push(tray.querySelector('.preset-beam').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.08, 0.3)' }], { duration: 220, easing: CLOSE_EASING, fill: 'forwards' }));
     await Promise.all(animations.map((animation) => animation.finished)).catch(() => {});
   }
   tray.remove();
