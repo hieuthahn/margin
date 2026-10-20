@@ -92,6 +92,12 @@ export function buildChip (entry, { removable = false } = {}) {
     entries.set(open, entry);
   }
   chip.append(open);
+  if (entry.error) {
+    const reason = document.createElement('span');
+    reason.className = 'context-reason';
+    reason.textContent = entry.error;
+    chip.append(reason);
+  }
   if (removable) {
     const remove = document.createElement('button');
     remove.type = 'button';

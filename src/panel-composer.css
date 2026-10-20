@@ -435,8 +435,18 @@ button.context-open:active:not(:disabled) {
 }
 
 .context-chip.is-error {
+  flex-wrap: wrap;
   border-color: oklch(57.7% 0.215 27.3);
   color: oklch(57.7% 0.215 27.3);
+}
+
+.context-reason {
+  flex-basis: 100%;
+  order: 1;
+  padding: 0 10px 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .context-chip.is-flash {
