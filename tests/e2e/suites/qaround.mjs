@@ -13,10 +13,10 @@ ok('a fallback note reads as one sentence', note === 'Tắt máy gặp lỗi, ch
 
 await panel.click('#open-options');
 const settings = await (await panel.waitForSelector('#settings-frame')).contentFrame();
-await settings.waitForSelector('.settings-nav');
+await settings.waitForSelector('html.embedded .settings-nav');
 await settings.click('.settings-nav a[data-pane-link="providers"]');
 await settings.press('.settings-nav a[data-pane-link="providers"]', 'Escape');
-await panel.waitForSelector('#settings-view[hidden]', { state: 'attached', timeout: 3000 }).catch(() => {});
+await panel.waitForFunction(() => document.getElementById('settings-view').hidden && document.activeElement?.id === 'open-options', null, { timeout: 3000 }).catch(() => {});
 ok('Escape inside settings closes them and returns focus to the settings button', await panel.$eval('#settings-view', (v) => v.hidden) && await panel.evaluate(() => document.activeElement?.id === 'open-options'));
 
 const options = await context.newPage();

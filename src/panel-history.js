@@ -282,8 +282,9 @@ export async function renderHistory ({ stagger = false } = {}) {
  * Switch between the chat, the history list and the settings, opening settings at a pane when one is named.
  * @param {'chat' | 'history' | 'settings'} view
  * @param {string} [pane]
+ * @param {HTMLElement | null} [focusTarget] what takes focus on the chat view instead of the composer
  */
-export function showView (view, pane = '') {
+export function showView (view, pane = '', focusTarget = null) {
   historyView.hidden = view !== 'history';
   settingsView.hidden = view !== 'settings';
   chatView.hidden = view !== 'chat';
@@ -295,6 +296,8 @@ export function showView (view, pane = '') {
     historySearch.focus();
   } else if (view === 'settings') {
     openSettingsFrame(pane);
+  } else if (focusTarget) {
+    focusTarget.focus();
   } else {
     state.promptInput.focus();
   }
