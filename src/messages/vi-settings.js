@@ -90,6 +90,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.testOkFast': 'Kết nối được, {n} model. Chọn {model} vì đang trả lời nhanh.',
     'options.testOkPick': 'Kết nối được, {n} model. Chọn model mặc định ở trên.',
     'options.fieldName': 'Tên hiển thị',
+    'options.fieldBaseUrl': 'Địa chỉ API (Base URL)',
     'options.fieldKey': 'API key',
     'options.fieldDefaultModel': 'Model mặc định',
     'options.keyLocal': 'Server trên máy không cần key',
