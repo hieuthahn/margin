@@ -186,3 +186,9 @@ html.embedded .pane-head .hint { margin-block-start: 0; }
 .lesson-task li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-block-end: 1px solid var(--border); font-size: 13px; }
 .lesson-task li span { flex: 1; }
 .lesson-empty { margin: 0; }
+.role-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.role-option { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+.role-option input { margin: 0; accent-color: var(--accent); }
+.role-option:has(input:checked) { border-color: color-mix(in oklch, var(--accent) 35%, transparent); background: var(--accent-soft); }
+.role-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.role-row > :first-child { grid-column: 1 / -1; }
