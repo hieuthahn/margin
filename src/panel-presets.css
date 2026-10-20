@@ -6,6 +6,11 @@
   gap: 6px;
 }
 
+.preset-pins,
+.preset-groups {
+  justify-content: center;
+}
+
 .preset-group {
   display: inline-flex;
   align-items: center;
