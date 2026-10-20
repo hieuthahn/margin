@@ -53,7 +53,7 @@ export function listLocalSkills () {
     return entries.flatMap((folder) => {
       const path = join(dir, folder, 'SKILL.md');
       try {
-        if (statSync(path).size > MAX_SKILL_BYTES) {
+        if (!safeTarget(realpathSync(path)) || statSync(path).size > MAX_SKILL_BYTES) {
           return [];
         }
         const header = skillHeader(readFileSync(path, 'utf8'));
@@ -66,6 +66,19 @@ export function listLocalSkills () {
   });
 }
 
+const SECRET_DIRS = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.config/gcloud', 'Library/Keychains'];
+
+/**
+ * Tell whether a skill's real file sits in the home folder and outside its secret stores, since skill folders are often symlinks.
+ * @param {string} real
+ * @returns {boolean}
+ */
+function safeTarget (real) {
+  const home = realpathSync(homedir());
+
+  return real.startsWith(`${home}/`) && !SECRET_DIRS.some((dir) => real.startsWith(`${join(home, dir)}/`));
+}
+
 /**
  * Read one SKILL.md, refusing any path outside the known skill folders.
  * @param {string} path
@@ -75,7 +88,7 @@ export function readLocalSkill (path) {
   const resolved = resolve(path);
   const inRoot = basename(resolved) === 'SKILL.md' && SKILL_ROOTS.some(({ dir }) => dirname(dirname(resolved)) === dir);
   const real = inRoot ? realpathSync(resolved) : '';
-  if (!inRoot || basename(real) !== 'SKILL.md' || statSync(real).size > MAX_SKILL_BYTES) {
+  if (!inRoot || basename(real) !== 'SKILL.md' || !safeTarget(real) || statSync(real).size > MAX_SKILL_BYTES) {
     throw new Error('Skill path is outside the skill folders');
   }
 
