@@ -107,14 +107,14 @@ export function confirmToolCall (replyElement, { tool, request, signal }) {
 }
 
 /**
- * Tell screen readers once that a reply finished, since the streaming thread itself stays silent.
- * @param {boolean} finished
+ * Tell screen readers once how a reply ended, since the streaming thread itself stays silent.
+ * @param {string} message empty when an error card speaks for itself
  */
-function announceReply (finished) {
+function announceReply (message) {
   const status = document.getElementById('reply-status');
   status.textContent = '';
-  if (finished) {
-    setTimeout(() => { status.textContent = t('reply.ready'); }, 50);
+  if (message) {
+    setTimeout(() => { status.textContent = message; }, 50);
   }
 }
 
@@ -283,7 +283,7 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
     state.activeRequest = null;
     setBusy(false);
     settleTurn();
-    announceReply(ok);
+    announceReply(ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t('chat.stopped') : '');
   }
   if (switchTo) {
     return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });
