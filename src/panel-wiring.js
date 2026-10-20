@@ -104,7 +104,10 @@ export function wireThreadAndComposer () {
     }
   });
   installPresets(runSkill);
-  slashMenu.addEventListener('pointerdown', (event) => event.preventDefault());
+  // Firefox still moves focus on mousedown after a cancelled pointerdown, and the prompt's blur would close the menu before the click lands.
+  for (const type of ['pointerdown', 'mousedown']) {
+    slashMenu.addEventListener(type, (event) => event.preventDefault());
+  }
   slashMenu.addEventListener('click', (event) => {
     const option = event.target.closest('.dd-opt');
     if (option) {
