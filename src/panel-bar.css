@@ -82,14 +82,14 @@
 }
 
 .mic.is-listening {
-  background: color-mix(in oklch, oklch(57.7% 0.215 27.3) 14%, transparent);
-  color: oklch(57.7% 0.215 27.3);
+  background: color-mix(in oklch, var(--danger) 14%, transparent);
+  color: var(--danger);
   animation: mic-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes mic-pulse {
   50% {
-    box-shadow: 0 0 0 4px color-mix(in oklch, oklch(57.7% 0.215 27.3) 18%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklch, var(--danger) 18%, transparent);
   }
 }
 
@@ -228,7 +228,8 @@
 }
 
 .bar-chip.is-off {
-  opacity: 0.7;
+  border-style: dashed;
+  border-color: var(--border-strong);
 }
 
 #tools-chip {
@@ -449,7 +450,7 @@
   }
 
   .mic.is-listening {
-    box-shadow: 0 0 0 4px color-mix(in oklch, oklch(57.7% 0.215 27.3) 18%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklch, var(--danger) 18%, transparent);
     animation: none;
   }
 }

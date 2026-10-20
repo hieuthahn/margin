@@ -436,8 +436,8 @@ button.context-open:active:not(:disabled) {
 
 .context-chip.is-error {
   flex-wrap: wrap;
-  border-color: oklch(57.7% 0.215 27.3);
-  color: oklch(57.7% 0.215 27.3);
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .context-reason {
