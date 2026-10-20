@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { describeError, hostInstalled, isMissingHost, streamReply } from './llm.js';
 import { hasNative } from './permissions.js';
 import { followBottom } from './panel-session.js';
-import { buildChain, cliModelName, loadCliModels, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion } from './settings.js';
+import { buildChain, cliModelName, loadCliModels, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride } from './settings.js';
 import { hostBrowserTools, loadBrowserTools } from './browser-tools.js';
 import { loadWebhookHeaders, loadWebhookTools } from './webhook-tools.js';
 import { loadMcpHeaders, loadMcpServers } from './mcp-tools.js';
@@ -11,7 +11,8 @@ import { addReplyActions, appendMessage, priorTranscript, recordMessage, setBusy
 import { youTubeVideoId } from './timestamps.js';
 import { buildSystemPrompt, withLanguage } from './prompts.js';
 import { openPageTools } from './webmcp.js';
-import { isNativeProvider } from './providers.js';
+import { fasterGeminiModel, isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
+import { watchWait } from './panel-wait.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { renderContext } from './panel-composer.js';
 import { markFirstAnswer } from './panel-notices.js';
@@ -134,9 +135,16 @@ export async function runTurn (content, { profile, useBrowserTools }) {
   const controller = state.activeRequest ?? new AbortController();
   state.activeRequest = controller;
   setBusy(true);
+  let waitingProvider = '';
+  let switchTo = null;
+  const wait = watchWait(typing, activity, (model) => {
+    switchTo = { provider: waitingProvider, model };
+    controller.abort();
+  });
 
   const ensureRenderer = () => {
     if (!renderer) {
+      wait.stop();
       typing.remove();
       replyElement.append(body);
       renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(state.conversation?.url ?? '')) });
@@ -170,6 +178,8 @@ export async function runTurn (content, { profile, useBrowserTools }) {
         if (event.type === 'provider') {
           modelVersion = '';
           activity.textContent = `${providerLabel(settings, event.provider)} · ${event.model}`;
+          waitingProvider = event.provider;
+          wait.restart(activity.textContent, fasterModel(settings, event.provider, event.model));
         } else if (event.type === 'model-version') {
           modelVersion = event.version;
           rememberModelVersion(event.provider, event.model, event.version);
@@ -177,6 +187,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
           turnUsage = { input: event.input, output: event.output };
         } else if (event.type === 'activity') {
           activity.textContent = event.label;
+          wait.restart(event.label);
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
         } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.local) {
@@ -235,7 +246,9 @@ export async function runTurn (content, { profile, useBrowserTools }) {
       replyRecords.set(replyElement, await recordMessage('assistant', partial));
     }
     ok = false;
-    if (controller.signal.aborted) {
+    if (switchTo) {
+      appendMessage('meta', t('wait.switched', { model: switchTo.model.replace(/^models\//, '') }));
+    } else if (controller.signal.aborted) {
       appendMessage('meta', t('chat.stopped'));
     } else {
       const noAi = state.onboardingShown && isMissingHost(error);
@@ -253,12 +266,46 @@ export async function runTurn (content, { profile, useBrowserTools }) {
       }
     }
   } finally {
+    wait.stop();
     state.activeRequest = null;
     setBusy(false);
     settleTurn();
   }
+  if (switchTo) {
+    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools });
+  }
 
   return ok;
+}
+
+/**
+ * Name a faster model of the same Gemini provider, or nothing for other providers.
+ * @param {object} settings
+ * @param {string} providerId
+ * @param {string} model
+ * @returns {string}
+ */
+function fasterModel (settings, providerId, model) {
+  const provider = settings.providers.find((item) => item.id === providerId);
+
+  return provider?.preset === 'gemini' ? fasterGeminiModel(provider.models ?? [], model) : '';
+}
+
+/**
+ * Pin the chat to another model of the provider that kept the user waiting, then ask again.
+ * @param {{ provider: string, model: string }} target
+ * @param {object} settings
+ * @param {string | Array<object>} content
+ * @param {{ profile: string, useBrowserTools: boolean }} route
+ * @returns {Promise<boolean>}
+ */
+async function rerunWith ({ provider: providerId, model }, settings, content, route) {
+  const provider = settings.providers.find((item) => item.id === providerId);
+  const effort = resolveEffort(modelEfforts(provider, model), settings.taskModels.chat?.[providerId]?.effort);
+  state.modelOverride = { provider: providerId, model, ...(effort ? { effort } : {}) };
+  await saveModelOverride(state.modelOverride);
+
+  return await runTurn(content, route);
 }
 
 /**
