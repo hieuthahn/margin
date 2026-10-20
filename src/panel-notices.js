@@ -76,12 +76,14 @@ export async function renderRoleAsk () {
   chips.setAttribute('aria-label', t('roleAsk.title'));
   for (const item of ROLES) {
     const chip = buildActionButton('role-chip', '', { role: item.id, label: t(item.labelKey) });
+    chip.setAttribute('aria-pressed', 'false');
     chip.append(Object.assign(document.createElement('span'), { textContent: t(item.labelKey) }));
     chips.append(chip);
   }
   roleAsk.append(
     Object.assign(document.createElement('p'), { className: 'role-ask-title', textContent: t('roleAsk.title') }),
     chips,
+    Object.assign(buildActionButton('role-save', t('roleAsk.save'), { roleSave: '1' }), { disabled: true }),
     Object.assign(document.createElement('p'), { className: 'role-ask-hint', textContent: t('roleAsk.hint') }),
   );
 }
