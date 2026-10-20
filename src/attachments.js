@@ -199,7 +199,7 @@ function previewDialog () {
  * @returns {Promise<() => void>} cleanup
  */
 async function renderPdf (file, body, setMeta) {
-  const pdfjs = await import('pdfjs-dist/build/pdf.min.mjs');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('pdf.worker.min.mjs');
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   const pdf = await task.promise;
