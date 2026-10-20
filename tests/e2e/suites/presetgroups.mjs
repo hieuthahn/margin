@@ -18,6 +18,8 @@ await panel.locator('#presets').screenshot({ path: 'preset-groups.png' });
 
 await panel.click('.preset-pin[data-pin="review"]');
 await panel.waitForFunction(() => document.querySelector('.preset[data-preset="review"]'), null, { timeout: 3000 }).catch(() => {});
+await panel.waitForTimeout(60);
+ok('a new pin pops into the top row', (await panel.$eval('.preset[data-preset="review"]', (b) => b.getAnimations().length)) > 0);
 ok('pinning puts the skill in the top row', await panel.$('.preset[data-preset="review"]') !== null);
 ok('the pin shows pressed', (await panel.getAttribute('.preset-pin[data-pin="review"]', 'aria-pressed')) === 'true');
 ok('the pin is kept', (await sw.evaluate(() => chrome.storage.local.get('skillPins'))).skillPins?.review === true);
