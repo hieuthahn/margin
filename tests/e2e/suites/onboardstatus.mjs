@@ -1,6 +1,6 @@
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock } from '../mock.mjs';
-import { ext, ok } from '../harness.mjs';
+import { ok, panelUrl } from '../harness.mjs';
 
 const server = await startMock();
 const port = server.address().port;
@@ -16,7 +16,7 @@ sw ??= await context.waitForEvent('serviceworker');
 await sw.evaluate((base) => chrome.storage.local.set({ browserTools: [], devGeminiBase: base }), `http://127.0.0.1:${port}/v1`);
 const page = await context.newPage();
 await page.goto(`http://127.0.0.1:${port}/page`);
-await page.evaluate((src) => { const frame = document.createElement('iframe'); frame.src = src; frame.id = 'crest'; frame.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(frame); }, `chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+await page.evaluate((src) => { const frame = document.createElement('iframe'); frame.src = src; frame.id = 'crest'; frame.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(frame); }, await panelUrl(sw));
 const panel = await (await page.waitForSelector('#crest')).contentFrame();
 await panel.waitForSelector('#onboard:not([hidden]) .onboard-progress', { state: 'attached' });
 const card = await panel.$eval('.onboard-progress', (progress) => {
