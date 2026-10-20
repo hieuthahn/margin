@@ -12,7 +12,7 @@ import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { loadPins, renderPresets } from './panel-presets.js';
-import { composer, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
+import { composer, faviconFor, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
 import { buildChip } from './attachments.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
@@ -123,7 +123,7 @@ export function buildPageChip () {
 export async function refreshPageTab () {
   const tab = await readActiveTab();
   const [active] = tab ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
-  state.pageTab = tab ? { ...tab, icon: /^https?:/.test(active?.favIconUrl ?? '') ? active.favIconUrl : undefined } : null;
+  state.pageTab = tab ? { ...tab, icon: faviconFor(active?.url, active?.favIconUrl) } : null;
   renderContext();
   renderPresets();
 }

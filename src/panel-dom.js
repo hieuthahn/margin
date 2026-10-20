@@ -92,6 +92,26 @@ export const TOOL_ICON = '<svg class="tools-icon" viewBox="0 0 24 24" aria-hidde
 export const POINTER_ICON = '<svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 7 17 2.5-7.5L21 11z"/></svg>';
 export const SETTINGS_ICON = '<svg class="tools-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h10"/><path d="M18 18h2"/><circle cx="16" cy="18" r="2"/></svg>';
 export const MAX_FAVICON_DATA = 8000;
+
+/**
+ * Pick a favicon the panel can show without fetching a URL the page chose, since that fetch tells the site the panel is open.
+ * @param {string | undefined} pageUrl
+ * @param {string | undefined} favIconUrl
+ * @returns {string | undefined}
+ */
+export function faviconFor (pageUrl, favIconUrl) {
+  if (favIconUrl?.startsWith('data:image/') && favIconUrl.length < MAX_FAVICON_DATA) {
+    return favIconUrl;
+  }
+  if (!favIconUrl || !chrome.runtime.getManifest().permissions?.includes('favicon') || !/^https?:/.test(pageUrl ?? '')) {
+    return undefined;
+  }
+  const url = new URL(chrome.runtime.getURL('/_favicon/'));
+  url.searchParams.set('pageUrl', pageUrl);
+  url.searchParams.set('size', '32');
+
+  return url.href;
+}
 export const GLOBE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>';
 export const CHECK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 export const THUMB_UP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9Z"/></svg>';
