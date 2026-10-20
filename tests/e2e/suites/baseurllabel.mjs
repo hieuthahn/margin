@@ -1,0 +1,12 @@
+import { setup, ok, ext, showPane } from '../harness.mjs';
+import { VI_SETTINGS } from '../../../src/messages/vi-settings.js';
+import { EN_SETTINGS } from '../../../src/messages/en-settings.js';
+const { context, server } = await setup();
+ok('the Base URL caption lives in both catalogues', Boolean(VI_SETTINGS['options.fieldBaseUrl'] && EN_SETTINGS['options.fieldBaseUrl']), JSON.stringify({ vi: VI_SETTINGS['options.fieldBaseUrl'], en: EN_SETTINGS['options.fieldBaseUrl'] }));
+const options = await context.newPage();
+await options.goto(`chrome-extension://${ext}/options.html`);
+await showPane(options, 'providers');
+await options.click('.provider[data-id="ds"] [data-action="edit"]');
+const caption = await options.$eval('.provider[data-id="ds"] [data-field="baseUrl"]', (input) => input.closest('label').firstChild.textContent);
+ok('the Base URL field shows the Vietnamese caption', caption === VI_SETTINGS['options.fieldBaseUrl'], caption);
+await context.close(); server.close();
