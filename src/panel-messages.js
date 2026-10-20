@@ -227,6 +227,13 @@ export function attachUserActions (element, message) {
   messageOfElement.set(element, message);
   const bar = document.createElement('div');
   bar.className = 'user-actions';
+  if (message.sentAt) {
+    const time = document.createElement('time');
+    time.className = 'user-time';
+    time.dateTime = new Date(message.sentAt).toISOString();
+    time.textContent = new Date(message.sentAt).toLocaleTimeString(currentLocale(), { hour: 'numeric', minute: '2-digit' });
+    bar.append(time);
+  }
   const buttons = [
     ...(message.preset ? [] : [['retry', REWIND_ICON, t('action.resend')], ['edit', EDIT_ICON, t('action.rewind')]]),
     ['copy', COPY_ICON, t('action.copy')],
