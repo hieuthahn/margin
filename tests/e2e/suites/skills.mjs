@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { chromium, chromePath, allSitesDir, fixturesDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
+import { panelUrl } from '../harness.mjs';
 const dir = fixturesDir;
 const server = await startMock();
 const port = server.address().port;
@@ -69,7 +70,7 @@ ok('export format', exported.format === 'margin-skills' && exported.skills.lengt
 
 const page = await context.newPage();
 await page.goto(`http://127.0.0.1:${port}/page`);
-await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, `chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
 const panel = await (await (await page.waitForSelector('#crest')).contentFrame());
 await panel.waitForSelector('.preset');
 const buttons = () => panel.$$eval('.preset', (b) => b.map((x) => x.textContent));

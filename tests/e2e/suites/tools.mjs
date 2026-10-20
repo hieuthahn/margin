@@ -1,6 +1,7 @@
 import { chromium, chromePath, allSitesDir, fixturesDir } from '../paths.mjs';
 import { nativeHostProfile } from '../native-profile.mjs';
 import { startMock } from '../mock.mjs';
+import { panelUrl } from '../harness.mjs';
 const dir = fixturesDir;
 const server = await startMock(); const port = server.address().port;
 const ext = 'ddagmfenmpnjdoaaanejonjeafdoflka';
@@ -35,7 +36,7 @@ await opt.locator('#tools').screenshot({ path: `tools.png` });
 await sw.evaluate(() => chrome.storage.local.set({ providerChain: [{ id: 'claude', enabled: true }, { id: 'chatgpt', enabled: false }], taskModels: { chat: { claude: { model: 'haiku', effort: 'low' } } } }));
 const page = await context.newPage();
 await page.goto(`http://127.0.0.1:${port}/page`);
-await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, `chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
 const panel = await (await page.waitForSelector('#crest')).contentFrame();
 await panel.waitForSelector('.preset');
 await panel.fill('#prompt', 'Use the echo tool on the word "kiwi" and tell me the exact result.');

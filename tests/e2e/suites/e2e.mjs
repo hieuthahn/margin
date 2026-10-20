@@ -1,4 +1,4 @@
-import { showPane } from '../harness.mjs';
+import { panelUrl, showPane } from '../harness.mjs';
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
 const server = await startMock();
@@ -78,7 +78,7 @@ ok('reload keeps snapshot clean', await opt.$eval('.save', (b) => b.disabled));
 // 3. panel embedded in a real page: fallback xai(429) -> deepseek
 const page = await context.newPage();
 await page.goto(`http://127.0.0.1:${port}/page`);
-await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, `chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
 await page.waitForTimeout(800);
 const panel = page.frames().find((f) => f.url().includes('panel.html'));
 const ask = async (text) => { await panel.fill('#prompt', text); await panel.press('#prompt', 'Enter'); };

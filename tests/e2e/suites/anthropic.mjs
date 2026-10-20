@@ -1,4 +1,4 @@
-import { setup, ok, ext } from '../harness.mjs';
+import { setup, ok, ext, panelUrl } from '../harness.mjs';
 const { context, sw, page, server, port, chats } = await setup();
 const calls = [];
 let mode = 'ok';
@@ -67,7 +67,7 @@ await sw.evaluate((port) => chrome.storage.local.set({
   providerKeys: { an: 'sk-ant-test', ds: 'k' },
 }), port);
 await page.reload();
-await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, `chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
 const panel = await (await page.waitForSelector('#crest')).contentFrame();
 await panel.waitForSelector('.preset');
 await panel.click('.shortcut-dismiss').catch(() => {});

@@ -1,8 +1,17 @@
-import { chromium, chromePath, allSitesDir } from './paths.mjs';
+import { readFile } from 'node:fs/promises';
+import { chromium, chromePath, allSitesDir, srcDir } from './paths.mjs';
 import { startMock, log } from './mock.mjs';
 export { log };
 export const ext = 'ddagmfenmpnjdoaaanejonjeafdoflka';
 export const ok = (l, c, x = '') => console.log(c ? 'PASS' : 'FAIL', l, x);
+const tokenSource = (await readFile(`${srcDir}/panel-token.js`, 'utf8')).replaceAll('export ', '');
+export const overlaySource = `${(await readFile(`${srcDir}/overlay.js`, 'utf8')).replaceAll('export ', '')}\n${tokenSource}`;
+export const panelUrl = async (sw, tab = 1) => `chrome-extension://${ext}/panel.html?embedded=1&tab=${tab}&token=${await sw.evaluate(`(async () => { ${tokenSource}; return mintPanelToken(${tab}); })()`)}`;
+export async function reloadPanel (sw, frame) {
+  const { searchParams } = new URL(frame.url());
+  await sw.evaluate(`(async () => { ${tokenSource}; await mintPanelToken(${Number(searchParams.get('tab'))}, ${JSON.stringify(searchParams.get('token'))}); })()`);
+  await frame.evaluate(() => location.reload());
+}
 export async function setup ({ model = 'm-a', userDataDir = '', storage = { barExpanded: true }, extPath = allSitesDir } = {}) {
   const server = await startMock(); const port = server.address().port;
   const context = await chromium.launchPersistentContext(userDataDir, { executablePath: chromePath, headless: true, locale: 'vi-VN', viewport: { width: 900, height: 900 }, args: ['--lang=vi-VN', `--disable-extensions-except=${extPath}`, `--load-extension=${extPath}`] });
@@ -10,7 +19,7 @@ export async function setup ({ model = 'm-a', userDataDir = '', storage = { barE
   await sw.evaluate(({ base, model, storage }) => chrome.storage.local.set({ providers: [{ id: 'ds', preset: 'deepseek', label: 'DeepSeek', baseUrl: base, defaultModel: model, models: ['m-a', 'slow', 'think'] }], providerChain: [{ id: 'ds', enabled: true }, { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }], providerKeys: { ds: 'k' }, browserTools: [], ...storage }), { base: `http://127.0.0.1:${port}/v1`, model, storage });
   const page = await context.newPage();
   await page.goto(`http://127.0.0.1:${port}/page`);
-  await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, `chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+  await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
   const panel = await (await page.waitForSelector('#crest')).contentFrame();
   await panel.waitForSelector('.preset');
   const chats = () => log.filter((e) => e.url.endsWith('/chat/completions'));

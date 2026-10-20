@@ -1,4 +1,4 @@
-import { setup, ok, ext } from '../harness.mjs';
+import { setup, ok, panelUrl } from '../harness.mjs';
 
 const { context, sw, page, panel, server } = await setup({ storage: {} });
 const shown = (selector) => panel.$eval(selector, (element) => getComputedStyle(element).display !== 'none' && element.getBoundingClientRect().width > 0);
@@ -23,7 +23,7 @@ ok('parity class with tools chip', more.className.split(' ')[0] === 'bar-chip' &
 ok('parity height with tools chip', more.height === tools.height, `${more.height} vs ${tools.height}`);
 ok('label says fewer', /Ẩn bớt/.test(await panel.$eval('#more-chip', (element) => element.getAttribute('aria-label'))));
 
-const reopened = await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest2'; document.body.append(f); }, `chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+const reopened = await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest2'; document.body.append(f); }, await panelUrl(sw));
 const second = await (await page.waitForSelector('#crest2')).contentFrame();
 await second.waitForFunction(() => document.getElementById('more-chip').title);
 ok('expanded state persists', !await second.$eval('#composer', (element) => element.classList.contains('is-compact')));

@@ -1,6 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import { setup, ok, ext, log } from '../harness.mjs';
-import { srcDir } from '../paths.mjs';
+import { setup, ok, ext, log, overlaySource } from '../harness.mjs';
 const { context, sw, page, panel, server, port } = await setup({ model: 'hostile' });
 const beacons = () => log.filter((entry) => entry.url.includes('/beacon')).map((entry) => entry.url);
 
@@ -27,14 +25,13 @@ ok('reply HTML cannot clobber panel element ids', reply.ids === 1, String(reply.
 ok('a Markdown image turns into a link the reader can open', reply.imageLink.includes('chart'), reply.imageLink);
 ok('code highlighting and tables still render', reply.codeLanguage && reply.table, JSON.stringify(reply));
 
-const overlaySrc = (await readFile(`${srcDir}/overlay.js`, 'utf8')).replaceAll('export ', '');
 const host = await context.newPage();
 await host.goto(`http://127.0.0.1:${port}/page`);
 await host.evaluate(() => {
   window.leaked = [];
   window.addEventListener('message', (event) => window.leaked.push(String(event.data?.type ?? event.data)));
 });
-await sw.evaluate(`(async () => { ${overlaySrc}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page') && t.active); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id] }); return r.result; })()`);
+await sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page') && t.active); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); return r.result; })()`);
 await host.waitForTimeout(900);
 const sidebar = host.frames().find((frame) => frame.url().includes('/panel.html'));
 await sidebar.waitForSelector('#toggle-full');
@@ -48,7 +45,7 @@ await host.mouse.click(300, 600); await host.waitForTimeout(500);
 const leaked = await host.evaluate(() => window.leaked);
 ok('the page never receives messages from the sidebar', leaked.length === 0, JSON.stringify(leaked));
 ok('clicking the page still closes the sidebar', await host.evaluate(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open')));
-await sw.evaluate(`(async () => { ${overlaySrc}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page') && t.active); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id] }); })()`);
+await sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page') && t.active); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
 await host.waitForTimeout(900);
 await sidebar.click('#close-panel'); await host.waitForTimeout(500);
 ok('the close button still closes the sidebar', await host.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')));

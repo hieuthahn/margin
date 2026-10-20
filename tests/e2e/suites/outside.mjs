@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { chromium, chromePath, allSitesDir, srcDir } from '../paths.mjs';
+import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock } from '../mock.mjs';
+import { overlaySource } from '../harness.mjs';
 const server = await startMock();
 const port = server.address().port;
 const context = await chromium.launchPersistentContext('', {
@@ -11,8 +11,7 @@ const context = await chromium.launchPersistentContext('', {
 let [sw] = context.serviceWorkers();
 sw ??= await context.waitForEvent('serviceworker');
 const ok = (label, cond, extra = '') => console.log(cond ? 'PASS' : 'FAIL', label, extra);
-const overlaySrc = (await readFile(`${srcDir}/overlay.js`, 'utf8')).replaceAll('export ', '');
-const run = (action) => sw.evaluate(`(async () => { ${overlaySrc}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page')); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [${JSON.stringify(action)}, tab.id] }); return r.result; })()`);
+const run = (action) => sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page')); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [${JSON.stringify(action)}, tab.id, await mintPanelToken(tab.id)] }); return r.result; })()`);
 const page = await context.newPage();
 await page.goto(`http://127.0.0.1:${port}/page`);
 const isOpen = () => page.evaluate(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open') ?? false);

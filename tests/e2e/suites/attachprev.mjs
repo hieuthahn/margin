@@ -1,5 +1,5 @@
-import { setup, ok } from '../harness.mjs';
-const { context, page, panel, server } = await setup();
+import { setup, ok, reloadPanel } from '../harness.mjs';
+const { context, sw, page, panel, server } = await setup();
 const errors = []; page.on('pageerror', (e) => errors.push(e.message)); panel.page().on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && errors.push(m.text()));
 await panel.click('.shortcut-dismiss').catch(() => {});
 const pdf = (() => { const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']; const stream = 'BT /F1 24 Tf 40 100 Td (Hello PDF) Tj ET'; objs[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`; let out = '%PDF-1.4\n'; const offsets = []; objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; }); const x = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`; return out; })();
@@ -58,7 +58,7 @@ const thumbBytes = await panel.evaluate(async () => { const all = await chrome.s
 console.log('THUMB BYTES', thumbBytes);
 ok('history keeps a small thumbnail', thumbBytes > 0 && thumbBytes < 40000);
 // reload, reopen from history
-await panel.evaluate(() => location.reload()); await panel.waitForSelector('#prompt');
+await reloadPanel(sw, panel); await panel.waitForSelector('#prompt');
 await panel.click('#new-chat'); await panel.click('#toggle-history'); await panel.waitForSelector('.history-title'); await panel.click('.history-title');
 await panel.waitForSelector('.message.user .message-context');
 const hctx = await panel.$eval('.message.user .message-context', (m) => ({ thumbs: m.querySelectorAll('.context-thumb img').length, excerpts: m.querySelectorAll('.context-excerpt').length, chips: m.querySelectorAll('.context-chip').length }));
