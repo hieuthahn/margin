@@ -3,7 +3,7 @@ const BEAM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CLOSE_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
 const SCREEN_EDGE_PX = 6;
 const LIFT_PX = 10;
-const ITEM_GAP_PX = 4;
+const ITEM_GAP_PX = 8;
 const RING_FLARE_PX = 150;
 const RING_GAP_PX = 14;
 const RING_SAG = 0.45;
@@ -214,6 +214,20 @@ export function fanOut (tray, toggle) {
 }
 
 /**
+ * Freeze an element where its running animation has it, so a reversal starts from there instead of jumping.
+ * @param {HTMLElement} element
+ * @returns {{ opacity: string, transform: string }}
+ */
+function currentPose (element) {
+  const { opacity, transform } = getComputedStyle(element);
+  for (const animation of element.getAnimations()) {
+    animation.cancel();
+  }
+
+  return { opacity, transform };
+}
+
+/**
  * Fold the items back into the toggle and dim the beam, then take the tray away.
  * @param {HTMLElement} tray
  * @param {HTMLElement | null} toggle
@@ -223,8 +237,10 @@ export async function foldAway (tray, toggle) {
   tray.classList.add('is-leaving');
   tray.inert = true;
   if (!reducedMotion() && toggle?.isConnected) {
-    const animations = offsetsFrom(tray, toggle).reverse().map(({ item, from }) => item.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from }], { duration: 180, easing: CLOSE_EASING, fill: 'forwards' }));
-    animations.push(tray.querySelector('.preset-beam').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.08, 0.3)' }], { duration: 220, easing: CLOSE_EASING, fill: 'forwards' }));
+    const beam = tray.querySelector('.preset-beam');
+    const poses = new Map([beam, ...tray.querySelectorAll('.preset-item')].map((element) => [element, currentPose(element)]));
+    const animations = offsetsFrom(tray, toggle).reverse().map(({ item, from }) => item.animate([poses.get(item), { opacity: 0, transform: from }], { duration: 180, easing: CLOSE_EASING, fill: 'forwards' }));
+    animations.push(beam.animate([poses.get(beam), { opacity: 0, transform: 'scale(0.08, 0.3)' }], { duration: 220, easing: CLOSE_EASING, fill: 'forwards' }));
     await Promise.all(animations.map((animation) => animation.finished)).catch(() => {});
   }
   tray.remove();
