@@ -1,3 +1,5 @@
+import { attributeValue, fenced } from './data-fence.js';
+
 export const MAX_TOOL_ROUNDS = 8;
 
 /**
@@ -12,7 +14,7 @@ export const MAX_TOOL_ROUNDS = 8;
  * @returns {string}
  */
 export function wrapToolResult (name, text) {
-  return `<tool_result name="${name}">\n${text}\n</tool_result>`;
+  return `<tool_result name="${attributeValue(name)}">\n${fenced(text, 'tool_result')}\n</tool_result>`;
 }
 
 /**
