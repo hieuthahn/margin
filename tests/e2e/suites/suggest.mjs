@@ -14,6 +14,7 @@ ok('a GitHub issue puts the task breakdown first for a developer and marks it', 
 await sw.evaluate(() => chrome.storage.local.set({ role: 'analyst' }));
 await panel.waitForFunction(() => document.querySelector('.preset')?.dataset.preset === 'requirements', null, { timeout: 5000 }).catch(() => {});
 ok('an analyst gets the requirements skill first on the same issue', await panel.$eval('.preset', (b) => b.dataset.preset === 'requirements' && b.classList.contains('is-suggested')));
+ok('the suggested skill carries a mark besides its color', await panel.$eval('.preset.is-suggested', (b) => getComputedStyle(b, '::before').content.includes('✦')));
 const sizes = await panel.$$eval('.preset', (bs) => [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().height)))]);
 ok('suggested skill keeps the preset height', sizes.length === 1, JSON.stringify(sizes));
 
