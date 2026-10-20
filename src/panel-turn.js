@@ -215,9 +215,9 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
           }
         } else if (event.type === 'notice' && event.code === 'tool-access') {
           replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
-        } else if (event.type === 'notice' && event.code === 'tool-missing' && !noticedTools.has(event.label)) {
+        } else if (event.type === 'notice' && ['tool-missing', 'tool-denied'].includes(event.code) && !noticedTools.has(event.label)) {
           noticedTools.add(event.label);
-          replyElement.before(appendMessage('meta', t('chat.toolMissing', { name: event.label })));
+          replyElement.before(appendMessage('meta', t(event.code === 'tool-denied' ? 'chat.toolDenied' : 'chat.toolMissing', { name: event.label })));
         } else if (event.type === 'fallback' && !(state.onboardingShown && isMissingHost(event.reason))) {
           if (renderer) {
             renderer = null;
