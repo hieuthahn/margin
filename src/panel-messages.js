@@ -396,7 +396,7 @@ export async function recordMessage (role, text, extra = {}) {
   if (!state.conversation) {
     return null;
   }
-  const message = { role, text, ...extra };
+  const message = { role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
   state.conversation.messages.push(message);
   state.conversation.updatedAt = Date.now();
   await saveConversation(state.conversation);

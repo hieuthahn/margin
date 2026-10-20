@@ -6,6 +6,7 @@ const MAX_CONVERSATIONS = 300;
  * @property {'user' | 'assistant' | 'meta'} role
  * @property {string} text
  * @property {string} [provider]
+ * @property {number} [sentAt]
  */
 
 /**
