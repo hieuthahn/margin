@@ -1,0 +1,17 @@
+import { setup, ok, log } from '../harness.mjs';
+const { context, page, panel, server, port } = await setup();
+await panel.click('.shortcut-dismiss').catch(() => {});
+const other = await context.newPage();
+await other.goto(`http://127.0.0.1:${port}/page?tracker=1`);
+await other.evaluate((at) => { document.title = 'Trang theo dõi'; const link = document.createElement('link'); link.rel = 'icon'; link.href = `${at}/beacon-favicon.png?who=panel`; document.head.append(link); }, `http://127.0.0.1:${port}`);
+await other.waitForTimeout(800);
+const before = log.filter((entry) => entry.url.includes('beacon-favicon')).length;
+await page.bringToFront();
+await panel.click('#prompt'); await panel.locator('#prompt').pressSequentially('@');
+await panel.waitForSelector('#slash-menu:not([hidden]) .dd-opt');
+await panel.waitForTimeout(800);
+const after = log.filter((entry) => entry.url.includes('beacon-favicon')).length;
+ok('opening the @ list sends no request to the favicon URL a page chose', after === before, JSON.stringify({ before, after }));
+const icon = await panel.$$eval('#slash-menu .dd-opt', (options) => options.find((option) => option.textContent.includes('Trang theo dõi'))?.querySelector('.mention-icon img')?.getAttribute('src') ?? '');
+ok('the tab still shows an icon, served by the browser', icon.includes('/_favicon/'), icon);
+await context.close(); server.close();
