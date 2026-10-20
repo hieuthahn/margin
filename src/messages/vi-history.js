@@ -1,0 +1,15 @@
+export const VI_HISTORY = Object.freeze({
+    'history.backBusy': 'Quay lại, đang trả lời…',
+    'history.search': 'Tìm trong lịch sử…',
+    'history.back': 'Quay lại',
+    'history.busy': 'Đang trả lời…',
+    'history.untitled': 'Không có tiêu đề',
+    'history.delete': 'Xóa',
+    'history.deleteNamed': 'Xóa cuộc trò chuyện “{title}”',
+    'history.noMatch': 'Không tìm thấy cuộc trò chuyện nào.',
+    'history.empty': 'Chưa có lịch sử chat.',
+    'group.today': 'Hôm nay',
+    'group.yesterday': 'Hôm qua',
+    'group.week': '7 ngày qua',
+    'group.older': 'Cũ hơn',
+});

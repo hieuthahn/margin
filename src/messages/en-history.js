@@ -1,0 +1,15 @@
+export const EN_HISTORY = Object.freeze({
+    'history.backBusy': 'Back, replying…',
+    'history.search': 'Search history…',
+    'history.back': 'Back',
+    'history.busy': 'Replying…',
+    'history.untitled': 'Untitled',
+    'history.delete': 'Delete',
+    'history.deleteNamed': 'Delete the chat “{title}”',
+    'history.noMatch': 'No conversations found.',
+    'history.empty': 'No chat history yet.',
+    'group.today': 'Today',
+    'group.yesterday': 'Yesterday',
+    'group.week': 'Previous 7 days',
+    'group.older': 'Older',
+});
