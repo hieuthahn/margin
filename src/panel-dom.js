@@ -1,4 +1,4 @@
-import { claimPanelToken } from './panel-token.js';
+import { claimPanelToken, mintPanelToken } from './panel-token.js';
 
 export const loadMarkdown = () => import('./markdown.js');
 export const STICKY_THRESHOLD_PX = 48;
@@ -15,9 +15,20 @@ if (embedded) {
   });
 }
 const framed = window.parent !== window;
-if (framed && !await claimPanelToken(panelParams.get('token'), Number(panelParams.get('tab')))) {
+const frameTab = Number(panelParams.get('tab'));
+if (framed && !await claimPanelToken(panelParams.get('token'), frameTab)) {
   document.body.replaceChildren();
   throw new Error('Margin runs inside a page only when Margin itself frames it.');
+}
+
+/**
+ * Re-arm this frame's token before a reload, since loading spent it.
+ * @returns {Promise<void>}
+ */
+export async function rearmFrameToken () {
+  if (framed) {
+    await mintPanelToken(frameTab, panelParams.get('token'));
+  }
 }
 
 /**
