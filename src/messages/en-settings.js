@@ -90,6 +90,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.testOkFast': 'Connected, {n} models. Picked {model} because it answers quickly right now.',
     'options.testOkPick': 'Connected, {n} models. Pick a default model above.',
     'options.fieldName': 'Display name',
+    'options.fieldBaseUrl': 'Base URL',
     'options.fieldKey': 'API key',
     'options.fieldDefaultModel': 'Default model',
     'options.keyLocal': 'A local server needs no key',

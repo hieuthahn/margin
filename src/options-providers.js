@@ -82,7 +82,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
 
     body.append(
       buildField(t('options.fieldName'), buildInput({ field: 'label', value: provider.label })),
-      buildField('Base URL', buildInput({ field: 'baseUrl', value: provider.baseUrl, type: 'url', placeholder: 'https://…/v1' })),
+      buildField(t('options.fieldBaseUrl'), buildInput({ field: 'baseUrl', value: provider.baseUrl, type: 'url', placeholder: 'https://…/v1' })),
       buildField(t('options.fieldKey'), buildInput({ field: 'key', value: getState().keys[provider.id] ?? '', type: 'password', placeholder: preset?.local ? t('options.keyLocal') : t('options.keyPaste') })),
       buildField(t('options.fieldDefaultModel'), buildModelPicker(provider.id, { value: provider.defaultModel ?? '', placeholder: t('options.loadModels'), dataset: { field: 'defaultModel' }, label: t('options.defaultModelOf', { name: provider.label }) })),
       test,
