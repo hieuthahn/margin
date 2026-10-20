@@ -158,7 +158,7 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
       language: settings.language,
       providers: settings.providers,
       providerKeys,
-      system: [buildSystemPrompt(settings.language, settings.role), lessonsPrompt(lessons, task)].filter(Boolean).join('\n\n'),
+      system: [buildSystemPrompt(settings.language, settings.roles), lessonsPrompt(lessons, task)].filter(Boolean).join('\n\n'),
       content: withLanguage(content, settings.language),
       sessions: state.conversation.sessions ?? {},
       transcript: priorTranscript(),

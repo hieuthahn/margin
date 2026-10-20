@@ -81,7 +81,7 @@ export async function runSkill (skill, note = '', items = []) {
  * @returns {Promise<void>}
  */
 export async function refreshSkills () {
-  [state.skills, { role: state.role }, state.skillPins] = await Promise.all([loadSkills(), loadSettings(), loadPins()]);
+  [state.skills, { roles: state.roles }, state.skillPins] = await Promise.all([loadSkills(), loadSettings(), loadPins()]);
   renderPresets();
 }
 
