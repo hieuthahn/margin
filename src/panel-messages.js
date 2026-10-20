@@ -9,6 +9,7 @@ import { removeConversation, saveConversation } from './history-store.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { replyToPng } from './reply-image.js';
+import { closeFeedbackForm, openFeedbackForm } from './panel-feedback.js';
 
 /**
  * Append a message element to the thread and return it.
@@ -208,8 +209,17 @@ async function rateReply (element, rating) {
   }
   if (rating) {
     record.feedback = rating;
+    openFeedbackForm(element, rating, {
+      task: record.task ?? 'chat',
+      reply: record.text,
+      onNote: (note) => {
+        record.feedbackNote = note;
+        saveConversation(state.conversation);
+      },
+    });
   } else {
     delete record.feedback;
+    closeFeedbackForm(element);
   }
   await saveConversation(state.conversation);
 }
