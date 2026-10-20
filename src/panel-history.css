@@ -247,6 +247,10 @@ kbd {
     opacity: 0.6;
   }
 
+  .history-busy {
+    animation: none;
+  }
+
   .jump,
   .queued,
   .context-chip,
