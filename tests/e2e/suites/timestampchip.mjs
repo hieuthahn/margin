@@ -1,0 +1,27 @@
+import { setup, ok } from '../harness.mjs';
+const errors = [];
+const { context, page, panel, server } = await setup();
+page.on('pageerror', (e) => errors.push(e.message));
+await panel.evaluate(async () => {
+  const now = Date.now();
+  const conversation = { id: 'yt-1', title: 'Your prompts kinda suck', url: 'https://www.youtube.com/watch?v=m-B3jIMMmUE', preset: 'Tóm tắt', sessions: {}, createdAt: now, updatedAt: now, messages: [{ role: 'user', text: 'Tóm tắt video' }, { role: 'assistant', text: 'Ý chính ở đây [5:02], phần sau ở [1:02:03], còn `[0:10]` trong code giữ nguyên.' }] };
+  await chrome.storage.local.set({ conversations: [conversation] });
+});
+await panel.click('#toggle-history');
+await panel.click('.history-title:has-text("Your prompts kinda suck")');
+await panel.waitForSelector('.timestamp');
+const chip = await panel.$eval('.timestamp', (b) => ({ text: b.textContent, seconds: b.dataset.seconds, title: b.title, icon: Boolean(b.querySelector('svg.timestamp-icon')), red: getComputedStyle(b.querySelector('.timestamp-icon rect')).fill, bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color, radius: parseFloat(getComputedStyle(b).borderRadius) }));
+ok('chip shows a padded time with the YouTube icon', chip.text === '05:02' && chip.seconds === '302' && chip.icon && chip.title === 'Phát video từ 5:02', JSON.stringify(chip));
+ok('chip icon is red', /^(rgb\(25[0-5], [0-9], (4[0-9]|5[0-9])\)|oklch\(0\.62)/.test(chip.red), chip.red);
+ok('chip is a dark pill with light text', chip.radius >= 9 && chip.bg !== 'rgba(0, 0, 0, 0)' && chip.bg !== chip.color, JSON.stringify(chip));
+ok('hour timestamps keep their hours, code is left alone', (await panel.$$eval('.timestamp', (b) => b.map((x) => `${x.textContent}=${x.dataset.seconds}`))).join() === '05:02=302,1:02:03=3723');
+await panel.evaluate(() => { chrome.tabs.query = async () => []; chrome.tabs.create = async (props) => { window.opened = props.url; }; });
+await panel.click('.timestamp');
+await panel.waitForFunction(() => window.opened, null, { timeout: 5000 });
+ok('clicking a chip opens the video at that time', (await panel.evaluate(() => window.opened)).endsWith('v=m-B3jIMMmUE&t=302s'));
+const box = await panel.locator('.message.assistant').boundingBox();
+await page.screenshot({ path: 'timestampchip.png', clip: { x: 480, y: box.y - 10, width: 420, height: box.height + 20 } });
+await page.emulateMedia({ colorScheme: 'dark' }); await panel.waitForTimeout(150);
+await page.screenshot({ path: 'timestampchip-dark.png', clip: { x: 480, y: box.y - 10, width: 420, height: box.height + 20 } });
+ok('no page errors', errors.length === 0, errors.join(' | '));
+await context.close(); server.close();

@@ -2,6 +2,7 @@ import { t } from './i18n.js';
 
 const TIMESTAMP_PATTERN = /\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]/g;
 const SKIP_PARENTS = 'a, code, pre, button';
+const YOUTUBE_ICON = '<svg class="timestamp-icon" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" rx="4"/><path d="m8 4 5 3-5 3z"/></svg>';
 
 /**
  * Return the YouTube video id of a watch, live or shorts URL.
@@ -31,6 +32,15 @@ function toSeconds (label) {
 }
 
 /**
+ * Pad the minutes of an "m:ss" label to two digits, leaving labels with hours as they are.
+ * @param {string} label
+ * @returns {string}
+ */
+function chipLabel (label) {
+  return label.split(':').length === 2 ? label.padStart(5, '0') : label;
+}
+
+/**
  * Wrap timestamps in text nodes with buttons that seek the video.
  * @param {DocumentFragment | HTMLElement} root
  */
@@ -55,7 +65,8 @@ export function linkifyTimestamps (root) {
       button.type = 'button';
       button.className = 'timestamp';
       button.dataset.seconds = String(toSeconds(match[1]));
-      button.textContent = match[1];
+      button.innerHTML = YOUTUBE_ICON;
+      button.append(chipLabel(match[1]));
       button.title = t('chat.playFrom', { time: match[1] });
       fragment.append(button);
       cursor = match.index + match[0].length;

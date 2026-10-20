@@ -467,23 +467,31 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
 .timestamp {
   display: inline-flex;
   align-items: center;
-  margin: 0 1px;
-  padding: 0 6px;
+  gap: 5px;
+  margin: 0 2px;
+  padding: 1px 8px 1px 6px;
   border: 0;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font: 500 12px/1.6 ui-monospace, "SF Mono", Menlo, monospace;
+  border-radius: 999px;
+  background: var(--timestamp-bg);
+  color: var(--timestamp-text);
+  font: 500 11.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  vertical-align: baseline;
+  vertical-align: 1px;
   cursor: pointer;
   transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
 
-.timestamp::before {
-  content: "▶";
-  margin-inline-end: 4px;
-  font-size: 8px;
+.timestamp-icon {
+  width: 14px;
+  height: 10px;
+}
+
+.timestamp-icon rect {
+  fill: var(--youtube-red);
+}
+
+.timestamp-icon path {
+  fill: oklch(100% 0 none);
 }
 
 .timestamp:active {
@@ -492,7 +500,7 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
 
 @media (hover: hover) and (pointer: fine) {
   .timestamp:hover {
-    background: color-mix(in oklch, var(--accent) 22%, transparent);
+    background: var(--timestamp-bg-hover);
   }
 }
 

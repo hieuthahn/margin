@@ -18,6 +18,10 @@
   --code-text: oklch(42% 0.15 290);
   --danger: oklch(52.7% 0.189 24.7);
   --success: oklch(52% 0.14 155);
+  --youtube-red: oklch(62.8% 0.255 23);
+  --timestamp-bg: oklch(27.4% 0.006 286);
+  --timestamp-bg-hover: oklch(36% 0.008 286);
+  --timestamp-text: oklch(96% 0.003 286);
   --radius: 10px;
   --shadow-float: 0 1px 2px oklch(17.7% 0.016 284.6 / 0.06), 0 6px 16px oklch(17.7% 0.016 284.6 / 0.08);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -43,6 +47,8 @@
     --code-text: oklch(85% 0.08 295);
     --danger: oklch(73.6% 0.162 19.6);
     --success: oklch(55% 0.14 155);
+    --timestamp-bg: oklch(33% 0.01 286);
+    --timestamp-bg-hover: oklch(40% 0.012 286);
     --shadow-float: 0 1px 2px oklch(0% 0 none / 0.3), 0 8px 20px oklch(0% 0 none / 0.35);
   }
 }
