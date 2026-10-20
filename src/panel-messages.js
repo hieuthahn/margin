@@ -318,7 +318,7 @@ export function attachUserActions (element, message) {
     bar.append(time);
   }
   const buttons = [
-    ...(message.preset ? [] : [['retry', REWIND_ICON, t('action.resend')], ['edit', EDIT_ICON, t('action.rewind')]]),
+    ...(typedText(message) === null ? [] : [['retry', REWIND_ICON, t('action.resend')], ['edit', EDIT_ICON, t('action.rewind')]]),
     ['copy', COPY_ICON, t('action.copy')],
     ['stop', STOP_ICON, t('composer.stop')],
   ];
@@ -329,6 +329,21 @@ export function attachUserActions (element, message) {
     bar.append(button);
   }
   element.append(bar);
+}
+
+/**
+ * Return what the user would type to send a message again: a preset becomes its slash command and note.
+ * @param {{ text: string, preset?: string }} message
+ * @returns {string | null} null when the preset's skill no longer exists
+ */
+export function typedText (message) {
+  if (!message.preset) {
+    return message.text;
+  }
+  const skill = state.skills.find((item) => item.id === message.preset && item.enabled);
+  const note = message.text.split('\n').slice(1).join('\n').trim();
+
+  return skill ? `/${skill.slash}${note ? ` ${note}` : ''}` : null;
 }
 
 /**
@@ -356,14 +371,14 @@ export async function runUserAction (button) {
   } else if (action === 'edit') {
     editInPlace(element, message);
   } else if (action === 'retry' && await rewindTo(element)) {
-    submitText(message.text, itemsOfMessage.get(message) ?? []);
+    submitText(typedText(message), itemsOfMessage.get(message) ?? []);
   }
 }
 
 /**
  * Turn a sent message into an editor where it sits; sending drops it and what follows, then asks again with the new text.
  * @param {HTMLElement} element
- * @param {{ text: string }} message
+ * @param {{ text: string, preset?: string }} message
  */
 export function editInPlace (element, message) {
   thread.querySelector('.message.user.editing .inline-cancel')?.click();
@@ -414,7 +429,7 @@ export function editInPlace (element, message) {
       send.disabled = input.isEmpty;
     },
   });
-  input.value = message.text;
+  input.value = typedText(message);
   cancel.addEventListener('click', close);
   send.addEventListener('click', submit);
   input.focus();
