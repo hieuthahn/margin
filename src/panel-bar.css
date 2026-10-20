@@ -447,4 +447,9 @@
   .tools-switch::after {
     transition: none;
   }
+
+  .mic.is-listening {
+    box-shadow: 0 0 0 4px color-mix(in oklch, oklch(57.7% 0.215 27.3) 18%, transparent);
+    animation: none;
+  }
 }
