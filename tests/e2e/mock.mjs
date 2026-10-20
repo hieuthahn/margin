@@ -101,6 +101,7 @@ export function startMock (port = 0) {
       if (model === 'busy') { res.writeHead(503, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify([{ error: { code: 503, message: 'This model is currently experiencing high demand.', status: 'UNAVAILABLE' } }])); return; }
       if (model === 'gone') { res.writeHead(404, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify([{ error: { code: 404, message: 'This model is no longer available.' } }])); return; }
       if (model === 'limited') { res.writeHead(429, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'Rate limit exceeded' } })); return; }
+      if (String(json.messages?.[0]?.content).includes('feedback notes into rules')) { res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: '- Viết ngắn hơn, tối đa 5 ý.\n- Giữ nguyên số liệu cụ thể.' } }] })}\n\n`); res.write('data: [DONE]\n\n'); res.end(); return; }
       const sentImage = JSON.stringify(json.messages).includes('image_url');
       if (model === 'textonly' && sentImage) { res.writeHead(400, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'image input not supported' } })); return; }
       res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' });

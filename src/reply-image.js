@@ -1,4 +1,4 @@
-const SKIPPED_PARTS = '.reply-actions, .suggestions';
+const SKIPPED_PARTS = '.reply-actions, .suggestions, .feedback-form';
 const STATIC_PROPERTY = /^(animation|transition)/;
 
 /**

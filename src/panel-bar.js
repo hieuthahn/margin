@@ -73,7 +73,7 @@ export async function runSkill (skill, note = '', items = []) {
     textBlock,
   ];
 
-  await runTurn(content, { profile: skill.profile, useBrowserTools: false });
+  await runTurn(content, { profile: skill.profile, useBrowserTools: false, task: skill.id });
 }
 
 /**
