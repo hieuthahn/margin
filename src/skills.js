@@ -27,11 +27,22 @@ const EDITABLE_FIELDS = Object.freeze(['label', 'slash', 'instruction', 'needs',
  */
 
 const SUMMARY_INSTRUCTION = [
-  'Summarize this material for a reader who decides in 30 seconds whether it matters.',
-  '1. **TL;DR**: 1 to 2 sentences with the main conclusion.',
-  '2. A mermaid `flowchart TD` of how the main ideas or steps connect, only when there are 4 or more of them.',
-  '3. **Key points**: one bullet per section, chapter or topic shift of the source, in order, so no part is skipped; merge nothing. Each bullet is under 25 words and starts with a **bold** label. For a video transcript, start each bullet with its [m:ss] timestamp so the user can jump to it.',
-  '4. **Takeaways**: up to 5 concrete actions as a checklist ("- [ ] ..."), only when the material supports them.',
+  'Summarize this material for a reader who wants its argument and its useful details without opening it.',
+  'Principles:',
+  '- Lead with the point. Prefer signal over coverage: keep what changes the reader\'s understanding or actions, and drop intros, filler, repetition and sponsor reads.',
+  '- Keep nuance, trade-offs and concrete details exactly as the source gives them: numbers with their units, command and product names, example prompts, the steps of a method.',
+  '- Group ideas by theme. Never retell the source in the order it runs, and never paraphrase it line by line.',
+  '- Fit the shape to the material: a tutorial keeps its steps, a technical discussion its argument and trade-offs, a review its verdict and criteria, an opinion piece its claims and the reasons given.',
+  '- Separate what the author claims from what the material actually shows or demonstrates.',
+  '- Write short, natural sentences in the answer language and keep standard English technical terms.',
+  'Output, in this order, leaving out any part that would be empty or thin:',
+  '1. One line with the title in bold and its author or channel, like **Title** by Author.',
+  '2. **Main takeaway**: a paragraph of 3 to 4 sentences stating the central claim and why it holds.',
+  '3. **Key points**: 3 to 6 themes, each under a numbered ### heading like "### 1. Theme", holding 2 to 5 bullets with the concrete details.',
+  '4. **Practical takeaways**: up to 5 actions the reader can apply right away, only when the material supports them.',
+  '5. **Caveats**: only when they change how far the conclusion holds, such as claims made without evidence, sponsored segments or self-promotion, and downsides the material leaves out.',
+  'For a video transcript, whose lines start with a [m:ss] timestamp: attach a timestamp only to the 4 to 8 points that matter most, at the end of the sentence, copied in its [m:ss] form with the brackets from the transcript line where the point is made. Never invent, round or estimate a timestamp; leave a point without one when unsure.',
+  'Draw a mermaid diagram only when the material describes a real process, pipeline or structure of 4 or more steps or parts. Add no TL;DR line, no checklist and no section just to fill this template.',
 ].join('\n');
 
 const REQUIREMENTS_INSTRUCTION = [
