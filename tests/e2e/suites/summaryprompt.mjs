@@ -1,0 +1,18 @@
+import { setup, ok } from '../harness.mjs';
+const { context, panel, server, chats } = await setup();
+await panel.click('.preset:has-text("Tóm tắt")');
+await panel.waitForFunction(() => document.querySelectorAll('.message.assistant .reply-actions').length === 1, null, { timeout: 15000 });
+const { messages } = chats().at(-1).json;
+const system = String(messages[0].content);
+const user = JSON.stringify(messages.at(-1).content);
+const order = ['Main takeaway', 'Key points', 'Practical takeaways', 'Caveats'].map((name) => user.indexOf(`**${name}**`));
+ok('summary sections come in the Dia order', order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), order.join());
+ok('summary opens with the title and author', user.includes('title in bold and its author or channel'));
+ok('summary groups points by theme under numbered headings', user.includes('Group ideas by theme') && user.includes('### 1. Theme'));
+ok('summary keeps numbers, commands and examples', user.includes('numbers with their units, command and product names, example prompts'));
+ok('summary separates claims from what is shown', user.includes('what the author claims from what the material actually shows'));
+ok('summary keeps timestamps in brackets and never invents them', user.includes('[m:ss] form with the brackets') && user.includes('Never invent, round or estimate a timestamp'));
+ok('summary makes the diagram optional', user.includes('Draw a mermaid diagram only when'));
+ok('summary drops the TL;DR, checklist and chronological bullets', !user.includes('**TL;DR**') && !user.includes('- [ ]') && !user.includes('merge nothing') && user.includes('no checklist'));
+ok('system prompt lets a task structure win', system.includes('When a task spells out its own structure, follow it over these defaults') && !system.includes('right after the TL;DR'));
+await context.close(); server.close();
