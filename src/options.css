@@ -55,7 +55,7 @@ select, input[type="text"] { padding: 6px 8px; border: 1px solid var(--border); 
 .task-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .task-head strong { font-weight: 500; font-size: 14px; }
 .task-head input { flex: 0 1 200px; min-width: 0; font-weight: 500; }
-@media (hover: hover) and (pointer: fine) { .task-head button.danger:hover { color: oklch(57.7% 0.215 27.3); border-color: oklch(57.7% 0.215 27.3); } }
+@media (hover: hover) and (pointer: fine) { .task-head button.danger:hover { color: var(--danger); border-color: var(--danger); } }
 .task-used { flex: 1; min-width: 0; overflow: clip; color: var(--text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .route { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; min-height: 32px; font-size: 13px; }
 .route .dd { min-width: 0; }
@@ -93,7 +93,7 @@ select, input[type="text"] { padding: 6px 8px; border: 1px solid var(--border); 
 .provider-name span { display: block; color: var(--text-muted); font-size: 12px; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
 .provider-row button, .ghost { padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
 .provider-row button:disabled { opacity: .35; cursor: default; }
-@media (hover: hover) and (pointer: fine) { .provider-row button.danger:hover { color: oklch(57.7% 0.215 27.3); border-color: oklch(57.7% 0.215 27.3); } }
+@media (hover: hover) and (pointer: fine) { .provider-row button.danger:hover { color: var(--danger); border-color: var(--danger); } }
 .provider-body { display: grid; gap: 10px; padding: 4px 10px 12px 36px; }
 .provider-body[hidden] { display: none; }
 .provider-body .field { display: grid; grid-template-rows: auto auto 1fr; align-content: start; align-items: start; gap: 4px; font-size: 12px; color: var(--text-muted); }
@@ -101,7 +101,7 @@ select, input[type="text"] { padding: 6px 8px; border: 1px solid var(--border); 
 .provider-body input { width: 100%; box-sizing: border-box; }
 .provider-test { display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .provider-test .ok { color: oklch(52.7% 0.137 150.1); }
-.provider-test .fail { color: oklch(57.7% 0.215 27.3); }
+.provider-test .fail { color: var(--danger); }
 .provider-test .result { flex: 1; min-width: 0; }
 button { white-space: nowrap; flex-shrink: 0; }
 .hint, #status, .result, .provider-name strong { overflow-wrap: anywhere; }
