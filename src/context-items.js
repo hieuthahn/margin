@@ -87,9 +87,10 @@ async function encodeImage (file) {
  * @returns {Promise<string>}
  */
 async function readPdf (buffer) {
-  const pdfjs = await import('pdfjs-dist/build/pdf.min.mjs');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('pdf.worker.min.mjs');
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false }).promise;
+  const task = pdfjs.getDocument({ data: new Uint8Array(buffer) });
+  const pdf = await task.promise;
   const pages = [];
   for (let number = 1; number <= pdf.numPages; number++) {
     const content = await (await pdf.getPage(number)).getTextContent();
@@ -98,7 +99,7 @@ async function readPdf (buffer) {
       break;
     }
   }
-  await pdf.destroy();
+  await task.destroy();
 
   return pages.join('\n\n');
 }

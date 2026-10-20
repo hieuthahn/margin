@@ -17,7 +17,7 @@ await mkdir(outdir, { recursive: true });
 await Promise.all(staticFiles.map((file) => cp(`src/${file}`, `${outdir}/${file}`)));
 await cp('src/icons', `${outdir}/icons`, { recursive: true });
 await cp('src/_locales', `${outdir}/_locales`, { recursive: true });
-await cp('node_modules/pdfjs-dist/build/pdf.worker.min.mjs', `${outdir}/pdf.worker.min.mjs`);
+await cp('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs', `${outdir}/pdf.worker.min.mjs`);
 await cp('LICENSE', `${outdir}/LICENSE`);
 await cp('NOTICE', `${outdir}/NOTICE`);
 
