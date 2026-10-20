@@ -1,0 +1,22 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+const root = mkdtempSync(`${tmpdir()}/margin-skills-`);
+const home = `${root}/home`;
+const skillFile = (dir, name) => { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/SKILL.md`, `---\nname: ${name}\ndescription: d\n---\nbody ${name}\n`); };
+skillFile(`${home}/packages/good`, 'good');
+skillFile(`${home}/.ssh/keys`, 'secret');
+skillFile(`${root}/outside/far`, 'far');
+mkdirSync(`${home}/.claude/skills`, { recursive: true });
+symlinkSync(`${home}/packages/good`, `${home}/.claude/skills/good`);
+symlinkSync(`${home}/.ssh/keys`, `${home}/.claude/skills/secret`);
+symlinkSync(`${root}/outside/far`, `${home}/.claude/skills/far`);
+process.env.HOME = home;
+const { listLocalSkills, readLocalSkill } = await import('../../../native-host/skills.mjs');
+const ok = (label, cond, extra = '') => console.log(cond ? 'PASS' : 'FAIL', label, extra);
+const read = (name) => { try { return readLocalSkill(`${home}/.claude/skills/${name}/SKILL.md`); } catch (error) { return `refused: ${error.message}`; } };
+
+ok('a skill symlinked to a package in home still reads', read('good').includes('body good'), read('good').slice(0, 40));
+ok('a skill symlinked into ~/.ssh is refused', read('secret').startsWith('refused'), read('secret'));
+ok('a skill symlinked outside home is refused', read('far').startsWith('refused'), read('far'));
+ok('the skill list shows only the safe one', listLocalSkills().map((skill) => skill.folder).join() === 'good', JSON.stringify(listLocalSkills().map((skill) => skill.folder)));
+rmSync(root, { recursive: true, force: true });
