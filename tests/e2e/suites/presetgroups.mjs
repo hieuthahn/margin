@@ -4,6 +4,16 @@ const { context, sw, page, panel, server, chats } = await setup();
 await panel.waitForSelector('.preset-group');
 ok('the first four built-ins start pinned', (await panel.$$eval('.preset', (b) => b.map((x) => x.dataset.preset))).join() === 'summary,requirements,design,tasks');
 ok('a developer sees only the development set', (await panel.$$eval('.preset-group', (b) => b.map((x) => x.dataset.group))).join() === 'dev');
+await panel.click('.preset-group[data-group="dev"]');
+await panel.waitForTimeout(700);
+ok('a lone set sits in the middle so its cone is balanced', await panel.evaluate(() => {
+  const toggle = document.querySelector('.preset-group[data-group="dev"]').getBoundingClientRect();
+  const row = document.querySelector('.preset-tray .preset-row').getBoundingClientRect();
+  return Math.abs((toggle.left + toggle.right) / 2 - (row.left + row.right) / 2) < 24;
+}));
+await page.locator('#crest').screenshot({ path: 'preset-groups-lone.png' });
+await panel.press('.preset-group[data-group="dev"]', 'Escape');
+await panel.waitForTimeout(400);
 await sw.evaluate(() => chrome.storage.local.set({ role: ['developer', 'freelancer', 'designer'] }));
 await panel.waitForFunction(() => document.querySelectorAll('.preset-group').length === 3, null, { timeout: 5000 }).catch(() => {});
 const groups = await panel.$$eval('.preset-group', (b) => b.map((x) => x.dataset.group));
