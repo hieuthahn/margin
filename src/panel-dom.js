@@ -1,3 +1,5 @@
+import { claimPanelToken } from './panel-token.js';
+
 export const loadMarkdown = () => import('./markdown.js');
 export const STICKY_THRESHOLD_PX = 48;
 export const MARKDOWN_HINT = /[*_`~#>|[]|^\s*(?:[-+]|\d+\.)\s/m;
@@ -11,6 +13,11 @@ if (embedded) {
       [hostPort] = event.ports;
     }
   });
+}
+const framed = window.parent !== window;
+if (framed && !await claimPanelToken(panelParams.get('token'), Number(panelParams.get('tab')))) {
+  document.body.replaceChildren();
+  throw new Error('Margin runs inside a page only when Margin itself frames it.');
 }
 
 /**
