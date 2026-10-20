@@ -126,7 +126,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.toolCommand': 'Command',
     'options.toolArgs': 'Arguments, one per line',
     'options.toolRead': 'Read-only tools',
-    'options.toolAll': 'Leave empty to allow every tool',
+    'options.toolAll': 'Tools on no list stay off',
     'options.toolAction': 'Action tools',
     'options.toolActionHelp': 'Run only when "Let the AI act on the page" is on.',
     'options.toolBlocked': 'Always blocked tools',

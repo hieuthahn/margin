@@ -126,7 +126,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.toolCommand': 'Lệnh',
     'options.toolArgs': 'Tham số, mỗi dòng một tham số',
     'options.toolRead': 'Tool chỉ đọc',
-    'options.toolAll': 'Để trống thì cho phép mọi tool',
+    'options.toolAll': 'Tool ngoài danh sách sẽ tắt',
     'options.toolAction': 'Tool thao tác',
     'options.toolActionHelp': 'Chỉ chạy khi bật "Cho phép AI thao tác trang".',
     'options.toolBlocked': 'Tool luôn chặn',
