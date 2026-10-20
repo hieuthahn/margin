@@ -109,6 +109,7 @@ export const VI_PANEL = Object.freeze({
     'bar.manageTools': 'Quản lý công cụ…',
     'bar.noToolsHint': 'Chưa có công cụ nào. Thêm trong Cài đặt.',
     'reply.usage': '↑ {input} token gửi đi · ↓ {output} token nhận về',
+    'reply.ready': 'Đã trả lời xong',
     'bar.usage': '↑ {input} gửi đi · ↓ {output} nhận về (token)\nCả chat: {total} token',
     'usage.free': 'Miễn phí, chạy trên máy',
     'usage.inPlan': 'Đã gồm trong gói đăng ký',

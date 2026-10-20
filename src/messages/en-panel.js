@@ -109,6 +109,7 @@ export const EN_PANEL = Object.freeze({
     'bar.manageTools': 'Manage tools…',
     'bar.noToolsHint': 'No tools yet. Add them in Settings.',
     'reply.usage': '↑ {input} tokens sent · ↓ {output} tokens received',
+    'reply.ready': 'Reply finished',
     'bar.usage': '↑ {input} sent · ↓ {output} received (tokens)\nWhole chat: {total} tokens',
     'usage.free': 'Free, runs on this device',
     'usage.inPlan': 'Included in your subscription',

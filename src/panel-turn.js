@@ -107,6 +107,18 @@ export function confirmToolCall (replyElement, { tool, request, signal }) {
 }
 
 /**
+ * Tell screen readers once that a reply finished, since the streaming thread itself stays silent.
+ * @param {boolean} finished
+ */
+function announceReply (finished) {
+  const status = document.getElementById('reply-status');
+  status.textContent = '';
+  if (finished) {
+    setTimeout(() => { status.textContent = t('reply.ready'); }, 50);
+  }
+}
+
+/**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
  * @param {{ profile: string, useBrowserTools: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
@@ -271,6 +283,7 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
     state.activeRequest = null;
     setBusy(false);
     settleTurn();
+    announceReply(ok);
   }
   if (switchTo) {
     return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });
