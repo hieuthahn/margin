@@ -9,6 +9,47 @@ import { correctScopeCounts } from './scope-count.js';
 import { parseSuggestions, visibleReply } from './suggestions.js';
 import { linkifyTimestamps } from './timestamps.js';
 
+const INLINE_IMAGE = /^data:image\//i;
+const CODE_LANGUAGE = /^language-[\w+#-]+$/;
+const PURIFY_OPTIONS = Object.freeze({
+  RETURN_DOM_FRAGMENT: true,
+  FORBID_TAGS: ['style', 'form', 'button', 'select', 'textarea', 'dialog', 'video', 'audio', 'source', 'picture', 'track', 'svg', 'math'],
+  FORBID_ATTR: ['style', 'id', 'name', 'srcset', 'background', 'poster', 'ping', 'action', 'formaction'],
+  ALLOW_DATA_ATTR: false,
+});
+
+/**
+ * Escape text for an HTML attribute or element body.
+ * @param {string} text
+ * @returns {string}
+ */
+function escapeHtml (text) {
+  return text.replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]);
+}
+
+marked.use({
+  renderer: {
+    image ({ href, text }) {
+      return INLINE_IMAGE.test(href) ? false : `<a href="${escapeHtml(href)}">${escapeHtml(text || href)}</a>`;
+    },
+  },
+});
+
+// A reply can carry text injected by the page it read, so it must not load remote media, restyle the panel or mimic its controls.
+DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+  if (data.attrName === 'src' && !INLINE_IMAGE.test(data.attrValue)) {
+    data.keepAttr = false;
+  } else if (data.attrName === 'class') {
+    data.attrValue = data.attrValue.split(/\s+/).filter((name) => CODE_LANGUAGE.test(name)).join(' ');
+    data.keepAttr = Boolean(data.attrValue);
+  }
+});
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.nodeName === 'INPUT' && node.getAttribute('type') !== 'checkbox') {
+    node.remove();
+  }
+});
+
 /**
  * Convert Markdown to a sanitized fragment with safe external links.
  * @param {string} markdown
@@ -16,7 +57,7 @@ import { linkifyTimestamps } from './timestamps.js';
  * @returns {DocumentFragment}
  */
 export function markdownToFragment (markdown, { timestamps = false, breaks = false, diagrams = false } = {}) {
-  const fragment = DOMPurify.sanitize(marked.parse(markdown, { breaks }), { RETURN_DOM_FRAGMENT: true });
+  const fragment = DOMPurify.sanitize(marked.parse(markdown, { breaks }), PURIFY_OPTIONS);
   for (const link of fragment.querySelectorAll('a')) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
