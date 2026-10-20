@@ -8,6 +8,8 @@ const MAX_CONVERSATIONS = 300;
  * @property {string} [provider]
  * @property {number} [sentAt]
  * @property {'up' | 'down'} [feedback]
+ * @property {string} [feedbackNote]
+ * @property {string} [task]
  */
 
 /**

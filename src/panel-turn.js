@@ -22,6 +22,7 @@ import { needsOnboarding } from './onboarding.js';
 import { offerSetup } from './panel-history.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
+import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
 
 /**
  * Drop the CLI steps while Margin cannot reach their native host, so a new user's first answer comes from a provider that works.
@@ -108,16 +109,16 @@ export function confirmToolCall (replyElement, { tool, request, signal }) {
 /**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
- * @param {{ profile: string, useBrowserTools: boolean }} route
+ * @param {{ profile: string, useBrowserTools: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
  * @returns {Promise<boolean>} false when the turn ended in an error or was stopped
  */
-export async function runTurn (content, { profile, useBrowserTools }) {
+export async function runTurn (content, { profile, useBrowserTools, task = 'chat' }) {
   let ok = true;
   let settleTurn;
   state.pendingTurn = new Promise((resolve) => {
     settleTurn = resolve;
   });
-  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown()]);
+  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }, lessons] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown(), loadLessons()]);
   const mcpNotices = new Set();
   for (const list of thread.querySelectorAll('.suggestions')) {
     list.remove();
@@ -157,7 +158,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
       language: settings.language,
       providers: settings.providers,
       providerKeys,
-      system: buildSystemPrompt(settings.language, settings.role),
+      system: [buildSystemPrompt(settings.language, settings.role), lessonsPrompt(lessons, task)].filter(Boolean).join('\n\n'),
       content: withLanguage(content, settings.language),
       sessions: state.conversation.sessions ?? {},
       transcript: priorTranscript(),
@@ -234,7 +235,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
     if (reply.sessionId) {
       state.conversation.sessions = { ...state.conversation.sessions, [reply.provider]: reply.sessionId };
     }
-    replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, ...(turnUsage ? { usage: turnUsage } : {}) }));
+    replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }));
     renderContext();
     markFirstAnswer();
     renderUsage();
@@ -243,7 +244,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
     if (!partial) {
       replyElement.remove();
     } else {
-      replyRecords.set(replyElement, await recordMessage('assistant', partial));
+      replyRecords.set(replyElement, await recordMessage('assistant', partial, { task }));
     }
     ok = false;
     if (switchTo) {
@@ -256,7 +257,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
         detail: noAi ? t('error.hostMissing') : error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error),
         action: permissionAction(error),
         retry: async (card) => {
-          if (!state.activeRequest && await runTurn(content, { profile, useBrowserTools })) {
+          if (!state.activeRequest && await runTurn(content, { profile, useBrowserTools, task })) {
             card.remove();
           }
         },
@@ -272,7 +273,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
     settleTurn();
   }
   if (switchTo) {
-    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools });
+    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });
   }
 
   return ok;
@@ -296,7 +297,7 @@ function fasterModel (settings, providerId, model) {
  * @param {{ provider: string, model: string }} target
  * @param {object} settings
  * @param {string | Array<object>} content
- * @param {{ profile: string, useBrowserTools: boolean }} route
+ * @param {{ profile: string, useBrowserTools: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
  * @returns {Promise<boolean>}
  */
 async function rerunWith ({ provider: providerId, model }, settings, content, route) {
