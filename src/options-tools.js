@@ -1,5 +1,6 @@
 import { crestPreset, findToolProblem } from './browser-tools.js';
 import { t } from './i18n.js';
+import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 
 const LIST_FIELDS = Object.freeze(['readTools', 'actionTools', 'blockedTools']);
 
@@ -100,6 +101,7 @@ export function mountToolManager ({ root, onChange }) {
         buildField(t('options.toolInstructions'), buildArea('instructions', tool.instructions, 5, t('options.toolInstructionsPlaceholder')), true),
       );
       item.append(row, body);
+      linkDisclosure(row.querySelector('[data-tool-action="edit"]'), body, name.querySelector('strong'));
 
       return item;
     }));
@@ -118,8 +120,7 @@ export function mountToolManager ({ root, onChange }) {
       if (!openEditors.delete(id)) {
         openEditors.add(id);
       }
-      item.querySelector('.tool-body').hidden = !openEditors.has(id);
-      button.textContent = openEditors.has(id) ? t('options.collapse') : t('options.edit');
+      setDisclosure(button, item.querySelector('.tool-body'), openEditors.has(id));
     } else if (action === 'restore') {
       tools[index] = { ...crestPreset(), enabled: tools[index].enabled };
       render();

@@ -2,6 +2,7 @@ import { createDropdown } from './dropdown.js';
 import { isMissingHost, listLocalSkills, readLocalSkill } from './llm.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 import { t } from './i18n.js';
+import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 import { exportSkills, nameFromSource, parseSkillFile } from './skill-import.js';
 import { builtinSkill, isEditedBuiltin, SKILL_NEEDS, skillLabel, toProfile, toSlash } from './skills.js';
 
@@ -142,6 +143,7 @@ export function mountSkillManager ({ root, onChange, onStatus, getTasks }) {
         row.append(button);
       }
       item.append(row, buildEditor(skill));
+      linkDisclosure(row.querySelector('[data-skill-action="edit"]'), item.querySelector('.skill-body'), name.querySelector('strong'));
 
       return item;
     }));
@@ -220,8 +222,7 @@ export function mountSkillManager ({ root, onChange, onStatus, getTasks }) {
       if (!openEditors.delete(id)) {
         openEditors.add(id);
       }
-      item.querySelector('.skill-body').hidden = !openEditors.has(id);
-      button.textContent = openEditors.has(id) ? t('options.collapse') : t('options.edit');
+      setDisclosure(button, item.querySelector('.skill-body'), openEditors.has(id));
     } else if (action === 'restore') {
       skills[index] = { ...builtinSkill(id), enabled: skills[index].enabled };
       render();

@@ -1,5 +1,6 @@
 import { findWebhookProblem } from './webhook-tools.js';
 import { t } from './i18n.js';
+import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 
 /**
  * Mount the webhook tool editor: one row per HTTP endpoint the API providers may call after the user approves.
@@ -110,6 +111,7 @@ export function mountWebhookManager ({ root, onChange }) {
         buildField(t('options.webhookHeaders'), buildArea('headers', headers[tool.id] ?? '', 2, 'Authorization: Bearer …'), true, t('options.webhookHeadersHelp')),
       );
       item.append(row, body);
+      linkDisclosure(row.querySelector('[data-webhook-action="edit"]'), body, name.querySelector('strong'));
 
       return item;
     }));
@@ -126,8 +128,7 @@ export function mountWebhookManager ({ root, onChange }) {
       if (!openEditors.delete(id)) {
         openEditors.add(id);
       }
-      item.querySelector('.tool-body').hidden = !openEditors.has(id);
-      button.textContent = openEditors.has(id) ? t('options.collapse') : t('options.edit');
+      setDisclosure(button, item.querySelector('.tool-body'), openEditors.has(id));
 
       return;
     }
