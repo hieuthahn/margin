@@ -202,7 +202,8 @@ export function mountOnboarding ({ root, onChange, onReady }) {
       try {
         await access;
         const { devGeminiBase } = await chrome.storage.local.get('devGeminiBase');
-        const baseUrl = devGeminiBase ?? preset.baseUrl;
+        // Tests point Gemini at a local mock; anything else would hand the key to another host.
+        const baseUrl = /^http:\/\/127\.0\.0\.1:\d+\//.test(devGeminiBase ?? '') ? devGeminiBase : preset.baseUrl;
         const models = (await listModels({ baseUrl, apiKey })).map((model) => model.replace(/^models\//, ''));
         status.textContent = t('onboard.gemini.timing');
         const { model: defaultModel } = await pickFastGeminiModel({ baseUrl, apiKey, models });
