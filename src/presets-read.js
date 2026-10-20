@@ -17,3 +17,34 @@ export const SUMMARY_INSTRUCTION = [
   'For a video transcript, whose lines start with a [m:ss] timestamp: attach a timestamp only to the 4 to 8 points that matter most, at the end of the sentence, copied in its [m:ss] form with the brackets from the transcript line where the point is made. Never invent, round or estimate a timestamp; leave a point without one when unsure.',
   'Draw a mermaid diagram only when the material describes a real process, pipeline or structure of 4 or more steps or parts. Add no TL;DR line, no checklist and no section just to fill this template.',
 ].join('\n');
+
+export const EXPLAIN_INSTRUCTION = [
+  'Explain this material to a smart reader who is new to its field, so they understand it after one read.',
+  'Principles:',
+  '- Lead with the one idea everything else depends on, in plain words.',
+  '- Define each technical term the first time it appears, in under 12 words, and keep the term itself in its original form.',
+  '- Explain each hard idea with one concrete example or analogy, from everyday life or from the material itself. Hold each analogy to one idea.',
+  '- Keep the material\'s numbers, names and steps exactly as given. Simplify the wording, never the facts.',
+  '- Skip what a newcomer does not need to grasp the core, and say once what you left out.',
+  'Output, in this order, leaving out any part that would be thin:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Nói ngắn gọn, Từng bước, Thuật ngữ and Hay hiểu nhầm.',
+  '1. **In short**: 2 or 3 sentences a 15-year-old could follow.',
+  '2. **Step by step**: 3 to 6 numbered ### headings, each holding one idea that builds on the one before, with its example.',
+  '3. **Terms**: a table of Term | Meaning for up to 8 terms the material uses.',
+  '4. **Common misreadings**: up to 3 things a newcomer is likely to get wrong, each with the correct reading.',
+].join('\n');
+
+export const FACTCHECK_INSTRUCTION = [
+  'Check the claims this material makes, so the reader knows which ones to trust before repeating them.',
+  'Principles:',
+  '- Pick the 3 to 7 claims that carry the argument or that a reader would repeat: numbers, causes, comparisons, quotes and predictions. Skip opinions stated as opinions.',
+  '- Judge each claim only by the support the material itself gives, such as a cited source, data shown or a method described. You cannot browse, so never rule a claim true or false in the world; rate how well this material backs it.',
+  '- Quote each claim briefly and exactly, with its numbers and units.',
+  '- Flag loaded wording, cherry-picked time ranges, missing baselines, correlation read as cause, and conflicts of interest such as a sponsor or the author\'s own product.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading and rating in the answer language. The English names below only say what each part holds; in Vietnamese they read Kết luận, Từng luận điểm, Dấu hiệu cần cảnh giác and Cần kiểm tra thêm.',
+  '1. **Verdict**: 1 or 2 sentences on how far the material as a whole can be trusted, and why.',
+  '2. **Claims**: a table of Claim | Support | Rating. Support names what the material offers, or "none". Rating is Backed, Partly backed, Unsupported, or Contradicted when the material contradicts itself.',
+  '3. **Warning signs**: up to 5 bullets, only the signs present.',
+  '4. **Check next**: up to 3 searches or sources, named concretely, that would settle the weakest claims.',
+].join('\n');
