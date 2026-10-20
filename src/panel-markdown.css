@@ -484,6 +484,7 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
 .timestamp-icon {
   width: 14px;
   height: 10px;
+  stroke: none;
 }
 
 .timestamp-icon rect {
