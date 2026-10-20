@@ -1,4 +1,4 @@
-import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, presetNav, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, followBottom, renderQueue, resumeConversation, stopAll, submitText, updateSendState } from './panel-session.js';
 import { runUserAction } from './panel-messages.js';
 import { seekVideo } from './timestamps.js';
@@ -6,6 +6,7 @@ import { errorDetail, showError } from './panel-errors.js';
 import { t } from './i18n.js';
 import { addFiles, closeMenu, pickMenu, renderContext, takeContext, toggleDictation, updateMenu } from './panel-composer.js';
 import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-bar.js';
+import { installPresets } from './panel-presets.js';
 import { installAttachmentPreview } from './attachments.js';
 import { saveConversation } from './history-store.js';
 import { selectionItem } from './context-items.js';
@@ -102,12 +103,7 @@ export function wireThreadAndComposer () {
       state.promptInput.focus();
     }
   });
-  presetNav.addEventListener('click', (event) => {
-    const skill = state.skills.find((item) => item.id === event.target.closest('.preset')?.dataset.preset);
-    if (skill && !state.activeRequest) {
-      runSkill(skill);
-    }
-  });
+  installPresets(runSkill);
   slashMenu.addEventListener('pointerdown', (event) => event.preventDefault());
   slashMenu.addEventListener('click', (event) => {
     const option = event.target.closest('.dd-opt');
@@ -192,7 +188,7 @@ export function wireBarAndTools () {
     if (area !== 'local') {
       return;
     }
-    if (changes.skills || changes.role) {
+    if (changes.skills || changes.role || (changes.skillPins && JSON.stringify(changes.skillPins.newValue ?? {}) !== JSON.stringify(state.skillPins ?? {}))) {
       refreshSkills().then(refreshBar);
     } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
       refreshBar();

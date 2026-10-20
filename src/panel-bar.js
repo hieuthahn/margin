@@ -11,8 +11,8 @@ import { createConversation } from './history-store.js';
 import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
-import { suggestedSkill } from './page-suggestions.js';
-import { composer, moreChip, PAGE_CHIP_ID, POINTER_ICON, presetNav, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
+import { loadPins, renderPresets } from './panel-presets.js';
+import { composer, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
 import { buildChip } from './attachments.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
@@ -77,34 +77,12 @@ export async function runSkill (skill, note = '', items = []) {
 }
 
 /**
- * Show one button per enabled skill above the thread.
- */
-export function renderSkillButtons () {
-  const suggested = suggestedSkill(state.pageTab?.url, state.role);
-  const enabled = state.skills.filter((skill) => skill.enabled);
-  const ordered = [...enabled.filter((skill) => skill.id === suggested), ...enabled.filter((skill) => skill.id !== suggested)];
-  const buttons = ordered.map((skill) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = skill.id === suggested ? 'preset is-suggested' : 'preset';
-    button.dataset.preset = skill.id;
-    button.title = skill.id === suggested ? `/${skill.slash} · ${t('preset.suggested')}` : `/${skill.slash}`;
-    button.textContent = skillLabel(skill);
-    button.disabled = Boolean(state.activeRequest);
-
-    return button;
-  });
-  presetNav.replaceChildren(...buttons);
-  presetNav.hidden = buttons.length === 0;
-}
-
-/**
  * Reload skills from storage and refresh the buttons.
  * @returns {Promise<void>}
  */
 export async function refreshSkills () {
-  [state.skills, { role: state.role }] = await Promise.all([loadSkills(), loadSettings()]);
-  renderSkillButtons();
+  [state.skills, { role: state.role }, state.skillPins] = await Promise.all([loadSkills(), loadSettings(), loadPins()]);
+  renderPresets();
 }
 
 /**
@@ -147,7 +125,7 @@ export async function refreshPageTab () {
   const [active] = tab ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
   state.pageTab = tab ? { ...tab, icon: /^https?:/.test(active?.favIconUrl ?? '') ? active.favIconUrl : undefined } : null;
   renderContext();
-  renderSkillButtons();
+  renderPresets();
 }
 
 /**
