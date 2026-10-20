@@ -118,11 +118,21 @@ export async function shareReply (button, markdown) {
  * @param {string} markdown
  */
 export function saveMarkdown (title, markdown) {
+  downloadBlob(title, 'md', new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+}
+
+/**
+ * Download a blob as a file named after a title.
+ * @param {string} title
+ * @param {string} extension
+ * @param {Blob} blob
+ */
+export function downloadBlob (title, extension, blob) {
   const name = title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'margin';
-  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${name}.md`;
+  link.download = `${name}.${extension}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
