@@ -72,7 +72,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
   isolation: isolate;
   pointer-events: none;
 }
@@ -87,18 +87,24 @@
 }
 
 .preset-beam {
-  --spread: 14px;
   position: absolute;
   z-index: -1;
-  inset: -26px 0 calc(-1 * var(--drop, 10px));
-  clip-path: polygon(calc(var(--apex, 50%) - 16px) 100%, calc(var(--apex, 50%) + 16px) 100%, calc(var(--beam-right, 100%) + var(--spread)) 0, calc(var(--beam-left, 0px) - var(--spread)) 0);
-  background:
-    radial-gradient(50% 45% at var(--apex, 50%) 100%, color-mix(in oklch, var(--accent) 30%, transparent), transparent),
-    linear-gradient(to top, color-mix(in oklch, var(--accent) 20%, transparent), color-mix(in oklch, var(--accent) 3%, transparent));
-  -webkit-mask-image: linear-gradient(to top, black 60%, transparent);
-  mask-image: linear-gradient(to top, black 60%, transparent);
+  inset: -34px 0 calc(-1 * var(--drop, 10px));
+  filter: blur(10px);
   transform-origin: var(--apex, 50%) 100%;
   pointer-events: none;
+}
+
+.preset-beam::before {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(calc(var(--apex, 50%) - 12px) 100%, calc(var(--apex, 50%) + 12px) 100%, calc(var(--apex, 50%) + var(--reach, 50%) + 22px) 0, calc(var(--apex, 50%) - var(--reach, 50%) - 22px) 0);
+  background:
+    radial-gradient(40% 55% at var(--apex, 50%) 100%, color-mix(in oklch, var(--accent) 34%, transparent), transparent),
+    linear-gradient(to top, color-mix(in oklch, var(--accent) 22%, transparent), color-mix(in oklch, var(--accent) 4%, transparent));
+  -webkit-mask-image: linear-gradient(to top, black 55%, transparent);
+  mask-image: linear-gradient(to top, black 55%, transparent);
+  content: "";
 }
 
 .preset-group[aria-expanded="true"] {
