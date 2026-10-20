@@ -1,4 +1,4 @@
-import { setup, ok, ext, log, overlaySource } from '../harness.mjs';
+import { setup, ok, ext, log, overlaySource, panelUrl } from '../harness.mjs';
 const { context, sw, page, panel, server, port } = await setup({ model: 'hostile' });
 const beacons = () => log.filter((entry) => entry.url.includes('/beacon')).map((entry) => entry.url);
 
@@ -80,8 +80,19 @@ const forged = await framedPanelControls(`chrome-extension://${ext}/panel.html?e
 ok('a website that frames the sidebar panel with a made-up token gets no controls', forged === 0, String(forged));
 const plain = await framedPanelControls(`chrome-extension://${ext}/panel.html`);
 ok('a website that frames the plain panel page gets no controls', plain === 0, String(plain));
+const armedUrl = await panelUrl(sw, 7);
+const firstUse = await framedPanelControls(armedUrl);
+const replay = await framedPanelControls(armedUrl);
+ok('a token opens one working panel and cannot be replayed', firstUse > 0 && replay === 0, `${firstUse} then ${replay}`);
+const otherTab = await framedPanelControls((await panelUrl(sw, 7)).replace('tab=7', 'tab=8'));
+ok('a token armed for one tab does not open a panel for another', otherTab === 0, String(otherTab));
+
 await panel.click('#open-options');
 const settings = await (await panel.waitForSelector('#settings-frame')).contentFrame();
 await settings.waitForSelector('#pane-general:not([hidden]), .settings-pane:not([hidden])', { timeout: 8000 }).catch(() => {});
 ok('settings still open inside the panel', Boolean(await settings.$('.settings-pane:not([hidden])')));
+await panel.evaluate(() => { window.beforeReload = true; });
+await settings.evaluate(() => window.parent.postMessage({ type: 'margin:ui-language' }, location.origin));
+await panel.waitForFunction(() => !window.beforeReload && document.querySelector('.preset'), null, { timeout: 8000 }).catch(() => {});
+ok('a UI language change reloads the framed sidebar into a working panel', await panel.evaluate(() => !window.beforeReload && Boolean(document.querySelector('.preset'))).catch(() => false));
 await context.close(); server.close();
