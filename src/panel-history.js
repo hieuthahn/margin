@@ -203,6 +203,8 @@ export function dayGroup (timestamp) {
  * @returns {HTMLElement}
  */
 export function buildHistoryItem (stored) {
+  const row = document.createElement('div');
+  row.className = 'history-row';
   const item = document.createElement('button');
   item.type = 'button';
   item.className = stored.id === state.conversation?.id ? 'history-item current' : 'history-item';
@@ -216,14 +218,13 @@ export function buildHistoryItem (stored) {
   meta.className = 'history-meta';
   meta.textContent = [stored.preset, host, formatRelativeTime(stored.updatedAt)].filter(Boolean).join(' · ');
 
-  const remove = document.createElement('span');
+  const remove = document.createElement('button');
+  remove.type = 'button';
   remove.className = 'history-delete';
-  remove.role = 'button';
-  remove.tabIndex = 0;
-  remove.title = t('history.delete');
+  remove.dataset.tip = t('history.delete');
+  remove.setAttribute('aria-label', t('history.deleteNamed', { title: title.textContent }));
   remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-  remove.addEventListener('click', async (event) => {
-    event.stopPropagation();
+  remove.addEventListener('click', async () => {
     await removeConversation(stored.id);
     if (stored.id === state.conversation?.id) {
       resetThread();
@@ -231,13 +232,14 @@ export function buildHistoryItem (stored) {
     renderHistory();
   });
 
-  item.append(title, meta, remove);
+  item.append(title, meta);
   item.addEventListener('click', async () => {
     await openConversation(stored);
     chatBack.hidden = false;
   });
+  row.append(item, remove);
 
-  return item;
+  return row;
 }
 
 /**

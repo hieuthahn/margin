@@ -259,6 +259,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       return;
     }
     const id = item.dataset.id;
+    event.target.removeAttribute('aria-invalid');
     if (field === 'enabled') {
       getState().chain.find((step) => step.id === id).enabled = event.target.checked;
       tasks.render();
@@ -290,5 +291,23 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     },
   });
 
-  return { render: renderProviders, add: addProvider };
+  /**
+   * Open a provider's editor and focus one of its fields, marked as needing a fix.
+   * @param {string} id
+   * @param {string} field
+   */
+  function showField (id, field) {
+    const item = root.querySelector(`.provider[data-id="${CSS.escape(id)}"]`);
+    if (!item) {
+      return;
+    }
+    openEditors.add(id);
+    item.querySelector('.provider-body').hidden = false;
+    item.querySelector('[data-action="edit"]').textContent = t('options.collapse');
+    const input = item.querySelector(`[data-field="${field}"]`);
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+  }
+
+  return { render: renderProviders, add: addProvider, showField };
 }

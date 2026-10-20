@@ -175,6 +175,8 @@ input[type="password"], input[type="url"] { padding: 6px 8px; border: 1px solid 
 .tool-body .field.wide { grid-column: 1 / -1; }
 .tool-body textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; resize: vertical; }
 #status { color: var(--text-muted); font-size: 13px; }
+#status.is-error { color: var(--danger); }
+input[aria-invalid="true"] { border-color: var(--danger); }
 .provider-list:empty { margin-block: 6px 0; }
 .provider-list:empty + .skill-tools { margin-block-start: 10px; }
 html.embedded .pane-head h2 { display: none; }

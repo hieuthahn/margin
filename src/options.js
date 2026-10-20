@@ -243,7 +243,17 @@ function updateSaveState () {
  */
 function changed () {
   status.textContent = '';
+  status.classList.remove('is-error');
   updateSaveState();
+}
+
+/**
+ * Show why Save stopped, styled as an error.
+ * @param {string} text
+ */
+function showProblem (text) {
+  status.textContent = text;
+  status.classList.add('is-error');
 }
 
 refreshModelsButton.addEventListener('click', async () => {
@@ -305,21 +315,23 @@ form.addEventListener('submit', async (event) => {
   ], toolsChanged ? ['nativeMessaging'] : []).catch(() => false);
   const invalid = state.providers.find((provider) => !/^https?:\/\/\S+$/.test(provider.baseUrl));
   if (invalid) {
-    status.textContent = t('options.needBaseUrl', { name: invalid.label });
+    showProblem(t('options.needBaseUrl', { name: invalid.label }));
+    showPaneOf(providerRoot);
+    providerList.showField(invalid.id, 'baseUrl');
 
     return;
   }
   const enabledIds = new Set(state.chain.filter((step) => step.enabled).map((step) => step.id));
   const modelless = state.providers.find((provider) => enabledIds.has(provider.id) && !provider.defaultModel && !state.taskModels.chat?.[provider.id]?.model);
   if (modelless) {
-    status.textContent = t('options.needModel', { name: modelless.label });
+    showProblem(t('options.needModel', { name: modelless.label }));
     showPaneOf(providerRoot);
 
     return;
   }
   const unnamed = state.customTasks.find((task) => !task.label.trim());
   if (unnamed) {
-    status.textContent = t('options.needTaskName');
+    showProblem(t('options.needTaskName'));
     showPaneOf(taskList);
     taskList.querySelector(`[data-task-name="${unnamed.id}"]`)?.focus();
 
@@ -327,7 +339,7 @@ form.addEventListener('submit', async (event) => {
   }
   const skillProblem = skillManager.validate() || toolManager.validate() || webhookManager.validate() || mcpManager.validate();
   if (skillProblem) {
-    status.textContent = skillProblem;
+    showProblem(skillProblem);
 
     return;
   }
@@ -346,6 +358,7 @@ form.addEventListener('submit', async (event) => {
   await originAccess;
   savedSnapshot = JSON.stringify(readForm());
   updateSaveState();
+  status.classList.remove('is-error');
   status.textContent = t('options.saved');
   if (uiLanguageChanged) {
     window.parent.postMessage({ type: 'margin:ui-language' }, location.origin);
