@@ -222,11 +222,11 @@ async function foldIn (tray, toggle) {
  */
 export function renderPresets ({ animate = false } = {}) {
   const focused = focusKey(document.activeElement);
-  const suggested = suggestedSkill(state.pageTab?.url, state.role);
+  const suggested = suggestedSkill(state.pageTab?.url, state.roles);
   const enabled = state.skills.filter((skill) => skill.enabled);
   const pinned = [...enabled.filter((skill) => skill.id === suggested), ...enabled.filter((skill) => skill.id !== suggested && isPinned(skill))];
-  const roleGroup = ROLE_GROUPS[state.role];
-  const groups = [...GROUPS.filter((group) => group === roleGroup), ...GROUPS.filter((group) => group !== roleGroup)]
+  const shown = [...(state.roles ?? []).map((role) => ROLE_GROUPS[role]), 'mine'];
+  const groups = GROUPS.filter((group) => shown.includes(group)).sort((a, b) => shown.indexOf(a) - shown.indexOf(b))
     .map((group) => ({ group, skills: enabled.filter((skill) => groupOf(skill) === group) }))
     .filter(({ skills }) => skills.length > 0);
   if (!groups.some(({ group }) => group === openGroup)) {

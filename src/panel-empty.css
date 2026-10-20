@@ -252,7 +252,8 @@
   visibility: hidden;
 }
 
-.tips-need[aria-pressed="true"] {
+.tips-need[aria-pressed="true"],
+.role-chip[aria-pressed="true"] {
   border-color: color-mix(in oklch, var(--accent) 35%, transparent);
   background: var(--accent-soft);
   color: var(--accent);
@@ -703,4 +704,28 @@
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
+}
+
+.role-save {
+  height: 28px;
+  margin-block-end: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 160ms var(--ease-out);
+}
+
+.role-save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.role-save:active:not(:disabled) {
+  transform: scale(0.97);
 }

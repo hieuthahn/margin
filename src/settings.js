@@ -1,7 +1,7 @@
 import { preferredLanguages, t } from './i18n.js';
 import { BUILTIN_ID, BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
 import { NATIVE_PROVIDERS } from './providers.js';
-import { DEFAULT_ROLE, knownRole } from './prompts.js';
+import { DEFAULT_ROLE, knownRoles } from './prompts.js';
 
 export const TASKS = Object.freeze({
   summary: 'task.summary',
@@ -134,7 +134,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   pageTools: false,
   uiLanguage: 'auto',
   language: '',
-  role: DEFAULT_ROLE,
+  roles: [DEFAULT_ROLE],
   taskModels: DEFAULT_TASK_MODELS,
   customTasks: [],
   toolTipsHidden: false,
@@ -180,7 +180,7 @@ function normalizeChain (chain, providers) {
  * @returns {Promise<typeof DEFAULT_SETTINGS>}
  */
 export async function loadSettings () {
-  const stored = await chrome.storage.local.get([...Object.keys(DEFAULT_SETTINGS), 'providerMode']);
+  const stored = await chrome.storage.local.get([...Object.keys(DEFAULT_SETTINGS), 'role', 'providerMode']);
   const providers = stored.providers ?? [];
   const customTasks = (stored.customTasks ?? []).filter((task) => isTaskId(task?.id) && !TASKS[task.id])
     .map((task) => ({ id: task.id, label: String(task.label ?? '') }));
@@ -200,7 +200,7 @@ export async function loadSettings () {
     uiLanguage: stored.uiLanguage ?? DEFAULT_SETTINGS.uiLanguage,
     language: stored.language || detectAnswerLanguage(),
     languageChoice: stored.language ?? '',
-    role: knownRole(stored.role),
+    roles: knownRoles(stored.role),
     taskModels,
     customTasks,
     toolTipsHidden: Boolean(stored.toolTipsHidden),

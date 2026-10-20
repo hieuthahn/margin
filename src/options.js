@@ -17,7 +17,7 @@ import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { installTooltips } from './tooltip.js';
 import { hasAllSites, requestNative, requestOrigins, setAllSites } from './permissions.js';
-import { DEFAULT_ROLE, ROLES } from './prompts.js';
+import { mountRolePicker } from './options-roles.js';
 import { describePreset, isNativeProvider, NATIVE_PROVIDERS, PROVIDER_PRESETS } from './providers.js';
 import {
   DEFAULT_CHAIN,
@@ -66,8 +66,7 @@ document.getElementById('privacy-link').href = t('options.privacyUrl');
 const sideHint = document.getElementById('side-hint');
 sideHint.hidden = !browserPlacesSidebar;
 sideHint.textContent = browserPlacesSidebar ? t('options.sideBrowserHint') : '';
-const rolePicker = createDropdown({ options: ROLES.map((role) => ({ value: role.id, label: t(role.labelKey) })), value: DEFAULT_ROLE, label: t('options.role'), id: 'role' });
-document.getElementById('role-slot').append(rolePicker);
+const rolePicker = mountRolePicker(document.getElementById('role-slot'));
 const taskList = document.getElementById('task-list');
 const modelsStatus = document.getElementById('models-status');
 const refreshModelsButton = document.getElementById('refresh-models');
@@ -179,7 +178,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   languagePicker.setOptions([autoOption, ...(choice && !LANGUAGE_OPTIONS.includes(choice) ? [choice] : []), ...LANGUAGE_OPTIONS]);
   languagePicker.value = choice;
   uiLanguagePicker.value = settings.uiLanguage;
-  rolePicker.value = settings.role;
+  rolePicker.value = settings.roles;
   sidePicker.value = settings.sidebarSide;
   skillManager.setSkills(skills);
   toolManager.setTools(tools);
@@ -370,7 +369,7 @@ document.getElementById('reset').addEventListener('click', () => {
   document.getElementById('closeOutside').checked = DEFAULT_SETTINGS.closeOnOutsideClick;
   languagePicker.value = DEFAULT_SETTINGS.language;
   uiLanguagePicker.value = DEFAULT_SETTINGS.uiLanguage;
-  rolePicker.value = DEFAULT_SETTINGS.role;
+  rolePicker.value = DEFAULT_SETTINGS.roles;
   sidePicker.value = DEFAULT_SETTINGS.sidebarSide;
   providerList.render();
   taskTable.render();

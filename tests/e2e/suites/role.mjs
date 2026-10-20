@@ -22,20 +22,17 @@ ok('default role sends the engineer sentence', first.includes(`You are an assist
 
 const options = await context.newPage();
 await options.goto(`chrome-extension://${ext}/options.html`);
-await options.waitForSelector('#role .dd-trigger');
-const box = (selector) => options.$eval(selector, (element) => ({ height: element.getBoundingClientRect().height, className: element.className }));
-const role = await box('#role .dd-trigger');
-const language = await box('#language .dd-trigger');
-ok('role trigger matches language trigger class', role.className === language.className, `${role.className} vs ${language.className}`);
-ok('role trigger matches language trigger height', role.height === language.height, `${role.height} vs ${language.height}`);
-ok('role picker shows Developer by default', (await options.textContent('#role .dd-text')).trim() === 'Developer');
-
-await options.click('#role .dd-trigger');
-await options.locator('#role .dd-opt', { hasText: 'Business analyst' }).click();
-ok('picking a role enables save', await options.$eval('.save', (button) => !button.disabled));
+await options.waitForSelector('#role input');
+const picked = () => options.$$eval('#role input:checked', (boxes) => boxes.map((box) => box.value).join());
+ok('role picker starts on Developer', (await picked()) === 'developer');
+await options.click('#role .role-option:has-text("Developer")');
+ok('the last role cannot be turned off', (await picked()) === 'developer');
+await options.click('#role .role-option:has-text("Business analyst")');
+await options.click('#role .role-option:has-text("Developer")');
+ok('picking roles enables save', await options.$eval('.save', (button) => !button.disabled));
 await options.click('.save');
 await options.waitForFunction(() => document.getElementById('status').textContent.trim());
-ok('role saved', (await sw.evaluate(() => chrome.storage.local.get('role'))).role === 'analyst');
+ok('roles saved as a list', (await sw.evaluate(() => chrome.storage.local.get('role'))).role.join() === 'analyst');
 
 const second = await send('hai');
 ok('analyst role reaches the system prompt', second.includes(ANALYST));
@@ -44,6 +41,9 @@ ok('engineer sentence gone', !second.includes(ENGINEER));
 await sw.evaluate(() => chrome.storage.local.set({ role: 'pirate' }));
 const third = await send('ba');
 ok('unknown stored role falls back to engineer', third.includes(ENGINEER));
+await sw.evaluate(() => chrome.storage.local.set({ role: ['developer', 'analyst'] }));
+const fourth = await send('bốn');
+ok('two roles send both personas', fourth.includes(ENGINEER) && fourth.includes(ANALYST));
 
-await options.$('.language-row').then((row) => row.screenshot({ path: 'role-row.png' }));
+await options.$('.role-row').then((row) => row.screenshot({ path: 'role-row.png' }));
 await context.close(); server.close();

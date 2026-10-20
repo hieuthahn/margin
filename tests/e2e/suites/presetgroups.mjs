@@ -3,8 +3,11 @@ import { setup, ok } from '../harness.mjs';
 const { context, sw, page, panel, server, chats } = await setup();
 await panel.waitForSelector('.preset-group');
 ok('the first four built-ins start pinned', (await panel.$$eval('.preset', (b) => b.map((x) => x.dataset.preset))).join() === 'summary,requirements,design,tasks');
+ok('a developer sees only the development set', (await panel.$$eval('.preset-group', (b) => b.map((x) => x.dataset.group))).join() === 'dev');
+await sw.evaluate(() => chrome.storage.local.set({ role: ['developer', 'freelancer', 'designer'] }));
+await panel.waitForFunction(() => document.querySelectorAll('.preset-group').length === 3, null, { timeout: 5000 }).catch(() => {});
 const groups = await panel.$$eval('.preset-group', (b) => b.map((x) => x.dataset.group));
-ok('a developer sees the development set first', groups.join() === 'dev,read,analyst,design,freelance', groups.join());
+ok('picked roles show their sets in their order', groups.join() === 'dev,freelance,design', groups.join());
 ok('each set shows how many skills it holds', (await panel.textContent('.preset-group[data-group="dev"] .preset-count')) === '4');
 
 await panel.click('.preset-group[data-group="dev"]');

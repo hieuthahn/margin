@@ -45,7 +45,7 @@ state.activeRequest = null;
 state.pendingTurn = Promise.resolve();
 state.stickToBottom = true;
 state.skills = [];
-state.role = '';
+state.roles = [];
 state.menu = null;
 state.modelOverride = null;
 state.recognition = null;
@@ -80,7 +80,10 @@ document.addEventListener('visibilitychange', () => {
 roleAsk.addEventListener('click', (event) => {
   const chip = event.target.closest('[data-role]');
   if (chip) {
-    saveSettings({ role: chip.dataset.role });
+    chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
+    roleAsk.querySelector('.role-save').disabled = !roleAsk.querySelector('[data-role][aria-pressed="true"]');
+  } else if (event.target.closest('.role-save')) {
+    saveSettings({ role: [...roleAsk.querySelectorAll('[data-role][aria-pressed="true"]')].map((picked) => picked.dataset.role) });
   }
 });
 window.addEventListener('focus', () => {

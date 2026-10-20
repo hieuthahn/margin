@@ -8,11 +8,11 @@ const DEV_TICKET = /^https:\/\/(github\.com\/[^/]+\/[^/]+\/(issues|pull)\/\d+|[^
 /**
  * Name the built-in skill that fits a page, such as requirements for a GitHub issue, or null when none stands out.
  * @param {string | undefined} url
- * @param {string} [role]
+ * @param {Array<string>} [roles]
  * @returns {string | null}
  */
-export function suggestedSkill (url, role) {
-  if (role === 'developer' && DEV_TICKET.test(url ?? '')) {
+export function suggestedSkill (url, roles = []) {
+  if (roles.includes('developer') && DEV_TICKET.test(url ?? '')) {
     return 'tasks';
   }
 
