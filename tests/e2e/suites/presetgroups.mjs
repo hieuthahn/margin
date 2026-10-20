@@ -15,14 +15,22 @@ const moving = await panel.$$eval('.preset-item', (items) => items.filter((item)
 ok('opening a set fans its skills out', moving === 4, String(moving));
 ok('the set marks itself open', (await panel.getAttribute('.preset-group[data-group="dev"]', 'aria-expanded')) === 'true');
 await panel.waitForTimeout(700);
-const layout = await panel.$$eval('.preset-row', (rows) => rows.map((row) => ({ count: row.children.length, left: Math.round(row.firstElementChild.getBoundingClientRect().left), top: Math.round(row.getBoundingClientRect().top) })));
-ok('the skills sit in two staggered rows', layout.length === 2 && layout[0].count === 2 && layout[1].count === 2 && layout[1].left > layout[0].left && layout[1].top > layout[0].top, JSON.stringify(layout));
 const cone = await panel.evaluate(() => {
-  const [wide, narrow] = [...document.querySelectorAll('.preset-row')].map((row) => row.getBoundingClientRect().width);
-  return { wide, narrow, above: document.querySelector('.preset-tray').getBoundingClientRect().bottom <= document.querySelector('.preset-groups').getBoundingClientRect().top };
+  const rows = [...document.querySelectorAll('.preset-tray .preset-row')].map((row) => ({ count: row.children.length, width: Math.round(row.getBoundingClientRect().width) }));
+  return { rows, above: document.querySelector('.preset-tray .preset-row:last-child').getBoundingClientRect().bottom <= document.querySelector('.preset-groups').getBoundingClientRect().top };
 });
-ok('the set opens upward, wider at the top like a cone', cone.above && cone.wide > cone.narrow, JSON.stringify(cone));
-await page.locator('#crest, iframe').first().screenshot({ path: 'preset-groups.png' });
+ok('the set opens upward as a cone, each row wider than the one below', cone.above && cone.rows.length === 2 && cone.rows.every((row, i, all) => i === all.length - 1 || (row.count >= all[i + 1].count && row.width > all[i + 1].width)), JSON.stringify(cone));
+ok('a light beam shines behind the set', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).clipPath.startsWith('polygon')));
+await panel.evaluate(() => { document.querySelector('.preset-tray').dataset.mark = '1'; window.dispatchEvent(new Event('focus')); });
+await panel.waitForTimeout(400);
+ok('a panel refresh keeps the open tray instead of rebuilding it', await panel.$eval('.preset-tray', (tray) => tray.dataset.mark === '1'));
+await page.locator('#crest').screenshot({ path: 'preset-groups.png' });
+await panel.click('.preset-group[data-group="freelance"]');
+await panel.waitForTimeout(700);
+ok('switching sets leaves one tray', (await panel.$$('.preset-tray')).length === 1 && (await panel.getAttribute('.preset-tray', 'data-group')) === 'freelance');
+await page.locator('#crest').screenshot({ path: 'preset-groups-middle.png' });
+await panel.click('.preset-group[data-group="dev"]');
+await panel.waitForTimeout(700);
 
 await panel.click('.preset-pin[data-pin="review"]');
 await panel.waitForFunction(() => document.querySelector('.preset[data-preset="review"]'), null, { timeout: 3000 }).catch(() => {});
