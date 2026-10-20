@@ -494,7 +494,7 @@ export function setBusy (busy) {
   if (busy) {
     [...thread.querySelectorAll('.message.user')].at(-1)?.classList.add('is-pending');
   }
-  for (const button of presetNav.querySelectorAll('.preset')) {
+  for (const button of presetNav.querySelectorAll('.preset, .preset-run')) {
     button.disabled = busy;
   }
   updateSendState();
