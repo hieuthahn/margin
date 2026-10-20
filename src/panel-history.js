@@ -10,10 +10,12 @@ import { readActiveTab, runTurn } from './panel-turn.js';
 import { currentLocale, t } from './i18n.js';
 import { gatherMaterial } from './page-context.js';
 import { hostOf } from './permissions.js';
-import { createConversation, listConversations, removeConversation } from './history-store.js';
+import { createConversation, listConversations, removeConversation, saveConversation } from './history-store.js';
 import { refreshPageTab, renderUsage } from './panel-bar.js';
 import { youTubeVideoId } from './timestamps.js';
 import { state } from './panel-state.js';
+
+const UNDO_DELETE_MS = 8000;
 
 /**
  * Tell whether the first provider for chat is a CLI that can resume this conversation, so page text need not be re-sent.
@@ -205,6 +207,7 @@ export function dayGroup (timestamp) {
 export function buildHistoryItem (stored) {
   const row = document.createElement('div');
   row.className = 'history-row';
+  row.dataset.id = stored.id;
   const item = document.createElement('button');
   item.type = 'button';
   item.className = stored.id === state.conversation?.id ? 'history-item current' : 'history-item';
@@ -229,7 +232,9 @@ export function buildHistoryItem (stored) {
     if (stored.id === state.conversation?.id) {
       resetThread();
     }
-    renderHistory();
+    const undoRow = buildUndoRow(stored);
+    row.replaceWith(undoRow);
+    undoRow.querySelector('button').focus();
   });
 
   item.append(title, meta);
@@ -238,6 +243,50 @@ export function buildHistoryItem (stored) {
     chatBack.hidden = false;
   });
   row.append(item, remove);
+
+  return row;
+}
+
+/**
+ * Build the row that stands in for a deleted conversation for a few seconds and offers to bring it back.
+ * @param {import('./history-store.js').Conversation} stored
+ * @returns {HTMLElement}
+ */
+function buildUndoRow (stored) {
+  const row = document.createElement('div');
+  row.className = 'history-undo';
+  row.setAttribute('role', 'status');
+  const text = document.createElement('span');
+  text.className = 'history-undo-text';
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'history-undo-button';
+  undo.textContent = t('history.undo');
+  row.append(text, undo);
+  // A live region announces text that changes after it is in the page, not text it was born with.
+  setTimeout(() => { text.textContent = t('history.deleted', { title: stored.title || t('history.untitled') }); }, 50);
+
+  const expire = setTimeout(() => {
+    const hadFocus = row.contains(document.activeElement);
+    const heading = row.previousElementSibling;
+    row.remove();
+    const next = heading?.nextElementSibling;
+    if (heading?.classList.contains('history-group') && (!next || next.classList.contains('history-group'))) {
+      heading.remove();
+    }
+    if (!historyList.querySelector('.history-row, .history-undo')) {
+      renderHistory();
+    }
+    if (hadFocus) {
+      historySearch.focus();
+    }
+  }, UNDO_DELETE_MS);
+  undo.addEventListener('click', async () => {
+    clearTimeout(expire);
+    await saveConversation(stored);
+    await renderHistory();
+    historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-item`)?.focus();
+  });
 
   return row;
 }

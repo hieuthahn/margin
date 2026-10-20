@@ -183,6 +183,44 @@ kbd {
   }
 }
 
+.history-undo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.history-undo-text {
+  flex: 1;
+  min-width: 0;
+  overflow: clip;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.history-undo-button {
+  flex: none;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-undo-button:hover {
+    background: var(--accent-soft);
+  }
+}
+
 .history-empty {
   margin-block-start: 18vh;
   color: var(--text-muted);

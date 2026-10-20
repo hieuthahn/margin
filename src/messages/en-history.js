@@ -6,6 +6,8 @@ export const EN_HISTORY = Object.freeze({
     'history.untitled': 'Untitled',
     'history.delete': 'Delete',
     'history.deleteNamed': 'Delete the chat “{title}”',
+    'history.deleted': 'Deleted “{title}”.',
+    'history.undo': 'Undo',
     'history.noMatch': 'No conversations found.',
     'history.empty': 'No chat history yet.',
     'group.today': 'Today',
