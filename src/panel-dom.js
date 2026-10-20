@@ -4,6 +4,22 @@ export const MARKDOWN_HINT = /[*_`~#>|[]|^\s*(?:[-+]|\d+\.)\s/m;
 export const panelParams = new URLSearchParams(location.search);
 export const embedded = panelParams.has('embedded');
 export const resumeKeyPromise = Promise.resolve(embedded && panelParams.get('tab') ? `overlayConversation:${panelParams.get('tab')}` : null);
+let hostPort = null;
+if (embedded) {
+  window.addEventListener('message', (event) => {
+    if (!hostPort && event.source === window.parent && event.data?.type === 'margin:port' && event.ports[0]) {
+      [hostPort] = event.ports;
+    }
+  });
+}
+
+/**
+ * Tell the in-page sidebar something over its private channel, never through the page window.
+ * @param {{ type: string }} message
+ */
+export function postToHost (message) {
+  hostPort?.postMessage(message);
+}
 export const chatView = document.getElementById('chat-view');
 export const historyView = document.getElementById('history-view');
 export const settingsView = document.getElementById('settings-view');

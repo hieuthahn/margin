@@ -1,4 +1,4 @@
-import { contextItems, embedded, pageChip, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, thread } from './panel-dom.js';
+import { contextItems, embedded, pageChip, postToHost, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, thread } from './panel-dom.js';
 import { listConversations } from './history-store.js';
 import { openConversation, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -30,7 +30,7 @@ export async function connectToBackground () {
  */
 export function closePanel () {
   if (embedded) {
-    window.parent.postMessage({ type: 'margin:close' }, '*');
+    postToHost({ type: 'margin:close' });
 
     return;
   }

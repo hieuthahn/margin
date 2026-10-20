@@ -1,7 +1,7 @@
 import { applyI18n, initI18n, t } from './i18n.js';
 import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
-import { chatBack, composer, embedded, emptyHint, fullButton, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
+import { chatBack, composer, embedded, postToHost, emptyHint, fullButton, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
 import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-composer.js';
 import { closePanel, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
@@ -55,7 +55,7 @@ state.pageExcluded = false;
 state.voiceErrorCard = null;
 const reportBlurUnlessFocusStays = () => setTimeout(() => {
   if (!document.hasFocus()) {
-    window.parent.postMessage({ type: 'margin:blur' }, '*');
+    postToHost({ type: 'margin:blur' });
   }
 }, 0);
 if (embedded) {
@@ -126,7 +126,7 @@ fullButton.addEventListener('click', () => {
   document.documentElement.classList.toggle('full', full);
   fullButton.setAttribute('aria-pressed', String(full));
   fullButton.title = t(full ? 'toolbar.collapse' : 'toolbar.expand');
-  window.parent.postMessage({ type: 'margin:set-full', full }, '*');
+  postToHost({ type: 'margin:set-full', full });
 });
 historyToggle.addEventListener('click', () => {
   showView(historyView.hidden ? 'history' : 'chat');

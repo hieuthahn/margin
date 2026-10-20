@@ -238,17 +238,24 @@ export async function controlOverlay (action, tabId) {
       selectionTimer = setTimeout(shareSelection, 350);
     });
 
-    window.addEventListener('message', (event) => {
-      if (!alive() || event.source !== frame.contentWindow) {
-        return;
-      }
-      if (event.data?.type === 'margin:close') {
-        setOpen(false);
-      } else if (event.data?.type === 'margin:blur') {
-        closeIfPageFrameFocused();
-      } else if (event.data?.type === 'margin:set-full') {
-        host.toggleAttribute('data-full', Boolean(event.data.full));
-      }
+    // The panel answers over a private channel, since anything it posted to this window would also reach the page's own scripts.
+    let channel = null;
+    frame.addEventListener('load', () => {
+      channel?.port1.close();
+      channel = new MessageChannel();
+      channel.port1.onmessage = (event) => {
+        if (!alive()) {
+          return;
+        }
+        if (event.data?.type === 'margin:close') {
+          setOpen(false);
+        } else if (event.data?.type === 'margin:blur') {
+          closeIfPageFrameFocused();
+        } else if (event.data?.type === 'margin:set-full') {
+          host.toggleAttribute('data-full', Boolean(event.data.full));
+        }
+      };
+      frame.contentWindow?.postMessage({ type: 'margin:port' }, new URL(frame.src).origin, [channel.port2]);
     });
 
     return {
