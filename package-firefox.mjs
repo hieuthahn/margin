@@ -12,7 +12,7 @@ const { side_panel: sidePanel, key, minimum_chrome_version: minimumChrome, ...re
 const firefox = {
   ...rest,
   // Firefox refuses identity as an optional permission and grants it without a prompt.
-  permissions: [...rest.permissions.filter((permission) => permission !== 'sidePanel'), 'identity'],
+  permissions: [...rest.permissions.filter((permission) => !['sidePanel', 'favicon'].includes(permission)), 'identity'],
   optional_permissions: rest.optional_permissions.filter((permission) => permission !== 'identity'),
   background: { scripts: [rest.background.service_worker], type: 'module' },
   sidebar_action: { default_panel: sidePanel.default_path, default_title: rest.action.default_title, default_icon: rest.action.default_icon, open_at_install: false },

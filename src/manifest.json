@@ -17,7 +17,8 @@
     "storage",
     "scripting",
     "unlimitedStorage",
-    "activeTab"
+    "activeTab",
+    "favicon"
   ],
   "optional_permissions": [
     "identity",

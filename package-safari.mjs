@@ -3,7 +3,7 @@ import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 
 const stage = 'dist-safari';
 const project = 'safari-app';
-const SAFARI_MISSING = ['sidePanel', 'identity', 'nativeMessaging', 'tabGroups'];
+const SAFARI_MISSING = ['sidePanel', 'identity', 'nativeMessaging', 'tabGroups', 'favicon'];
 
 execFileSync('node', ['build.mjs'], { stdio: 'inherit' });
 await rm(stage, { recursive: true, force: true });
