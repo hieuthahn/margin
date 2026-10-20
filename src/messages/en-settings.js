@@ -82,6 +82,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.privacyUrl': 'https://github.com/hieuthahn/margin/blob/main/PRIVACY.md',
     'options.needModel': '{name} has no default model yet. Click Test connection, then pick a model.',
     'options.needBaseUrl': '{name} needs a base URL starting with http:// or https://.',
+    'options.needHttps': '{name} would send its key over http:// to a public server, where anyone on the path can read it. Use https:// instead.',
     'options.modelsEmpty': 'Press Test connection to load models, or type a model name',
     'options.test': 'Test connection',
     'options.testing': 'Connecting…',

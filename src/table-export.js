@@ -6,7 +6,19 @@ const SEPARATOR_ROW = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/;
  * @returns {Array<string>}
  */
 function cellsOf (line) {
-  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((cell) => plainText(cell.replaceAll('\\|', '|')));
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((cell) => inertCell(plainText(cell.replaceAll('\\|', '|'))));
+}
+
+const FORMULA_START = /^[=+\-@]/;
+const PLAIN_NUMBER = /^[+-]?\d[\d.,]*%?$/;
+
+/**
+ * Keep a cell from running as a spreadsheet formula when pasted, while numbers such as -5 stay numbers.
+ * @param {string} cell
+ * @returns {string}
+ */
+function inertCell (cell) {
+  return FORMULA_START.test(cell) && !PLAIN_NUMBER.test(cell) ? `'${cell}` : cell;
 }
 
 /**

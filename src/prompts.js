@@ -1,4 +1,5 @@
 import { SUGGESTIONS_MARKER } from './suggestions.js';
+import { attributeValue, fenced } from './data-fence.js';
 
 export const DEFAULT_ROLE = 'developer';
 
@@ -79,7 +80,7 @@ export function describeActiveTab (tab) {
     return '';
   }
 
-  return `<active_tab title="${tab.title.replaceAll('"', "'")}" url="${tab.url}" />`;
+  return `<active_tab title="${attributeValue(tab.title)}" url="${attributeValue(tab.url)}" />`;
 }
 
 /**
@@ -89,10 +90,10 @@ export function describeActiveTab (tab) {
  */
 export function wrapPageContent (material) {
   return [
-    `<page_content kind="${material.kind}" url="${material.url}">`,
-    `Title: ${material.title}`,
+    `<page_content kind="${attributeValue(material.kind)}" url="${attributeValue(material.url)}">`,
+    `Title: ${fenced(material.title, 'page_content')}`,
     '',
-    material.body,
+    fenced(material.body, 'page_content'),
     '</page_content>',
   ].join('\n');
 }

@@ -1,4 +1,8 @@
+import DOMPurify from 'dompurify';
 import { t } from './i18n.js';
+
+// A separate instance, since the reply sanitizer's hooks strip the classes and styles a diagram draws with.
+const svgPurifier = DOMPurify(window);
 
 let loading = null;
 let nextId = 0;
@@ -137,7 +141,7 @@ export async function renderDiagrams (root) {
       figure.className = 'diagram';
       const canvas = document.createElement('div');
       canvas.className = 'diagram-canvas';
-      canvas.innerHTML = svg;
+      canvas.replaceChildren(svgPurifier.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true }));
       canvas.querySelector('svg').style.width = `${Math.ceil(width)}px`;
       const toggle = document.createElement('button');
       toggle.type = 'button';

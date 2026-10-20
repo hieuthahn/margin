@@ -208,8 +208,13 @@ export async function sendWebhook (request, { timeoutSeconds, signal }) {
     method: request.method,
     headers: request.headers,
     body: request.method === 'GET' ? undefined : request.body,
+    redirect: 'manual',
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutSeconds * 1000)]),
   });
+  // A followed redirect would carry the custom headers to whatever host it names.
+  if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+    return { status: 0, text: 'The webhook answered with a redirect, which Margin does not follow. Point the tool at the final URL.' };
+  }
   const text = await response.text();
 
   return { status: response.status, text: text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}\n[cut at ${RESULT_LIMIT} characters]` : text };

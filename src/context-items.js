@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { attributeValue, fenced } from './data-fence.js';
 
 export const MAX_ITEM_CHARS = 200_000;
 export const MAX_IMAGES = 6;
@@ -211,23 +212,14 @@ export function selectionItem (text, url) {
 }
 
 /**
- * Escape a value for an XML-like attribute.
- * @param {string} value
- * @returns {string}
- */
-function attribute (value) {
-  return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-}
-
-/**
  * Wrap the text items in attachment tags the model treats as data.
  * @param {Array<ContextItem>} items
  * @returns {string}
  */
 export function contextText (items) {
   return items.filter((item) => item.text).map((item) => [
-    `<attachment kind="${item.kind}" name="${attribute(item.name)}"${item.url ? ` url="${attribute(item.url)}"` : ''}${item.truncated ? ' truncated="true"' : ''}>`,
-    item.text,
+    `<attachment kind="${item.kind}" name="${attributeValue(item.name)}"${item.url ? ` url="${attributeValue(item.url)}"` : ''}${item.truncated ? ' truncated="true"' : ''}>`,
+    fenced(item.text, 'attachment'),
     '</attachment>',
   ].join('\n')).join('\n\n');
 }

@@ -6,6 +6,18 @@ import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './p
 import { pickFastGeminiModel } from './gemini-probe.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
+const PRIVATE_HOST = /^(?:localhost|.+\.localhost|.+\.local|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|\[::1\])$/i;
+
+/**
+ * Tell whether a key would cross the internet unencrypted, since plain http is fine only inside this machine or network.
+ * @param {string} baseUrl
+ * @param {string} key
+ * @returns {boolean}
+ */
+export function sendsKeyInClear (baseUrl, key) {
+  return Boolean(key?.trim()) && URL.canParse(baseUrl) && new URL(baseUrl).protocol === 'http:' && !PRIVATE_HOST.test(new URL(baseUrl).hostname);
+}
+
 /**
  * Mount the ordered provider list: drag to reorder, switch on or off, and edit or test an API provider.
  * @param {{
