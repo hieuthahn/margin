@@ -188,7 +188,7 @@ export function wireBarAndTools () {
     if (area !== 'local') {
       return;
     }
-    if (changes.skills || changes.role || changes.skillPins) {
+    if (changes.skills || changes.role || (changes.skillPins && JSON.stringify(changes.skillPins.newValue ?? {}) !== JSON.stringify(state.skillPins ?? {}))) {
       refreshSkills().then(refreshBar);
     } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
       refreshBar();
