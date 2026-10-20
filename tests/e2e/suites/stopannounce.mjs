@@ -1,0 +1,14 @@
+import { setup, ok } from '../harness.mjs';
+const { context, panel, server } = await setup({ model: 'slow' });
+await panel.fill('#prompt', 'Câu chậm');
+await panel.press('#prompt', 'Enter');
+await panel.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 5000 });
+await panel.waitForTimeout(500);
+await panel.click('#send');
+await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 5000 });
+await panel.waitForTimeout(300);
+const status = await panel.$eval('#reply-status', (element) => ({ role: element.getAttribute('role'), text: element.textContent }));
+const meta = await panel.$$eval('.message.meta', (all) => all.at(-1)?.textContent ?? '');
+ok('the thread shows the stop note', meta.includes('Đã dừng'), meta);
+ok('a user stop is announced in the status line', status.role === 'status' && status.text.includes('Đã dừng'), JSON.stringify(status));
+await context.close(); server.close();
