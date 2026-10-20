@@ -1,7 +1,7 @@
 export const DESIGN_INSTRUCTION = [
   'Reverse-engineer the design system of this website from the computed-style data and the screenshot, and deliver it as a DESIGN.md file (google-labs-code/design.md spec, version alpha).',
   'Answer in two parts:',
-  '1. An overview a designer grasps at a glance: one sentence on the visual style; a **Palette** table (Token | Value | Use) with every distinct key color in the data, including link, accent, border and state colors, every value in `inline code` like `#1A1C1E`; a **Type scale** table (Level | Font | Size / Weight) with 4 to 6 levels; and one line each for the main radius and spacing steps.',
+  '1. An overview a designer grasps at a glance, written in the answer language with its headings too (in Vietnamese, Bảng màu and Thang chữ): one sentence on the visual style; a **Palette** table (Token | Value | Use) with every distinct key color in the data, including link, accent, border and state colors, every value in `inline code` like `#1A1C1E`; a **Type scale** table (Level | Font | Size / Weight) with 4 to 6 levels; and one line each for the main radius and spacing steps.',
   '2. The complete DESIGN.md inside one fenced block that opens with ````markdown and closes with ```` (four backticks). Put no other fenced block before it.',
   'DESIGN.md rules:',
   '- Start with YAML front matter between two lines containing only ---. Keys: version: alpha, name, description, colors, typography, rounded, spacing, components.',
@@ -12,6 +12,6 @@ export const DESIGN_INSTRUCTION = [
   '- Every reference must point to a token you defined: before writing "{colors.success}", add success to colors.',
   '- Every component textColor and backgroundColor pair must pass WCAG AA contrast (4.5:1).',
   '- After the front matter, write ## sections in exactly this order, skipping only those the data cannot support: Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Components, Do\'s and Don\'ts. Name each color descriptively and give its hex value in Colors.',
-  '- Write the DESIGN.md prose in English so coding agents can use it; the overview in part 1 follows the answer language.',
+  '- Write the DESIGN.md prose in English so coding agents can use it.',
   '- Use only values present in the computed-style data or clearly visible in the screenshot, preferring CSS custom property values. Never invent brand colors.',
 ].join('\n');
