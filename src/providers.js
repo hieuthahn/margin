@@ -52,13 +52,22 @@ export function pickGeminiModel (models) {
 }
 
 /**
+ * List the stable Gemini Flash and Flash-Lite chat models, newest first.
+ * @param {Array<string>} models
+ * @returns {Array<string>}
+ */
+export function stableGeminiFlash (models) {
+  return models.filter((model) => /flash/i.test(model) && !GEMINI_SKIPPED.test(model) && !/preview|exp/i.test(model)).sort((a, b) => geminiVersion(b) - geminiVersion(a));
+}
+
+/**
  * Pick a Gemini model likely to answer sooner than the current one: the newest stable Flash-Lite, else an older stable Flash.
  * @param {Array<string>} models
  * @param {string} current
  * @returns {string} empty when no other model qualifies
  */
 export function fasterGeminiModel (models, current) {
-  const stable = models.filter((model) => /flash/i.test(model) && !GEMINI_SKIPPED.test(model) && !/preview|exp/i.test(model)).sort((a, b) => geminiVersion(b) - geminiVersion(a));
+  const stable = stableGeminiFlash(models);
   const lite = stable.filter((model) => /lite/i.test(model));
   const older = stable.filter((model) => !/lite/i.test(model) && geminiVersion(model) < geminiVersion(current));
 

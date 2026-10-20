@@ -1,7 +1,8 @@
 import { t } from './i18n.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
-import { describePreset, fetchModels, pickGeminiModel, PROVIDER_PRESETS, providerKind } from './providers.js';
+import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './providers.js';
+import { pickFastGeminiModel } from './gemini-probe.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
 /**
@@ -198,14 +199,18 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         delete provider.modelDetails;
       }
       refreshModelPickers(id, models);
+      let probed = false;
       if (!provider.defaultModel && provider.preset === 'gemini') {
-        provider.defaultModel = pickGeminiModel(models);
+        result.textContent = t('options.testingSpeed');
+        ({ model: provider.defaultModel, probed } = await pickFastGeminiModel({ baseUrl: provider.baseUrl, apiKey: getState().keys[id] ?? '', models }));
         item.querySelector('[data-field="defaultModel"]').value = provider.defaultModel;
         tasks.applyDefaultModel(id, provider.defaultModel);
       }
       tasks.render();
       result.classList.add('ok');
-      result.textContent = t(provider.defaultModel ? 'options.testOk' : 'options.testOkPick', { n: models.length });
+      result.textContent = probed
+        ? t('options.testOkFast', { n: models.length, model: provider.defaultModel.replace(/^models\//, '') })
+        : t(provider.defaultModel ? 'options.testOk' : 'options.testOkPick', { n: models.length });
       if (!provider.defaultModel) {
         item.querySelector('[data-field="defaultModel"]').focus();
       }
