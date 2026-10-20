@@ -113,20 +113,17 @@
   gap: 2px;
   padding-block-start: 2px;
   opacity: 0;
-  visibility: hidden;
-  transition: opacity 150ms ease 350ms, visibility 0s linear 500ms;
+  transition: opacity 150ms ease 350ms;
 }
 
 .message.user:focus-within .user-actions {
   opacity: 1;
-  visibility: visible;
   transition-delay: 0s;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .message.user:hover .user-actions {
     opacity: 1;
-    visibility: visible;
     transition-delay: 0s;
   }
 }
@@ -190,7 +187,6 @@
 @media (hover: none) {
   .user-actions {
     opacity: 1;
-    visibility: visible;
   }
 }
 
