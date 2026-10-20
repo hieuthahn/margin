@@ -37,6 +37,7 @@ const fan = await panel.evaluate(() => {
 });
 ok('the set opens upward as a fan with no overlaps', fan.above && fan.apart, JSON.stringify(fan));
 ok('the fan splits its items evenly between two rings', fan.count === 4 && fan.inner === 2, JSON.stringify(fan));
+ok('the light fades out before every edge of its box', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).maskImage.startsWith('radial-gradient(closest-side')));
 ok('the light is a soft glow with a narrow ray from the toggle', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).backgroundImage.startsWith('radial-gradient') && getComputedStyle(beam, '::before').backgroundImage.includes('conic-gradient') && parseFloat(beam.parentElement.style.getPropertyValue('--beam-span')) <= 80));
 ok('the set stays inside the window', await panel.evaluate(() => [...document.querySelectorAll('.preset-tray .preset-item')].every((item) => { const box = item.getBoundingClientRect(); return box.left >= 0 && box.right <= document.documentElement.clientWidth; })));
 await panel.evaluate(() => { document.querySelector('.preset-tray').dataset.mark = '1'; window.dispatchEvent(new Event('focus')); });
