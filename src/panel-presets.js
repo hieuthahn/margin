@@ -3,19 +3,17 @@ import { skillLabel } from './skills.js';
 import { suggestedSkill } from './page-suggestions.js';
 import { presetNav } from './panel-dom.js';
 import { state } from './panel-state.js';
+import { buildTray, fanOut, foldAway, placeTray, reducedMotion } from './panel-tray.js';
 
 const GROUPS = Object.freeze(['read', 'dev', 'analyst', 'design', 'freelance', 'mine']);
 const ROLE_GROUPS = Object.freeze({ general: 'read', developer: 'dev', analyst: 'analyst', designer: 'design', freelancer: 'freelance' });
 const DEFAULT_PINS = Object.freeze(['summary', 'requirements', 'design', 'tasks']);
 const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
 const CHEVRON_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-const FAN_EASING = 'cubic-bezier(0.34, 1.36, 0.64, 1)';
-const FOLD_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
+const POP_EASING = 'cubic-bezier(0.34, 1.36, 0.64, 1)';
 const TRAY_ID = 'preset-tray';
-const CONE_FLARE_PX = 56;
 
 let openGroup = '';
-let motion = 0;
 
 /**
  * Read which skills the user pinned or unpinned; skills left out keep their default.
@@ -121,32 +119,6 @@ function buildItem (skill, suggested) {
 }
 
 /**
- * Lay the skills of the open group out in two staggered rows, the wider one on top so the set opens like a cone.
- * @param {Array<import('./skills.js').Skill>} skills
- * @param {string | null} suggested
- * @returns {HTMLElement}
- */
-function buildTray (skills, suggested) {
-  const tray = document.createElement('div');
-  tray.className = 'preset-tray';
-  tray.id = TRAY_ID;
-  tray.setAttribute('role', 'group');
-  tray.setAttribute('aria-label', t(`presetGroup.${openGroup}`));
-  const split = Math.ceil(skills.length / 2);
-  for (const [index, row] of [skills.slice(0, split), skills.slice(split)].entries()) {
-    if (row.length === 0) {
-      continue;
-    }
-    const line = document.createElement('div');
-    line.className = index === 0 ? 'preset-row is-wide' : 'preset-row';
-    line.append(...row.map((skill) => buildItem(skill, skill.id === suggested)));
-    tray.append(line);
-  }
-
-  return tray;
-}
-
-/**
  * Return a selector that finds the same control again after the row is rebuilt.
  * @param {Element | null} element
  * @returns {string}
@@ -161,79 +133,78 @@ function focusKey (element) {
 }
 
 /**
- * Measure how far each item of the tray sits from the group toggle it grows out of.
- * @param {HTMLElement} tray
- * @param {HTMLElement} toggle
- * @returns {Array<{ item: HTMLElement, from: string }>}
+ * Return the row of the nav with the given class, creating it in its place the first time.
+ * @param {string} className
+ * @returns {HTMLElement}
  */
-function offsetsFrom (tray, toggle) {
-  const origin = toggle.getBoundingClientRect();
-  const items = [...tray.querySelectorAll('.preset-item')].map((item) => {
-    const box = item.getBoundingClientRect();
-    const dx = origin.left + origin.width / 2 - (box.left + box.width / 2);
-    const dy = origin.top + origin.height / 2 - (box.top + box.height / 2);
-
-    return { item, distance: Math.hypot(dx, dy), from: `translate(${dx}px, ${dy}px) scale(0.3)` };
-  });
-
-  return items.sort((a, b) => a.distance - b.distance);
-}
-
-/**
- * Float the tray above its group toggle, flare its top row into a cone, and keep it inside the panel.
- * @param {HTMLElement} tray
- * @param {HTMLElement} toggle
- */
-function placeTray (tray, toggle) {
-  const nav = presetNav.getBoundingClientRect();
-  const [wide, narrow] = tray.querySelectorAll('.preset-row');
-  if (wide && narrow && wide.children.length > 1) {
-    const items = [...wide.children].reduce((sum, item) => sum + item.offsetWidth, 0);
-    const flared = (narrow.offsetWidth + CONE_FLARE_PX - items) / (wide.children.length - 1);
-    const roomy = (nav.width - 16 - items) / (wide.children.length - 1);
-    wide.style.columnGap = `${Math.max(Math.min(flared, roomy), 18)}px`;
+function navRow (className) {
+  let row = presetNav.querySelector(`:scope > .${className}`);
+  if (!row) {
+    row = document.createElement('div');
+    row.className = className;
+    if (className === 'preset-groups') {
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', t('presetGroups.aria'));
+    }
+    presetNav.append(row);
   }
-  const anchor = toggle.getBoundingClientRect();
-  const centre = anchor.left + anchor.width / 2 - nav.left;
-  const left = Math.min(Math.max(centre - tray.offsetWidth / 2, 8), nav.width - tray.offsetWidth - 8);
-  tray.style.left = `${Math.max(left, 8)}px`;
-  tray.style.bottom = `${nav.bottom - anchor.top + 8}px`;
+
+  return row;
 }
 
 /**
- * Tell whether the reader asked the system for less motion.
- * @returns {boolean}
+ * Return the tray on screen that is not folding away.
+ * @returns {HTMLElement | null}
  */
-function reducedMotion () {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+function liveTray () {
+  return presetNav.querySelector('.preset-tray:not(.is-leaving)');
 }
 
 /**
- * Fan the tray's items out of their group toggle, nearest first.
+ * Bring an open tray's items up to date without rebuilding it, so a refresh never restarts its animation.
  * @param {HTMLElement} tray
- * @param {HTMLElement} toggle
+ * @param {Array<import('./skills.js').Skill>} skills
+ * @param {string | null} suggested
  */
-function fanOut (tray, toggle) {
-  if (reducedMotion()) {
+function syncTray (tray, skills, suggested) {
+  for (const skill of skills) {
+    const fresh = buildItem(skill, skill.id === suggested);
+    const item = tray.querySelector(`.preset-run[data-preset="${skill.id}"]`)?.closest('.preset-item');
+    item.className = fresh.className;
+    item.firstElementChild.disabled = fresh.firstElementChild.disabled;
+    for (const name of ['aria-pressed', 'aria-label', 'title']) {
+      item.lastElementChild.setAttribute(name, fresh.lastElementChild.getAttribute(name));
+    }
+  }
+}
+
+/**
+ * Show the open group's tray, keeping the one on screen when it still holds the same skills.
+ * @param {{ group: string, skills: Array<import('./skills.js').Skill> } | undefined} open
+ * @param {string | null} suggested
+ * @param {boolean} animate
+ */
+function renderTray (open, suggested, animate) {
+  const current = liveTray();
+  const same = current && open && current.dataset.group === open.group && current.dataset.ids === open.skills.map((skill) => skill.id).join();
+  if (same) {
+    syncTray(current, open.skills, suggested);
+  } else {
+    current?.remove();
+  }
+  if (!open) {
     return;
   }
-  for (const [rank, { item, from }] of offsetsFrom(tray, toggle).entries()) {
-    item.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 360, delay: rank * 35, easing: FAN_EASING, fill: 'backwards' });
+  const toggle = presetNav.querySelector(`.preset-group[data-group="${open.group}"]`);
+  const tray = same ? current : buildTray({ id: TRAY_ID, label: t(`presetGroup.${open.group}`), group: open.group, items: open.skills.map((skill) => buildItem(skill, skill.id === suggested)) });
+  tray.dataset.ids = open.skills.map((skill) => skill.id).join();
+  if (!same) {
+    presetNav.append(tray);
   }
-}
-
-/**
- * Fold the tray's items back into their group toggle.
- * @param {HTMLElement} tray
- * @param {HTMLElement} toggle
- * @returns {Promise<void>}
- */
-async function foldIn (tray, toggle) {
-  if (reducedMotion()) {
-    return;
+  placeTray(tray, toggle, presetNav);
+  if (animate && !same) {
+    fanOut(tray, toggle);
   }
-  const animations = offsetsFrom(tray, toggle).map(({ item, from }) => item.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from }], { duration: 170, easing: FOLD_EASING, fill: 'forwards' }));
-  await Promise.all(animations.map((animation) => animation.finished)).catch(() => {});
 }
 
 /**
@@ -253,54 +224,33 @@ export function renderPresets ({ animate = false } = {}) {
     openGroup = '';
   }
 
-  const rows = [];
-  if (pinned.length > 0) {
-    const pins = document.createElement('div');
-    pins.className = 'preset-pins';
-    pins.append(...pinned.map((skill) => buildPreset(skill, skill.id === suggested)));
-    rows.push(pins);
-  }
-  const toggles = document.createElement('div');
-  toggles.className = 'preset-groups';
-  toggles.setAttribute('role', 'group');
-  toggles.setAttribute('aria-label', t('presetGroups.aria'));
-  toggles.append(...groups.map(({ group, skills }) => buildGroupToggle(group, skills.length)));
-  rows.push(toggles);
-  const open = groups.find(({ group }) => group === openGroup);
-  if (open) {
-    rows.push(buildTray(open.skills, suggested));
-  }
-  presetNav.replaceChildren(...rows);
+  const pins = navRow('preset-pins');
+  pins.replaceChildren(...pinned.map((skill) => buildPreset(skill, skill.id === suggested)));
+  pins.hidden = pinned.length === 0;
+  navRow('preset-groups').replaceChildren(...groups.map(({ group, skills }) => buildGroupToggle(group, skills.length)));
   presetNav.hidden = enabled.length === 0;
   if (focused) {
     presetNav.querySelector(focused)?.focus();
   }
-  if (open) {
-    const tray = presetNav.querySelector('.preset-tray');
-    const toggle = toggles.querySelector(`[data-group="${openGroup}"]`);
-    placeTray(tray, toggle);
-    if (animate) {
-      fanOut(tray, toggle);
-    }
-  }
+  renderTray(groups.find(({ group }) => group === openGroup), suggested, animate);
 }
 
 /**
- * Open a group, or fold it away when it is already open.
+ * Open a group, fold it away when it is already open, or swap one open group for another in one motion.
  * @param {string} group
  * @returns {Promise<void>}
  */
 async function toggleGroup (group) {
-  const turn = ++motion;
-  const tray = presetNav.querySelector('.preset-tray');
-  if (tray) {
-    await foldIn(tray, presetNav.querySelector(`.preset-group[data-group="${openGroup}"]`));
-    if (turn !== motion) {
-      return;
-    }
-  }
+  const leaving = liveTray();
+  const closing = leaving ? foldAway(leaving, presetNav.querySelector(`.preset-group[data-group="${leaving.dataset.group}"]`)) : Promise.resolve();
   openGroup = openGroup === group ? '' : group;
-  renderPresets({ animate: true });
+  for (const toggle of presetNav.querySelectorAll('.preset-group')) {
+    toggle.setAttribute('aria-expanded', String(toggle.dataset.group === openGroup));
+  }
+  if (openGroup) {
+    renderPresets({ animate: true });
+  }
+  await closing;
 }
 
 /**
@@ -318,7 +268,7 @@ async function togglePin (id) {
   renderPresets();
   const added = pinned && presetNav.querySelector(`.preset[data-preset="${id}"]`);
   if (added && !reducedMotion()) {
-    added.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: FAN_EASING });
+    added.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: POP_EASING });
   }
   await chrome.storage.local.set({ skillPins: state.skillPins });
 }
@@ -352,7 +302,14 @@ export function installPresets (run) {
     if (event.key === 'Escape' && openGroup) {
       event.preventDefault();
       const group = openGroup;
-      toggleGroup(group).then(() => presetNav.querySelector(`.preset-group[data-group="${group}"]`)?.focus());
+      presetNav.querySelector(`.preset-group[data-group="${group}"]`)?.focus();
+      toggleGroup(group);
     }
   });
+  new ResizeObserver(() => {
+    const tray = liveTray();
+    if (tray) {
+      placeTray(tray, presetNav.querySelector(`.preset-group[data-group="${tray.dataset.group}"]`), presetNav);
+    }
+  }).observe(presetNav);
 }
