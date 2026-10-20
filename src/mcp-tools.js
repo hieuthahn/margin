@@ -251,7 +251,7 @@ function nativeTransport (server) {
         transport.exitReason ||= chrome.runtime.lastError?.message ?? '';
         transport.onclose?.();
       });
-      port.postMessage({ type: 'mcp-stdio', command: server.command, args: server.args });
+      port.postMessage({ type: 'mcp-stdio', label: server.name, command: server.command, args: server.args });
     },
     async send (message) {
       port.postMessage({ type: 'mcp', message });

@@ -2,10 +2,12 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { capMcpMessage, MAX_OUTGOING_BYTES, prependText, splitContent, withTranscript } from './content.mjs';
+import { approvedTools } from './approval.mjs';
+import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
+import { MAX_OUTGOING_BYTES, prependText, splitContent, withTranscript } from './content.mjs';
 import { inspectDesignMd } from './design-md.mjs';
 import { listLocalSkills, readLocalSkill } from './skills.mjs';
-import { resolveBrowserTools, stringList, toolActivity, userCodexServerOverrides, withToolInstructions } from './turn-tools.mjs';
+import { resolveBrowserTools, toolActivity, userCodexServerOverrides, withToolInstructions } from './turn-tools.mjs';
 
 const CLAUDE_BIN = process.env.MARGIN_CLAUDE_BIN || process.env.CREST_AI_CLAUDE_BIN || join(homedir(), '.local/bin/claude');
 const CODEX_BIN = process.env.MARGIN_CODEX_BIN || process.env.CREST_AI_CODEX_BIN || 'codex';
@@ -357,52 +359,6 @@ async function runClaude (request, step) {
   };
 }
 
-/**
- * Run one MCP server and relay its newline-delimited JSON-RPC between its stdio and the browser.
- * @param {{ command?: string, args?: Array<string> }} request
- */
-function relayMcp (request) {
-  const command = String(request.command ?? '').trim();
-  let finished = false;
-  const finish = (reason) => {
-    if (finished) {
-      return;
-    }
-    finished = true;
-    send({ type: 'mcp-exit', message: reason });
-    process.stdout.write('', () => process.exit(0));
-  };
-  if (!command || (command.startsWith('/') && !existsSync(command))) {
-    finish(`${command || 'The command'} is not installed on this computer.`);
-
-    return;
-  }
-  child = spawn(command, stringList(request.args), { cwd: homedir(), stdio: ['pipe', 'pipe', 'pipe'] });
-  let buffer = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => {
-    buffer += chunk;
-    const lines = buffer.split('\n');
-    buffer = lines.pop();
-    for (const line of lines) {
-      let message;
-      try {
-        message = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      send({ type: 'mcp', message: Buffer.byteLength(line) < MAX_OUTGOING_BYTES ? message : capMcpMessage(message) });
-    }
-  });
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => {
-    stderr = `${stderr}${chunk}`.slice(-2000);
-  });
-  child.on('error', (error) => finish(error.message));
-  child.on('close', (code) => finish(stderr.trim().split('\n').at(-1) || `The server stopped with code ${code}.`));
-}
-
 const RUNNERS = { chatgpt: runChatGpt, claude: runClaude };
 const PROVIDER_NAMES = { chatgpt: 'ChatGPT', claude: 'Claude' };
 
@@ -413,6 +369,7 @@ const PROVIDER_NAMES = { chatgpt: 'ChatGPT', claude: 'Claude' };
  */
 async function runChain (request) {
   request.resolvedTools = resolveBrowserTools(request);
+  request.resolvedTools.tools = await approvedTools(request.resolvedTools.tools, (tool) => send({ type: 'notice', code: 'tool-denied', label: tool.label }));
   request.system = withToolInstructions(request.system, request.resolvedTools.tools);
   for (const label of request.resolvedTools.missing) {
     send({ type: 'notice', code: 'tool-missing', label });
@@ -471,11 +428,11 @@ process.stdin.on('data', (chunk) => {
         .then(send)
         .catch((error) => send({ type: 'error', message: `Could not lint DESIGN.md: ${error.message}` }))
         .finally(() => process.stdout.write('', () => process.exit(0)));
-    } else if (message.type === 'mcp-stdio' && !child) {
-      relayMcp(message);
-    } else if (message.type === 'mcp' && child) {
-      child.stdin.write(`${JSON.stringify(message.message)}\n`);
-    } else if (message.type === 'run' && !child) {
+    } else if (message.type === 'mcp-stdio' && !child && !relaying()) {
+      relayMcp(message, send);
+    } else if (message.type === 'mcp' && relaying()) {
+      forwardMcp(message.message);
+    } else if (message.type === 'run' && !child && !relaying()) {
       runChain(message).finally(() => process.exit(0));
     }
   }
@@ -484,5 +441,6 @@ process.stdin.on('data', (chunk) => {
 process.stdin.on('end', () => {
   aborted = true;
   child?.kill('SIGTERM');
+  stopRelay();
   process.exit(0);
 });
