@@ -2,6 +2,7 @@ import { approveTools, findMcpProblem, inspectServer } from './mcp-tools.js';
 import { requestOrigins } from './permissions.js';
 import { hasMcpSignIn, signOutMcp } from './mcp-auth.js';
 import { t } from './i18n.js';
+import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 
 const LIST_FIELDS = Object.freeze(['readTools', 'actionTools', 'blockedTools']);
 const USABLE_KINDS = Object.freeze(['read', 'action']);
@@ -151,6 +152,7 @@ export function mountMcpManager ({ root, onChange }) {
       review.className = 'mcp-review';
       review.setAttribute('aria-live', 'polite');
       item.append(row, body, review);
+      linkDisclosure(row.querySelector('[data-mcp-action="edit"]'), body, name.querySelector('strong'));
       renderReview(item, server);
 
       return item;
@@ -191,8 +193,7 @@ export function mountMcpManager ({ root, onChange }) {
       if (!openEditors.delete(id)) {
         openEditors.add(id);
       }
-      item.querySelector('.tool-body').hidden = !openEditors.has(id);
-      button.textContent = openEditors.has(id) ? t('options.collapse') : t('options.edit');
+      setDisclosure(button, item.querySelector('.tool-body'), openEditors.has(id));
 
       return;
     }

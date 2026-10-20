@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
 import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './providers.js';
@@ -151,6 +152,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       item.append(row);
       if (provider) {
         item.append(buildEditor(provider));
+        linkDisclosure(row.querySelector('[data-action="edit"]'), item.querySelector('.provider-body'), name.querySelector('strong'));
       }
 
       return item;
@@ -234,8 +236,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (!openEditors.delete(id)) {
         openEditors.add(id);
       }
-      item.querySelector('.provider-body').hidden = !openEditors.has(id);
-      button.textContent = openEditors.has(id) ? t('options.collapse') : t('options.edit');
+      setDisclosure(button, item.querySelector('.provider-body'), openEditors.has(id));
     } else if (button.dataset.action === 'remove') {
       if (!confirm(t('options.removeConfirm', { name: labelOf(id) }))) {
         return;
@@ -302,8 +303,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       return;
     }
     openEditors.add(id);
-    item.querySelector('.provider-body').hidden = false;
-    item.querySelector('[data-action="edit"]').textContent = t('options.collapse');
+    setDisclosure(item.querySelector('[data-action="edit"]'), item.querySelector('.provider-body'), true);
     const input = item.querySelector(`[data-field="${field}"]`);
     input.setAttribute('aria-invalid', 'true');
     input.focus();
