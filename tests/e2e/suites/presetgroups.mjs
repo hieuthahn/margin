@@ -37,7 +37,7 @@ const fan = await panel.evaluate(() => {
 });
 ok('the set opens upward as a fan with no overlaps', fan.above && fan.apart, JSON.stringify(fan));
 ok('the fan splits its items evenly between two rings', fan.count === 4 && fan.inner === 2, JSON.stringify(fan));
-ok('the beam is a fan of light', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).backgroundImage.includes('conic-gradient')));
+ok('the light is a soft glow with a narrow ray from the toggle', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).backgroundImage.startsWith('radial-gradient') && getComputedStyle(beam, '::before').backgroundImage.includes('conic-gradient') && parseFloat(beam.parentElement.style.getPropertyValue('--beam-span')) <= 80));
 ok('the set stays inside the window', await panel.evaluate(() => [...document.querySelectorAll('.preset-tray .preset-item')].every((item) => { const box = item.getBoundingClientRect(); return box.left >= 0 && box.right <= document.documentElement.clientWidth; })));
 await panel.evaluate(() => { document.querySelector('.preset-tray').dataset.mark = '1'; window.dispatchEvent(new Event('focus')); });
 await panel.waitForTimeout(400);
@@ -51,6 +51,10 @@ await page.locator('#crest').screenshot({ path: 'preset-groups-middle.png' });
 await panel.click('.preset-group[data-group="design"]');
 await panel.waitForTimeout(700);
 await page.locator('#crest').screenshot({ path: 'preset-groups-four.png' });
+await page.emulateMedia({ colorScheme: 'dark' });
+await panel.waitForTimeout(300);
+await page.locator('#crest').screenshot({ path: 'preset-groups-dark.png' });
+await page.emulateMedia({ colorScheme: 'light' });
 await panel.click('.preset-group[data-group="dev"]');
 await panel.waitForTimeout(700);
 
