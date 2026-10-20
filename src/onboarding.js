@@ -1,7 +1,8 @@
 import { BUILTIN_ID, builtinAvailability, builtinSpeaks, isBuiltinProvider, prepareBuiltin } from './builtin-ai.js';
 import { t } from './i18n.js';
 import { hostInstalled } from './llm.js';
-import { isNativeProvider, listModels, pickGeminiModel, PROVIDER_PRESETS } from './providers.js';
+import { isNativeProvider, listModels, PROVIDER_PRESETS } from './providers.js';
+import { pickFastGeminiModel } from './gemini-probe.js';
 import { hasNative, requestNative, requestOrigin } from './permissions.js';
 import { loadProviderKeys, loadSettings, saveModelOverride, saveProviderKeys, saveSettings } from './settings.js';
 
@@ -194,9 +195,11 @@ export function mountOnboarding ({ root, onChange, onReady }) {
         const { devGeminiBase } = await chrome.storage.local.get('devGeminiBase');
         const baseUrl = devGeminiBase ?? preset.baseUrl;
         const models = (await listModels({ baseUrl, apiKey })).map((model) => model.replace(/^models\//, ''));
+        status.textContent = t('onboard.gemini.timing');
+        const { model: defaultModel } = await pickFastGeminiModel({ baseUrl, apiKey, models });
         const id = `gemini-${Date.now().toString(36)}`;
         const settings = await loadSettings();
-        const provider = { id, preset: 'gemini', label: 'Gemini', baseUrl, defaultModel: pickGeminiModel(models), models };
+        const provider = { id, preset: 'gemini', label: 'Gemini', baseUrl, defaultModel, models };
         await saveProviderKeys({ ...(await loadProviderKeys()), [id]: apiKey });
         field.classList.replace('is-busy', 'is-done');
         connect.textContent = t('onboard.gemini.connected');

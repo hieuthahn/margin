@@ -84,6 +84,8 @@ export const VI_SETTINGS = Object.freeze({
     'options.test': 'Kiểm tra kết nối',
     'options.testing': 'Đang kết nối…',
     'options.testOk': 'Kết nối được, {n} model.',
+    'options.testingSpeed': 'Đang thử model nào trả lời nhanh…',
+    'options.testOkFast': 'Kết nối được, {n} model. Chọn {model} vì đang trả lời nhanh.',
     'options.testOkPick': 'Kết nối được, {n} model. Chọn model mặc định ở trên.',
     'options.fieldName': 'Tên hiển thị',
     'options.fieldKey': 'API key',

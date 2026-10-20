@@ -36,6 +36,7 @@ export const VI_PANEL = Object.freeze({
     'onboard.gemini.connected': 'Đã kết nối',
     'onboard.gemini.needKey': 'Hãy dán mã từ trang của Google trước.',
     'onboard.gemini.checking': 'Đang kiểm tra mã…',
+    'onboard.gemini.timing': 'Đang chọn model trả lời nhanh…',
     'onboard.gemini.failed': 'Chưa kết nối được: {error}',
     'onboard.gemini.privacy': 'Với gói miễn phí, Google có thể dùng nội dung bạn gửi và cho người duyệt đọc. Đừng gửi thông tin nhạy cảm.',
     'onboard.cli.title': 'Tôi đã có ChatGPT Plus hoặc Claude (nâng cao)',

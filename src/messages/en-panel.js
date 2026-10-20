@@ -36,6 +36,7 @@ export const EN_PANEL = Object.freeze({
     'onboard.gemini.connected': 'Connected',
     'onboard.gemini.needKey': 'Paste the key from Google\'s page first.',
     'onboard.gemini.checking': 'Checking the key…',
+    'onboard.gemini.timing': 'Picking a model that answers quickly…',
     'onboard.gemini.failed': 'Could not connect: {error}',
     'onboard.gemini.privacy': 'On the free tier, Google may use what you send and let reviewers read it. Do not send anything sensitive.',
     'onboard.cli.title': 'I already have ChatGPT Plus or Claude (advanced)',

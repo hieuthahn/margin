@@ -84,6 +84,8 @@ export const EN_SETTINGS = Object.freeze({
     'options.test': 'Test connection',
     'options.testing': 'Connecting…',
     'options.testOk': 'Connected, {n} models.',
+    'options.testingSpeed': 'Checking which model answers quickly…',
+    'options.testOkFast': 'Connected, {n} models. Picked {model} because it answers quickly right now.',
     'options.testOkPick': 'Connected, {n} models. Pick a default model above.',
     'options.fieldName': 'Display name',
     'options.fieldKey': 'API key',
