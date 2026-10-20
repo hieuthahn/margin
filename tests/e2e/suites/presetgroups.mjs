@@ -6,10 +6,13 @@ ok('the first four built-ins start pinned', (await panel.$$eval('.preset', (b) =
 ok('a developer sees only the development set', (await panel.$$eval('.preset-group', (b) => b.map((x) => x.dataset.group))).join() === 'dev');
 await panel.click('.preset-group[data-group="dev"]');
 await panel.waitForTimeout(700);
-ok('a lone set sits in the middle so its cone is balanced', await panel.evaluate(() => {
+ok('a lone set at the edge still opens a fan balanced over its toggle', await panel.evaluate(() => {
   const toggle = document.querySelector('.preset-group[data-group="dev"]').getBoundingClientRect();
-  const row = document.querySelector('.preset-tray .preset-row').getBoundingClientRect();
-  return Math.abs((toggle.left + toggle.right) / 2 - (row.left + row.right) / 2) < 24;
+  const items = [...document.querySelectorAll('.preset-tray .preset-item')].map((item) => item.getBoundingClientRect());
+  const toggleLeft = toggle.left < 40;
+  const left = Math.min(...items.map((box) => box.left));
+  const right = Math.max(...items.map((box) => box.right));
+  return toggleLeft && left < toggle.right && right > toggle.right + 100;
 }));
 await page.locator('#crest').screenshot({ path: 'preset-groups-lone.png' });
 await panel.press('.preset-group[data-group="dev"]', 'Escape');
@@ -25,14 +28,17 @@ const moving = await panel.$$eval('.preset-item', (items) => items.filter((item)
 ok('opening a set fans its skills out', moving === 4, String(moving));
 ok('the set marks itself open', (await panel.getAttribute('.preset-group[data-group="dev"]', 'aria-expanded')) === 'true');
 await panel.waitForTimeout(700);
-const cone = await panel.evaluate(() => {
-  const rows = [...document.querySelectorAll('.preset-tray .preset-row')].map((row) => ({ count: row.children.length, width: Math.round(row.getBoundingClientRect().width) }));
-  return { rows, above: document.querySelector('.preset-tray .preset-row:last-child').getBoundingClientRect().bottom <= document.querySelector('.preset-groups').getBoundingClientRect().top };
+const fan = await panel.evaluate(() => {
+  const boxes = [...document.querySelectorAll('.preset-tray .preset-item')].map((item) => ({ box: item.getBoundingClientRect(), ring: item.dataset.ring }));
+  const toggles = document.querySelector('.preset-groups').getBoundingClientRect();
+  const apart = boxes.every((a, i) => boxes.every((b, j) => j <= i || a.box.right <= b.box.left || b.box.right <= a.box.left || a.box.bottom <= b.box.top || b.box.bottom <= a.box.top));
+  const inner = boxes.filter((b) => b.ring === '0').length;
+  return { count: boxes.length, inner, above: boxes.every((b) => b.box.bottom <= toggles.top), apart };
 });
-ok('the set opens upward as a cone, each row wider than the one below', cone.above && cone.rows.length === 2 && cone.rows.every((row, i, all) => i === all.length - 1 || (row.count >= all[i + 1].count && row.width > all[i + 1].width)), JSON.stringify(cone));
-ok('the beam has soft sides', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).filter.includes('blur') && getComputedStyle(beam, '::before').clipPath.startsWith('polygon')));
+ok('the set opens upward as a fan with no overlaps', fan.above && fan.apart, JSON.stringify(fan));
+ok('the fan splits its items evenly between two rings', fan.count === 4 && fan.inner === 2, JSON.stringify(fan));
+ok('the beam is a fan of light', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).backgroundImage.includes('conic-gradient')));
 ok('the set stays inside the window', await panel.evaluate(() => [...document.querySelectorAll('.preset-tray .preset-item')].every((item) => { const box = item.getBoundingClientRect(); return box.left >= 0 && box.right <= document.documentElement.clientWidth; })));
-ok('items in a row sit close together', await panel.evaluate(() => [...document.querySelectorAll('.preset-tray .preset-row')].every((row) => [...row.children].every((item, index, all) => index === 0 || item.getBoundingClientRect().left - all[index - 1].getBoundingClientRect().right <= 8))));
 await panel.evaluate(() => { document.querySelector('.preset-tray').dataset.mark = '1'; window.dispatchEvent(new Event('focus')); });
 await panel.waitForTimeout(400);
 ok('a panel refresh keeps the open tray instead of rebuilding it', await panel.$eval('.preset-tray', (tray) => tray.dataset.mark === '1'));
@@ -40,7 +46,11 @@ await page.locator('#crest').screenshot({ path: 'preset-groups.png' });
 await panel.click('.preset-group[data-group="freelance"]');
 await panel.waitForTimeout(700);
 ok('switching sets leaves one tray', (await panel.$$('.preset-tray')).length === 1 && (await panel.getAttribute('.preset-tray', 'data-group')) === 'freelance');
+ok('a three-item set keeps its items apart', await panel.evaluate(() => { const boxes = [...document.querySelectorAll('.preset-tray .preset-item')].map((item) => item.getBoundingClientRect()); return boxes.every((a, i) => boxes.every((b, j) => j <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }));
 await page.locator('#crest').screenshot({ path: 'preset-groups-middle.png' });
+await panel.click('.preset-group[data-group="design"]');
+await panel.waitForTimeout(700);
+await page.locator('#crest').screenshot({ path: 'preset-groups-four.png' });
 await panel.click('.preset-group[data-group="dev"]');
 await panel.waitForTimeout(700);
 
