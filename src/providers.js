@@ -28,6 +28,29 @@ export const PROVIDER_PRESETS = Object.freeze([
   { preset: 'custom', labelKey: 'preset.custom', baseUrl: '' },
 ]);
 
+const GEMINI_SKIPPED = /embed|image|tts|audio|live|vision|aqa|learnlm|gemma|transcribe|translate|customtools/i;
+
+/**
+ * Read the version of a Gemini model id, such as 3.5 from models/gemini-3.5-flash.
+ * @param {string} model
+ * @returns {number}
+ */
+function geminiVersion (model) {
+  return Number(/gemini-(\d+(?:\.\d+)?)/.exec(model)?.[1] ?? 0);
+}
+
+/**
+ * Pick the everyday chat model from a Gemini list: the newest stable Flash, since Google retires older ones for new keys.
+ * @param {Array<string>} models
+ * @returns {string}
+ */
+export function pickGeminiModel (models) {
+  const chat = models.filter((model) => !GEMINI_SKIPPED.test(model)).sort((a, b) => geminiVersion(b) - geminiVersion(a));
+  const flash = chat.filter((model) => /flash/i.test(model));
+
+  return flash.find((model) => !/lite|preview|exp/i.test(model)) ?? flash[0] ?? chat[0] ?? models[0] ?? '';
+}
+
 /**
  * Return the translated label and setup hint of a provider preset.
  * @param {{ label?: string, labelKey?: string, hintKey?: string }} preset

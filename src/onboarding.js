@@ -1,7 +1,7 @@
 import { BUILTIN_ID, builtinAvailability, builtinSpeaks, isBuiltinProvider, prepareBuiltin } from './builtin-ai.js';
 import { t } from './i18n.js';
 import { hostInstalled } from './llm.js';
-import { isNativeProvider, listModels, PROVIDER_PRESETS } from './providers.js';
+import { isNativeProvider, listModels, pickGeminiModel, PROVIDER_PRESETS } from './providers.js';
 import { hasNative, requestNative, requestOrigin } from './permissions.js';
 import { loadProviderKeys, loadSettings, saveModelOverride, saveProviderKeys, saveSettings } from './settings.js';
 
@@ -11,7 +11,6 @@ const SUCCESS_MS = 450;
 const EXTERNAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const CHEVRON_ICON = '<svg class="onboard-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-const SKIPPED_MODELS = /embed|image|tts|audio|live|vision|aqa|learnlm|gemma/i;
 
 /**
  * Tell whether no provider can answer yet: nothing on-device, no API provider, and no native host for the CLIs.
@@ -44,17 +43,6 @@ async function useFirst (providerId, extra = {}) {
     .map((step) => (isNativeProvider(step.id) && !host ? { ...step, enabled: false } : step));
   await saveSettings({ ...extra, providerChain: [{ id: providerId, enabled: true }, ...rest] });
   await saveModelOverride(null);
-}
-
-/**
- * Pick the everyday chat model from a Gemini model list, preferring a Flash model.
- * @param {Array<string>} models
- * @returns {string}
- */
-function pickGeminiModel (models) {
-  const chat = models.filter((model) => !SKIPPED_MODELS.test(model));
-
-  return chat.find((model) => /flash/i.test(model) && !/lite|preview|exp/i.test(model)) ?? chat.find((model) => /flash/i.test(model)) ?? chat[0] ?? models[0] ?? '';
 }
 
 /**

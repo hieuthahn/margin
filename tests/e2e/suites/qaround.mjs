@@ -33,4 +33,8 @@ await showPane(options, 'general');
 ok('general settings link the privacy policy', (await options.getAttribute('#privacy-link', 'href')).endsWith('/PRIVACY.vi.md') && (await options.textContent('#privacy-link')) === 'Chính sách riêng tư');
 
 ok('the overlay host has no fixed 100vh height', !(await sw.evaluate(() => fetch(chrome.runtime.getURL('background.js')).then((r) => r.text()))).includes('height: 100vh !important'));
+globalThis.chrome = { runtime: { getManifest: () => ({ permissions: [] }), getURL: (x) => x }, i18n: { getUILanguage: () => 'vi' }, storage: { local: { get: async () => ({}) } } };
+const { pickGeminiModel } = await import('../../../src/providers.js');
+const picked = pickGeminiModel(['models/gemini-2.5-flash', 'models/gemini-3.5-flash', 'models/gemini-3.7-flash-preview', 'models/gemini-3.5-transcribe', 'models/gemini-3.6-flash', 'models/gemini-3.6-flash-lite']);
+ok('Gemini picks the newest stable Flash', picked === 'models/gemini-3.6-flash', picked);
 await context.close(); server.close();
