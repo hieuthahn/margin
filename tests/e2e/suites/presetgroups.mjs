@@ -17,7 +17,12 @@ ok('the set marks itself open', (await panel.getAttribute('.preset-group[data-gr
 await panel.waitForTimeout(700);
 const layout = await panel.$$eval('.preset-row', (rows) => rows.map((row) => ({ count: row.children.length, left: Math.round(row.firstElementChild.getBoundingClientRect().left), top: Math.round(row.getBoundingClientRect().top) })));
 ok('the skills sit in two staggered rows', layout.length === 2 && layout[0].count === 2 && layout[1].count === 2 && layout[1].left > layout[0].left && layout[1].top > layout[0].top, JSON.stringify(layout));
-await panel.locator('#presets').screenshot({ path: 'preset-groups.png' });
+const cone = await panel.evaluate(() => {
+  const [wide, narrow] = [...document.querySelectorAll('.preset-row')].map((row) => row.getBoundingClientRect().width);
+  return { wide, narrow, above: document.querySelector('.preset-tray').getBoundingClientRect().bottom <= document.querySelector('.preset-groups').getBoundingClientRect().top };
+});
+ok('the set opens upward, wider at the top like a cone', cone.above && cone.wide > cone.narrow, JSON.stringify(cone));
+await page.locator('#crest, iframe').first().screenshot({ path: 'preset-groups.png' });
 
 await panel.click('.preset-pin[data-pin="review"]');
 await panel.waitForFunction(() => document.querySelector('.preset[data-preset="review"]'), null, { timeout: 3000 }).catch(() => {});
@@ -40,6 +45,10 @@ await panel.waitForFunction(() => document.querySelectorAll('.message.assistant 
 ok('a skill runs from its set', JSON.stringify(chats().at(-1).json.messages.at(-1).content).includes('Screen this client brief'));
 
 await panel.click('#new-chat');
+await panel.click('.preset-group[data-group="dev"]');
+await panel.click('#prompt');
+await panel.waitForFunction(() => !document.querySelector('.preset-tray'), null, { timeout: 3000 }).catch(() => {});
+ok('a click outside folds the set', await panel.$('.preset-tray') === null);
 await page.emulateMedia({ reducedMotion: 'reduce' });
 await panel.click('.preset-group[data-group="design"]');
 ok('reduced motion opens a set without animation', (await panel.$$eval('.preset-item', (items) => items.filter((item) => item.getAnimations().length > 0).length)) === 0);

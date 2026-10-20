@@ -12,6 +12,7 @@ const CHEVRON_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 
 const FAN_EASING = 'cubic-bezier(0.34, 1.36, 0.64, 1)';
 const FOLD_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
 const TRAY_ID = 'preset-tray';
+const CONE_FLARE_PX = 56;
 
 let openGroup = '';
 let motion = 0;
@@ -120,7 +121,7 @@ function buildItem (skill, suggested) {
 }
 
 /**
- * Lay the skills of the open group out in two rows, the second set off half a step like bricks.
+ * Lay the skills of the open group out in two staggered rows, the wider one on top so the set opens like a cone.
  * @param {Array<import('./skills.js').Skill>} skills
  * @param {string | null} suggested
  * @returns {HTMLElement}
@@ -137,7 +138,7 @@ function buildTray (skills, suggested) {
       continue;
     }
     const line = document.createElement('div');
-    line.className = index === 0 ? 'preset-row' : 'preset-row is-offset';
+    line.className = index === 0 ? 'preset-row is-wide' : 'preset-row';
     line.append(...row.map((skill) => buildItem(skill, skill.id === suggested)));
     tray.append(line);
   }
@@ -179,6 +180,27 @@ function offsetsFrom (tray, toggle) {
 }
 
 /**
+ * Float the tray above its group toggle, flare its top row into a cone, and keep it inside the panel.
+ * @param {HTMLElement} tray
+ * @param {HTMLElement} toggle
+ */
+function placeTray (tray, toggle) {
+  const nav = presetNav.getBoundingClientRect();
+  const [wide, narrow] = tray.querySelectorAll('.preset-row');
+  if (wide && narrow && wide.children.length > 1) {
+    const items = [...wide.children].reduce((sum, item) => sum + item.offsetWidth, 0);
+    const flared = (narrow.offsetWidth + CONE_FLARE_PX - items) / (wide.children.length - 1);
+    const roomy = (nav.width - 16 - items) / (wide.children.length - 1);
+    wide.style.columnGap = `${Math.max(Math.min(flared, roomy), 18)}px`;
+  }
+  const anchor = toggle.getBoundingClientRect();
+  const centre = anchor.left + anchor.width / 2 - nav.left;
+  const left = Math.min(Math.max(centre - tray.offsetWidth / 2, 8), nav.width - tray.offsetWidth - 8);
+  tray.style.left = `${Math.max(left, 8)}px`;
+  tray.style.bottom = `${nav.bottom - anchor.top + 8}px`;
+}
+
+/**
  * Tell whether the reader asked the system for less motion.
  * @returns {boolean}
  */
@@ -195,7 +217,6 @@ function fanOut (tray, toggle) {
   if (reducedMotion()) {
     return;
   }
-  tray.animate([{ height: '0px' }, { height: `${tray.offsetHeight}px` }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   for (const [rank, { item, from }] of offsetsFrom(tray, toggle).entries()) {
     item.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 360, delay: rank * 35, easing: FAN_EASING, fill: 'backwards' });
   }
@@ -212,7 +233,6 @@ async function foldIn (tray, toggle) {
     return;
   }
   const animations = offsetsFrom(tray, toggle).map(({ item, from }) => item.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from }], { duration: 170, easing: FOLD_EASING, fill: 'forwards' }));
-  animations.push(tray.animate([{ height: `${tray.offsetHeight}px` }, { height: '0px' }], { duration: 200, easing: FOLD_EASING, fill: 'forwards' }));
   await Promise.all(animations.map((animation) => animation.finished)).catch(() => {});
 }
 
@@ -255,8 +275,13 @@ export function renderPresets ({ animate = false } = {}) {
   if (focused) {
     presetNav.querySelector(focused)?.focus();
   }
-  if (open && animate) {
-    fanOut(presetNav.querySelector('.preset-tray'), toggles.querySelector(`[data-group="${openGroup}"]`));
+  if (open) {
+    const tray = presetNav.querySelector('.preset-tray');
+    const toggle = toggles.querySelector(`[data-group="${openGroup}"]`);
+    placeTray(tray, toggle);
+    if (animate) {
+      fanOut(tray, toggle);
+    }
   }
 }
 
@@ -299,7 +324,7 @@ async function togglePin (id) {
 }
 
 /**
- * Wire the quick skills: run a skill, open a group, pin a skill, and close the open group with Escape.
+ * Wire the quick skills: run a skill, open a group, pin a skill, and close the open group with Escape or a click outside.
  * @param {(skill: import('./skills.js').Skill) => void} run
  */
 export function installPresets (run) {
@@ -316,6 +341,11 @@ export function installPresets (run) {
       toggleGroup(toggle.dataset.group);
     } else if (pin) {
       togglePin(pin.dataset.pin);
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (openGroup && !presetNav.contains(event.target)) {
+      toggleGroup(openGroup);
     }
   });
   presetNav.addEventListener('keydown', (event) => {
