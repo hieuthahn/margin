@@ -14,5 +14,6 @@ ok('summary separates claims from what is shown', user.includes('what the author
 ok('summary keeps timestamps in brackets and never invents them', user.includes('[m:ss] form with the brackets') && user.includes('Never invent, round or estimate a timestamp'));
 ok('summary makes the diagram optional', user.includes('Draw a mermaid diagram only when'));
 ok('summary drops the TL;DR, checklist and chronological bullets', !user.includes('**TL;DR**') && !user.includes('- [ ]') && !user.includes('merge nothing') && user.includes('no checklist'));
+ok('summary headings follow the answer language', user.includes('Write every heading in the answer language') && user.includes('Ý chính, Các ý chính, Áp dụng được ngay and Lưu ý') && user.includes('headings included.'));
 ok('system prompt lets a task structure win', system.includes('When a task spells out its own structure, follow it over these defaults') && !system.includes('right after the TL;DR'));
 await context.close(); server.close();
