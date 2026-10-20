@@ -1,0 +1,16 @@
+export const EN_PRESETS = Object.freeze({
+    'task.explain': 'Explain simply',
+    'task.factcheck': 'Check claims',
+    'task.review': 'Review PR',
+    'task.debug': 'Read an error',
+    'task.cheatsheet': 'API cheat sheet',
+    'task.stories': 'User stories',
+    'task.meeting': 'Meeting minutes',
+    'task.competitors': 'Competitor analysis',
+    'task.uxaudit': 'UX audit',
+    'task.copy': 'Copy review',
+    'task.a11y': 'Accessibility',
+    'task.estimate': 'Estimate a quote',
+    'task.reply': 'Draft a client reply',
+    'task.redflags': 'Brief red flags',
+});

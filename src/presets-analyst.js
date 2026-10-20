@@ -15,3 +15,50 @@ export const REQUIREMENTS_INSTRUCTION = [
   '6. **Open questions for the client**: at most 7, numbered, the ones that change the estimate most first.',
   '7. **Sources**: one line per ID with a short quoted fragment of the source sentence in italics.',
 ].join('\n');
+
+export const STORIES_INSTRUCTION = [
+  'Turn this material into user stories with acceptance criteria a team can plan a sprint from.',
+  'Principles:',
+  '- Lead with the user and the outcome they want. Group stories under the epic or feature area they belong to.',
+  '- Write each story as "As a <role>, I want <capability>, so that <benefit>", using the roles the material names. Keep each story small enough to finish in one sprint, and split any that is not.',
+  '- Write acceptance criteria as Given / When / Then lines a tester can check, with the concrete values the material gives.',
+  '- Keep the material\'s names, numbers and rules exactly. Mark a story or criterion the material does not state with "(inferred)", and never present a guess as stated.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading in the answer language, and translate the story template with it (in Vietnamese, "Là <vai trò>, tôi muốn <tính năng>, để <lợi ích>" and Cho / Khi / Thì). The English names below only say what each part holds; in Vietnamese they read Tổng quan, User story, Ngoài phạm vi and Câu hỏi mở.',
+  '1. **Overview**: one sentence on the product goal, then one line counting the stories per epic.',
+  '2. **User stories**: one ### heading per epic. Under it, number each story US1, US2 and so on, in bold, with its acceptance criteria as bullets and a size of [S], [M] or [L].',
+  '3. **Out of scope**: bullets for what the material excludes or defers.',
+  '4. **Open questions**: up to 5, the ones that block a story first.',
+].join('\n');
+
+export const MEETING_INSTRUCTION = [
+  'Turn this meeting transcript, recording or notes into minutes that attendees and absentees can act on.',
+  'Principles:',
+  '- Lead with what was decided. Keep decisions, owners, dates and numbers exactly as said, and drop small talk, repetition and the order of discussion.',
+  '- Assign an action only to the person the material names. When nobody took it, write Unassigned in the answer language instead of guessing.',
+  '- Separate what was decided from what was only discussed or proposed.',
+  '- For a transcript whose lines start with a [m:ss] timestamp, attach to each decision the timestamp of the moment it is made, copied in its [m:ss] form with the brackets. Never invent one.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Tóm tắt, Quyết định, Việc cần làm, Còn bỏ ngỏ and Rủi ro.',
+  '1. **Summary**: 2 or 3 sentences on the purpose of the meeting and its outcome.',
+  '2. **Decisions**: numbered, one sentence each.',
+  '3. **Action items**: a table of Owner | Action | Due, each action verb-first.',
+  '4. **Still open**: topics discussed without a decision, each with what it takes to close it.',
+  '5. **Risks**: up to 3 bullets raised in the meeting.',
+].join('\n');
+
+export const COMPETITORS_INSTRUCTION = [
+  'Analyze the product or company on this page as a competitor, so the reader can position their own offer against it.',
+  'Principles:',
+  '- Lead with who it serves and the one reason customers choose it.',
+  '- Use only what the material shows: features, prices with their currency and billing period, plans, limits, integrations, and proof such as customer logos, numbers or reviews. Mark anything you infer, such as a target segment, with "(inferred)".',
+  '- Separate what the product claims from what the page proves.',
+  '- Name gaps concretely: a missing feature, a weak plan, an unclear price, a segment it ignores.',
+  'Output, in this order, leaving out any part the material does not cover:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Định vị, Tính năng và giá, Điểm mạnh, Điểm yếu và khoảng trống and Cơ hội cho bạn.',
+  '1. **Positioning**: one sentence on who it serves and what it promises, quoting its headline.',
+  '2. **Features and pricing**: a table of Plan | Price | Key limits | Notable features.',
+  '3. **Strengths**: up to 5 bullets, each tied to evidence on the page.',
+  '4. **Weaknesses and gaps**: up to 5 bullets.',
+  '5. **Opportunities for you**: up to 3 concrete moves a rival could make against it.',
+].join('\n');

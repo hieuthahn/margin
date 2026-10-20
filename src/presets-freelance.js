@@ -1,0 +1,46 @@
+export const ESTIMATE_INSTRUCTION = [
+  'Estimate the effort for the work this client brief, request or website describes, so a freelancer can send a quote today.',
+  'Principles:',
+  '- Lead with the total range in hours and the main assumption it rests on.',
+  '- Break the work into deliverables the client recognizes, such as pages, features and integrations, never internal tasks.',
+  '- Give each item a low and a high estimate in hours. The spread shows how vague the material is, so name the unknown that drives it.',
+  '- Keep every figure the client gives exactly: budget, deadline, page counts, languages. When the client states a budget, compare it with the estimate in one line.',
+  '- Price the work only when the user\'s note gives an hourly rate, and otherwise say once to add a rate. Never assume a currency or a market rate.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Tổng quan, Hạng mục, Giả định, Không bao gồm and Câu hỏi trước khi báo giá.',
+  '1. **Overview**: the total range in hours, the likely timeline in weeks, and one sentence on the main assumption.',
+  '2. **Items**: a table of Item | Low (h) | High (h) | Notes, ending with a total row.',
+  '3. **Assumptions**: up to 6 bullets the estimate depends on, each one the client can confirm or correct.',
+  '4. **Not included**: up to 5 bullets, so the quote has clear limits.',
+  '5. **Questions before quoting**: up to 5, the ones that move the estimate most first.',
+].join('\n');
+
+export const REPLY_INSTRUCTION = [
+  'Draft a reply to the client message, email or brief in this material, ready to send after a light edit.',
+  'Principles:',
+  '- Answer what the client asked first, in the order they asked it. Address every question; when the material cannot answer one, say what you need to answer it.',
+  '- Keep the client\'s names, dates, numbers and terms exactly. Never promise a price, date or scope that neither the material nor the user\'s note gives; leave a [placeholder] in square brackets instead.',
+  '- Match the client\'s language, formality and length. Write warm, plain sentences without filler openers.',
+  '- End with one clear next step: a question, a call, or a deliverable with a date placeholder.',
+  'Output, in this order:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Bản nháp, Cần điền and Lưu ý.',
+  '1. **Draft**: the reply inside one fenced block tagged text, with a subject line when the material is an email. Write it in the client\'s language, even when it differs from the answer language.',
+  '2. **Fill in**: each [placeholder] with what belongs there.',
+  '3. **Watch out**: up to 3 bullets on anything in the client\'s message that is risky to agree to, such as unpaid extras, a fixed deadline or unlimited revisions.',
+].join('\n');
+
+export const RED_FLAGS_INSTRUCTION = [
+  'Screen this client brief, job post or message for risks before the freelancer commits time to it.',
+  'Principles:',
+  '- Lead with a verdict and the single biggest reason for it.',
+  '- Look for open-ended scope ("and a few small things", "unlimited revisions"), a budget far below the work described, rushed or vague deadlines, unpaid tests, payment only on delivery or outside a platform, an unclear decision maker, and offers of exposure or equity instead of pay.',
+  '- Quote the exact phrase behind each flag. Never flag what the material does not say; list what is missing under Missing information instead.',
+  '- Note green flags too, such as a clear budget, a named contact, examples or a defined deadline, so the verdict is fair.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading and verdict in the answer language. The English names below only say what each part holds; in Vietnamese they read Kết luận, Cờ đỏ, Điểm tốt, Thiếu thông tin and Hỏi lại khách.',
+  '1. **Verdict**: Go, Proceed with care or Walk away, then one sentence on why.',
+  '2. **Red flags**: a table of Flag | Quote | Why it matters, the worst first.',
+  '3. **Green flags**: up to 3 bullets.',
+  '4. **Missing information**: up to 5 bullets.',
+  '5. **Ask the client**: up to 4 questions that would settle the biggest flags, polite enough to send as written.',
+].join('\n');

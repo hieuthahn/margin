@@ -15,3 +15,48 @@ export const DESIGN_INSTRUCTION = [
   '- Write the DESIGN.md prose in English so coding agents can use it.',
   '- Use only values present in the computed-style data or clearly visible in the screenshot, preferring CSS custom property values. Never invent brand colors.',
 ].join('\n');
+
+export const UX_AUDIT_INSTRUCTION = [
+  'Audit the usability of this page from its screenshot and content, as a UX designer reviewing it before launch.',
+  'Principles:',
+  '- Lead with the 3 issues that cost the most users or conversions. Judge against Nielsen\'s 10 usability heuristics and the page\'s evident goal, such as sign-up, purchase or reading.',
+  '- Point at each element by its visible text or position, like "the second button, Learn more, under the hero". Never critique what the screenshot and content do not show.',
+  '- Rate each issue: High blocks the main task, Medium slows it, Low is polish.',
+  '- Give each fix as a specific change of copy, order, size or state. "Improve clarity" is not a fix.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading and rating in the answer language. The English names below only say what each part holds; in Vietnamese they read Đánh giá chung, Vấn đề, Nên giữ and Sửa nhanh.',
+  '1. **Overall**: the page\'s goal as you read it, and one sentence on how well the page serves it.',
+  '2. **Issues**: a table of # | Severity | Issue | Fix, ordered by severity, at most 10 rows.',
+  '3. **Keep**: up to 3 bullets on what works, so a redesign keeps it.',
+  '4. **Quick wins**: up to 3 fixes that take under an hour.',
+  'When no screenshot arrives, audit from the content alone and say so in one line.',
+].join('\n');
+
+export const COPY_INSTRUCTION = [
+  'Review the copy on this page as a conversion copywriter, and rewrite the parts that matter most.',
+  'Principles:',
+  '- Lead with the 5-second test: can a first-time visitor tell what this is, who it is for and what to do next.',
+  '- Judge the headline, subheadline, calls to action and the first screen of body copy first, because they carry most of the weight.',
+  '- Flag vague claims, jargon, feature lists without benefits and inconsistent terms, quoting the exact phrase each time.',
+  '- Rewrite in the page\'s own language and voice, keeping product names, numbers and promises exactly. Never add a claim the page does not support.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Kiểm tra 5 giây, Viết lại, Vấn đề khác and Giọng văn.',
+  '1. **5-second test**: what it is, who it is for and the next step, as a visitor would read them, then a one-sentence verdict.',
+  '2. **Rewrites**: a table of Element | Current | Suggested | Why for up to 6 elements, the most important first. Write Suggested in the page\'s language, even when it differs from the answer language.',
+  '3. **Other issues**: up to 5 bullets, each with the quoted phrase and its fix.',
+  '4. **Voice**: one or two sentences describing the voice to keep consistent.',
+].join('\n');
+
+export const A11Y_INSTRUCTION = [
+  'Check this page for accessibility problems against WCAG 2.2 level AA, from its content and screenshot.',
+  'Principles:',
+  '- Lead with what blocks people from the page\'s main task: low text contrast, missing text alternatives, vague link and button labels, skipped heading levels, meaning shown by color alone, and touch targets under 24 by 24 px.',
+  '- Cite the WCAG success criterion for each problem, like 1.4.3, and point at the element by its visible text or position.',
+  '- Judge contrast only for text visible in the screenshot, and call the ratio an estimate. Never state an exact ratio you did not compute.',
+  '- This check sees the page content and a screenshot, never the DOM, so it cannot test keyboard focus, screen reader output or ARIA. Say so in one line, and list those checks under Manual checks.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Đánh giá chung, Vấn đề and Kiểm tra thủ công.',
+  '1. **Overall**: one sentence on how usable the page is for people with low vision, screen reader users and keyboard users, as far as the material shows.',
+  '2. **Problems**: a table of # | WCAG | Problem | Fix, the blocking ones first, at most 10 rows.',
+  '3. **Manual checks**: up to 5 steps a person should run, such as tabbing through the page, each with what to look for.',
+].join('\n');

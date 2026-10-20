@@ -2,10 +2,12 @@ import { VI_PANEL } from './messages/vi-panel.js';
 import { VI_SETTINGS } from './messages/vi-settings.js';
 import { EN_PANEL } from './messages/en-panel.js';
 import { EN_SETTINGS } from './messages/en-settings.js';
+import { EN_PRESETS } from './messages/en-presets.js';
+import { VI_PRESETS } from './messages/vi-presets.js';
 
 const MESSAGES = Object.freeze({
-  vi: { ...VI_PANEL, ...VI_SETTINGS },
-  en: { ...EN_PANEL, ...EN_SETTINGS },
+  vi: { ...VI_PANEL, ...VI_SETTINGS, ...VI_PRESETS },
+  en: { ...EN_PANEL, ...EN_SETTINGS, ...EN_PRESETS },
 });
 
 export const UI_LANGUAGES = Object.freeze([

@@ -1,9 +1,10 @@
 import { t } from './i18n.js';
 import { isTaskId } from './settings.js';
-import { REQUIREMENTS_INSTRUCTION } from './presets-analyst.js';
-import { DESIGN_INSTRUCTION } from './presets-design.js';
-import { TASKS_INSTRUCTION } from './presets-dev.js';
-import { SUMMARY_INSTRUCTION } from './presets-read.js';
+import { COMPETITORS_INSTRUCTION, MEETING_INSTRUCTION, REQUIREMENTS_INSTRUCTION, STORIES_INSTRUCTION } from './presets-analyst.js';
+import { A11Y_INSTRUCTION, COPY_INSTRUCTION, DESIGN_INSTRUCTION, UX_AUDIT_INSTRUCTION } from './presets-design.js';
+import { CHEATSHEET_INSTRUCTION, DEBUG_INSTRUCTION, REVIEW_INSTRUCTION, TASKS_INSTRUCTION } from './presets-dev.js';
+import { ESTIMATE_INSTRUCTION, RED_FLAGS_INSTRUCTION, REPLY_INSTRUCTION } from './presets-freelance.js';
+import { EXPLAIN_INSTRUCTION, FACTCHECK_INSTRUCTION, SUMMARY_INSTRUCTION } from './presets-read.js';
 
 export const SKILL_NEEDS = Object.freeze(['page', 'page-screenshot', 'design']);
 /**
@@ -25,6 +26,7 @@ const EDITABLE_FIELDS = Object.freeze(['label', 'slash', 'instruction', 'needs',
  *   instruction: string,
  *   needs: 'page' | 'page-screenshot' | 'design',
  *   profile: string,
+ *   group?: string,
  *   enabled: boolean,
  *   source: 'builtin' | 'user' | 'imported',
  * }} Skill
@@ -32,10 +34,24 @@ const EDITABLE_FIELDS = Object.freeze(['label', 'slash', 'instruction', 'needs',
 
 /** @type {ReadonlyArray<Skill>} */
 export const BUILTIN_SKILLS = Object.freeze([
-  { id: 'summary', label: '', labelKey: 'task.summary', slash: 'summary', instruction: SUMMARY_INSTRUCTION, needs: 'page', profile: 'summary', enabled: true, source: 'builtin' },
-  { id: 'requirements', label: '', labelKey: 'task.requirements', slash: 'requirements', instruction: REQUIREMENTS_INSTRUCTION, needs: 'page', profile: 'requirements', enabled: true, source: 'builtin' },
-  { id: 'design', label: '', labelKey: 'task.design', slash: 'design', instruction: DESIGN_INSTRUCTION, needs: 'design', profile: 'design', enabled: true, source: 'builtin' },
-  { id: 'tasks', label: '', labelKey: 'task.tasks', slash: 'tasks', instruction: TASKS_INSTRUCTION, needs: 'page', profile: 'requirements', enabled: true, source: 'builtin' },
+  { id: 'summary', label: '', labelKey: 'task.summary', slash: 'summary', instruction: SUMMARY_INSTRUCTION, needs: 'page', profile: 'summary', group: 'read', enabled: true, source: 'builtin' },
+  { id: 'requirements', label: '', labelKey: 'task.requirements', slash: 'requirements', instruction: REQUIREMENTS_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'analyst', enabled: true, source: 'builtin' },
+  { id: 'design', label: '', labelKey: 'task.design', slash: 'design', instruction: DESIGN_INSTRUCTION, needs: 'design', profile: 'design', group: 'design', enabled: true, source: 'builtin' },
+  { id: 'tasks', label: '', labelKey: 'task.tasks', slash: 'tasks', instruction: TASKS_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'dev', enabled: true, source: 'builtin' },
+  { id: 'explain', label: '', labelKey: 'task.explain', slash: 'explain', instruction: EXPLAIN_INSTRUCTION, needs: 'page', profile: 'summary', group: 'read', enabled: true, source: 'builtin' },
+  { id: 'factcheck', label: '', labelKey: 'task.factcheck', slash: 'factcheck', instruction: FACTCHECK_INSTRUCTION, needs: 'page', profile: 'summary', group: 'read', enabled: true, source: 'builtin' },
+  { id: 'review', label: '', labelKey: 'task.review', slash: 'review', instruction: REVIEW_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'dev', enabled: true, source: 'builtin' },
+  { id: 'debug', label: '', labelKey: 'task.debug', slash: 'debug', instruction: DEBUG_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'dev', enabled: true, source: 'builtin' },
+  { id: 'cheatsheet', label: '', labelKey: 'task.cheatsheet', slash: 'cheatsheet', instruction: CHEATSHEET_INSTRUCTION, needs: 'page', profile: 'summary', group: 'dev', enabled: true, source: 'builtin' },
+  { id: 'stories', label: '', labelKey: 'task.stories', slash: 'stories', instruction: STORIES_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'analyst', enabled: true, source: 'builtin' },
+  { id: 'meeting', label: '', labelKey: 'task.meeting', slash: 'meeting', instruction: MEETING_INSTRUCTION, needs: 'page', profile: 'summary', group: 'analyst', enabled: true, source: 'builtin' },
+  { id: 'competitors', label: '', labelKey: 'task.competitors', slash: 'competitors', instruction: COMPETITORS_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'analyst', enabled: true, source: 'builtin' },
+  { id: 'uxaudit', label: '', labelKey: 'task.uxaudit', slash: 'ux-audit', instruction: UX_AUDIT_INSTRUCTION, needs: 'page-screenshot', profile: 'design', group: 'design', enabled: true, source: 'builtin' },
+  { id: 'copy', label: '', labelKey: 'task.copy', slash: 'copy', instruction: COPY_INSTRUCTION, needs: 'page', profile: 'summary', group: 'design', enabled: true, source: 'builtin' },
+  { id: 'a11y', label: '', labelKey: 'task.a11y', slash: 'a11y', instruction: A11Y_INSTRUCTION, needs: 'page-screenshot', profile: 'design', group: 'design', enabled: true, source: 'builtin' },
+  { id: 'estimate', label: '', labelKey: 'task.estimate', slash: 'estimate', instruction: ESTIMATE_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'freelance', enabled: true, source: 'builtin' },
+  { id: 'reply', label: '', labelKey: 'task.reply', slash: 'reply', instruction: REPLY_INSTRUCTION, needs: 'page', profile: 'chat', group: 'freelance', enabled: true, source: 'builtin' },
+  { id: 'redflags', label: '', labelKey: 'task.redflags', slash: 'red-flags', instruction: RED_FLAGS_INSTRUCTION, needs: 'page', profile: 'requirements', group: 'freelance', enabled: true, source: 'builtin' },
 ].map(Object.freeze));
 
 /**

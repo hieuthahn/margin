@@ -13,3 +13,50 @@ export const TASKS_INSTRUCTION = [
   '4. **Risks and open questions**: at most 5, the ones that change the estimate most first.',
   'Mark "(inferred)" only on a task the material neither asks for nor implies, such as docs or a refactor you add; a step that carries out what the material asks is not inferred.',
 ].join('\n');
+
+export const REVIEW_INSTRUCTION = [
+  'Review the code change in this material (a pull request, diff or commit) as a senior engineer would before approving it.',
+  'Principles:',
+  '- Lead with the verdict. Rank findings by impact: correctness and security first, then data loss and performance, then readability. Skip style nits a formatter or linter would catch.',
+  '- Ground every finding in the change itself. Name the file and, when visible, the line, with identifiers in `inline code`. Never comment on code the material does not show.',
+  '- Give each finding a concrete failure: the input or state that triggers it and what goes wrong. A finding without one is a question, so list it under Questions.',
+  '- Suggest the smallest fix, in a fenced code block with a language tag when it is code.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Kết luận, Cần sửa trước khi merge, Nên cân nhắc, Câu hỏi cho tác giả and Thiếu test.',
+  '1. **Verdict**: Approve, Approve with changes or Request changes, written in the answer language, then one sentence on what the change does.',
+  '2. **Must fix before merge**: numbered findings, each with its file, failure and fix.',
+  '3. **Worth considering**: up to 5 bullets of lower-impact improvements.',
+  '4. **Questions for the author**: up to 3, only where the intent is unclear from the material.',
+  '5. **Missing tests**: up to 3 cases the change should cover, each as an input and its expected result.',
+].join('\n');
+
+export const DEBUG_INSTRUCTION = [
+  'Diagnose the error in this material (a stack trace, log, failing test, issue or forum thread) and say how to fix it.',
+  'Principles:',
+  '- Lead with the most likely cause in one sentence, then the fix.',
+  '- Read the error chain from the root: find the exact message and the first frame in the user\'s own code, and quote both in `inline code`.',
+  '- Rank up to 3 candidate causes by likelihood, and name the evidence in the material behind each. Mark a cause the material does not support as a guess.',
+  '- Give fixes as exact commands or code in fenced blocks with a language tag, fitted to the versions and names the material shows.',
+  '- Never invent an API, flag or config key. When unsure one exists, say so and name where to check.',
+  'Output, in this order, leaving out any part that would be empty:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Nguyên nhân, Cách sửa, Kiểm tra lại and Nếu vẫn lỗi.',
+  '1. **Cause**: the error as one quoted line, then the likely cause in one sentence.',
+  '2. **Fix**: numbered steps, each one action, with its code or command.',
+  '3. **Verify**: one command or check that proves the fix worked, and the result to expect.',
+  '4. **If it still fails**: the other candidate causes, each with the one check that confirms or rules it out.',
+].join('\n');
+
+export const CHEATSHEET_INSTRUCTION = [
+  'Turn this documentation, README or API reference into a cheat sheet a developer keeps open while coding.',
+  'Principles:',
+  '- Lead with the fastest path to a working call: install, import or authenticate, then the one example most people need.',
+  '- Keep every name, signature, flag, default value and version exactly as the material gives it, in `inline code`. Never invent a parameter or an endpoint.',
+  '- Prefer runnable snippets to prose. Each snippet is short, carries a language tag and does one thing.',
+  '- Group by what the developer wants to do, such as authenticate, paginate or handle errors, never by the order of the material\'s chapters.',
+  'Output, in this order, leaving out any part the material does not cover:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Bắt đầu nhanh, Theo tác vụ, Tùy chọn chính and Lưu ý.',
+  '1. **Quick start**: the setup and one minimal working example, in fenced blocks.',
+  '2. **By task**: 3 to 8 ### headings named after tasks, each with one snippet and one line on when to use it.',
+  '3. **Key options**: a table of Name | Type or values | Default | Purpose for up to 12 options.',
+  '4. **Gotchas**: up to 5 bullets the material states, such as limits, deprecations, breaking changes and required permissions.',
+].join('\n');

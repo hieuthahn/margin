@@ -1,0 +1,16 @@
+export const VI_PRESETS = Object.freeze({
+    'task.explain': 'Giải thích dễ hiểu',
+    'task.factcheck': 'Kiểm chứng',
+    'task.review': 'Review PR',
+    'task.debug': 'Đọc lỗi',
+    'task.cheatsheet': 'Cheat sheet API',
+    'task.stories': 'User story',
+    'task.meeting': 'Biên bản họp',
+    'task.competitors': 'Phân tích đối thủ',
+    'task.uxaudit': 'UX audit',
+    'task.copy': 'Góp ý copy',
+    'task.a11y': 'Trợ năng',
+    'task.estimate': 'Ước lượng báo giá',
+    'task.reply': 'Nháp trả lời khách',
+    'task.redflags': 'Cờ đỏ trong brief',
+});
