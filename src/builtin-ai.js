@@ -85,10 +85,11 @@ function contentText (content) {
  * @returns {string}
  */
 function fitText (text, ratio) {
-  const budget = Math.floor(text.length * ratio * 0.9);
+  const marker = `\n\n[…${t('chat.builtinCut')}…]\n\n`;
+  const budget = Math.max(0, Math.floor(text.length * ratio * 0.9) - marker.length);
   const tail = Math.min(KEEP_TAIL_CHARS, Math.floor(budget / 2));
 
-  return `${text.slice(0, budget - tail)}\n\n[…${t('chat.builtinCut')}…]\n\n${text.slice(text.length - tail)}`;
+  return `${text.slice(0, budget - tail)}${marker}${text.slice(text.length - tail)}`;
 }
 
 /**
