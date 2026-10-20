@@ -9,7 +9,7 @@ const RING_GAP_PX = 14;
 const RING_SAG = 0.45;
 const BEAM_PAD_DEG = 14;
 const BEAM_HALF_DEG = 26;
-const GLOW_LIFT_PX = 60;
+const GLOW_LIFT_PX = 90;
 const BEAM_HEADROOM_PX = 24;
 
 /**
