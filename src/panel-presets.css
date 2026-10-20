@@ -9,12 +9,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 8px 4px 11px;
+  padding: 5px 9px 5px 12px;
   border: 1px dashed var(--border);
   border-radius: 999px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 13px;
+  user-select: none;
   cursor: pointer;
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 220ms ease, transform 160ms var(--ease-out);
 }
@@ -42,6 +43,7 @@
 }
 
 .preset-count {
+  color: var(--text);
   min-width: 16px;
   padding: 0 4px;
   border-radius: 999px;
@@ -141,18 +143,18 @@
 
 .preset-pin {
   display: grid;
-  width: 26px;
-  height: 26px;
-  margin-inline-end: 2px;
+  width: 28px;
+  height: 28px;
+  margin-inline: 4px 1px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: none;
   color: var(--text-muted);
-  opacity: 0.5;
+  opacity: 0.8;
   cursor: pointer;
   place-items: center;
-  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease, transform 160ms var(--ease-out);
 }
 
 .preset-pin svg {
@@ -180,7 +182,14 @@
 .preset-group:active,
 .preset-run:active:not(:disabled),
 .preset-pin:active {
-  transform: scale(0.95);
+  transform: scale(0.97);
+}
+
+.preset.is-suggested::before,
+.preset-item.is-suggested .preset-run::before {
+  margin-inline-end: 4px;
+  content: "✦";
+  font-size: 11px;
 }
 
 @media (hover: hover) and (pointer: fine) {
