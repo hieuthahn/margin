@@ -7,7 +7,9 @@ const ITEM_GAP_PX = 4;
 const RING_FLARE_PX = 150;
 const RING_GAP_PX = 14;
 const RING_SAG = 0.45;
-const BEAM_PAD_DEG = 10;
+const BEAM_PAD_DEG = 14;
+const BEAM_HALF_DEG = 26;
+const GLOW_LIFT_PX = 60;
 const BEAM_HEADROOM_PX = 24;
 
 /**
@@ -160,12 +162,21 @@ export function placeTray (tray, toggle, host) {
     item.dataset.ring = String(spot.ring);
     tray.append(item);
   }
-  const angles = boxes.flatMap((spot) => [spot.left, spot.right].map((x) => (Math.atan2(apex.y - (spot.top + spot.bottom) / 2, x - apex.x) * 180) / Math.PI));
-  const reach = Math.max(...boxes.map((spot) => Math.hypot(Math.max(Math.abs(spot.left - apex.x), Math.abs(spot.right - apex.x)), apex.y - spot.top)));
+  const centres = boxes.map((spot) => ({ x: (spot.left + spot.right) / 2, y: (spot.top + spot.bottom) / 2 }));
+  const angles = centres.map((point) => (Math.atan2(apex.y - point.y, point.x - apex.x) * 180) / Math.PI);
+  const middle = (Math.max(...angles) + Math.min(...angles)) / 2;
+  const half = Math.min((Math.max(...angles) - Math.min(...angles)) / 2, BEAM_HALF_DEG);
+  const left = Math.min(...boxes.map((spot) => spot.left));
+  const right = Math.max(...boxes.map((spot) => spot.right));
+  const highest = Math.min(...boxes.map((spot) => spot.top));
   tray.style.setProperty('--apex', `${apex.x}px`);
-  tray.style.setProperty('--beam-from', `${90 - Math.max(...angles) - BEAM_PAD_DEG}deg`);
-  tray.style.setProperty('--beam-span', `${Math.max(...angles) - Math.min(...angles) + BEAM_PAD_DEG * 2}deg`);
-  tray.style.setProperty('--beam-reach', `${reach + 24}px`);
+  tray.style.setProperty('--beam-from', `${90 - middle - half - BEAM_PAD_DEG}deg`);
+  tray.style.setProperty('--beam-span', `${(half + BEAM_PAD_DEG) * 2}deg`);
+  tray.style.setProperty('--beam-reach', `${Math.max(...centres.map((point) => Math.hypot(point.x - apex.x, apex.y - point.y))) + 40}px`);
+  tray.style.setProperty('--glow-x', `${(left + right) / 2}px`);
+  tray.style.setProperty('--glow-y', `${(highest + apex.y) / 2 - top + GLOW_LIFT_PX}px`);
+  tray.style.setProperty('--glow-w', `${(right - left) / 2 + 48}px`);
+  tray.style.setProperty('--glow-h', `${(apex.y - highest) / 2 + 40}px`);
   tray.style.setProperty('--drop', `${LIFT_PX}px`);
 }
 
