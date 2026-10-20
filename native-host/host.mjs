@@ -200,7 +200,7 @@ async function runChatGpt (request, step) {
   const toolConfig = tools.flatMap((tool) => [
     '-c', `mcp_servers.${tool.name}.command=${JSON.stringify(tool.command)}`,
     '-c', `mcp_servers.${tool.name}.args=${JSON.stringify(tool.args)}`,
-    ...(tool.allowed ? ['-c', `mcp_servers.${tool.name}.enabled_tools=${JSON.stringify(tool.allowed)}`] : []),
+    '-c', `mcp_servers.${tool.name}.enabled_tools=${JSON.stringify(tool.allowed)}`,
     ...(tool.blocked.length ? ['-c', `mcp_servers.${tool.name}.disabled_tools=${JSON.stringify(tool.blocked)}`] : []),
     '-c', `mcp_servers.${tool.name}.default_tools_approval_mode="approve"`,
   ]);
@@ -282,7 +282,7 @@ async function runChatGpt (request, step) {
 async function runClaude (request, step) {
   const sessionId = request.sessions?.claude ?? null;
   const { tools } = request.resolvedTools;
-  const allowed = tools.flatMap((tool) => (tool.allowed ? tool.allowed.map((name) => `mcp__${tool.name}__${name}`) : [`mcp__${tool.name}`]));
+  const allowed = tools.flatMap((tool) => tool.allowed.map((name) => `mcp__${tool.name}__${name}`));
   const blocked = tools.flatMap((tool) => tool.blocked.map((name) => `mcp__${tool.name}__${name}`));
   const mcpConfig = { mcpServers: Object.fromEntries(tools.map((tool) => [tool.name, { command: tool.command, args: tool.args }])) };
   const args = [

@@ -183,7 +183,7 @@ export async function toolHash (tool) {
 }
 
 /**
- * Sort a tool into read, action, blocked or unlisted by the server's lists; an empty read list means every other tool reads.
+ * Sort a tool into read, action, blocked or unlisted by the server's lists; a tool on no list stays off until the user lists it.
  * @param {McpServer} server
  * @param {string} name
  * @returns {McpTool['kind']}
@@ -196,11 +196,11 @@ export function toolKind (server, name) {
     return 'action';
   }
 
-  return server.readTools.length === 0 || server.readTools.includes(name) ? 'read' : 'unlisted';
+  return server.readTools.includes(name) ? 'read' : 'unlisted';
 }
 
 /**
- * Sort a browser tool's MCP tool the way the native host does for the CLIs: listing read or action tools scopes the rest out.
+ * Sort a browser tool's MCP tool the way the native host does for the CLIs: a tool on no list stays off.
  * @param {McpServer} server
  * @param {string} name
  * @returns {McpTool['kind']}
@@ -212,9 +212,7 @@ function localToolKind (server, name) {
   if (server.actionTools.includes(name)) {
     return 'action';
   }
-  const scoped = server.readTools.length + server.actionTools.length > 0;
-
-  return !scoped || server.readTools.includes(name) ? 'read' : 'unlisted';
+  return server.readTools.includes(name) ? 'read' : 'unlisted';
 }
 
 /**

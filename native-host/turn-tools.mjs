@@ -51,7 +51,10 @@ export function resolveBrowserTools (request) {
     const readTools = stringList(raw.readTools);
     const actionTools = stringList(raw.actionTools);
     const blockedTools = stringList(raw.blockedTools);
-    const scoped = readTools.length + actionTools.length > 0;
+    const allowed = [...readTools, ...(request.allowActions ? actionTools : [])];
+    if (allowed.length === 0) {
+      return [];
+    }
 
     return [{
       name,
@@ -59,7 +62,7 @@ export function resolveBrowserTools (request) {
       command,
       args: stringList(raw.args),
       instructions: String(raw.instructions ?? '').trim(),
-      allowed: scoped ? [...readTools, ...(request.allowActions ? actionTools : [])] : null,
+      allowed,
       blocked: [...(request.allowActions ? [] : actionTools), ...blockedTools],
     }];
   });
