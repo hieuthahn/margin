@@ -21,12 +21,12 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 > Margin is a browser sidebar for developers, business analysts, designers, and freelancers who turn client material into work.
 >
-> Open it on a brief, a ticket, a spec, or a client's website, and press one button:
+> Open it on a brief, a ticket, a spec, or a client's website, and press one button. Margin has 18 skills in five sets by field: Reading, Development, Analysis, Design, and Freelance. Click a set to fan its skills out, and pin the ones you use most to the top.
 >
 > - Requirements turns a brief into a list a developer can estimate from, with priorities, open questions, and a quoted source line for each requirement.
-> - Summary condenses an article, a doc, or a video transcript into a TL;DR and one key point per section.
+> - Summary leads with the main point, groups ideas by theme, and keeps the numbers exact, with timestamps for videos.
+> - Review PR, Read an error, User stories, Meeting minutes, UX audit, Estimate a quote, and the rest work the same way: the conclusion first, the details kept exactly as the source gives them.
 > - Design reads a website's styles and writes a DESIGN.md with its palette, type scale, radius, and spacing.
-> - Tasks breaks an issue, a pull request, or a spec into sized tasks, with the tests that prove the work.
 >
 > Ask follow-up questions, attach files, add other tabs with @, and write your own skills.
 >
@@ -40,12 +40,12 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 > Margin là sidebar trình duyệt cho developer, business analyst, designer và freelancer, những người biến tài liệu của khách thành việc cần làm.
 >
-> Mở Margin trên một brief, ticket, spec hay website của khách, rồi bấm một nút:
+> Mở Margin trên một brief, ticket, spec hay website của khách, rồi bấm một nút. Margin có 18 tác vụ chia 5 bộ theo ngành: Đọc hiểu, Lập trình, Phân tích, Thiết kế và Freelance. Bấm một bộ để các tác vụ bung ra, rồi ghim những tác vụ hay dùng lên đầu.
 >
 > - Yêu cầu biến brief thành danh sách developer ước lượng được, kèm độ ưu tiên, câu hỏi mở và câu trích nguồn cho từng yêu cầu.
-> - Tóm tắt rút gọn bài viết, tài liệu hay transcript video thành TL;DR và một ý chính cho mỗi phần.
+> - Tóm tắt nêu ý chính trước, gom các ý theo chủ đề và giữ nguyên số liệu, kèm mốc thời gian cho video.
+> - Review PR, Đọc lỗi, User story, Biên bản họp, UX audit, Ước lượng báo giá và nhiều tác vụ khác viết theo cùng một cách: kết luận trước, chi tiết giữ nguyên từ nguồn.
 > - Design đọc style của website và viết DESIGN.md gồm bảng màu, thang chữ, bo góc và khoảng cách.
-> - Chia việc tách issue, pull request hay spec thành các task có ước lượng, kèm phần kiểm thử chứng minh việc đã xong.
 >
 > Hỏi tiếp trong chat, đính kèm file, thêm tab khác bằng @ và tự viết skill riêng.
 >
