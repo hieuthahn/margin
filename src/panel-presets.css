@@ -83,17 +83,27 @@
 }
 
 .preset-beam {
+  --glow: color-mix(in oklch, var(--accent) 16%, transparent);
+  --ray: color-mix(in oklch, var(--accent) 22%, transparent);
   position: absolute;
   z-index: -1;
-  inset: 0 0 calc(-1 * var(--drop, 10px));
+  inset: calc(-1 * var(--glow-lift, 60px)) 0 calc(-1 * var(--drop, 10px));
   background:
-    radial-gradient(circle at var(--apex, 50%) 100%, color-mix(in oklch, var(--accent) 36%, transparent), transparent 90px),
-    conic-gradient(from var(--beam-from, -60deg) at var(--apex, 50%) 100%, transparent 0deg, color-mix(in oklch, var(--accent) 20%, transparent) 16deg, color-mix(in oklch, var(--accent) 20%, transparent) calc(var(--beam-span, 120deg) - 16deg), transparent var(--beam-span, 120deg), transparent 360deg);
-  -webkit-mask-image: radial-gradient(circle at var(--apex, 50%) 100%, black 0, black calc(var(--beam-reach, 200px) * 0.5), transparent var(--beam-reach, 200px));
-  mask-image: radial-gradient(circle at var(--apex, 50%) 100%, black 0, black calc(var(--beam-reach, 200px) * 0.5), transparent var(--beam-reach, 200px));
-  filter: blur(4px);
+    radial-gradient(var(--glow-w, 160px) var(--glow-h, 90px) at var(--glow-x, 50%) var(--glow-y, 50%), var(--glow), color-mix(in oklch, var(--accent) 7%, transparent) 45%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, transparent 0, black 44px);
+  mask-image: linear-gradient(to top, transparent 0, black 44px);
   transform-origin: var(--apex, 50%) 100%;
   pointer-events: none;
+}
+
+.preset-beam::before {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from var(--beam-from, -40deg) at var(--apex, 50%) 100%, transparent 0deg, var(--ray) var(--feather, 20deg), var(--ray) calc(var(--beam-span, 80deg) - var(--feather, 20deg)), transparent var(--beam-span, 80deg), transparent 360deg);
+  -webkit-mask-image: radial-gradient(circle at var(--apex, 50%) 100%, black 0, rgb(0 0 0 / 0.5) calc(var(--beam-reach, 200px) * 0.55), transparent var(--beam-reach, 200px));
+  mask-image: radial-gradient(circle at var(--apex, 50%) 100%, black 0, rgb(0 0 0 / 0.5) calc(var(--beam-reach, 200px) * 0.55), transparent var(--beam-reach, 200px));
+  filter: blur(10px);
+  content: "";
 }
 
 .preset-group[aria-expanded="true"] {
