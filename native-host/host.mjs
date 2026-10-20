@@ -1,27 +1,17 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { capMcpMessage, MAX_OUTGOING_BYTES, prependText, splitContent, withTranscript } from './content.mjs';
+import { inspectDesignMd } from './design-md.mjs';
+import { listLocalSkills, readLocalSkill } from './skills.mjs';
+import { resolveBrowserTools, stringList, toolActivity, userCodexServerOverrides, withToolInstructions } from './turn-tools.mjs';
 
 const CLAUDE_BIN = process.env.MARGIN_CLAUDE_BIN || process.env.CREST_AI_CLAUDE_BIN || join(homedir(), '.local/bin/claude');
 const CODEX_BIN = process.env.MARGIN_CODEX_BIN || process.env.CREST_AI_CODEX_BIN || 'codex';
-const CREST_MCP_BIN = process.env.MARGIN_CREST_BIN ?? '/Applications/Crest.app/Contents/Helpers/crest-browser';
 const LEGACY_WORK_DIR = join(homedir(), 'Library/Application Support/CrestAISidebar/sessions');
 // Claude Code files sessions by working folder, so keep the pre-rename folder while it exists or old chats stop resuming.
 const WORK_DIR = existsSync(LEGACY_WORK_DIR) ? LEGACY_WORK_DIR : join(homedir(), 'Library/Application Support/Margin/sessions');
-const MAX_OUTGOING_BYTES = 900_000;
-
-const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
-const LEGACY_CREST = {
-  name: 'crest',
-  label: 'Crest',
-  command: CREST_MCP_BIN,
-  args: ['mcp'],
-  readTools: ['identify', 'list_spaces', 'list_tabs', 'show_tab', 'take_snapshot', 'screenshot', 'scroll', 'wait_for', 'list_console_messages', 'list_network_requests', 'get_network_request'],
-  actionTools: ['open_tab', 'navigate', 'click', 'hover', 'fill', 'type_text', 'press_key'],
-  blockedTools: ['close_tab', 'evaluate_script'],
-  instructions: '',
-};
 
 let child = null;
 let aborted = false;
@@ -36,120 +26,6 @@ function send (message) {
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length, 0);
   process.stdout.write(Buffer.concat([header, body]));
-}
-
-/**
- * Keep the string items of a list.
- * @param {unknown} list
- * @returns {Array<string>}
- */
-function stringList (list) {
-  return Array.isArray(list) ? list.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim()) : [];
-}
-
-/**
- * Pick the browser tools a turn may start, skipping invalid ones and absolute commands missing on this machine.
- * @param {object} request
- * @returns {{ tools: Array<object>, missing: Array<string> }}
- */
-function resolveBrowserTools (request) {
-  const requested = Array.isArray(request.browserTools) ? request.browserTools : request.useCrest === false ? [] : [LEGACY_CREST];
-  const seen = new Set();
-  const missing = [];
-  const tools = requested.flatMap((raw) => {
-    const name = String(raw?.name ?? '');
-    const command = String(raw?.command ?? '').trim();
-    if (!TOOL_NAME_PATTERN.test(name) || seen.has(name) || !command) {
-      return [];
-    }
-    seen.add(name);
-    const label = String(raw.label || name).slice(0, 40);
-    if (command.startsWith('/') && !existsSync(command)) {
-      missing.push(label);
-
-      return [];
-    }
-    const readTools = stringList(raw.readTools);
-    const actionTools = stringList(raw.actionTools);
-    const blockedTools = stringList(raw.blockedTools);
-    const scoped = readTools.length + actionTools.length > 0;
-
-    return [{
-      name,
-      label,
-      command,
-      args: stringList(raw.args),
-      instructions: String(raw.instructions ?? '').trim(),
-      allowed: scoped ? [...readTools, ...(request.allowActions ? actionTools : [])] : null,
-      blocked: [...(request.allowActions ? [] : actionTools), ...blockedTools],
-    }];
-  });
-
-  return { tools, missing };
-}
-
-/**
- * Append the instructions of the tools that will actually start to the system prompt.
- * @param {string} system
- * @param {Array<{ instructions: string }>} tools
- * @returns {string}
- */
-function withToolInstructions (system, tools) {
-  const notes = tools.map((tool) => tool.instructions).filter(Boolean);
-
-  return notes.length ? `${system}\n\n${notes.join('\n\n')}` : system;
-}
-
-/**
- * Name the browser tool behind an MCP tool call for the activity line.
- * @param {Array<{ name: string, label: string }>} tools
- * @param {string} server
- * @param {string} tool
- * @returns {string}
- */
-function toolActivity (tools, server, tool) {
-  const owner = tools.find((item) => item.name === server) ?? (tools.length === 1 ? tools[0] : null);
-
-  return `${owner?.label ?? 'MCP'} · ${tool}`;
-}
-
-/**
- * Split request content into prompt text and base64 images.
- * @param {string | Array<object>} content
- * @returns {{ text: string, images: Array<{ mediaType: string, data: string }> }}
- */
-function splitContent (content) {
-  if (typeof content === 'string') {
-    return { text: content, images: [] };
-  }
-
-  return {
-    text: content.filter((block) => block.type === 'text').map((block) => block.text).join('\n\n'),
-    images: content
-      .filter((block) => block.type === 'image')
-      .map((block) => ({ mediaType: block.source.media_type, data: block.source.data })),
-  };
-}
-
-/**
- * Prefix a prior transcript so a model without the session still has the context.
- * @param {string} text
- * @param {Array<{ role: string, text: string }>} transcript
- * @returns {string}
- */
-function withTranscript (text, transcript) {
-  if (!transcript?.length) {
-    return text;
-  }
-  const lines = transcript.map((message) => `${message.role === 'user' ? 'User' : 'Assistant'}: ${message.text}`);
-
-  return [
-    '<previous_conversation note="answered by another model; re-read the page with the browser tools if you need its content">',
-    ...lines,
-    '</previous_conversation>',
-    '',
-    text,
-  ].join('\n');
 }
 
 /**
@@ -187,24 +63,6 @@ function runCli (command, args, input, onEvent) {
     child.on('close', (code) => resolve({ code, stderr }));
     child.stdin.end(input);
   });
-}
-
-/**
- * List config overrides that switch off the user's own Codex MCP servers for this session.
- * @returns {Array<string>}
- */
-function userCodexServerOverrides (ownNames) {
-  try {
-    const config = readFileSync(join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml'), 'utf8');
-    const names = new Set([...config.matchAll(/^\[mcp_servers\.([\w-]+)\]/gm)].map((match) => match[1]));
-    for (const name of ownNames) {
-      names.delete(name);
-    }
-
-    return [...names].flatMap((name) => ['-c', `mcp_servers.${name}.enabled=false`]);
-  } catch {
-    return [];
-  }
 }
 
 /**
@@ -500,81 +358,6 @@ async function runClaude (request, step) {
 }
 
 /**
- * Apply a transform to the text part of request content.
- * @param {string | Array<object>} content
- * @param {(text: string) => string} transform
- * @returns {string | Array<object>}
- */
-function prependText (content, transform) {
-  if (typeof content === 'string') {
-    return transform(content);
-  }
-  let applied = false;
-
-  return content.map((block) => {
-    if (block.type !== 'text' || applied) {
-      return block;
-    }
-    applied = true;
-
-    return { ...block, text: transform(block.text) };
-  });
-}
-
-/**
- * Lint a DESIGN.md with the official linter and export its tokens to other formats.
- * @param {string} markdown
- * @returns {Promise<void>}
- */
-async function inspectDesignMd (markdown) {
-  const {
-    lint,
-    CssVarsEmitterHandler,
-    DtcgEmitterHandler,
-    serializeCssVars,
-    serializeTailwindV4,
-    TailwindV4EmitterHandler,
-  } = await import('@google/design.md/linter');
-  const report = lint(markdown);
-  const tailwind = new TailwindV4EmitterHandler().execute(report.designSystem);
-  const dtcg = new DtcgEmitterHandler().execute(report.designSystem);
-  const cssVars = new CssVarsEmitterHandler().execute(report.designSystem);
-
-  send({
-    type: 'designmd',
-    summary: report.summary,
-    findings: report.findings
-      .filter((finding) => finding.severity !== 'info')
-      .map(({ severity, path, message }) => ({ severity, path, message })),
-    exports: {
-      'tailwind-theme.css': tailwind.success ? serializeTailwindV4(tailwind.data.theme) : null,
-      'tokens.json': dtcg.success ? `${JSON.stringify(dtcg.data, null, 2)}\n` : null,
-      'tokens.css': cssVars.success ? serializeCssVars(cssVars.data.declarations) : null,
-    },
-  });
-}
-
-/**
- * Shrink an MCP message that would overflow the browser's message limit, or turn it into an error for its request.
- * @param {object} message
- * @returns {object}
- */
-function capMcpMessage (message) {
-  const content = message.result?.content;
-  if (Array.isArray(content)) {
-    const share = Math.floor(MAX_OUTGOING_BYTES / 2 / Math.max(content.length, 1));
-    const capped = { ...message, result: { ...message.result, content: content.map((part) => (part.type === 'text'
-      ? { type: 'text', text: part.text.length > share ? `${part.text.slice(0, share)}\n[cut to fit Margin's message limit]` : part.text }
-      : { type: 'text', text: `[${part.type} left out: too large for Margin's message limit]` })) } };
-    if (Buffer.byteLength(JSON.stringify(capped)) < MAX_OUTGOING_BYTES) {
-      return capped;
-    }
-  }
-
-  return { jsonrpc: '2.0', id: message.id, error: { code: -32000, message: 'The tool result was too large for Margin to pass on.' } };
-}
-
-/**
  * Run one MCP server and relay its newline-delimited JSON-RPC between its stdio and the browser.
  * @param {{ command?: string, args?: Array<string> }} request
  */
@@ -659,85 +442,6 @@ async function runChain (request) {
   send({ type: 'error', message: failures.join('\n') });
 }
 
-const SKILL_ROOTS = [
-  { source: 'Claude Code', dir: join(homedir(), '.claude', 'skills') },
-  { source: 'Codex', dir: join(homedir(), '.codex', 'skills') },
-  { source: 'Agent Skills', dir: join(homedir(), '.agents', 'skills') },
-];
-const MAX_SKILL_BYTES = 200_000;
-
-/**
- * Read the name and description lines of a SKILL.md front matter.
- * @param {string} text
- * @returns {{ name: string, description: string }}
- */
-function skillHeader (text) {
-  const lines = (/^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '').split(/\r?\n/);
-  const field = (key) => {
-    const index = lines.findIndex((line) => line.startsWith(`${key}:`));
-    const value = index === -1 ? '' : lines[index].slice(key.length + 1).trim();
-    if (!/^[|>][-+]?$/.test(value)) {
-      return value.replace(/^(["'])(.*)\1$/, '$2');
-    }
-    const block = [];
-    for (const line of lines.slice(index + 1)) {
-      if (line.trim() && !/^\s/.test(line)) {
-        break;
-      }
-      block.push(line.trim());
-    }
-
-    return block.join(value.startsWith('|') ? '\n' : ' ').trim();
-  };
-
-  return { name: field('name'), description: field('description') };
-}
-
-/**
- * List the SKILL.md files that local AI CLIs keep in their skill folders.
- * @returns {Array<{ source: string, path: string, folder: string, name: string, description: string }>}
- */
-function listLocalSkills () {
-  return SKILL_ROOTS.flatMap(({ source, dir }) => {
-    let entries;
-    try {
-      entries = readdirSync(dir);
-    } catch {
-      return [];
-    }
-
-    return entries.flatMap((folder) => {
-      const path = join(dir, folder, 'SKILL.md');
-      try {
-        if (statSync(path).size > MAX_SKILL_BYTES) {
-          return [];
-        }
-        const header = skillHeader(readFileSync(path, 'utf8'));
-
-        return [{ source, path, folder, name: header.name || folder, description: header.description.slice(0, 300) }];
-      } catch {
-        return [];
-      }
-    });
-  });
-}
-
-/**
- * Read one SKILL.md, refusing any path outside the known skill folders.
- * @param {string} path
- * @returns {string}
- */
-function readLocalSkill (path) {
-  const resolved = resolve(path);
-  const inRoot = basename(resolved) === 'SKILL.md' && SKILL_ROOTS.some(({ dir }) => dirname(dirname(resolved)) === dir);
-  const real = inRoot ? realpathSync(resolved) : '';
-  if (!inRoot || basename(real) !== 'SKILL.md' || statSync(real).size > MAX_SKILL_BYTES) {
-    throw new Error('Skill path is outside the skill folders');
-  }
-
-  return readFileSync(real, 'utf8');
-}
-
 process.stdin.on('data', (chunk) => {
   pending = Buffer.concat([pending, chunk]);
   while (pending.length >= 4) {
@@ -764,6 +468,7 @@ process.stdin.on('data', (chunk) => {
       }
     } else if (message.type === 'designmd') {
       inspectDesignMd(message.markdown)
+        .then(send)
         .catch((error) => send({ type: 'error', message: `Could not lint DESIGN.md: ${error.message}` }))
         .finally(() => process.stdout.write('', () => process.exit(0)));
     } else if (message.type === 'mcp-stdio' && !child) {
