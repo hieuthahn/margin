@@ -64,6 +64,25 @@ const framedSettings = host.frames().find((frame) => frame.url().endsWith('/opti
 const framedControls = await framedSettings?.evaluate(() => document.querySelectorAll('input, button, a').length).catch(() => -1);
 ok('a website that frames the settings page gets a blank page', framedSettings && framedControls === 0, String(framedControls));
 
+const framedPanelControls = async (src) => {
+  const id = `framed-${Math.random().toString(36).slice(2)}`;
+  await host.evaluate(({ id, src }) => {
+    const frame = document.createElement('iframe');
+    frame.id = id;
+    frame.src = src;
+    document.body.append(frame);
+  }, { id, src });
+  const frame = await (await host.waitForSelector(`#${id}`)).contentFrame();
+  await host.waitForTimeout(1500);
+
+  return frame.evaluate(() => document.querySelectorAll('button, input, textarea, select, [contenteditable="true"]').length).catch(() => -1);
+};
+const tokenless = await framedPanelControls(`chrome-extension://${ext}/panel.html?embedded=1&tab=1`);
+ok('a website that frames the sidebar panel without a token gets no controls', tokenless === 0, String(tokenless));
+const forged = await framedPanelControls(`chrome-extension://${ext}/panel.html?embedded=1&tab=1&token=forged`);
+ok('a website that frames the sidebar panel with a made-up token gets no controls', forged === 0, String(forged));
+const plain = await framedPanelControls(`chrome-extension://${ext}/panel.html`);
+ok('a website that frames the plain panel page gets no controls', plain === 0, String(plain));
 await panel.click('#open-options');
 const settings = await (await panel.waitForSelector('#settings-frame')).contentFrame();
 await settings.waitForSelector('#pane-general:not([hidden]), .settings-pane:not([hidden])', { timeout: 8000 }).catch(() => {});
