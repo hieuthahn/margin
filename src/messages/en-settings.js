@@ -78,6 +78,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.resetPending': 'Defaults restored, providers and keys kept. Press Save to apply.',
     'options.privacyNote': 'Margin has no server of its own. The pages you ask about go only to the AI providers you turn on.',
     'options.privacyLink': 'Privacy policy',
+    'options.version': 'Version',
     'options.privacyUrl': 'https://github.com/hieuthahn/margin/blob/main/PRIVACY.md',
     'options.needModel': '{name} has no default model yet. Click Test connection, then pick a model.',
     'options.needBaseUrl': '{name} needs a base URL starting with http:// or https://.',

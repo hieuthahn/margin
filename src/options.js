@@ -63,6 +63,7 @@ document.getElementById('side-slot').append(sidePicker);
 const browserPlacesSidebar = !chrome.sidePanel;
 sidePicker.hidden = browserPlacesSidebar;
 document.getElementById('privacy-link').href = t('options.privacyUrl');
+document.getElementById('app-version').textContent = chrome.runtime.getManifest().version;
 const sideHint = document.getElementById('side-hint');
 sideHint.hidden = !browserPlacesSidebar;
 sideHint.textContent = browserPlacesSidebar ? t('options.sideBrowserHint') : '';

@@ -78,6 +78,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.resetPending': 'Đã khôi phục mặc định, giữ nguyên provider và key. Bấm Lưu để áp dụng.',
     'options.privacyNote': 'Margin không có server riêng. Trang bạn hỏi chỉ được gửi tới provider AI bạn bật.',
     'options.privacyLink': 'Chính sách riêng tư',
+    'options.version': 'Phiên bản',
     'options.privacyUrl': 'https://github.com/hieuthahn/margin/blob/main/PRIVACY.vi.md',
     'options.needModel': '{name} chưa có model mặc định. Bấm Kiểm tra kết nối rồi chọn một model.',
     'options.needBaseUrl': '{name} cần base URL bắt đầu bằng http:// hoặc https://.',
