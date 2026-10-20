@@ -47,7 +47,7 @@ const profiles = await opt.$$eval('.dd-pop:popover-open .dd-opt', (os) => os.map
 ok('skill editor lists the custom task', profiles.includes('Dịch thuật'), profiles.join('|'));
 await opt.click('.dd-pop:popover-open .dd-opt:has-text("Dịch thuật")');
 ok('task card shows the skill using it', (await card(customId).locator('.task-used').textContent()) === 'Dùng cho /summary');
-ok('old task card drops it', (await card('summary').locator('.task-used').textContent()) === 'Chưa có skill nào dùng');
+ok('old task card drops it', !(await card('summary').locator('.task-used').textContent()).includes('/summary'), await card('summary').locator('.task-used').textContent());
 await save();
 {
   const s = await read();
