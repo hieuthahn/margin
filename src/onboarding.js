@@ -97,8 +97,10 @@ export function mountOnboarding ({ root, onChange, onReady }) {
 
   const builtinCard = (speaks, language) => {
     const card = element('div', 'onboard-door');
+    const title = element('strong', 'onboard-door-title', t('onboard.builtin.title'));
+    title.id = 'onboard-builtin-title';
     card.append(
-      element('strong', 'onboard-door-title', t('onboard.builtin.title')),
+      title,
       element('p', 'onboard-door-body', t('onboard.builtin.body')),
       ...(speaks ? [] : [element('p', 'onboard-warn', t('onboard.builtin.language', { language }))]),
     );
@@ -107,7 +109,10 @@ export function mountOnboarding ({ root, onChange, onReady }) {
     const progress = element('progress', 'onboard-progress');
     progress.max = 1;
     progress.hidden = true;
+    progress.setAttribute('aria-labelledby', title.id);
     const status = element('p', 'onboard-status');
+    status.setAttribute('role', 'status');
+    let announcedStep = -1;
     button.addEventListener('click', async () => {
       busy = true;
       button.disabled = true;
@@ -116,7 +121,11 @@ export function mountOnboarding ({ root, onChange, onReady }) {
       try {
         await prepareBuiltin(language, (loaded) => {
           progress.value = loaded;
-          status.textContent = t('onboard.builtin.progress', { percent: Math.round(loaded * 100) });
+          const step = Math.floor(loaded * 10) * 10;
+          if (step !== announcedStep) {
+            announcedStep = step;
+            status.textContent = t('onboard.builtin.progress', { percent: step });
+          }
         });
         await useFirst(BUILTIN_ID);
         busy = false;
