@@ -228,7 +228,8 @@
 }
 
 .bar-chip.is-off {
-  opacity: 0.7;
+  border-style: dashed;
+  border-color: var(--border-strong);
 }
 
 #tools-chip {
