@@ -1,4 +1,4 @@
-import { CHECK_ICON, COPY_ICON, EDIT_ICON, emptyHint, itemsOfMessage, loadMarkdown, MARKDOWN_HINT, messageOfElement, presetNav, replyRecords, REWIND_ICON, SHARE_ICON, SPARKLE_ICON, STOP_ICON, TABLE_ICON, thread } from './panel-dom.js';
+import { CHECK_ICON, COPY_ICON, EDIT_ICON, emptyHint, IMAGE_ICON, itemsOfMessage, loadMarkdown, MARKDOWN_HINT, messageOfElement, presetNav, replyRecords, REWIND_ICON, SHARE_ICON, SPARKLE_ICON, STOP_ICON, TABLE_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
 import { followBottom, stopAll, submitText, updateSendState } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
@@ -8,6 +8,7 @@ import { createComposer } from './composer-editor.js';
 import { removeConversation, saveConversation } from './history-store.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
+import { replyToPng } from './reply-image.js';
 
 /**
  * Append a message element to the thread and return it.
@@ -159,6 +160,88 @@ export function buildTableCopyButton (replyText) {
 }
 
 /**
+ * Show a done state on a reply button for a moment, then put its icon and name back.
+ * @param {HTMLButtonElement} button
+ * @param {string} icon
+ * @param {string} labelKey
+ * @param {string} doneKey
+ */
+function flashDone (button, icon, labelKey, doneKey) {
+  button.innerHTML = CHECK_ICON;
+  button.title = t(doneKey);
+  setTimeout(() => {
+    button.innerHTML = icon;
+    button.title = t(labelKey);
+  }, 1500);
+}
+
+/**
+ * Build the like or dislike button of a reply; pressing the pressed one clears the rating.
+ * @param {HTMLElement} element
+ * @param {'up' | 'down'} rating
+ * @returns {HTMLButtonElement}
+ */
+function buildRatingButton (element, rating) {
+  const [className, icon, labelKey] = rating === 'up' ? ['reply-like', THUMB_UP_ICON, 'action.like'] : ['reply-dislike', THUMB_DOWN_ICON, 'action.dislike'];
+  const button = buildActionButton(`reply-action reply-icon reply-rate ${className}`, icon, { rating });
+  button.title = t(labelKey);
+  button.setAttribute('aria-label', t(labelKey));
+  button.setAttribute('aria-pressed', String(replyRecords.get(element)?.feedback === rating));
+  button.addEventListener('click', () => rateReply(element, button.getAttribute('aria-pressed') === 'true' ? null : rating));
+
+  return button;
+}
+
+/**
+ * Store a reply's rating on its message and press the matching button.
+ * @param {HTMLElement} element
+ * @param {'up' | 'down' | null} rating
+ * @returns {Promise<void>}
+ */
+async function rateReply (element, rating) {
+  for (const button of element.querySelectorAll('.reply-rate')) {
+    button.setAttribute('aria-pressed', String(button.dataset.rating === rating));
+  }
+  const record = replyRecords.get(element);
+  if (!record || !state.conversation) {
+    return;
+  }
+  if (rating) {
+    record.feedback = rating;
+  } else {
+    delete record.feedback;
+  }
+  await saveConversation(state.conversation);
+}
+
+/**
+ * Build the button that copies a reply as a PNG, saving the file where the clipboard refuses images.
+ * @param {HTMLElement} element
+ * @returns {HTMLButtonElement}
+ */
+function buildImageCopyButton (element) {
+  const button = buildActionButton('reply-action reply-icon reply-image', IMAGE_ICON);
+  button.title = t('action.copyImage');
+  button.addEventListener('click', async () => {
+    const png = replyToPng(element);
+    png.catch(() => {});
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      flashDone(button, IMAGE_ICON, 'action.copyImage', 'action.copiedImage');
+    } catch {
+      try {
+        downloadBlob(state.conversation?.title || 'margin', 'png', await png);
+        flashDone(button, IMAGE_ICON, 'action.copyImage', 'action.savedImage');
+      } catch {
+        button.title = t('action.imageFailed');
+      }
+    }
+  });
+
+  return button;
+}
+
+/**
  * Render a finished assistant reply with its toolbar and, for the latest reply, follow-up suggestions.
  * @param {HTMLElement} element
  * @param {string} markdown
@@ -183,7 +266,7 @@ export function addReplyActions (element, markdown, { providerLabel = '', sugges
   shareButton.title = t('action.share');
   shareButton.addEventListener('click', () => shareReply(shareButton, replyText()));
   const tableButtons = tablesToTsv(markdown) ? [buildTableCopyButton(replyText)] : [];
-  actions.append(copyButton, ...tableButtons, shareButton, ...state.QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
+  actions.append(buildRatingButton(element, 'up'), buildRatingButton(element, 'down'), copyButton, buildImageCopyButton(element), ...tableButtons, shareButton, ...state.QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
   if (providerLabel) {
     const badge = document.createElement('span');
     badge.className = 'reply-provider';

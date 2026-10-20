@@ -7,6 +7,7 @@ const MAX_CONVERSATIONS = 300;
  * @property {string} text
  * @property {string} [provider]
  * @property {number} [sentAt]
+ * @property {'up' | 'down'} [feedback]
  */
 
 /**

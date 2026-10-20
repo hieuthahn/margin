@@ -616,6 +616,14 @@ body.busy .quick-action {
   height: 14px;
 }
 
+.reply-rate[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.reply-rate[aria-pressed="true"] svg {
+  fill: color-mix(in oklch, currentColor 20%, transparent);
+}
+
 .jump {
   position: absolute;
   inset-block-end: 14px;
