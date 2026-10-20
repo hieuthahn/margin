@@ -20,7 +20,9 @@ const cone = await panel.evaluate(() => {
   return { rows, above: document.querySelector('.preset-tray .preset-row:last-child').getBoundingClientRect().bottom <= document.querySelector('.preset-groups').getBoundingClientRect().top };
 });
 ok('the set opens upward as a cone, each row wider than the one below', cone.above && cone.rows.length === 2 && cone.rows.every((row, i, all) => i === all.length - 1 || (row.count >= all[i + 1].count && row.width > all[i + 1].width)), JSON.stringify(cone));
-ok('a light beam shines behind the set', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).clipPath.startsWith('polygon')));
+ok('the beam has soft sides', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).filter.includes('blur') && getComputedStyle(beam, '::before').clipPath.startsWith('polygon')));
+ok('the set stays inside the window', await panel.evaluate(() => [...document.querySelectorAll('.preset-tray .preset-item')].every((item) => { const box = item.getBoundingClientRect(); return box.left >= 0 && box.right <= document.documentElement.clientWidth; })));
+ok('items in a row sit close together', await panel.evaluate(() => [...document.querySelectorAll('.preset-tray .preset-row')].every((row) => [...row.children].every((item, index, all) => index === 0 || item.getBoundingClientRect().left - all[index - 1].getBoundingClientRect().right <= 8))));
 await panel.evaluate(() => { document.querySelector('.preset-tray').dataset.mark = '1'; window.dispatchEvent(new Event('focus')); });
 await panel.waitForTimeout(400);
 ok('a panel refresh keeps the open tray instead of rebuilding it', await panel.$eval('.preset-tray', (tray) => tray.dataset.mark === '1'));
