@@ -57,7 +57,8 @@ export function mountSectionNav () {
   if (embedded) {
     window.addEventListener('blur', () => window.parent.postMessage({ type: 'margin:blur' }, location.origin));
     window.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      const ownsEscape = event.target.closest?.('textarea, [contenteditable="true"]') || document.querySelector('dialog[open]');
+      if (event.key === 'Escape' && !event.defaultPrevented && !ownsEscape) {
         window.parent.postMessage({ type: 'margin:close-settings' }, location.origin);
       }
     });
