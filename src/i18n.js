@@ -4,10 +4,12 @@ import { EN_PANEL } from './messages/en-panel.js';
 import { EN_SETTINGS } from './messages/en-settings.js';
 import { EN_PRESETS } from './messages/en-presets.js';
 import { VI_PRESETS } from './messages/vi-presets.js';
+import { EN_HISTORY } from './messages/en-history.js';
+import { VI_HISTORY } from './messages/vi-history.js';
 
 const MESSAGES = Object.freeze({
-  vi: { ...VI_PANEL, ...VI_SETTINGS, ...VI_PRESETS },
-  en: { ...EN_PANEL, ...EN_SETTINGS, ...EN_PRESETS },
+  vi: { ...VI_PANEL, ...VI_HISTORY, ...VI_SETTINGS, ...VI_PRESETS },
+  en: { ...EN_PANEL, ...EN_HISTORY, ...EN_SETTINGS, ...EN_PRESETS },
 });
 
 export const UI_LANGUAGES = Object.freeze([
