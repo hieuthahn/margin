@@ -9,6 +9,7 @@ import { isTrustedFrame, mountSectionNav, showPaneOf } from './options-nav.js';
 import { mountProviderList } from './options-providers.js';
 import { mountShortcutRow } from './options-shortcut.js';
 import { mountTaskTable } from './options-tasks.js';
+import { mountLessonList } from './options-lessons.js';
 import { loadMcpHeaders, loadMcpServers, pruneApprovedTools, saveMcpHeaders, saveMcpServers } from './mcp-tools.js';
 import { pruneMcpAuth } from './mcp-auth.js';
 import { loadWebhookHeaders, loadWebhookTools, saveWebhookHeaders, saveWebhookTools } from './webhook-tools.js';
@@ -384,6 +385,7 @@ showModelsFetched();
 syncCliModels().catch(() => {});
 installTooltips();
 mountShortcutRow();
+mountLessonList();
 setUpMicPermission();
 setUpAllSites();
 

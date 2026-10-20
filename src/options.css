@@ -179,3 +179,10 @@ input[type="password"], input[type="url"] { padding: 6px 8px; border: 1px solid 
 .provider-list:empty + .skill-tools { margin-block-start: 10px; }
 html.embedded .pane-head h2 { display: none; }
 html.embedded .pane-head .hint { margin-block-start: 0; }
+
+.lesson-list { display: flex; flex-direction: column; gap: 12px; margin: 10px 0; }
+.lesson-task h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.lesson-task ul { margin: 0; padding: 0; list-style: none; }
+.lesson-task li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-block-end: 1px solid var(--border); font-size: 13px; }
+.lesson-task li span { flex: 1; }
+.lesson-empty { margin: 0; }
