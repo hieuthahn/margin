@@ -6,7 +6,7 @@ const errors = [];
   await panel.click('.shortcut-dismiss').catch(() => {});
   await panel.fill('#prompt', 'Liệt kê việc'); await panel.press('#prompt', 'Enter');
   await panel.waitForSelector('.reply-share');
-  ok('share sits right after copy', await panel.$eval('.reply-copy', (b) => b.nextElementSibling.classList.contains('reply-share')));
+  ok('share sits right after copy and copy image', await panel.$eval('.reply-copy', (b) => b.nextElementSibling.classList.contains('reply-image') && b.nextElementSibling.nextElementSibling.classList.contains('reply-share')));
   ok('share is icon only with name', (await panel.textContent('.reply-share')).trim() === '' && (await panel.getAttribute('.reply-share', 'title')) === 'Chia sẻ');
   const boxes = await panel.$$('.message.assistant .task-check');
   ok('three task checkboxes, enabled', boxes.length === 3 && !(await panel.$$eval('.message.assistant .task-check', (b) => b.some((x) => x.disabled))));

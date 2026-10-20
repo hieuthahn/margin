@@ -13,7 +13,7 @@ ok('edit moves text back', (await panel.textContent('#prompt')) === 'Câu ba' &&
 await panel.fill('#prompt', 'Câu ba sửa'); await panel.press('#prompt', 'Enter');
 ok('only one request while first streams', chats().length === 1, chats().length);
 await panel.waitForFunction(() => document.querySelectorAll('.message.assistant .reply-actions').length === 3, null, { timeout: 30000 });
-const users = await panel.$$eval('.message.user', (m) => m.map((x) => x.textContent.trim()));
+const users = await panel.$$eval('.message.user', (m) => m.map((x) => [...x.childNodes].filter((n) => !n.classList?.contains('user-actions')).map((n) => n.textContent).join('').trim()));
 ok('queue drains in order', users.join('|') === 'Câu một|Câu hai|Câu ba sửa', users.join('|'));
 ok('three requests total', chats().length === 3);
 ok('queue hidden after drain', await panel.$eval('#queue', (q) => q.hidden));

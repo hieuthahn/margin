@@ -61,7 +61,7 @@ export async function runSkill (skill, note = '', items = []) {
 
   state.conversation = createConversation({ title: material.title, url: material.url, preset: label });
   rememberConversation(state.conversation.id);
-  state.conversation.messages.push({ role: 'user', text: shownText, preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { role: 'meta', text: sourceLine });
+  state.conversation.messages.push({ role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { role: 'meta', text: sourceLine });
   attachUserActions(questionElement, state.conversation.messages.at(-2));
 
   const tabLine = describeActiveTab({ title: material.title, url: material.url });

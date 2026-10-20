@@ -131,6 +131,15 @@
   }
 }
 
+.user-time {
+  align-self: center;
+  margin-inline-end: 4px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .user-action {
   display: grid;
   place-items: center;

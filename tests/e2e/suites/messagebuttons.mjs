@@ -1,0 +1,61 @@
+import { setup, ok } from '../harness.mjs';
+const errors = [];
+const { context, page, panel, server } = await setup();
+page.on('pageerror', (e) => errors.push(e.message));
+await panel.evaluate(() => {
+  navigator.clipboard.writeText = async (text) => { window.copied = text; };
+  navigator.clipboard.write = async (items) => { window.clipTypes = items.flatMap((item) => item.types); window.clipBlob = await items[0].getType('image/png'); };
+});
+const stored = () => panel.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations[0].messages);
+
+await panel.fill('#prompt', 'Câu một'); await panel.press('#prompt', 'Enter');
+await panel.waitForSelector('.message.assistant .reply-actions', { timeout: 15000 });
+const user = panel.locator('.message.user').first();
+await user.hover(); await panel.waitForTimeout(250);
+const time = await user.locator('.user-time').textContent();
+ok('sent message shows its time, copy and edit on hover', /^\d{1,2}:\d{2}/.test(time) && await user.locator('.user-time').isVisible() && await user.locator('.user-copy').isVisible() && await user.locator('.user-edit').isVisible(), time);
+ok('sent time is stored with the message', typeof (await stored())[0].sentAt === 'number');
+await page.screenshot({ path: 'messagebuttons-user.png', clip: { x: 480, y: 0, width: 420, height: 400 } });
+
+const order = await panel.$$eval('.reply-actions .reply-icon', (buttons) => buttons.map((b) => [...b.classList].find((c) => /^reply-(like|dislike|copy|image|share|table)$/.test(c))));
+ok('reply toolbar starts with like, dislike, copy, copy image', order.slice(0, 4).join() === 'reply-like,reply-dislike,reply-copy,reply-image', order.join());
+ok('like and dislike carry names', (await panel.getAttribute('.reply-like', 'title')) === 'Câu trả lời tốt' && (await panel.getAttribute('.reply-dislike', 'aria-label')) === 'Câu trả lời chưa tốt');
+await panel.click('.reply-like');
+await panel.waitForTimeout(200);
+ok('like presses and is stored', (await panel.getAttribute('.reply-like', 'aria-pressed')) === 'true' && (await stored()).at(-1).feedback === 'up');
+await panel.click('.reply-dislike');
+await panel.waitForTimeout(200);
+ok('dislike replaces like', (await panel.getAttribute('.reply-like', 'aria-pressed')) === 'false' && (await panel.getAttribute('.reply-dislike', 'aria-pressed')) === 'true' && (await stored()).at(-1).feedback === 'down');
+await panel.click('.reply-copy');
+ok('copy writes the reply as text', (await panel.evaluate(() => window.copied ?? '')).length > 0);
+await panel.click('.reply-image');
+await panel.waitForFunction(() => window.clipBlob, null, { timeout: 10000 });
+const png = await panel.evaluate(async () => { const bitmap = await createImageBitmap(window.clipBlob); return { types: window.clipTypes, width: bitmap.width, height: bitmap.height, size: window.clipBlob.size }; });
+ok('copy image puts a PNG of the reply on the clipboard', png.types.join() === 'image/png' && png.width > 600 && png.height > 100 && png.size > 2000, JSON.stringify(png));
+const imageTip = () => panel.$eval('.reply-image', (b) => b.getAttribute('title') ?? b.dataset.tip);
+ok('copy image shows it is done', await panel.waitForFunction(() => { const b = document.querySelector('.reply-image'); return (b.getAttribute('title') ?? b.dataset.tip) === 'Đã sao chép ảnh'; }, null, { timeout: 3000 }).then(() => true, () => false), await imageTip());
+await panel.evaluate(async () => {
+  const bytes = new Uint8Array(await window.clipBlob.arrayBuffer());
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  window.clipUrl = `data:image/png;base64,${btoa(binary)}`;
+});
+const shot = await context.newPage();
+await shot.setContent(`<img src="${await panel.evaluate(() => window.clipUrl)}">`);
+await shot.screenshot({ path: 'messagebuttons-image.png', fullPage: true });
+await shot.close();
+
+await panel.evaluate(() => location.reload());
+await panel.waitForSelector('#toggle-history');
+await panel.click('#toggle-history');
+await panel.click('.history-title');
+await panel.waitForSelector('.reply-dislike');
+ok('rating survives reopening the chat', (await panel.getAttribute('.reply-dislike', 'aria-pressed')) === 'true' && (await panel.getAttribute('.reply-like', 'aria-pressed')) === 'false');
+await panel.click('.reply-dislike');
+await panel.waitForTimeout(200);
+ok('pressing the pressed rating clears it', (await panel.getAttribute('.reply-dislike', 'aria-pressed')) === 'false' && !('feedback' in (await stored()).at(-1)));
+const reopened = panel.locator('.message.user').first();
+await reopened.hover(); await panel.waitForTimeout(250);
+ok('reopened message keeps its time', (await reopened.locator('.user-time').textContent()) === time);
+ok('no page errors', errors.length === 0, errors.join(' | '));
+await context.close(); server.close();
