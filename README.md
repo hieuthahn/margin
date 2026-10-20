@@ -14,7 +14,7 @@ Each job is one button in the sidebar and one slash command in the chat. Margin 
 - **Design**: `/design`, `/ux-audit`, `/copy`, `/a11y`
 - **Freelance**: `/estimate`, `/reply`, `/red-flags`
 
-Click a set and its skills fan out above it in two staggered rows. Pin the ones you use most to the top row. `/summary`, `/requirements`, `/design`, `/tasks` and your own skills start pinned.
+Click a set and its skills fan out above it on even arcs. Pin the ones you use most to the top row. `/summary`, `/requirements`, `/design`, `/tasks` and your own skills start pinned.
 
 Every skill leads with the answer, keeps the source's numbers and names exactly, marks what the source does not state, and writes its headings in your answer language. `/requirements` gives each requirement an ID, a priority, and a quoted source line. `/design` writes a `DESIGN.md` from a site's computed styles and a screenshot.
 

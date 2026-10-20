@@ -3,6 +3,12 @@ const BEAM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CLOSE_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
 const SCREEN_EDGE_PX = 6;
 const LIFT_PX = 10;
+const ITEM_GAP_PX = 4;
+const RING_FLARE_PX = 150;
+const RING_GAP_PX = 14;
+const RING_SAG = 0.45;
+const BEAM_PAD_DEG = 10;
+const BEAM_HEADROOM_PX = 24;
 
 /**
  * Tell whether the reader asked the system for less motion.
@@ -13,45 +19,102 @@ export function reducedMotion () {
 }
 
 /**
- * Count the items of each row from the tip of the cone up: one, then two, then up to the cap, never narrowing.
+ * Split items into rings from the inner one out, as even as possible, with any extra item on an outer ring.
  * @param {number} total
  * @param {number} cap
  * @returns {Array<number>}
  */
-function coneRows (total, cap) {
-  const sizes = [];
-  for (let left = total; left > 0; left -= sizes.at(-1)) {
-    sizes.push(Math.min(sizes.length + 1, cap, left));
+function ringSizes (total, cap) {
+  if (total <= Math.min(3, cap)) {
+    return [total];
   }
-  while (sizes.length > 1 && sizes.at(-1) < sizes.at(-2)) {
-    const extra = sizes.pop();
-    sizes[sizes.length - 1] += extra;
-  }
+  const rings = Math.max(2, Math.ceil(total / cap));
+  const base = Math.floor(total / rings);
 
-  return sizes;
+  return Array.from({ length: rings }, (_, index) => base + (index >= rings - (total % rings) ? 1 : 0));
 }
 
 /**
- * Pack items into cone rows, the shortest labels at the tip, and return the rows top first.
- * @param {Array<HTMLElement>} items
- * @param {number} cap
- * @returns {Array<HTMLElement>}
+ * Tell whether two boxes come closer than the gap.
+ * @param {{ left: number, top: number, right: number, bottom: number }} a
+ * @param {{ left: number, top: number, right: number, bottom: number }} b
+ * @returns {boolean}
  */
-function packRows (items, cap) {
-  const sorted = [...items].sort((a, b) => a.textContent.length - b.textContent.length);
-  const rows = coneRows(sorted.length, cap).map((size) => {
-    const row = document.createElement('div');
-    row.className = 'preset-row';
-    row.append(...sorted.splice(0, size));
-
-    return row;
-  });
-
-  return rows.reverse();
+function crowded (a, b) {
+  return a.left < b.right + ITEM_GAP_PX && b.left < a.right + ITEM_GAP_PX && a.top < b.bottom + ITEM_GAP_PX && b.top < a.bottom + ITEM_GAP_PX;
 }
 
 /**
- * Build the floating tray of a skill set, with the light beam behind its rows.
+ * Lay the items on shallow arcs above the apex, each ring flared wider than the one inside it and bent deeper when its items would touch.
+ * @param {Array<{ index: number, width: number, height: number }>} sizes
+ * @param {{ x: number, y: number }} apex
+ * @param {{ left: number, right: number }} bounds
+ * @param {number} cap
+ * @returns {Array<{ index: number, left: number, top: number, right: number, bottom: number, ring: number, spread: number }>}
+ */
+function fanRings (sizes, apex, bounds, cap) {
+  const room = bounds.right - bounds.left;
+  const height = Math.max(...sizes.map((size) => size.height));
+  const sorted = [...sizes].sort((a, b) => a.width - b.width);
+  const rings = ringSizes(sorted.length, cap).map((count) => sorted.splice(0, count));
+  const spans = [];
+  for (const [ring, members] of rings.entries()) {
+    const packed = members.reduce((sum, size) => sum + size.width, 0) + ITEM_GAP_PX * 4 * (members.length - 1);
+    spans.push(Math.min(room, Math.max(packed, ring === 0 ? 0 : spans[ring - 1] + RING_FLARE_PX)));
+  }
+  const widest = Math.max(...spans);
+  const centre = Math.min(Math.max(apex.x, bounds.left + widest / 2), bounds.right - widest / 2);
+  const boxes = [];
+  let base = apex.y - height * 1.4;
+  for (const [ring, members] of rings.entries()) {
+    const used = members.reduce((sum, size) => sum + size.width, 0);
+    const gap = members.length > 1 ? (spans[ring] - used) / (members.length - 1) : 0;
+    let x = centre - spans[ring] / 2;
+    const placed = members.map((size) => {
+      const middle = x + size.width / 2;
+      x += size.width + gap;
+
+      return { size, dx: middle - centre };
+    });
+    const reach = Math.max(...placed.map(({ dx }) => Math.abs(dx)), 1);
+    let sag = height * (RING_SAG + ring * 0.25);
+    for (let tries = 0; tries < 80; tries += 1) {
+      const ringBoxes = placed.map(({ size, dx }) => {
+        const y = base + sag * (dx / reach) ** 2;
+
+        return { index: size.index, ring, spread: Math.abs(dx), left: centre + dx - size.width / 2, right: centre + dx + size.width / 2, top: y - size.height / 2, bottom: y + size.height / 2 };
+      });
+      if (ringBoxes.some((box, at) => ringBoxes.some((other, index) => index > at && crowded(box, other)))) {
+        sag += 4;
+      } else if (ringBoxes.some((box) => box.bottom > apex.y || boxes.some((other) => crowded(box, other)))) {
+        base -= 4;
+      } else {
+        boxes.push(...ringBoxes);
+        break;
+      }
+    }
+    base -= height + RING_GAP_PX;
+  }
+
+  return boxes;
+}
+
+/**
+ * Lay the items on the fan, three to a ring when they fit the window and two when they do not.
+ * @param {Array<{ index: number, width: number, height: number }>} sizes
+ * @param {{ x: number, y: number }} apex
+ * @param {{ left: number, right: number }} bounds
+ * @returns {Array<{ index: number, left: number, top: number, right: number, bottom: number, ring: number, spread: number }>}
+ */
+function fitFan (sizes, apex, bounds) {
+  const wide = fanRings(sizes, apex, bounds, 3);
+  const fits = wide.length === sizes.length && wide.every((box) => box.left >= bounds.left - 0.5 && box.right <= bounds.right + 0.5);
+
+  return fits ? wide : fanRings(sizes, apex, bounds, 2);
+}
+
+/**
+ * Build the floating tray of a skill set, with the light beam behind its items.
  * @param {{ id: string, label: string, group: string, items: Array<HTMLElement> }} options
  * @returns {HTMLElement}
  */
@@ -65,78 +128,67 @@ export function buildTray ({ id, label, group, items }) {
   const beam = document.createElement('div');
   beam.className = 'preset-beam';
   beam.setAttribute('aria-hidden', 'true');
-  tray.append(beam, ...packRows(items, 3));
+  tray.append(beam, ...items);
 
   return tray;
 }
 
 /**
- * Bow the outer items of each row down a little, so the top edge curves like the rim of a lit cone.
- * @param {Array<HTMLElement>} rows
- */
-function bow (rows) {
-  for (const row of rows) {
-    const middle = (row.children.length - 1) / 2;
-    for (const [position, item] of [...row.children].entries()) {
-      item.style.translate = `0 ${Math.round(Math.abs(position - middle) ** 2 * 3)}px`;
-    }
-  }
-}
-
-/**
- * Float the tray above its toggle across the whole window, centre each row on the toggle as far as the window allows, and aim the beam.
+ * Spread the tray's items on a fan above the toggle, inside the window, in reading order, and aim the beam across the fan.
  * @param {HTMLElement} tray
  * @param {HTMLElement} toggle
  * @param {HTMLElement} host
  */
 export function placeTray (tray, toggle, host) {
   const box = host.getBoundingClientRect();
-  const room = document.documentElement.clientWidth - SCREEN_EDGE_PX * 2;
-  let rows = [...tray.querySelectorAll('.preset-row')];
-  tray.style.left = `${SCREEN_EDGE_PX - box.left}px`;
-  tray.style.width = `${room}px`;
-  if (rows.some((row) => row.scrollWidth > room) && rows.some((row) => row.children.length > 2)) {
-    const items = rows.flatMap((row) => [...row.children]);
-    rows.forEach((row) => row.remove());
-    rows = packRows(items, 2);
-    tray.append(...rows);
-  }
-  bow(rows);
+  const width = document.documentElement.clientWidth;
   const anchor = toggle.getBoundingClientRect();
-  const apex = anchor.left + anchor.width / 2 - SCREEN_EDGE_PX;
-  let reach = 0;
-  for (const row of rows) {
-    const start = Math.max(0, Math.min(apex - row.offsetWidth / 2, room - row.offsetWidth));
-    row.style.marginInlineStart = `${start}px`;
-    reach = Math.max(reach, apex - start, start + row.offsetWidth - apex);
+  const apex = { x: anchor.left + anchor.width / 2, y: anchor.top - LIFT_PX };
+  const items = [...tray.querySelectorAll('.preset-item')];
+  const boxes = fitFan(items.map((item, index) => ({ index, width: item.offsetWidth, height: item.offsetHeight })), apex, { left: SCREEN_EDGE_PX, right: width - SCREEN_EDGE_PX });
+  const top = Math.min(...boxes.map((spot) => spot.top)) - BEAM_HEADROOM_PX;
+  tray.style.left = `${-box.left}px`;
+  tray.style.width = `${width}px`;
+  tray.style.bottom = `${box.bottom - apex.y}px`;
+  tray.style.height = `${apex.y - top}px`;
+  const reading = [...boxes].sort((a, b) => b.ring - a.ring || a.left - b.left);
+  for (const spot of reading) {
+    const item = items[spot.index];
+    item.style.left = `${spot.left}px`;
+    item.style.top = `${spot.top - top}px`;
+    item.dataset.spread = String(spot.spread);
+    item.dataset.ring = String(spot.ring);
+    tray.append(item);
   }
-  tray.style.bottom = `${box.bottom - anchor.top + LIFT_PX}px`;
-  tray.style.setProperty('--apex', `${apex}px`);
-  tray.style.setProperty('--reach', `${reach}px`);
+  const angles = boxes.flatMap((spot) => [spot.left, spot.right].map((x) => (Math.atan2(apex.y - (spot.top + spot.bottom) / 2, x - apex.x) * 180) / Math.PI));
+  const reach = Math.max(...boxes.map((spot) => Math.hypot(Math.max(Math.abs(spot.left - apex.x), Math.abs(spot.right - apex.x)), apex.y - spot.top)));
+  tray.style.setProperty('--apex', `${apex.x}px`);
+  tray.style.setProperty('--beam-from', `${90 - Math.max(...angles) - BEAM_PAD_DEG}deg`);
+  tray.style.setProperty('--beam-span', `${Math.max(...angles) - Math.min(...angles) + BEAM_PAD_DEG * 2}deg`);
+  tray.style.setProperty('--beam-reach', `${reach + 24}px`);
   tray.style.setProperty('--drop', `${LIFT_PX}px`);
 }
 
 /**
- * Measure how far each item sits from the toggle, tip rows first and the middle of each row before its ends.
+ * Measure how far each item sits from the toggle, the middle of the fan and the inner ring first.
  * @param {HTMLElement} tray
  * @param {HTMLElement} toggle
- * @returns {Array<{ item: HTMLElement, from: string, row: number }>}
+ * @returns {Array<{ item: HTMLElement, from: string, ring: number }>}
  */
 function offsetsFrom (tray, toggle) {
   const origin = toggle.getBoundingClientRect();
-  const rows = [...tray.querySelectorAll('.preset-row')].reverse();
 
-  return rows.flatMap((row, index) => [...row.children].map((item) => {
+  return [...tray.querySelectorAll('.preset-item')].map((item) => {
     const box = item.getBoundingClientRect();
     const dx = origin.left + origin.width / 2 - (box.left + box.width / 2);
     const dy = origin.top + origin.height / 2 - (box.top + box.height / 2);
 
-    return { item, row: index, spread: Math.abs(dx), from: `translate(${dx}px, ${dy}px) scale(0.4)` };
-  })).sort((a, b) => a.row - b.row || a.spread - b.spread);
+    return { item, ring: Number(item.dataset.ring), spread: Number(item.dataset.spread), from: `translate(${dx}px, ${dy}px) scale(0.4)` };
+  }).sort((a, b) => a.spread - b.spread || a.ring - b.ring);
 }
 
 /**
- * Open the beam from its middle outward, then fan the items out of the toggle from the tip and the middle.
+ * Open the beam from its middle outward, then fan the items out of the toggle from the middle to the edges.
  * @param {HTMLElement} tray
  * @param {HTMLElement} toggle
  */
@@ -144,9 +196,9 @@ export function fanOut (tray, toggle) {
   if (reducedMotion()) {
     return;
   }
-  tray.querySelector('.preset-beam').animate([{ opacity: 0, transform: 'scale(0.08, 0.3)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: BEAM_EASING });
-  for (const [order, { item, row, from }] of offsetsFrom(tray, toggle).entries()) {
-    item.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 40 + row * 50 + order * 12, easing: OPEN_EASING, fill: 'backwards' });
+  tray.querySelector('.preset-beam').animate([{ opacity: 0, transform: 'scale(0.08, 0.3)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: BEAM_EASING });
+  for (const [order, { item, ring, from }] of offsetsFrom(tray, toggle).entries()) {
+    item.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 50 + order * 40 + ring * 20, easing: OPEN_EASING, fill: 'backwards' });
   }
 }
 
@@ -160,7 +212,7 @@ export async function foldAway (tray, toggle) {
   tray.classList.add('is-leaving');
   tray.inert = true;
   if (!reducedMotion() && toggle?.isConnected) {
-    const animations = offsetsFrom(tray, toggle).map(({ item, from }) => item.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from }], { duration: 180, easing: CLOSE_EASING, fill: 'forwards' }));
+    const animations = offsetsFrom(tray, toggle).reverse().map(({ item, from }) => item.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: from }], { duration: 180, easing: CLOSE_EASING, fill: 'forwards' }));
     animations.push(tray.querySelector('.preset-beam').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.08, 0.3)' }], { duration: 220, easing: CLOSE_EASING, fill: 'forwards' }));
     await Promise.all(animations.map((animation) => animation.finished)).catch(() => {});
   }
