@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
-import { describeError, isMissingHost, streamReply } from './llm.js';
+import { describeError, hostInstalled, isMissingHost, streamReply } from './llm.js';
+import { hasNative } from './permissions.js';
 import { followBottom } from './panel-session.js';
 import { buildChain, cliModelName, loadCliModels, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion } from './settings.js';
 import { hostBrowserTools, loadBrowserTools } from './browser-tools.js';
@@ -20,6 +21,21 @@ import { needsOnboarding } from './onboarding.js';
 import { offerSetup } from './panel-history.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
+
+/**
+ * Drop the CLI steps while Margin cannot reach their native host, so a new user's first answer comes from a provider that works.
+ * A CLI picked in the chat bar stays, and so does a chain of CLIs alone, since their error is then the useful one.
+ * @param {Array<{ provider: string }>} chain
+ * @returns {Promise<Array<{ provider: string }>>}
+ */
+async function reachableChain (chain) {
+  const optional = (step) => isNativeProvider(step.provider) && step.provider !== state.modelOverride?.provider;
+  if (!chain.some(optional) || chain.every((step) => isNativeProvider(step.provider))) {
+    return chain;
+  }
+
+  return await hasNative() && await hostInstalled() ? chain : chain.filter((step) => !optional(step));
+}
 
 /**
  * Shorten a provider failure reason for display.
@@ -126,7 +142,7 @@ export async function runTurn (content, { profile, useBrowserTools }) {
 
   try {
     const reply = await streamReply({
-      chain: buildChain(settings, profile, state.modelOverride),
+      chain: await reachableChain(buildChain(settings, profile, state.modelOverride)),
       language: settings.language,
       providers: settings.providers,
       providerKeys,

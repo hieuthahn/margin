@@ -108,13 +108,16 @@ await panel.waitForSelector('.design-md-status', { timeout: 15000 });
 await panel.waitForFunction(() => !/Đang kiểm tra/.test(document.querySelector('.design-md-status').textContent), null, { timeout: 8000 });
 ok('lint card says install host', (await panel.textContent('.design-md-status')) === 'Cài native host để chạy lint và xuất token', await panel.textContent('.design-md-status'));
 
-// 5. CLI first without native host -> falls back to HTTP with readable reason
+// 5. CLI first without native host -> skipped, the HTTP provider answers with no fallback note
 const cfg = await read();
 await store({ providerChain: [{ id: 'claude', enabled: true }, ...cfg.providerChain.filter((s) => s.id !== 'claude').map((s) => ({ ...s, enabled: s.id.startsWith('deepseek') }))] });
+const metasBefore = (await panel.$$('.message.meta')).length;
 await ask('Câu bốn');
 await panel.waitForFunction(() => document.querySelectorAll('.message.assistant .reply-actions').length >= 4, null, { timeout: 15000 });
 const metas2 = await panel.$$eval('.message.meta', (m) => m.map((x) => x.textContent));
-ok('native missing -> fallback', metas2.some((t) => t.includes('Claude chưa cài native host, chuyển sang DeepSeek')), JSON.stringify(metas2.at(-1)));
+const newMetas = metas2.slice(metasBefore);
+const lastReply = await panel.$$eval('.message.assistant', (all) => all.at(-1).textContent);
+ok('native missing -> CLI skipped without a note', !newMetas.some((t) => t.includes('chuyển sang')) && lastReply.length > 0, JSON.stringify(newMetas));
 
 // 6. stop mid-stream
 await store({ providerChain: cfg.providerChain.map((s) => ({ ...s, enabled: s.id.startsWith('deepseek') })), taskModels: { ...cfg.taskModels, chat: { ...cfg.taskModels.chat, [cfg.providers.find((p) => p.preset === 'deepseek').id]: { model: 'slow' } } } });
