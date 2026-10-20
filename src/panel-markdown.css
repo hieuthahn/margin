@@ -580,6 +580,7 @@ body.busy .quick-action {
 
 .reply-pending {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
@@ -633,4 +634,22 @@ body.busy .quick-action {
 
 .jump.visible:active {
   transform: translate(-50%, 0) scale(0.97);
+}
+
+.wait-switch {
+  flex-basis: 100%;
+  max-width: max-content;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wait-switch:hover {
+  background: var(--surface-hover);
 }
