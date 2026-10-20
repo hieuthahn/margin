@@ -53,6 +53,7 @@ await panel.waitForTimeout(300);
 ok('skipping the note still stores the rating without a distill', (await storage('replyFeedback')).length === 2 && chats().filter((c) => String(c.json.messages[0].content).includes('feedback notes into rules')).length === 1);
 
 const opt = await context.newPage();
+opt.on('dialog', (dialog) => dialog.accept());
 await opt.goto(`chrome-extension://${ext}/options.html#skills`);
 await opt.waitForSelector('.lesson-task');
 ok('settings list the lessons under the skill name', (await opt.locator('.lesson-task h3').innerText()) === 'Tóm tắt' && (await opt.locator('.lesson-task li').count()) === 2);
