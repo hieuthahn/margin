@@ -5,6 +5,11 @@ const watch = process.argv.includes('--watch');
 const target = 'dist';
 // A loaded extension reads dist live, so a one-shot build writes elsewhere and swaps in whole.
 const outdir = watch ? target : 'dist.next';
+const { version: packageVersion } = JSON.parse(await readFile('package.json', 'utf8'));
+const { version: manifestVersion } = JSON.parse(await readFile('src/manifest.json', 'utf8'));
+if (packageVersion !== manifestVersion) {
+  throw new Error(`package.json version ${packageVersion} does not match src/manifest.json version ${manifestVersion}`);
+}
 const staticFiles = ['manifest.json', 'panel.html', 'panel-base.css', 'panel-empty.css', 'panel-presets.css', 'panel-messages.css', 'panel-markdown.css', 'panel-composer.css', 'panel-bar.css', 'panel-history.css', 'panel-actions.css', 'panel-menus.css', 'options.html', 'options.css'];
 
 await rm(outdir, { recursive: true, force: true });
