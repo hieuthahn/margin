@@ -1,0 +1,154 @@
+.preset-pins,
+.preset-groups,
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preset-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px 4px 11px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out);
+}
+
+.preset-group svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 220ms var(--ease-out);
+}
+
+.preset-group[aria-expanded="true"] {
+  border-style: solid;
+  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+  color: color-mix(in oklch, var(--accent) 75%, var(--text));
+}
+
+.preset-group[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.preset-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+}
+
+.preset-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preset-row.is-offset {
+  padding-inline-start: 28px;
+}
+
+.preset-item {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.preset-item.is-suggested {
+  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+}
+
+.preset-run {
+  padding: 5px 2px 5px 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.preset-run:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.preset-pin {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  margin-inline-end: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: pointer;
+  place-items: center;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.preset-pin svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(45deg);
+  transition: transform 200ms var(--ease-out);
+}
+
+.preset-pin[aria-pressed="true"] {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.preset-pin[aria-pressed="true"] svg {
+  fill: currentColor;
+  transform: none;
+}
+
+.preset-group:active,
+.preset-run:active:not(:disabled),
+.preset-pin:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .preset-group:hover {
+    border-color: color-mix(in oklch, var(--accent) 45%, var(--border));
+    color: var(--text);
+  }
+
+  .preset-item:hover {
+    border-color: color-mix(in oklch, var(--accent) 45%, var(--border));
+    background: var(--surface-muted);
+  }
+
+  .preset-pin:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+    opacity: 1;
+  }
+}
