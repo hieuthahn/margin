@@ -1,7 +1,7 @@
-import { setup, ok } from '../harness.mjs';
+import { setup, ok, reloadPanel } from '../harness.mjs';
 const errors = [];
 {
-  const { context, page, panel, server } = await setup({ model: 'tasks' });
+  const { context, sw, page, panel, server } = await setup({ model: 'tasks' });
   page.on('pageerror', (e) => errors.push(e.message));
   await panel.click('.shortcut-dismiss').catch(() => {});
   await panel.fill('#prompt', 'Liệt kê việc'); await panel.press('#prompt', 'Enter');
@@ -26,7 +26,7 @@ const errors = [];
   await page.emulateMedia({ colorScheme: 'light' });
   // reopen from history keeps tick
   await panel.click('#new-chat').catch(() => {});
-  await panel.evaluate(() => location.reload()); await panel.waitForSelector('#prompt');
+  await reloadPanel(sw, panel); await panel.waitForSelector('#prompt');
   await panel.click('#toggle-history');
   await panel.waitForSelector('.history-title'); const item = await panel.$('.history-title');
   if (item) { await item.click(); await panel.waitForSelector('.task-check'); ok('reopened reply keeps the tick and stays tickable', await panel.$eval('.task-check', (b) => b.checked && !b.disabled)); }
@@ -34,7 +34,7 @@ const errors = [];
   await context.close(); server.close();
 }
 {
-  const { context, page, panel, server } = await setup({ model: 'diagramslow' });
+  const { context, sw, page, panel, server } = await setup({ model: 'diagramslow' });
   page.on('pageerror', (e) => errors.push(e.message));
   await panel.click('.shortcut-dismiss').catch(() => {});
   await panel.evaluate(() => {

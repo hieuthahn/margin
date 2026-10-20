@@ -1,15 +1,14 @@
-import { readFile } from 'node:fs/promises';
-import { chromium, chromePath, allSitesDir, srcDir } from '../paths.mjs';
+import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
+import { overlaySource } from '../harness.mjs';
 const ok = (l, c, x = '') => console.log(c ? 'PASS' : 'FAIL', l, x);
 const server = await startMock(); const port = server.address().port;
 const context = await chromium.launchPersistentContext('', { executablePath: chromePath, headless: true, locale: 'vi-VN', viewport: { width: 1100, height: 800 }, args: ['--lang=vi-VN', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
 let [sw] = context.serviceWorkers(); sw ??= await context.waitForEvent('serviceworker');
 await sw.evaluate((base) => chrome.storage.local.set({ providers: [{ id: 'ds', preset: 'deepseek', label: 'DeepSeek', baseUrl: base, defaultModel: 'm-a', models: [] }], providerChain: [{ id: 'ds', enabled: true }, { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }], providerKeys: { ds: 'k' }, browserTools: [] }), `http://127.0.0.1:${port}/v1`);
-const overlaySrc = (await readFile(`${srcDir}/overlay.js`, 'utf8')).replaceAll('export ', '');
 const page = await context.newPage();
 await page.goto(`http://127.0.0.1:${port}/page`);
-await sw.evaluate(`(async () => { ${overlaySrc}; const [tab] = (await chrome.tabs.query({})).filter((t) => (t.url ?? "").includes('/page')); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id] }); })()`);
+await sw.evaluate(`(async () => { ${overlaySource}; const [tab] = (await chrome.tabs.query({})).filter((t) => (t.url ?? "").includes('/page')); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
 await page.waitForTimeout(1200);
 const panel = page.frames().find((f) => f.url().includes('panel.html'));
 await panel.waitForSelector('.preset');

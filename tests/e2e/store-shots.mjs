@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { allSitesDir, chromePath, chromium, repoDir, srcDir } from './paths.mjs';
+import { allSitesDir, chromePath, chromium, repoDir } from './paths.mjs';
+import { overlaySource } from './harness.mjs';
 import { nativeHostProfile } from './native-profile.mjs';
 import { buildExtension, prepareAllSites } from './prepare.mjs';
 
@@ -56,8 +57,7 @@ async function launch (profile, storage) {
 async function openSidebar (context, sw, url) {
   const page = await context.newPage();
   await page.goto(url);
-  const overlaySrc = (await readFile(`${srcDir}/overlay.js`, 'utf8')).replaceAll('export ', '');
-  await sw.evaluate(`(async () => { ${overlaySrc}; const [tab] = (await chrome.tabs.query({})).filter((t) => (t.url ?? '') === ${JSON.stringify(url)}); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id] }); })()`);
+  await sw.evaluate(`(async () => { ${overlaySource}; const [tab] = (await chrome.tabs.query({})).filter((t) => (t.url ?? '') === ${JSON.stringify(url)}); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
   let panel;
   for (let i = 0; i < 40 && !panel; i++) {
     await page.waitForTimeout(250);

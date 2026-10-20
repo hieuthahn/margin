@@ -1,6 +1,6 @@
-import { setup, ok } from '../harness.mjs';
+import { setup, ok, reloadPanel } from '../harness.mjs';
 const errors = [];
-const { context, page, panel, server } = await setup();
+const { context, sw, page, panel, server } = await setup();
 page.on('pageerror', (e) => errors.push(e.message));
 await panel.evaluate(() => {
   navigator.clipboard.writeText = async (text) => { window.copied = text; };
@@ -45,7 +45,7 @@ await shot.setContent(`<img src="${await panel.evaluate(() => window.clipUrl)}">
 await shot.screenshot({ path: 'messagebuttons-image.png', fullPage: true });
 await shot.close();
 
-await panel.evaluate(() => location.reload());
+await reloadPanel(sw, panel);
 await panel.waitForSelector('#toggle-history');
 await panel.click('#toggle-history');
 await panel.click('.history-title');

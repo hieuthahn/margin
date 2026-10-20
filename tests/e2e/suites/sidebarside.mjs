@@ -1,7 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { chromium, chromePath, allSitesDir, srcDir } from '../paths.mjs';
+import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock } from '../mock.mjs';
-import { ext } from '../harness.mjs';
+import { ext, overlaySource } from '../harness.mjs';
 const server = await startMock();
 const port = server.address().port;
 const context = await chromium.launchPersistentContext('', {
@@ -12,8 +11,7 @@ const context = await chromium.launchPersistentContext('', {
 let [sw] = context.serviceWorkers();
 sw ??= await context.waitForEvent('serviceworker');
 const ok = (label, cond, extra = '') => console.log(cond ? 'PASS' : 'FAIL', label, extra);
-const overlaySrc = (await readFile(`${srcDir}/overlay.js`, 'utf8')).replaceAll('export ', '');
-const run = (action) => sw.evaluate(`(async () => { ${overlaySrc}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page')); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [${JSON.stringify(action)}, tab.id] }); return r.result; })()`);
+const run = (action) => sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page')); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [${JSON.stringify(action)}, tab.id, await mintPanelToken(tab.id)] }); return r.result; })()`);
 const box = () => page.evaluate(() => { const r = document.querySelector('margin-sidebar').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) }; });
 
 const options = await context.newPage();

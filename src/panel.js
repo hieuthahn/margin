@@ -1,7 +1,7 @@
 import { applyI18n, initI18n, t } from './i18n.js';
 import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
-import { chatBack, composer, embedded, postToHost, emptyHint, fullButton, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
+import { chatBack, composer, embedded, postToHost, rearmFrameToken, emptyHint, fullButton, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
 import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-composer.js';
 import { closePanel, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
@@ -156,7 +156,7 @@ window.addEventListener('message', (event) => {
     return;
   }
   if (event.data?.type === 'margin:ui-language') {
-    location.reload();
+    rearmFrameToken().then(() => location.reload());
   } else if (event.data?.type === 'margin:close-settings') {
     showView('chat', '', optionsButton);
   } else if (event.data?.type === 'margin:blur' && embedded) {
