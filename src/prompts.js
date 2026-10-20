@@ -56,7 +56,7 @@ export function buildSystemPrompt (language, role = DEFAULT_ROLE) {
  * @returns {string | Array<object>}
  */
 export function withLanguage (content, language) {
-  const reminder = `\n\nWrite the whole answer in ${language}.`;
+  const reminder = `\n\nWrite the whole answer in ${language}, headings included.`;
   if (typeof content === 'string') {
     return content + reminder;
   }
