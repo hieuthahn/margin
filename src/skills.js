@@ -36,6 +36,7 @@ const SUMMARY_INSTRUCTION = [
   '- Separate what the author claims from what the material actually shows or demonstrates.',
   '- Write short, natural sentences in the answer language and keep standard English technical terms.',
   'Output, in this order, leaving out any part that would be empty or thin:',
+  'Write every heading in the answer language. The English names below only say what each part holds; in Vietnamese they read Ý chính, Các ý chính, Áp dụng được ngay and Lưu ý.',
   '1. One line with the title in bold and its author or channel, like **Title** by Author.',
   '2. **Main takeaway**: a paragraph of 3 to 4 sentences stating the central claim and why it holds.',
   '3. **Key points**: 3 to 6 themes, each under a numbered ### heading like "### 1. Theme", holding 2 to 5 bullets with the concrete details.',
