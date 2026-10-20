@@ -96,6 +96,7 @@ export function startMock (port = 0) {
         emit({ choices: [{ delta: {} }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
         res.write('data: [DONE]\n\n'); res.end(); return;
       }
+      if (String(model).includes('queued')) { const timer = setTimeout(() => { res.writeHead(503, cors); res.end(); }, 60000); res.on('close', () => clearTimeout(timer)); return; }
       if (model === 'busy') { res.writeHead(503, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify([{ error: { code: 503, message: 'This model is currently experiencing high demand.', status: 'UNAVAILABLE' } }])); return; }
       if (model === 'gone') { res.writeHead(404, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify([{ error: { code: 404, message: 'This model is no longer available.' } }])); return; }
       if (model === 'limited') { res.writeHead(429, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'Rate limit exceeded' } })); return; }
