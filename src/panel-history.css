@@ -110,8 +110,11 @@ kbd {
   text-transform: uppercase;
 }
 
-.history-item {
+.history-row {
   position: relative;
+}
+
+.history-item {
   display: block;
   width: 100%;
   padding: 8px 34px 8px 10px;
@@ -124,7 +127,7 @@ kbd {
   transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
 
-.history-list.stagger .history-item,
+.history-list.stagger .history-row,
 .history-list.stagger .history-group {
   animation: message-in 220ms var(--ease-out) backwards;
   animation-delay: calc(min(var(--index), 10) * 30ms);
@@ -159,8 +162,12 @@ kbd {
   place-items: center;
   width: 24px;
   height: 24px;
+  padding: 0;
+  border: 0;
   border-radius: 6px;
+  background: none;
   color: var(--text-muted);
+  cursor: pointer;
   opacity: 0;
   transform: translateY(-50%);
   transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
@@ -168,6 +175,12 @@ kbd {
 
 .history-delete:focus-visible {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .history-delete {
+    opacity: 0.7;
+  }
 }
 
 .history-empty {
@@ -211,7 +224,7 @@ kbd {
     background: var(--accent-soft);
   }
 
-  .history-item:hover .history-delete {
+  .history-row:hover .history-delete {
     opacity: 1;
   }
 
@@ -224,7 +237,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .view,
   .message.enter,
-  .history-list.stagger .history-item,
+  .history-list.stagger .history-row,
   .history-list.stagger .history-group {
     animation-name: block-in;
   }

@@ -150,6 +150,7 @@ export const VI_PANEL = Object.freeze({
     'history.busy': 'Đang trả lời…',
     'history.untitled': 'Không có tiêu đề',
     'history.delete': 'Xóa',
+    'history.deleteNamed': 'Xóa cuộc trò chuyện “{title}”',
     'history.noMatch': 'Không tìm thấy cuộc trò chuyện nào.',
     'history.empty': 'Chưa có lịch sử chat.',
     'time.justNow': 'vừa xong',

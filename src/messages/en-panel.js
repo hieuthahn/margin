@@ -150,6 +150,7 @@ export const EN_PANEL = Object.freeze({
     'history.busy': 'Replying…',
     'history.untitled': 'Untitled',
     'history.delete': 'Delete',
+    'history.deleteNamed': 'Delete the chat “{title}”',
     'history.noMatch': 'No conversations found.',
     'history.empty': 'No chat history yet.',
     'time.justNow': 'just now',
