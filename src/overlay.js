@@ -2,9 +2,10 @@
  * Open, close or hide the in-page sidebar; injected into the tab, so it must stay self-contained.
  * @param {'toggle' | 'open' | 'restore' | 'close' | 'heal' | 'capture-hide' | 'capture-show'} action
  * @param {number} [tabId]
+ * @param {string} [token] one-time token the framed panel must present
  * @returns {Promise<boolean>} whether the sidebar is open afterwards
  */
-export async function controlOverlay (action, tabId) {
+export async function controlOverlay (action, tabId, token) {
   const HOST_TAG = 'margin-sidebar';
   const STALE_TAGS = 'margin-sidebar, crest-ai-sidebar';
   const OPEN_MS = 280;
@@ -91,7 +92,7 @@ export async function controlOverlay (action, tabId) {
     frame.className = 'frame';
     frame.allow = 'clipboard-write; microphone; language-model; web-share';
     frame.title = 'Margin';
-    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}`);
+    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}&token=${token}`);
     const grip = document.createElement('div');
     grip.className = 'grip';
     const gripTitles = { vi: 'Kéo để đổi độ rộng, nhấp đúp để về mặc định', en: 'Drag to resize, double-click to reset' };

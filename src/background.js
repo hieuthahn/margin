@@ -1,4 +1,5 @@
 import { canHostOverlay, controlOverlay } from './overlay.js';
+import { mintPanelToken } from './panel-token.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
 
 const PANEL_PORT = 'margin-panel';
@@ -58,7 +59,7 @@ async function markTab (tabId, open) {
 }
 
 /**
- * Run an overlay action in a tab.
+ * Run an overlay action in a tab, arming a fresh token in case the action frames a new panel.
  * @param {number} tabId
  * @param {Parameters<typeof controlOverlay>[0]} action
  * @returns {Promise<void>}
@@ -67,7 +68,8 @@ async function runOverlay (tabId, action) {
   if (!chrome.sidePanel) {
     return;
   }
-  await chrome.scripting.executeScript({ target: { tabId }, func: controlOverlay, args: [action, tabId] });
+  const token = await mintPanelToken(tabId);
+  await chrome.scripting.executeScript({ target: { tabId }, func: controlOverlay, args: [action, tabId, token] });
 }
 
 /**
