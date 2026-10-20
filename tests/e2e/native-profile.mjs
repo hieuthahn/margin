@@ -34,6 +34,7 @@ export async function nativeHostProfile () {
     `export PATH=${JSON.stringify(`${dirname(process.execPath)}:${process.env.PATH}`)}`,
     `export MARGIN_CLAUDE_BIN=${JSON.stringify(which('claude'))}`,
     `export MARGIN_CODEX_BIN=${JSON.stringify(which('codex'))}`,
+    'export MARGIN_APPROVE_ALL=1',
     `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(`${repoDir}/native-host/host.mjs`)}`,
     '',
   ].join('\n'));
