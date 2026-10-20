@@ -6,7 +6,7 @@ import { mountToolManager } from './options-tools.js';
 import { mountWebhookManager } from './options-webhooks.js';
 import { mountMcpManager } from './options-mcp.js';
 import { isTrustedFrame, mountSectionNav, showPaneOf } from './options-nav.js';
-import { mountProviderList } from './options-providers.js';
+import { mountProviderList, sendsKeyInClear } from './options-providers.js';
 import { mountShortcutRow } from './options-shortcut.js';
 import { mountTaskTable } from './options-tasks.js';
 import { mountLessonList } from './options-lessons.js';
@@ -318,6 +318,14 @@ form.addEventListener('submit', async (event) => {
     showProblem(t('options.needBaseUrl', { name: invalid.label }));
     showPaneOf(providerRoot);
     providerList.showField(invalid.id, 'baseUrl');
+
+    return;
+  }
+  const exposed = state.providers.find((provider) => sendsKeyInClear(provider.baseUrl, state.keys[provider.id]));
+  if (exposed) {
+    showProblem(t('options.needHttps', { name: exposed.label }));
+    showPaneOf(providerRoot);
+    providerList.showField(exposed.id, 'baseUrl');
 
     return;
   }
