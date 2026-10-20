@@ -201,7 +201,8 @@ function previewDialog () {
 async function renderPdf (file, body, setMeta) {
   const pdfjs = await import('pdfjs-dist/build/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('pdf.worker.min.mjs');
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const pdf = await task.promise;
   const shown = Math.min(pdf.numPages, MAX_PDF_PAGES);
   setMeta(pdf.numPages > shown ? t('preview.pagesShown', { shown, total: pdf.numPages }) : t('preview.pages', { n: pdf.numPages }));
   const width = body.clientWidth - 24;
@@ -236,7 +237,7 @@ async function renderPdf (file, body, setMeta) {
 
   return () => {
     observer.disconnect();
-    pdf.destroy();
+    task.destroy();
   };
 }
 
