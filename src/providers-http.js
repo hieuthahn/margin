@@ -54,10 +54,14 @@ export async function responseError (response, baseUrl) {
   if (response.status === 403 && isLocalUrl(baseUrl)) {
     return Object.assign(new Error(t('error.localForbidden', { url: baseUrl })), { status: 403 });
   }
+  if ([502, 503, 529].includes(response.status)) {
+    return Object.assign(new Error(t('error.providerBusy', { status: response.status })), { status: response.status });
+  }
   const body = await response.text().catch(() => '');
   let detail = /^\s*</.test(body) ? response.statusText : body.slice(0, 300);
   try {
-    const parsed = JSON.parse(body);
+    const json = JSON.parse(body);
+    const parsed = Array.isArray(json) ? json[0] ?? {} : json;
     detail = parsed.error?.message ?? parsed.message ?? parsed.detail ?? detail;
   } catch {
     // noop

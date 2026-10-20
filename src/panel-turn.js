@@ -47,6 +47,9 @@ export function shortReason (reason, generic = t('reason.failed')) {
   if (/usage limit|rate limit|quota|429|exceeded|too many/i.test(reason)) {
     return t('reason.quota');
   }
+  if (/HTTP (502|503|529)\b/.test(reason)) {
+    return t('reason.busy');
+  }
   if (isMissingHost(reason)) {
     return t('reason.noHost');
   }

@@ -33,6 +33,19 @@ await showPane(options, 'general');
 ok('general settings link the privacy policy', (await options.getAttribute('#privacy-link', 'href')).endsWith('/PRIVACY.vi.md') && (await options.textContent('#privacy-link')) === 'Chính sách riêng tư');
 
 ok('the overlay host has no fixed 100vh height', !(await sw.evaluate(() => fetch(chrome.runtime.getURL('background.js')).then((r) => r.text()))).includes('height: 100vh !important'));
+const errorPage = await context.newPage();
+const errorPanel = async (model) => {
+  await sw.evaluate((m) => chrome.storage.local.get('providers').then(({ providers }) => chrome.storage.local.set({ providers: providers.map((p) => (p.id === 'ds' ? { ...p, defaultModel: m } : p)), providerChain: [{ id: 'ds', enabled: true }, { id: 'off', enabled: false }, { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }], taskModels: {} })), model);
+  await errorPage.goto(`chrome-extension://${ext}/panel.html`);
+  await errorPage.waitForSelector('.preset');
+  await errorPage.fill('#prompt', 'Xin chào'); await errorPage.press('#prompt', 'Enter');
+  await errorPage.waitForSelector('.error-text', { timeout: 15000 });
+  return errorPage.textContent('.error-text');
+};
+const busy = await errorPanel('busy');
+ok('a 503 reads as an overload, not JSON', busy.startsWith('Provider đang quá tải (HTTP 503)') && !busy.includes('{'), busy);
+const gone = await errorPanel('gone');
+ok('an error body wrapped in an array shows its message', gone === 'HTTP 404: This model is no longer available.', gone);
 globalThis.chrome = { runtime: { getManifest: () => ({ permissions: [] }), getURL: (x) => x }, i18n: { getUILanguage: () => 'vi' }, storage: { local: { get: async () => ({}) } } };
 const { pickGeminiModel } = await import('../../../src/providers.js');
 const picked = pickGeminiModel(['models/gemini-2.5-flash', 'models/gemini-3.5-flash', 'models/gemini-3.7-flash-preview', 'models/gemini-3.5-transcribe', 'models/gemini-3.6-flash', 'models/gemini-3.6-flash-lite']);
