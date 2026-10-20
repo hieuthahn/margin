@@ -6,7 +6,7 @@ Margin has no server and no account. It talks to Claude Code and Codex on your o
 
 ## What it does
 
-Each job is one button in the sidebar and one slash command in the chat. Margin ships 18 skills in five sets, one per field, and shows the set for your role first:
+Each job is one button in the sidebar and one slash command in the chat. Margin ships 18 skills in five sets, one per field, and shows the sets of the roles you pick:
 
 - **Reading**: `/summary`, `/explain`, `/factcheck`
 - **Development**: `/tasks`, `/review`, `/debug`, `/cheatsheet`
@@ -14,13 +14,13 @@ Each job is one button in the sidebar and one slash command in the chat. Margin 
 - **Design**: `/design`, `/ux-audit`, `/copy`, `/a11y`
 - **Freelance**: `/estimate`, `/reply`, `/red-flags`
 
-Click a set and its skills fan out in two staggered rows. Pin the ones you use most to the top row. `/summary`, `/requirements`, `/design`, `/tasks` and your own skills start pinned.
+Click a set and its skills fan out above it in two staggered rows. Pin the ones you use most to the top row. `/summary`, `/requirements`, `/design`, `/tasks` and your own skills start pinned.
 
 Every skill leads with the answer, keeps the source's numbers and names exactly, marks what the source does not state, and writes its headings in your answer language. `/requirements` gives each requirement an ID, a priority, and a quoted source line. `/design` writes a `DESIGN.md` from a site's computed styles and a screenshot.
 
 Ask follow-up questions in the chat, attach files, or add other tabs with `@`. Edit any skill, or add your own for other kinds of work under [Skills](#skills).
 
-Pick your role under **Settings → General**: developer, business analyst, designer, freelancer, or other. Margin tells the model who it is helping. The role starts as developer, and Margin asks for it once, after its first answer.
+Pick one or more roles under **Settings → General**: developer, business analyst, designer, freelancer, or other. Margin tells the model who it is helping. The roles start as developer, and Margin asks for them once, after its first answer.
 
 ## Start with nothing installed
 
