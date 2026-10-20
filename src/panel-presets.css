@@ -83,15 +83,15 @@
 }
 
 .preset-beam {
-  --glow: color-mix(in oklch, var(--accent) 16%, transparent);
+  --glow: color-mix(in oklch, var(--accent) 24%, transparent);
   --ray: color-mix(in oklch, var(--accent) 22%, transparent);
   position: absolute;
   z-index: -1;
-  inset: calc(-1 * var(--glow-lift, 60px)) 0 calc(-1 * var(--drop, 10px));
+  inset: calc(-1 * var(--glow-lift, 90px)) 0 calc(-1 * var(--drop, 10px));
   background:
-    radial-gradient(var(--glow-w, 160px) var(--glow-h, 90px) at var(--glow-x, 50%) var(--glow-y, 50%), var(--glow), color-mix(in oklch, var(--accent) 7%, transparent) 45%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to top, transparent 0, black 44px);
-  mask-image: linear-gradient(to top, transparent 0, black 44px);
+    radial-gradient(var(--glow-w, 160px) var(--glow-h, 90px) at var(--glow-x, 50%) var(--glow-y, 50%), var(--glow), color-mix(in oklch, var(--accent) 10%, transparent) 50%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side, black 55%, transparent);
+  mask-image: radial-gradient(closest-side, black 55%, transparent);
   transform-origin: var(--apex, 50%) 100%;
   pointer-events: none;
 }
