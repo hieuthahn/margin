@@ -66,4 +66,16 @@ ok('Gemini picks the newest stable Flash', picked === 'models/gemini-3.6-flash',
 const geminiList = ['models/gemini-3.8-flash', 'models/gemini-3.5-flash', 'models/gemini-3.1-flash-lite', 'models/gemini-3.9-flash-preview'];
 ok('a slow Flash falls back to the newest stable Flash-Lite', fasterGeminiModel(geminiList, 'models/gemini-3.8-flash') === 'models/gemini-3.1-flash-lite');
 ok('without a Flash-Lite, a slow Flash falls back to an older Flash', fasterGeminiModel(['models/gemini-3.8-flash', 'models/gemini-3.5-flash'], 'models/gemini-3.8-flash') === 'models/gemini-3.5-flash' && fasterGeminiModel(geminiList, 'models/gemini-3.1-flash-lite') === '');
+const { pickFastGeminiModel } = await import('../../../src/gemini-probe.js');
+const fast = await pickFastGeminiModel({ baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: 'k', models: ['models/gemini-3.8-flash-queued', 'models/gemini-3.5-flash', 'models/gemini-3.1-flash-lite'], budgetMs: 1500 });
+ok('connecting picks the newest Flash that answers in time', fast.model === 'models/gemini-3.5-flash' && fast.probed, JSON.stringify(fast));
+const none = await pickFastGeminiModel({ baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: 'k', models: ['models/gemini-3.8-flash-queued'], budgetMs: 500 });
+ok('with no model answering in time, connecting falls back to the newest stable Flash', none.model === 'models/gemini-3.8-flash-queued' && !none.probed, JSON.stringify(none));
+await sw.evaluate((base) => chrome.storage.local.get(['providers', 'providerKeys']).then(({ providers, providerKeys }) => chrome.storage.local.set({ providers: [...providers, { id: 'gp', preset: 'gemini', label: 'Gemini thử', baseUrl: base, defaultModel: '', models: [] }], providerKeys: { ...providerKeys, gp: 'k' }, taskModels: {} })), `http://127.0.0.1:${server.address().port}/gemini/v1`);
+await options.reload();
+await showPane(options, 'providers');
+await options.evaluate(() => { const row = document.querySelector('.provider[data-id="gp"]'); row.querySelector('button[data-action="test"]').click(); });
+await options.waitForFunction(() => document.querySelector('.provider[data-id="gp"] .result.ok'), null, { timeout: 15000 }).catch(() => {});
+const tested = await options.$eval('.provider[data-id="gp"]', (row) => ({ model: row.querySelector('[data-field="defaultModel"]').value, result: row.querySelector('.result').textContent }));
+ok('the connection test fills in the fastest answering Gemini and says why', tested.model === 'models/gemini-3.5-flash' && tested.result === 'Kết nối được, 5 model. Chọn gemini-3.5-flash vì đang trả lời nhanh.', JSON.stringify(tested));
 await context.close(); server.close();
