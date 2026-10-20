@@ -26,6 +26,7 @@ await opt.click('#add-mcp');
 const row = opt.locator('#mcp-list .mcp').last();
 await row.locator('[data-mcp-field=name]').fill('secure');
 await row.locator('[data-mcp-field=url]').fill(`${base}/mcpauth`);
+await row.locator('[data-mcp-field=readTools]').fill('search');
 await row.locator('[data-mcp-action=inspect]').click();
 await opt.waitForFunction(() => /Server có|Không kiểm tra/.test(document.querySelector('.mcp-review .hint')?.textContent ?? ''), null, { timeout: 20000 });
 const hint = await opt.textContent('.mcp-review .hint');
