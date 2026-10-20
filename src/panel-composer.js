@@ -1,7 +1,7 @@
 import { currentLocale, t } from './i18n.js';
 import { updateSendState } from './panel-session.js';
 import { permissionAction, showError } from './panel-errors.js';
-import { CHECK_ICON, contextItems, contextList, GLOBE_ICON, MAX_FAVICON_DATA, micButton, slashMenu, TAB_ICON } from './panel-dom.js';
+import { CHECK_ICON, contextItems, contextList, faviconFor, GLOBE_ICON, micButton, slashMenu, TAB_ICON } from './panel-dom.js';
 import { skillLabel } from './skills.js';
 import { hasAllSites, setAllSites } from './permissions.js';
 import { buildPageChip } from './panel-bar.js';
@@ -142,7 +142,7 @@ export function buildMentionIcon ({ icon, color }) {
     return holder;
   }
   holder.innerHTML = GLOBE_ICON;
-  if (/^(https?|data):/.test(icon ?? '')) {
+  if (icon) {
     const image = document.createElement('img');
     image.alt = '';
     image.src = icon;
@@ -218,7 +218,7 @@ export async function updateMenu () {
 
       return { token: '@', label: group.title, hint: addedHint(count, group.tabs.length, t('mention.group', { n: group.tabs.length })), color: group.color, added: count === group.tabs.length, pick: pickTabs(group.tabs) };
     }),
-    ...tabs.filter((tab) => matches(`${tab.title} ${tab.url}`)).map((tab) => ({ token: '@', label: tab.title || tab.url, hint: addedHint(attached.has(tab.url) ? 1 : 0, 1, new URL(tab.url).host), icon: tab.favIconUrl, added: attached.has(tab.url), pick: pickTabs([tab]) })),
+    ...tabs.filter((tab) => matches(`${tab.title} ${tab.url}`)).map((tab) => ({ token: '@', label: tab.title || tab.url, hint: addedHint(attached.has(tab.url) ? 1 : 0, 1, new URL(tab.url).host), icon: faviconFor(tab.url, tab.favIconUrl), added: attached.has(tab.url), pick: pickTabs([tab]) })),
   ].slice(0, 30).concat(hidden ? [{ token: '@', label: t('permission.allowAllSites'), hint: t('mention.hiddenTabs', { n: hidden }), pick: () => {
     dropMentionToken(mention.length);
     setAllSites(true).catch(() => false);
@@ -360,7 +360,7 @@ export function addTabItem (tab) {
 
     return;
   }
-  const icon = /^https?:/.test(tab.favIconUrl ?? '') || (tab.favIconUrl?.startsWith('data:image/') && tab.favIconUrl.length < MAX_FAVICON_DATA) ? tab.favIconUrl : undefined;
+  const icon = faviconFor(tab.url, tab.favIconUrl);
   addContext(tab.title || tab.url, 'tab', async () => {
     const material = await readTabMaterial(tab);
 
