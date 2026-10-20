@@ -20,7 +20,9 @@ export async function mountLessonList () {
   const render = async () => {
     const lessons = await loadLessons();
     const tasks = Object.keys(lessons);
+    const count = tasks.reduce((total, task) => total + lessons[task].rules.length, 0);
     clear.hidden = tasks.length === 0;
+    clear.setAttribute('aria-label', t('options.clearLessonsNamed', { n: count }));
     if (tasks.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'hint lesson-empty';
@@ -44,7 +46,11 @@ export async function mountLessonList () {
         remove.type = 'button';
         remove.className = 'reset lesson-remove';
         remove.textContent = t('options.removeLesson');
+        remove.setAttribute('aria-label', t('options.removeLessonNamed', { rule }));
         remove.addEventListener('click', async () => {
+          if (!confirm(t('options.removeLessonConfirm', { rule }))) {
+            return;
+          }
           const current = await loadLessons();
           current[task].rules.splice(index, 1);
           await saveLessons(current);
@@ -61,6 +67,11 @@ export async function mountLessonList () {
   };
 
   clear.addEventListener('click', async () => {
+    const lessons = await loadLessons();
+    const count = Object.values(lessons).reduce((total, lesson) => total + lesson.rules.length, 0);
+    if (!confirm(t('options.clearLessonsConfirm', { n: count }))) {
+      return;
+    }
     await saveLessons({});
     render();
   });
