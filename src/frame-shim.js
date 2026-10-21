@@ -203,9 +203,10 @@ function installFrameApis () {
     getRedirectURL: (path = '') => (redirectBase ? new URL(path, redirectBase).href : undefined),
     launchWebAuthFlow: (details) => relay('identity.launchWebAuthFlow', details),
   });
-  if (typeof chrome.runtime.connectNative !== 'function') {
-    refreshNativeGrant();
-    Object.defineProperty(chrome.runtime, 'connectNative', { get: () => (nativeGranted ? connectNative : undefined), configurable: true });
+  refreshNativeGrant();
+  // Firefox adds its own connectNative to the frame once the permission is granted, then refuses every call from a page frame.
+  for (const runtime of new Set([chrome.runtime, globalThis.browser?.runtime].filter(Boolean))) {
+    Object.defineProperty(runtime, 'connectNative', { get: () => (nativeGranted ? connectNative : undefined), configurable: true });
   }
 }
 
