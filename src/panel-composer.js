@@ -241,11 +241,11 @@ export function pickMenu (index) {
 
 /**
  * List the web tabs of this window and its tab groups for @ mentions.
- * Tabs the browser hides, such as Zen's other workspaces, are left out; tabs whose address Chrome hides are counted, so the menu can offer every-site access instead.
+ * Hidden and sleeping tabs are left out, since Margin cannot read them and Zen keeps other workspaces' pinned tabs asleep; tabs whose address Chrome hides are counted, so the menu can offer every-site access instead.
  * @returns {Promise<{ tabs: Array<chrome.tabs.Tab>, groups: Array<{ title: string, tabs: Array<chrome.tabs.Tab> }>, hidden: number }>}
  */
 export async function listMentionTargets () {
-  const all = (await chrome.tabs.query({ currentWindow: true })).filter((tab) => !tab.hidden);
+  const all = (await chrome.tabs.query({ currentWindow: true })).filter((tab) => !tab.hidden && !tab.discarded);
   const tabs = all.filter((tab) => /^https?:/.test(tab.url ?? ''));
   const hidden = await hasAllSites() ? 0 : all.filter((tab) => tab.url === undefined).length;
   let groups = [];
