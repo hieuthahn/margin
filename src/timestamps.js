@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { seekPlayer } from './page-scripts.js';
 
 const TIMESTAMP_PATTERN = /\[((?:\d{1,2}:)?\d{1,2}:\d{2})\]/g;
 const SKIP_PARENTS = 'a, code, pre, button';
@@ -101,19 +102,6 @@ export async function seekVideo (videoUrl, seconds) {
     target: { tabId: tab.id },
     world: 'MAIN',
     args: [seconds],
-    func: (targetSeconds) => {
-      const player = document.querySelector('#movie_player');
-      if (typeof player?.seekTo === 'function') {
-        player.seekTo(targetSeconds, true);
-        player.playVideo?.();
-
-        return;
-      }
-      const video = document.querySelector('video');
-      if (video) {
-        video.currentTime = targetSeconds;
-        video.play();
-      }
-    },
+    func: seekPlayer,
   });
 }

@@ -1,4 +1,5 @@
 import { getActiveTab } from './page-context.js';
+import { readPageTools, runPageTool } from './page-scripts.js';
 
 const RESULT_LIMIT = 8000;
 
@@ -10,37 +11,6 @@ const RESULT_LIMIT = 8000;
  *   functionName: string,
  * }} PageTool
  */
-
-/**
- * List the tools the page registered with WebMCP, read in the page's own world.
- * @returns {Promise<Array<{ name: string, description: string, inputSchema: object | string }>>}
- */
-async function readPageTools () {
-  if (typeof document.modelContext?.getTools !== 'function') {
-    return [];
-  }
-  const tools = await document.modelContext.getTools();
-
-  return tools.map((tool) => ({ name: String(tool.name), description: String(tool.description ?? ''), inputSchema: tool.inputSchema ?? null }));
-}
-
-/**
- * Run one WebMCP tool in the page's own world and return its result or the error it raised.
- * @param {string} name
- * @param {Record<string, unknown>} input
- * @returns {Promise<{ result?: unknown, error?: string }>}
- */
-async function runPageTool (name, input) {
-  const tool = (await document.modelContext?.getTools?.() ?? []).find((entry) => entry.name === name);
-  if (!tool) {
-    return { error: `The page no longer offers ${name}.` };
-  }
-  try {
-    return { result: JSON.parse(JSON.stringify(await document.modelContext.executeTool(tool, input)) ?? 'null') };
-  } catch (error) {
-    return { error: String(error?.message ?? error) };
-  }
-}
 
 /**
  * Turn a WebMCP result into text for the model, cut to a size it can read.
