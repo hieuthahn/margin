@@ -1,3 +1,4 @@
+import './frame-shim.js';
 import { applyI18n, initI18n, t } from './i18n.js';
 import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
