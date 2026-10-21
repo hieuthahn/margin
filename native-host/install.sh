@@ -42,18 +42,20 @@ for dir in "${BROWSER_DIRS[@]}"; do
     TARGETS+=("$APP_SUPPORT/$dir/NativeMessagingHosts")
   fi
 done
-FIREFOX_TARGET=""
-if [ -d "$APP_SUPPORT/Firefox" ] && [ -n "$FIREFOX_IDS" ]; then
-  FIREFOX_TARGET="$APP_SUPPORT/Mozilla/NativeMessagingHosts"
+# Zen reads native hosts from its own folder instead of the Mozilla one Firefox shares.
+FIREFOX_TARGETS=()
+if [ -n "$FIREFOX_IDS" ]; then
+  [ -d "$APP_SUPPORT/Firefox" ] && FIREFOX_TARGETS+=("$APP_SUPPORT/Mozilla/NativeMessagingHosts")
+  [ -d "$APP_SUPPORT/zen" ] && FIREFOX_TARGETS+=("$APP_SUPPORT/zen/NativeMessagingHosts")
 fi
-if [ ${#TARGETS[@]} -eq 0 ] && [ -z "$FIREFOX_TARGET" ]; then
+if [ ${#TARGETS[@]} -eq 0 ] && [ ${#FIREFOX_TARGETS[@]} -eq 0 ]; then
   echo "Found no Chromium browser data folder under $APP_SUPPORT." >&2
   exit 1
 fi
 if [ "$DRY_RUN" = 1 ]; then
   echo "Would install into:"
   [ ${#TARGETS[@]} -eq 0 ] || printf '  %s\n' "${TARGETS[@]}"
-  [ -z "$FIREFOX_TARGET" ] || printf '  %s (Firefox)\n' "$FIREFOX_TARGET"
+  [ ${#FIREFOX_TARGETS[@]} -eq 0 ] || printf '  %s (Firefox)\n' "${FIREFOX_TARGETS[@]}"
   exit 0
 fi
 
@@ -85,9 +87,9 @@ EOF
   echo "  manifest: $target/$HOST_NAME.json"
 done
 
-if [ -n "$FIREFOX_TARGET" ]; then
-  mkdir -p "$FIREFOX_TARGET"
-  cat > "$FIREFOX_TARGET/$HOST_NAME.json" <<EOF
+for target in ${FIREFOX_TARGETS[@]+"${FIREFOX_TARGETS[@]}"}; do
+  mkdir -p "$target"
+  cat > "$target/$HOST_NAME.json" <<EOF
 {
   "name": "$HOST_NAME",
   "description": "Runs Claude Code, Codex and browser tools for the Margin extension",
@@ -96,8 +98,8 @@ if [ -n "$FIREFOX_TARGET" ]; then
   "allowed_extensions": [$FIREFOX_IDS]
 }
 EOF
-  echo "  manifest: $FIREFOX_TARGET/$HOST_NAME.json"
-fi
+  echo "  manifest: $target/$HOST_NAME.json"
+done
 
 echo "Installed $HOST_NAME"
 echo "  wrapper:  $WRAPPER"
