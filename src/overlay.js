@@ -240,23 +240,47 @@ export async function controlOverlay (action, tabId, token) {
     });
 
     // The panel answers over a private channel, since anything it posted to this window would also reach the page's own scripts.
-    let channel = null;
-    frame.addEventListener('load', () => {
-      channel?.port1.close();
-      channel = new MessageChannel();
-      channel.port1.onmessage = (event) => {
-        if (!alive()) {
-          return;
-        }
-        if (event.data?.type === 'margin:close') {
-          setOpen(false);
-        } else if (event.data?.type === 'margin:blur') {
-          closeIfPageFrameFocused();
-        } else if (event.data?.type === 'margin:set-full') {
-          host.toggleAttribute('data-full', Boolean(event.data.full));
-        }
-      };
+    const HANDSHAKE_MS = 250;
+    const HANDSHAKE_TRIES = 20;
+    let channels = [];
+    let handshake = 0;
+    const listen = (channel) => (event) => {
+      if (!alive()) {
+        return;
+      }
+      if (event.data?.type === 'margin:port-ack') {
+        clearInterval(handshake);
+        channels.filter((other) => other !== channel).forEach((other) => other.port1.close());
+        channels = [channel];
+      } else if (event.data?.type === 'margin:close') {
+        setOpen(false);
+      } else if (event.data?.type === 'margin:blur') {
+        closeIfPageFrameFocused();
+      } else if (event.data?.type === 'margin:set-full') {
+        host.toggleAttribute('data-full', Boolean(event.data.full));
+      }
+    };
+    const offerPort = () => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = listen(channel);
+      channels.push(channel);
       frame.contentWindow?.postMessage({ type: 'margin:port' }, new URL(frame.src).origin, [channel.port2]);
+    };
+    // The panel may still be starting when the frame loads, so the port is offered again until the panel confirms it.
+    frame.addEventListener('load', () => {
+      clearInterval(handshake);
+      channels.forEach((channel) => channel.port1.close());
+      channels = [];
+      offerPort();
+      let tries = 1;
+      handshake = setInterval(() => {
+        tries += 1;
+        if (tries > HANDSHAKE_TRIES) {
+          clearInterval(handshake);
+        } else {
+          offerPort();
+        }
+      }, HANDSHAKE_MS);
     });
 
     return {

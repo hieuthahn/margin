@@ -11,6 +11,7 @@ if (embedded) {
   window.addEventListener('message', (event) => {
     if (!hostPort && event.source === window.parent && event.data?.type === 'margin:port' && event.ports[0]) {
       [hostPort] = event.ports;
+      hostPort.postMessage({ type: 'margin:port-ack' });
     }
   });
 }

@@ -1,6 +1,6 @@
 import { allSitesDir, chromium, chromePath, distDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
-import { ext, ok, panelUrl } from '../harness.mjs';
+import { ext, ok, overlaySource, panelUrl } from '../harness.mjs';
 import { nativeHostProfile } from '../native-profile.mjs';
 
 const server = await startMock();
@@ -112,6 +112,26 @@ const settingsFrame = await (await panel.waitForSelector('#settings-frame')).con
 await settingsFrame.waitForSelector('.settings-pane:not([hidden])', { timeout: 8000 }).catch(() => {});
 const nested = await settingsFrame.evaluate(() => ({ stripped: Boolean(window.contentFrameLike), version: document.getElementById('app-version')?.textContent ?? '', shortcut: typeof chrome.commands?.getAll === 'function' }));
 ok('settings inside the frame start on the stand-in APIs too', nested.stripped && nested.version.length > 0 && nested.shortcut, JSON.stringify(nested));
+
+const overlayPage = await context.newPage();
+await overlayPage.goto(`http://127.0.0.1:${port}/page?overlay`);
+await sw.evaluate(`(async () => { ${overlaySource}; const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1:${port}/page?overlay' }); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
+const sidebar = await (async () => {
+  for (let tries = 0; tries < 50; tries += 1) {
+    const found = overlayPage.frames().find((frame) => frame.url().includes('/panel.html'));
+    if (found) {
+      return found;
+    }
+    await overlayPage.waitForTimeout(100);
+  }
+})();
+await sidebar.waitForSelector('#toggle-full');
+await sidebar.click('#toggle-full');
+await overlayPage.waitForTimeout(300);
+ok('the full width button reaches the overlay from a frame without the APIs', await overlayPage.evaluate(() => document.querySelector('margin-sidebar').hasAttribute('data-full')));
+await sidebar.click('#close-panel');
+await overlayPage.waitForTimeout(500);
+ok('the close button closes the overlay from a frame without the APIs', await overlayPage.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')));
 
 await context.close();
 
