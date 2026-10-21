@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="grant.title">Margin needs your permission</title>
+  <link rel="stylesheet" href="panel-base.css">
+  <link rel="stylesheet" href="grant.css">
+</head>
+<body>
+  <main class="grant">
+    <h1 data-i18n="grant.title">Margin needs your permission</h1>
+    <p data-i18n="grant.intro">Margin asks to:</p>
+    <ul id="grant-list"></ul>
+    <p class="grant-hint" data-i18n="grant.hint">After you click Allow, the browser asks you once more.</p>
+    <div class="grant-actions">
+      <button type="button" id="grant-cancel" class="grant-cancel" data-i18n="grant.cancel">Not now</button>
+      <button type="button" id="grant-allow" class="grant-allow" data-i18n="grant.allow">Allow</button>
+    </div>
+  </main>
+  <script type="module" src="grant.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+body {
+  overflow: auto;
+}
+
+.grant {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+
+.grant h1 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.grant p,
+.grant ul {
+  margin: 0;
+}
+
+.grant ul {
+  padding-inline-start: 20px;
+}
+
+.grant-hint {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.grant-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.grant-actions button {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.grant-cancel {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.grant-allow {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+}
