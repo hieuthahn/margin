@@ -163,3 +163,12 @@ export function connectHost () {
 
   return chrome.runtime.connectNative(HOST_NAME);
 }
+
+/**
+ * Read why a native host port closed, which Firefox puts on the port and Chrome on runtime.lastError.
+ * @param {chrome.runtime.Port & { error?: { message: string } | null }} port
+ * @returns {string | undefined}
+ */
+export function closeReason (port) {
+  return port.error?.message ?? chrome.runtime.lastError?.message;
+}

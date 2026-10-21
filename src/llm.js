@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { isBuiltinProvider, streamBuiltin } from './builtin-ai.js';
 import { isNativeProvider, modelEfforts, providerKind, resolveEffort, streamChat } from './providers.js';
 import { loadCliModels, saveCliModels } from './settings.js';
-import { connectHost, hasNative, hasOrigin, hostOf, siteAccessError } from './permissions.js';
+import { closeReason, connectHost, hasNative, hasOrigin, hostOf, siteAccessError } from './permissions.js';
 import { declaresPermission } from './platform.js';
 import { MAX_TOOL_ROUNDS, parseArguments } from './tool-loop.js';
 import { buildWebhookRequest, sendWebhook, toFunctionTools } from './webhook-tools.js';
@@ -48,7 +48,7 @@ function streamNative (step, { system, content, sessions, transcript, allowActio
     });
 
     port.onDisconnect.addListener(() => {
-      const reason = chrome.runtime.lastError?.message ?? t('error.hostDisconnected');
+      const reason = closeReason(port) ?? t('error.hostDisconnected');
       settle(() => reject(new Error(reason)));
     });
 
@@ -284,7 +284,7 @@ function requestHost (message, replyType) {
       }
     });
     port.onDisconnect.addListener(() => {
-      reject(new Error(chrome.runtime.lastError?.message ?? t('error.hostDisconnected')));
+      reject(new Error(closeReason(port) ?? t('error.hostDisconnected')));
     });
     port.postMessage(message);
   });

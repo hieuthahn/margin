@@ -1,6 +1,6 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { parseHeaderLines } from './webhook-tools.js';
-import { connectHost } from './permissions.js';
+import { closeReason, connectHost } from './permissions.js';
 import { mcpAuthProvider } from './mcp-auth.js';
 
 const SERVERS_KEY = 'mcpServers';
@@ -248,7 +248,7 @@ function nativeTransport (server) {
         }
       });
       port.onDisconnect.addListener(() => {
-        transport.exitReason ||= chrome.runtime.lastError?.message ?? '';
+        transport.exitReason ||= closeReason(port) ?? '';
         transport.onclose?.();
       });
       port.postMessage({ type: 'mcp-stdio', label: server.name, command: server.command, args: server.args });
