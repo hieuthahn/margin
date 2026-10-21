@@ -1,0 +1,192 @@
+import { FRAME_API, FRAME_EVENTS_PORT, NATIVE_RELAY_PORT } from './frame-protocol.js';
+import { PAGE_SCRIPTS } from './page-scripts.js';
+
+const scriptNames = new Map(Object.entries(PAGE_SCRIPTS).map(([name, func]) => [func, name]));
+const relayedEvents = new Map();
+let eventsPort = null;
+
+/**
+ * Ask the background to make one API call this frame cannot make itself.
+ * @param {string} path
+ * @param {...unknown} args
+ * @returns {Promise<any>}
+ */
+async function relay (path, ...args) {
+  const reply = await chrome.runtime.sendMessage({ type: FRAME_API, path, args });
+  if (reply?.error) {
+    throw new Error(reply.error);
+  }
+
+  return reply?.value;
+}
+
+/**
+ * Keep one port open for the tab events the background forwards, reopening it if the background restarts.
+ */
+function openEventsPort () {
+  if (eventsPort || !chrome.runtime?.id) {
+    return;
+  }
+  eventsPort = chrome.runtime.connect({ name: FRAME_EVENTS_PORT });
+  eventsPort.onMessage.addListener(({ event, args }) => {
+    for (const listener of relayedEvents.get(event) ?? []) {
+      listener(...args);
+    }
+  });
+  eventsPort.onDisconnect.addListener(() => {
+    eventsPort = null;
+    setTimeout(openEventsPort, 1000);
+  });
+}
+
+/**
+ * Build an event whose listeners hear what the background forwards under this name.
+ * @param {string} name
+ * @returns {{ addListener: Function, removeListener: Function, hasListener: Function }}
+ */
+function relayedEvent (name) {
+  const listeners = new Set();
+  relayedEvents.set(name, listeners);
+
+  return {
+    addListener (listener) {
+      listeners.add(listener);
+      openEventsPort();
+    },
+    removeListener: (listener) => listeners.delete(listener),
+    hasListener: (listener) => listeners.has(listener),
+  };
+}
+
+/**
+ * Build a local event for a stand-in port.
+ * @returns {{ listeners: Set<Function>, addListener: Function, removeListener: Function, hasListener: Function }}
+ */
+function localEvent () {
+  const listeners = new Set();
+
+  return {
+    listeners,
+    addListener: (listener) => listeners.add(listener),
+    removeListener: (listener) => listeners.delete(listener),
+    hasListener: (listener) => listeners.has(listener),
+  };
+}
+
+/**
+ * Open a native host port through the background, which tells the reason the host closed in port.error.
+ * @param {string} host
+ * @returns {chrome.runtime.Port}
+ */
+function connectNative (host) {
+  const relayPort = chrome.runtime.connect({ name: NATIVE_RELAY_PORT });
+  const onMessage = localEvent();
+  const onDisconnect = localEvent();
+  const port = {
+    name: host,
+    error: null,
+    onMessage,
+    onDisconnect,
+    postMessage: (message) => relayPort.postMessage({ message }),
+    disconnect: () => relayPort.disconnect(),
+  };
+  relayPort.onMessage.addListener((envelope) => {
+    if ('closed' in envelope) {
+      port.error = envelope.closed ? { message: envelope.closed } : null;
+
+      return;
+    }
+    for (const listener of onMessage.listeners) {
+      listener(envelope.message, port);
+    }
+  });
+  relayPort.onDisconnect.addListener(() => {
+    for (const listener of onDisconnect.listeners) {
+      listener(port);
+    }
+  });
+  relayPort.postMessage({ open: host });
+
+  return port;
+}
+
+/**
+ * Run a script in a tab by naming one of Margin's own page scripts, since a function cannot cross a message.
+ * @param {chrome.scripting.ScriptInjection} injection
+ * @returns {Promise<Array<chrome.scripting.InjectionResult>>}
+ */
+function executeScript ({ func, ...injection }) {
+  if (func && !scriptNames.has(func)) {
+    return Promise.reject(new Error('Margin can run only its own page scripts from inside a page.'));
+  }
+
+  return relay('scripting.executeScript', func ? { ...injection, func: scriptNames.get(func) } : injection);
+}
+
+/**
+ * Add a namespace member to chrome and browser wherever the browser left it out.
+ * @param {string} namespace
+ * @param {object} members
+ */
+function fill (namespace, members) {
+  for (const root of [globalThis.chrome, globalThis.browser]) {
+    if (!root) {
+      continue;
+    }
+    const [head, tail] = namespace.split('.');
+    const parent = tail ? root[head] : root;
+    const key = tail ?? head;
+    if (parent && parent[key] === undefined) {
+      Object.defineProperty(parent, key, { value: Object.freeze(members), configurable: true, enumerable: true });
+    }
+  }
+}
+
+/**
+ * Give a panel framed into a web page the extension APIs Firefox keeps from such frames.
+ * @returns {Promise<void>}
+ */
+async function installFrameApis () {
+  const { redirectBase, commandsEditable, shortcutSettings } = await relay('frame.hello');
+  fill('tabs', {
+    query: (query) => relay('tabs.query', query),
+    get: (tabId) => relay('tabs.get', tabId),
+    create: (properties) => relay('tabs.create', properties),
+    update: (tabId, properties) => relay('tabs.update', tabId, properties),
+    captureVisibleTab: (windowId, options) => relay('tabs.captureVisibleTab', windowId, options),
+    onActivated: relayedEvent('tabs.onActivated'),
+    onUpdated: relayedEvent('tabs.onUpdated'),
+    onRemoved: relayedEvent('tabs.onRemoved'),
+  });
+  fill('windows', { WINDOW_ID_CURRENT: -2, getCurrent: () => relay('windows.getCurrent') });
+  fill('scripting', { executeScript });
+  fill('tabGroups', { query: (query) => relay('tabGroups.query', query) });
+  fill('storage.session', {
+    get: (keys) => relay('storage.session.get', keys ?? null),
+    set: (items) => relay('storage.session.set', items),
+    remove: (keys) => relay('storage.session.remove', keys),
+  });
+  fill('permissions', {
+    contains: (permissions) => relay('permissions.contains', permissions),
+    request: (permissions) => relay('permissions.request', permissions),
+    remove: (permissions) => relay('permissions.remove', permissions),
+  });
+  fill('commands', {
+    getAll: () => relay('commands.getAll'),
+    ...(commandsEditable ? { update: (detail) => relay('commands.update', detail) } : {}),
+    ...(shortcutSettings ? { openShortcutSettings: () => relay('commands.openShortcutSettings') } : {}),
+  });
+  if (redirectBase) {
+    fill('identity', {
+      getRedirectURL: (path = '') => new URL(path, redirectBase).href,
+      launchWebAuthFlow: (details) => relay('identity.launchWebAuthFlow', details),
+    });
+  }
+  if (typeof chrome.runtime.connectNative !== 'function') {
+    Object.defineProperty(chrome.runtime, 'connectNative', { value: connectNative, configurable: true });
+  }
+}
+
+if (typeof chrome.tabs === 'undefined') {
+  await installFrameApis();
+}
