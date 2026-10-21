@@ -1,3 +1,4 @@
+import './frame-shim.js';
 import { createDropdown } from './dropdown.js';
 import { applyI18n, currentLocale, initI18n, t, UI_LANGUAGES } from './i18n.js';
 import { isMissingHost, syncCliModels } from './llm.js';
@@ -18,6 +19,7 @@ import { isBuiltinProvider } from './builtin-ai.js';
 import { installTooltips } from './tooltip.js';
 import { hasAllSites, requestNative, requestOrigins, setAllSites } from './permissions.js';
 import { mountRolePicker } from './options-roles.js';
+import { hostsOverlay } from './platform.js';
 import { describePreset, isNativeProvider, NATIVE_PROVIDERS, PROVIDER_PRESETS } from './providers.js';
 import {
   DEFAULT_CHAIN,
@@ -60,7 +62,7 @@ document.getElementById('provider-preset-slot').append(presetPicker);
 document.getElementById('language-slot').append(languagePicker);
 const sidePicker = createDropdown({ options: [{ value: 'right', label: t('options.sideRight') }, { value: 'left', label: t('options.sideLeft') }], value: 'right', label: t('options.side'), id: 'side' });
 document.getElementById('side-slot').append(sidePicker);
-const browserPlacesSidebar = !chrome.sidePanel;
+const browserPlacesSidebar = !hostsOverlay();
 sidePicker.hidden = browserPlacesSidebar;
 document.getElementById('privacy-link').href = t('options.privacyUrl');
 document.getElementById('app-version').textContent = chrome.runtime.getManifest().version;

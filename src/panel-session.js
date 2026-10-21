@@ -14,7 +14,7 @@ import { state } from './panel-state.js';
 export async function connectToBackground () {
   const { id: windowId } = await chrome.windows.getCurrent();
   const port = chrome.runtime.connect({ name: 'margin-panel' });
-  port.postMessage({ type: 'panel-ready', windowId });
+  port.postMessage({ type: 'panel-ready', windowId, embedded });
   port.onMessage.addListener((message) => {
     if (message?.type === 'close') {
       closePanel();

@@ -1,10 +1,15 @@
+import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
+import { hostsOverlay } from './platform.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
 
 const PANEL_PORT = 'margin-panel';
 const OPEN_TABS_KEY = 'overlayTabs';
 const openPanels = new Map();
+const sidebarAction = globalThis.browser?.sidebarAction;
+
+installFrameProxy();
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'update') {
@@ -20,12 +25,12 @@ chrome.runtime.onConnect.addListener((port) => {
 
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
-      openPanels.set(message.windowId, port);
+      openPanels.set(message.windowId, { port, embedded: message.embedded !== false });
     }
   });
   port.onDisconnect.addListener(() => {
-    for (const [windowId, openPort] of openPanels) {
-      if (openPort === port) {
+    for (const [windowId, open] of openPanels) {
+      if (open.port === port) {
         openPanels.delete(windowId);
       }
     }
@@ -65,7 +70,7 @@ async function markTab (tabId, open) {
  * @returns {Promise<void>}
  */
 async function runOverlay (tabId, action) {
-  if (!chrome.sidePanel) {
+  if (!hostsOverlay()) {
     return;
   }
   const token = await mintPanelToken(tabId);
@@ -90,22 +95,27 @@ function toggleSidebar (tab) {
     return;
   }
 
-  // Firefox gives an extension page inside a web page only content script APIs, so the in-page overlay cannot work there.
-  if (!chrome.sidePanel && globalThis.browser?.sidebarAction) {
-    globalThis.browser.sidebarAction.toggle().catch((error) => console.error('sidebar toggle failed', error));
+  const open = openPanels.get(tab.windowId);
+  if (open?.embedded === false && sidebarAction) {
+    sidebarAction.close().catch((error) => console.error('sidebar close failed', error));
+
+    return;
+  }
+  if (open) {
+    open.port.postMessage({ type: 'close' });
 
     return;
   }
 
-  const openPort = openPanels.get(tab.windowId);
-  if (openPort) {
-    openPort.postMessage({ type: 'close' });
-
-    return;
-  }
-
-  if (canHostOverlay(tab.url) && chrome.sidePanel) {
+  if (canHostOverlay(tab.url) && hostsOverlay()) {
     runOverlay(tab.id, 'toggle').catch((error) => console.error('overlay toggle failed', error));
+
+    return;
+  }
+
+  // Firefox shows its own sidebar where a page cannot host the overlay, such as about: pages and the add-ons site.
+  if (sidebarAction) {
+    sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
 
     return;
   }
