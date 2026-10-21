@@ -106,11 +106,7 @@ function settleGrant (id, granted) {
 }
 
 const HANDLERS = Object.freeze({
-  'frame.hello': () => ({
-    redirectBase: chrome.identity?.getRedirectURL?.() ?? null,
-    commandsEditable: typeof globalThis.browser?.commands?.update === 'function',
-    shortcutSettings: typeof globalThis.browser?.commands?.openShortcutSettings === 'function',
-  }),
+  'frame.hello': () => ({ redirectBase: chrome.identity?.getRedirectURL?.() ?? null }),
   'tabs.query': (sender, query) => chrome.tabs.query(inFrameWindow(query, sender)),
   'tabs.get': (sender, tabId) => chrome.tabs.get(tabId),
   'tabs.create': (sender, properties) => chrome.tabs.create(windowOf(sender) === undefined ? properties : { windowId: windowOf(sender), ...properties }),
@@ -128,7 +124,6 @@ const HANDLERS = Object.freeze({
   'identity.launchWebAuthFlow': (sender, details) => chrome.identity.launchWebAuthFlow(details),
   'commands.getAll': () => chrome.commands.getAll(),
   'commands.update': (sender, detail) => globalThis.browser.commands.update(detail),
-  'commands.openShortcutSettings': () => globalThis.browser.commands.openShortcutSettings(),
 });
 
 /**
@@ -157,7 +152,7 @@ function relayNative (relayPort) {
       return;
     }
     try {
-      native = chrome.runtime.connectNative(NATIVE_HOST);
+      native = (globalThis.browser?.runtime ?? chrome.runtime).connectNative(NATIVE_HOST);
     } catch (error) {
       close(String(error?.message ?? error));
 

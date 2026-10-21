@@ -143,11 +143,13 @@ function fill (namespace, members) {
 }
 
 /**
- * Give a panel framed into a web page the extension APIs Firefox keeps from such frames.
- * @returns {Promise<void>}
+ * Give a panel framed into a web page the extension APIs Firefox keeps from such frames, without delaying the page's own scripts.
  */
-async function installFrameApis () {
-  const { redirectBase, commandsEditable, shortcutSettings } = await relay('frame.hello');
+function installFrameApis () {
+  let redirectBase = null;
+  relay('frame.hello').then((hello) => {
+    redirectBase = hello.redirectBase;
+  }, () => {});
   fill('tabs', {
     query: (query) => relay('tabs.query', query),
     get: (tabId) => relay('tabs.get', tabId),
@@ -173,20 +175,17 @@ async function installFrameApis () {
   });
   fill('commands', {
     getAll: () => relay('commands.getAll'),
-    ...(commandsEditable ? { update: (detail) => relay('commands.update', detail) } : {}),
-    ...(shortcutSettings ? { openShortcutSettings: () => relay('commands.openShortcutSettings') } : {}),
+    ...(globalThis.browser ? { update: (detail) => relay('commands.update', detail) } : {}),
   });
-  if (redirectBase) {
-    fill('identity', {
-      getRedirectURL: (path = '') => new URL(path, redirectBase).href,
-      launchWebAuthFlow: (details) => relay('identity.launchWebAuthFlow', details),
-    });
-  }
+  fill('identity', {
+    getRedirectURL: (path = '') => (redirectBase ? new URL(path, redirectBase).href : undefined),
+    launchWebAuthFlow: (details) => relay('identity.launchWebAuthFlow', details),
+  });
   if (typeof chrome.runtime.connectNative !== 'function') {
     Object.defineProperty(chrome.runtime, 'connectNative', { value: connectNative, configurable: true });
   }
 }
 
 if (typeof chrome.tabs === 'undefined') {
-  await installFrameApis();
+  installFrameApis();
 }
