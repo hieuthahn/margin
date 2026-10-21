@@ -4,6 +4,7 @@ import { PAGE_SCRIPTS } from './page-scripts.js';
 const scriptNames = new Map(Object.entries(PAGE_SCRIPTS).map(([name, func]) => [func, name]));
 const relayedEvents = new Map();
 let eventsPort = null;
+let nativeGranted = false;
 
 /**
  * Ask the background to make one API call this frame cannot make itself.
@@ -111,6 +112,27 @@ function connectNative (host) {
 }
 
 /**
+ * Re-read whether the browser granted native messaging, so connectNative exists only once it did.
+ * @returns {Promise<void>}
+ */
+async function refreshNativeGrant () {
+  nativeGranted = await relay('permissions.contains', { permissions: ['nativeMessaging'] }).catch(() => false);
+}
+
+/**
+ * Make a permission call through the background, then refresh the native messaging grant it may have changed.
+ * @param {string} path
+ * @param {chrome.permissions.Permissions} permissions
+ * @returns {Promise<boolean>}
+ */
+async function permissionCall (path, permissions) {
+  const answer = await relay(path, permissions);
+  await refreshNativeGrant();
+
+  return answer;
+}
+
+/**
  * Run a script in a tab by naming one of Margin's own page scripts, since a function cannot cross a message.
  * @param {chrome.scripting.ScriptInjection} injection
  * @returns {Promise<Array<chrome.scripting.InjectionResult>>}
@@ -169,9 +191,9 @@ function installFrameApis () {
     remove: (keys) => relay('storage.session.remove', keys),
   });
   fill('permissions', {
-    contains: (permissions) => relay('permissions.contains', permissions),
-    request: (permissions) => relay('permissions.request', permissions),
-    remove: (permissions) => relay('permissions.remove', permissions),
+    contains: (permissions) => permissionCall('permissions.contains', permissions),
+    request: (permissions) => permissionCall('permissions.request', permissions),
+    remove: (permissions) => permissionCall('permissions.remove', permissions),
   });
   fill('commands', {
     getAll: () => relay('commands.getAll'),
@@ -182,7 +204,8 @@ function installFrameApis () {
     launchWebAuthFlow: (details) => relay('identity.launchWebAuthFlow', details),
   });
   if (typeof chrome.runtime.connectNative !== 'function') {
-    Object.defineProperty(chrome.runtime, 'connectNative', { value: connectNative, configurable: true });
+    refreshNativeGrant();
+    Object.defineProperty(chrome.runtime, 'connectNative', { get: () => (nativeGranted ? connectNative : undefined), configurable: true });
   }
 }
 

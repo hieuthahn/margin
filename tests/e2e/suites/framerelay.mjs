@@ -140,12 +140,8 @@ const narrowPage = await narrow.context.newPage();
 await narrowPage.goto(`http://127.0.0.1:${port}/page`);
 const narrowTab = await narrow.sw.evaluate(() => chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => tab.id));
 const askingPanel = await framePanel(narrowPage, await panelUrl(narrow.sw, narrowTab));
-const native = await askingPanel.evaluate(() => new Promise((resolve) => {
-  const host = chrome.runtime.connectNative('dev.margin.host');
-  host.onDisconnect.addListener((closed) => resolve(closed.error?.message ?? 'no reason'));
-  host.postMessage({ type: 'ping' });
-}));
-ok('a native host port that fails tells the frame why', native !== 'no reason' && native.length > 0, native);
+await askingPanel.waitForTimeout(300);
+ok('a frame gets no native host port until native messaging is granted', await askingPanel.evaluate(() => chrome.runtime.connectNative === undefined));
 const grantOpened = narrow.context.waitForEvent('page', { predicate: (opened) => opened.url().includes('/grant.html'), timeout: 8000 }).catch(() => null);
 const granted = askingPanel.evaluate(() => chrome.permissions.request({ origins: ['https://example.org/*'] }));
 const grant = await grantOpened;
