@@ -242,7 +242,6 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     }
     const item = button.closest('.provider');
     const id = item.dataset.id;
-    const index = getState().chain.findIndex((step) => step.id === id);
 
     if (button.dataset.action === 'edit') {
       if (!openEditors.delete(id)) {
