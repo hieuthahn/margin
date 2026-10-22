@@ -18,19 +18,21 @@ function freePort () {
 
 /**
  * Start Firefox under geckodriver with parent-process access and open a WebDriver BiDi session.
- * @param {{ binary: string, prefs: Record<string, unknown> }} options
- * @returns {Promise<{ send: (method: string, params?: object) => Promise<any>, events: Array<any>, close: () => Promise<void>, version: string }>}
+ * @param {{ binary: string, prefs: Record<string, unknown>, args?: Array<string>, env?: Record<string, string>, capabilities?: object }} options
+ * @returns {Promise<{ send: (method: string, params?: object) => Promise<any>, events: Array<any>, on: (listener: (event: object) => void) => void, close: () => Promise<void>, version: string }>}
  */
-export async function startSession ({ binary, prefs }) {
+export async function startSession ({ binary, prefs, args = [], env = process.env, capabilities = {} }) {
   const port = await freePort();
-  const driver = spawn('geckodriver', ['--port', String(port), '--allow-system-access'], { stdio: 'ignore' });
+  const websocketPort = await freePort();
+  const driver = spawn('geckodriver', ['--port', String(port), '--websocket-port', String(websocketPort), '--allow-system-access'], { stdio: 'ignore', env });
+  process.once('exit', () => driver.kill());
   const endpoint = `http://127.0.0.1:${port}`;
   let created = null;
   for (let tries = 0; tries < 50 && !created; tries += 1) {
     created = await fetch(`${endpoint}/session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: 'firefox', webSocketUrl: true, 'moz:firefoxOptions': { binary, args: ['-headless'], prefs } } } }),
+      body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: 'firefox', webSocketUrl: true, ...capabilities, 'moz:firefoxOptions': { binary, args: ['-headless', ...args], prefs } } } }),
     }).then((response) => response.json()).catch(() => null);
     if (!created) {
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -47,6 +49,7 @@ export async function startSession ({ binary, prefs }) {
   });
   const pending = new Map();
   const events = [];
+  const listeners = [];
   let nextId = 0;
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(data);
@@ -55,17 +58,20 @@ export async function startSession ({ binary, prefs }) {
       pending.delete(message.id);
     } else if (message.type === 'event') {
       events.push(message);
+      listeners.forEach((listener) => listener(message));
     }
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const failure = new Error(method);
     nextId += 1;
-    pending.set(nextId, (message) => (message.type === 'error' ? reject(new Error(`${method}: ${message.error} ${message.message}`)) : resolve(message.result)));
+    pending.set(nextId, (message) => (message.type === 'error' ? reject(Object.assign(failure, { message: `${method}: ${message.error} ${message.message}` })) : resolve(message.result)));
     socket.send(JSON.stringify({ id: nextId, method, params }));
   });
 
   return {
     send,
     events,
+    on: (listener) => listeners.push(listener),
     version: `${created.value.capabilities.browserName} ${created.value.capabilities.browserVersion}`,
     async close () {
       await fetch(`${endpoint}/session/${created.value.sessionId}`, { method: 'DELETE' }).catch(() => {});
