@@ -13,3 +13,4 @@ notes/
 dist-safari/
 safari-app/
 tests/e2e/firefox/.ext/
+tests/e2e/firefox/.ported/
