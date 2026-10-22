@@ -1,6 +1,6 @@
 import { setup, ok, ext, showPane } from '../harness.mjs';
 
-const { context, sw, page, panel, server } = await setup();
+const { context, sw, panel, server } = await setup();
 await sw.evaluate(async () => {
   const { providers, providerKeys } = await chrome.storage.local.get(['providers', 'providerKeys']);
   await chrome.storage.local.set({ providers: [{ id: 'off', preset: 'custom', label: 'Tắt máy', baseUrl: 'http://127.0.0.1:9/v1', defaultModel: 'x', models: ['x'] }, ...providers], providerKeys: { ...providerKeys, off: 'k' }, providerChain: [{ id: 'off', enabled: true }, { id: 'ds', enabled: true }, { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }] });

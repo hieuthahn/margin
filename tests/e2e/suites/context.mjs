@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { fixturesDir } from '../paths.mjs';
 import { setup, ok } from '../harness.mjs';
 const fx = fixturesDir;

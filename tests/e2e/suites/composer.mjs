@@ -76,7 +76,7 @@ const before = await chips();
 await panel.evaluate((b64) => { const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], 'anh.png', { type: 'image/png' })); document.getElementById('prompt').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, png);
 await panel.waitForTimeout(400);
 ok('pasting an image adds a chip and no text', (await chips()) === before + 1 && (await panel.$eval('#prompt', (e) => e.textContent)) === '');
-await panel.evaluate((b64) => { const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File(['xin chào'], 'ghi-chu.txt', { type: 'text/plain' })); const e = document.getElementById('prompt'); e.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: 10, clientY: 10 })); }, png);
+await panel.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['xin chào'], 'ghi-chu.txt', { type: 'text/plain' })); const e = document.getElementById('prompt'); e.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: 10, clientY: 10 })); });
 await panel.waitForTimeout(400);
 ok('dropping a file on the editor adds a chip and no text', (await chips()) === before + 2 && (await panel.$eval('#prompt', (e) => e.textContent)) === '');
 const clearEditor = async () => { await panel.click(ed); await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace'); };

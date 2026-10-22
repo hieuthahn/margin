@@ -1,4 +1,4 @@
-import { setup, ok, ext } from '../harness.mjs';
+import { setup, ok } from '../harness.mjs';
 const { context, sw, page, panel, server } = await setup({ model: 'limited' });
 await panel.click('.shortcut-dismiss').catch(() => {});
 const cards = () => panel.$$eval('.message.error', (cs) => cs.map((c) => ({ text: c.querySelector('.error-text')?.textContent, count: c.querySelector('.error-count').hidden ? '' : c.querySelector('.error-count').textContent, repeat: c.classList.contains('is-repeat'), buttons: [...c.querySelectorAll('.error-action:not([hidden]), .error-setup')].map((b) => b.textContent) })));
