@@ -38,7 +38,6 @@ const EXPECTED = Object.freeze({
   'native-opt': 'expects identity to be optional, and the Firefox build declares it required',
   e2e: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
   tasks: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
-  tablewrap: 'Firefox bug: short code cells such as #2f6b4f break onto two lines',
   skills: 'Firefox bug: exporting skills from settings framed in a page fails on the blob partition key',
 });
 
