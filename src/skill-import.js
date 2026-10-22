@@ -54,7 +54,7 @@ function parseFrontMatter (yaml) {
  * @returns {Partial<import('./skills.js').Skill> | null}
  */
 export function parseSkillMd (text) {
-  const match = /^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!match) {
     return null;
   }
