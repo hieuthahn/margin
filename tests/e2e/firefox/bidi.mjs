@@ -112,7 +112,12 @@ export function contextOf (send, context) {
     throw new Error(`waited ${timeout}ms for ${func.toString().slice(0, 80)}: last ${JSON.stringify(last)}`);
   };
   const element = async (selector) => {
-    await waitFor((query) => Boolean(document.querySelector(query)), [selector]);
+    await waitFor((query) => {
+      const found = document.querySelector(query);
+      found?.scrollIntoView({ block: 'center', inline: 'center' });
+
+      return Boolean(found);
+    }, [selector]);
     const { nodes } = await send('browsingContext.locateNodes', { context, locator: { type: 'css', value: selector }, maxNodeCount: 1 });
 
     return nodes[0].sharedId;
