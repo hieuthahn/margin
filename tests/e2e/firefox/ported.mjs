@@ -1,0 +1,138 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { repoDir } from '../paths.mjs';
+import { BROWSERS, UUID } from './harness.mjs';
+import { prepareExtension } from './prepare.mjs';
+
+const e2eDir = `${repoDir}/tests/e2e`;
+const portedDir = new URL('./.ported/', import.meta.url).pathname;
+const outDir = `${portedDir}out/`;
+const args = process.argv.slice(2);
+const names = args.filter((arg) => !arg.startsWith('--'));
+const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1];
+const browser = option('browser') ?? 'deved';
+const jobs = Number(option('jobs') ?? 3);
+const timeout = 240_000;
+const CHROME_ID = 'ddagmfenmpnjdoaaanejonjeafdoflka';
+const SKIPPED = Object.freeze({
+  bridge: 'needs a Chrome profile that carries its own native host',
+  local: 'needs a Chrome profile that carries its own native host',
+  tools: 'needs a Chrome profile that carries its own native host',
+  framerelay: 'Chrome only: it strips Chrome APIs to stand in for Firefox, which the Firefox suites cover directly',
+  heal: 'Chrome only: it reloads the extension through chrome://extensions',
+  'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
+});
+
+const EXPECTED = Object.freeze({
+  onboard: 'stubs Chrome\'s built-in LanguageModel with an init script, and BiDi preload scripts skip extension frames',
+  onboardstatus: 'stubs Chrome\'s built-in LanguageModel with an init script, and BiDi preload scripts skip extension frames',
+  shortcutrec: 'stubs the shortcut API with an init script, and BiDi preload scripts skip extension frames',
+  context: 'builds a tab group with chrome.tabs.group, which the frame relay does not offer',
+  mentionicons: 'builds a tab group with chrome.tabs.group, which the frame relay does not offer',
+  errorcards: 'checks a settings tab Margin opens at the top level, which BiDi cannot script',
+  faviconleak: 'expects Chrome\'s /_favicon/ address, while Firefox hands the tab icon as data:',
+  bar: 'expects a microphone, and Firefox has no Web Speech recognition',
+  polish2: 'expects Chrome\'s shortcut text and page, while Firefox reports Alt+M and Margin records the key itself',
+  perms: 'expects no host_permissions, and Firefox\'s getManifest fills in an empty list',
+  'native-opt': 'expects identity to be optional, and the Firefox build declares it required',
+  e2e: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
+  tasks: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
+  tablewrap: 'Firefox bug: short code cells such as #2f6b4f break onto two lines',
+  skills: 'Firefox bug: exporting skills from settings framed in a page fails on the blob partition key',
+});
+
+const FLAKY = Object.freeze({
+  tips: 'reads the @ menu right after the click, and on Firefox the menu waits for a tabs.query round trip through the background',
+});
+
+/**
+ * Point imports from the repository root at absolute paths, since the copies sit at another depth, and swap Chrome's extension id for Firefox's.
+ * @param {string} source
+ * @returns {string}
+ */
+const rebase = (source) => source.replaceAll("'../../../", `'${repoDir}/`).replaceAll(CHROME_ID, UUID);
+
+/**
+ * Copy the Chrome suites and their helpers next to the Firefox adapter's paths module.
+ */
+async function portSuites () {
+  await rm(portedDir, { recursive: true, force: true });
+  await mkdir(`${portedDir}suites`, { recursive: true });
+  await mkdir(outDir, { recursive: true });
+  await writeFile(`${portedDir}paths.mjs`, "export * from '../compat/paths.mjs';\n");
+  await writeFile(`${portedDir}mock.mjs`, `export * from '${e2eDir}/mock.mjs';\n`);
+  const harness = await readFile(`${e2eDir}/harness.mjs`, 'utf8');
+  await writeFile(`${portedDir}harness.mjs`, rebase(harness));
+  for (const helper of ['contrast.mjs', 'native-profile.mjs']) {
+    await writeFile(`${portedDir}${helper}`, rebase(await readFile(`${e2eDir}/${helper}`, 'utf8')));
+  }
+  const files = (await readdir(`${e2eDir}/suites`)).filter((file) => file.endsWith('.mjs'));
+  for (const file of files) {
+    await writeFile(`${portedDir}suites/${file}`, rebase(await readFile(`${e2eDir}/suites/${file}`, 'utf8')));
+  }
+
+  return files.sort();
+}
+
+/**
+ * Run one ported suite and count its PASS and FAIL lines.
+ * @param {string} file
+ * @returns {Promise<{ file: string, pass: number, fail: number, exit: string, output: string }>}
+ */
+function runSuite (file) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [`${portedDir}suites/${file}`], { cwd: outDir, env: { ...process.env, MARGIN_FIREFOX: browser } });
+    let output = '';
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      output += chunk;
+    });
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeout);
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      const lines = output.split('\n');
+      resolve({
+        file,
+        pass: lines.filter((line) => line.startsWith('PASS')).length,
+        fail: lines.filter((line) => line.startsWith('FAIL')).length,
+        exit: signal === 'SIGKILL' ? 'timeout' : String(code),
+        output,
+      });
+    });
+  });
+}
+
+if (!existsSync(BROWSERS[browser])) {
+  console.error(`${browser} is not installed at ${BROWSERS[browser]}`);
+  process.exit(1);
+}
+await prepareExtension({ build: !args.includes('--no-build') });
+const files = (await portSuites()).filter((file) => !names.length || names.includes(file.replace(/\.mjs$/, '')));
+const queue = files.filter((file) => !SKIPPED[file.replace(/\.mjs$/, '')]);
+const results = [];
+await Promise.all(Array.from({ length: jobs }, async () => {
+  while (queue.length) {
+    const result = await runSuite(queue.shift());
+    results.push(result);
+    console.log(`${browser} ${result.file} pass=${result.pass} fail=${result.fail} exit=${result.exit}`);
+    if (result.fail || result.exit !== '0' || !result.pass) {
+      console.log(result.output.split('\n').filter((line) => !line.startsWith('PASS')).slice(-12).join('\n'));
+    }
+  }
+}));
+const skipped = files.filter((file) => SKIPPED[file.replace(/\.mjs$/, '')]);
+skipped.forEach((file) => console.log(`${browser} ${file} skipped: ${SKIPPED[file.replace(/\.mjs$/, '')]}`));
+const failing = results.filter((result) => result.fail || result.exit !== '0' || !result.pass).map((result) => result.file).sort();
+const known = failing.filter((file) => EXPECTED[file.replace(/\.mjs$/, '')]);
+const flaky = failing.filter((file) => FLAKY[file.replace(/\.mjs$/, '')]);
+const failed = failing.filter((file) => !known.includes(file) && !flaky.includes(file));
+const fixed = results.map((result) => result.file).filter((file) => EXPECTED[file.replace(/\.mjs$/, '')] && !failing.includes(file));
+known.forEach((file) => console.log(`${browser} ${file} known: ${EXPECTED[file.replace(/\.mjs$/, '')]}`));
+flaky.forEach((file) => console.log(`${browser} ${file} flaky: ${FLAKY[file.replace(/\.mjs$/, '')]}`));
+fixed.forEach((file) => console.log(`${browser} ${file} passed although listed as known; drop it from EXPECTED`));
+await writeFile(`${portedDir}results-${browser}.json`, JSON.stringify(results.sort((a, b) => a.file.localeCompare(b.file)), null, 2));
+console.log(`${results.length - failing.length} of ${files.length} suites passed on ${browser}, ${known.length} known failures, ${flaky.length} flaky, ${skipped.length} skipped${failed.length ? `, failed: ${failed.join(', ')}` : ''}`);
+process.exit(failed.length ? 1 : 0);
