@@ -168,6 +168,10 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
   line-height: 1.55;
 }
 
+.assistant code:has(> .swatch) {
+  white-space: nowrap;
+}
+
 .swatch {
   display: inline-block;
   width: 0.8em;
