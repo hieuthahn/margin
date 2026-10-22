@@ -168,7 +168,7 @@ npm run test:e2e
 
 `npm run test:e2e` builds `dist`, runs every suite in `tests/e2e/suites`, prints a pass and fail count for each, and exits with an error when any suite fails. Name suites to run only those, as in `npm run test:e2e -- pagechip suggest`, and add `--no-build` to reuse the last build. Screenshots land in `tests/e2e/out`.
 
-`npm run test:firefox` builds `dist-firefox` and runs `tests/e2e/firefox/suites` in Firefox Developer Edition and Zen, whichever of the two is installed, through geckodriver and WebDriver BiDi. The suites drive the in-page overlay, the toolbar button, the shortcut, the @ menu, settings and the native host. Add `--browser=zen` or `--browser=deved` to run one browser.
+`npm run test:firefox` builds `dist-firefox` and runs `tests/e2e/firefox/suites` in Firefox Developer Edition and Zen, whichever of the two is installed, through geckodriver and WebDriver BiDi. The suites drive the in-page overlay, the native sidebar on `about:` pages, the toolbar button, the shortcut, the @ menu, settings, the permission window and the native host. Add `--browser=zen` or `--browser=deved` to run one browser.
 
 Two suites reach past the mock through the native host. `local` lists the skills in `~/.claude/skills`, and `tools` sends one message to Claude Haiku through Claude Code and reads the model list from Codex, so it needs both CLIs signed in and spends a little of the subscription.
 
@@ -185,7 +185,7 @@ These parts exist in code but have no test on real hardware or real accounts.
 - MCP servers for browsers other than Crest.
 - Browser tools with an API provider against the real Crest and Playwright servers, including how long a cold `npx` start takes. Tests used a stdio fixture.
 - OAuth sign-in against a real MCP server, including whether it accepts the `chromiumapp.org` redirect address. Tests stubbed the sign-in window and used a mock authorization server.
-- Firefox's own sidebar on `about:` pages and the MCP sign-in window. The Firefox suites drive only the in-page overlay.
+- The MCP sign-in window in Firefox. The Firefox suites drive the overlay, the native sidebar on `about:` pages, and the permission window, but not `identity.launchWebAuthFlow`.
 - WebMCP in a real browser. Tests used a stand-in for `document.modelContext` that follows the published API, because the test browser does not ship WebMCP.
 - Commands found only on your shell's `PATH`, such as `npx`, when the browser starts the native host with a shorter `PATH`.
 - Selection capture in the browser's built-in side panel. The page overlay captures selections, but the side panel does not yet.
