@@ -136,6 +136,9 @@ export function contextOf (send, context) {
     async clickAt (x, y) {
       await perform([{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x, y }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }]);
     },
+    async setFiles (selector, files) {
+      await send('input.setFiles', { context, element: { sharedId: await element(selector) }, files });
+    },
     type: (text) => keys([...text]),
     press: (name) => keys([KEYS[name] ?? name]),
   };
