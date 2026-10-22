@@ -19,7 +19,13 @@ async function answerOauth (req, res, body, cors) {
     return true;
   }
   if (url.pathname === '/register') { oauthState.registered++; send(201, { ...JSON.parse(body), client_id: 'margin-client' }); return true; }
-  if (url.pathname === '/authorize') { oauthState.challenge = url.searchParams.get('code_challenge'); send(200, { ok: true }); return true; }
+  if (url.pathname === '/authorize') {
+    oauthState.challenge = url.searchParams.get('code_challenge');
+    const back = url.searchParams.get('redirect_uri') ? `${url.searchParams.get('redirect_uri')}?code=good-code&state=${encodeURIComponent(url.searchParams.get('state') ?? '')}` : '';
+    res.writeHead(200, { ...cors, 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><title>Sign in</title>${back ? `<meta http-equiv="refresh" content="0;url=${back.replaceAll('"', '&quot;')}">` : ''}<p>Signed in</p>`);
+    return true;
+  }
   if (url.pathname === '/token') {
     const form = new URLSearchParams(body);
     if (form.get('grant_type') === 'authorization_code') {
