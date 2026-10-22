@@ -168,6 +168,10 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
   line-height: 1.55;
 }
 
+.assistant code:has(> .swatch) {
+  white-space: nowrap;
+}
+
 .swatch {
   display: inline-block;
   width: 0.8em;
@@ -444,7 +448,7 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
   padding: 5px 9px;
   border: 1px solid var(--border);
   text-align: start;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
 }
 
 .assistant th {
