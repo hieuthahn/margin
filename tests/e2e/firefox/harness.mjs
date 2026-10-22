@@ -144,6 +144,37 @@ export async function setup ({ grantNative = true, storage = {} } = {}) {
 
     return key ? `${key.getAttribute('modifiers')}+${key.getAttribute('key')}` : '';
   });
+  const answerGrantWindow = (allow) => browserUi.evaluate((pressAllow) => {
+    const win = [...Services.wm.getEnumerator('navigator:browser')].find((candidate) => candidate.gBrowser.currentURI.spec.includes('/grant.html'));
+    if (!win) {
+      return 'no grant window';
+    }
+    if (!pressAllow) {
+      win.close();
+
+      return 'closed';
+    }
+    win.focus();
+    const input = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
+    input.beginInputTransaction(win, () => {});
+    const enter = new win.KeyboardEvent('', { key: 'Enter', code: 'Enter', keyCode: 13 });
+    input.keydown(enter);
+    input.keyup(enter);
+
+    return 'pressed Allow';
+  }, allow);
+  const acceptPermissionPrompt = () => browserUi.evaluate(() => {
+    for (const win of Services.wm.getEnumerator('navigator:browser')) {
+      const prompt = win.PopupNotifications?.panel?.querySelector('popupnotification[popupid="addon-webext-permissions"]');
+      if (prompt) {
+        prompt.button.click();
+
+        return prompt.button.label;
+      }
+    }
+
+    return '';
+  });
   const overlayState = () => page.evaluate(() => {
     const host = document.querySelector('margin-sidebar');
 
@@ -164,6 +195,8 @@ export async function setup ({ grantNative = true, storage = {} } = {}) {
     panelFrame,
     clickToolbarButton,
     pressShortcut,
+    answerGrantWindow,
+    acceptPermissionPrompt,
     overlayState,
     openTab: (url) => openTab(send, url),
     async close () {
