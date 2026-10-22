@@ -170,6 +170,8 @@ npm run test:e2e
 
 `npm run test:firefox` builds `dist-firefox` and runs `tests/e2e/firefox/suites` in Firefox Developer Edition and Zen, whichever of the two is installed, through geckodriver and WebDriver BiDi. The suites drive the in-page overlay, the native sidebar on `about:` pages, the toolbar button, the shortcut, the @ menu, settings, the permission window, the MCP sign-in window and the native host. They also read a page's screenshot, its largest frame, its YouTube captions and its WebMCP tools through the background, and attach files by picker and by drop. Add `--browser=zen` or `--browser=deved` to run one browser.
 
+`npm run lint` checks the code with ESLint's recommended rules.
+
 Two suites reach past the mock through the native host. `local` lists the skills in `~/.claude/skills`, and `tools` sends one message to Claude Haiku through Claude Code and reads the model list from Codex, so it needs both CLIs signed in and spends a little of the subscription.
 
 ## Not yet verified

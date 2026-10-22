@@ -34,7 +34,7 @@ const errors = [];
   await context.close(); server.close();
 }
 {
-  const { context, sw, page, panel, server } = await setup({ model: 'diagramslow' });
+  const { context, page, panel, server } = await setup({ model: 'diagramslow' });
   page.on('pageerror', (e) => errors.push(e.message));
   await panel.click('.shortcut-dismiss').catch(() => {});
   await panel.evaluate(() => {

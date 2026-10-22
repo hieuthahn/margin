@@ -1,5 +1,5 @@
-import { setup, ok, ext } from '../harness.mjs';
-const { context, sw, page, panel, server, chats } = await setup({ model: 'slow' });
+import { setup, ok } from '../harness.mjs';
+const { context, page, panel, server, chats } = await setup({ model: 'slow' });
 await panel.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
 const users = () => panel.$$eval('.message.user', (m) => m.length);
 const done = () => panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 20000 });
