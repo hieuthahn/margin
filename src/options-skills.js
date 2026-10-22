@@ -397,12 +397,11 @@ export function mountSkillManager ({ root, onChange, onStatus, getTasks }) {
   });
 
   root.querySelector('#export-skills').addEventListener('click', () => {
-    const blob = new Blob([exportSkills(skills)], { type: 'application/json' });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    // A data URL, because Firefox refuses a blob URL made in settings framed inside the in-page panel.
+    link.href = `data:application/json;charset=utf-8,${encodeURIComponent(exportSkills(skills))}`;
     link.download = 'margin-skills.json';
     link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
 
   return {
