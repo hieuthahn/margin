@@ -444,7 +444,7 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
   padding: 5px 9px;
   border: 1px solid var(--border);
   text-align: start;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
 }
 
 .assistant th {
