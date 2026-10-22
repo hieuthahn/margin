@@ -12,3 +12,4 @@ dist-firefox/
 notes/
 dist-safari/
 safari-app/
+tests/e2e/firefox/.ext/
