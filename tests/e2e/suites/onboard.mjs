@@ -1,6 +1,6 @@
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
-import { ext, ok, panelUrl } from '../harness.mjs';
+import { ok, panelUrl } from '../harness.mjs';
 
 const NANO_STUB = () => {
   globalThis.LanguageModel = {
@@ -69,7 +69,7 @@ async function open ({ stub }) {
 }
 
 {
-  const { server, context, sw, page, panel } = await open({ stub: false });
+  const { server, context, sw, panel } = await open({ stub: false });
   await panel.waitForSelector('#onboard:not([hidden]) .onboard-door');
   const doors = await panel.$$eval('.onboard-door-title', (n) => n.map((x) => x.textContent));
   ok('B: without on-device AI only Gemini and CLI show', doors.length === 2 || doors.length === 3, doors.join(' | '));

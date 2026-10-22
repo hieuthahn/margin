@@ -41,7 +41,7 @@ export function makeItem (item) {
  * @returns {{ text: string, truncated: boolean }}
  */
 function capText (text) {
-  const clean = text.replace(/\u0000/g, '').trim();
+  const clean = text.replaceAll('\0', '').trim();
 
   return clean.length > MAX_ITEM_CHARS ? { text: clean.slice(0, MAX_ITEM_CHARS), truncated: true } : { text: clean, truncated: false };
 }

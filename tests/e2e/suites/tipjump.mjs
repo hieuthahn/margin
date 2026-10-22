@@ -1,5 +1,5 @@
 import { setup, ok } from '../harness.mjs';
-const { context, page, panel, server } = await setup();
+const { context, panel, server } = await setup();
 await panel.click('.shortcut-dismiss').catch(() => {});
 const targets = ['#toggle-history', '#close-panel', '#attach', '#mic', '#send', '#new-chat', '#toggle-full', '#mic', '#attach', '#close-panel'];
 await panel.evaluate(() => { document.getElementById('mic').hidden = false; });
