@@ -226,6 +226,7 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
           }
           const note = appendMessage('meta', t('chat.fallback', { from: providerLabel(settings, event.from), reason: shortReason(event.reason), to: providerLabel(settings, event.to) }));
           note.title = event.reason;
+          note.classList.add('is-fallback');
           replyElement.before(note);
         }
       },
