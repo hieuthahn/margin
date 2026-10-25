@@ -12,6 +12,7 @@ export async function controlOverlay (action, tabId, token) {
   const CLOSE_MS = 200;
   const DOUBLE_CLICK_MS = 260;
   const SETTLE_MS = 600;
+  const PUSH_STYLE_ID = 'margin-push-style';
   const DEFAULT_WIDTH = 400;
   const MIN_WIDTH = 320;
   const alive = () => Boolean(globalThis.chrome?.runtime?.id);
@@ -87,6 +88,8 @@ export async function controlOverlay (action, tabId, token) {
         color-scheme: normal;
       }
       :host([data-side="left"]) .frame { box-shadow: 1px 0 0 oklch(0% 0 none / 0.08), 16px 0 40px oklch(0% 0 none / 0.14); }
+      :host([data-mode="push"]) .frame { box-shadow: -1px 0 0 oklch(0% 0 none / 0.12); }
+      :host([data-mode="push"][data-side="left"]) .frame { box-shadow: 1px 0 0 oklch(0% 0 none / 0.12); }
     `;
     const frame = document.createElement('iframe');
     frame.className = 'frame';
@@ -105,7 +108,48 @@ export async function controlOverlay (action, tabId, token) {
     const setWidth = (next) => {
       width = Math.round(Math.min(Math.max(next, MIN_WIDTH), window.innerWidth * 0.9));
       host.style.setProperty('--margin-width', `${width}px`);
+      syncPush({ instant: true });
     };
+    let pushStyle = null;
+    let pushTimer = 0;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPush = ({ instant = false } = {}) => {
+      clearTimeout(pushTimer);
+      const pushing = host.getAttribute('data-mode') === 'push' && host.hasAttribute('data-open') && !host.hasAttribute('data-full');
+      if (!pushing && !pushStyle) {
+        return;
+      }
+      const edge = host.getAttribute('data-side') === 'left' ? 'left' : 'right';
+      const still = instant || reducedMotion.matches;
+      const write = (px) => {
+        const timing = pushing ? `${OPEN_MS}ms cubic-bezier(0.32, 0.72, 0, 1)` : `${CLOSE_MS}ms cubic-bezier(0.23, 1, 0.32, 1)`;
+        pushStyle.textContent = `html { margin-${edge}: ${px}px !important; transition: ${still ? 'none' : `margin-${edge} ${timing}`} !important; }`;
+      };
+      if (!pushStyle) {
+        pushStyle = document.createElement('style');
+        pushStyle.id = PUSH_STYLE_ID;
+        write(0);
+      }
+      if (!pushStyle.isConnected) {
+        document.documentElement.append(pushStyle);
+        void document.documentElement.offsetWidth;
+      }
+      if (pushing) {
+        write(Math.min(width, Math.round(window.innerWidth * 0.9)));
+      } else {
+        write(0);
+        const drop = () => {
+          pushStyle.remove();
+          pushStyle = null;
+        };
+        if (still) {
+          drop();
+        } else {
+          pushTimer = setTimeout(drop, CLOSE_MS + 50);
+        }
+      }
+    };
+    window.addEventListener('resize', () => syncPush({ instant: true }));
     const saveWidth = () => {
       if (alive()) {
         chrome.storage.local.set({ overlayWidth: width }).catch(() => {});
@@ -118,8 +162,17 @@ export async function controlOverlay (action, tabId, token) {
         host.removeAttribute('data-side');
       }
     };
-    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide']).then(({ overlayWidth, uiLanguage, sidebarSide }) => {
+    const setMode = (mode) => {
+      if (mode === 'push') {
+        host.setAttribute('data-mode', 'push');
+      } else {
+        host.removeAttribute('data-mode');
+      }
+      syncPush({ instant: true });
+    };
+    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'sidebarMode']).then(({ overlayWidth, uiLanguage, sidebarSide, sidebarMode }) => {
       setSide(sidebarSide);
+      setMode(sidebarMode);
       if (overlayWidth) {
         setWidth(overlayWidth);
       }
@@ -161,11 +214,13 @@ export async function controlOverlay (action, tabId, token) {
         await Promise.all([loaded, settled]);
         await nextFrame();
         host.setAttribute('data-open', '');
+        syncPush({ instant });
         openedAt = performance.now();
         frame.focus();
         frame.contentWindow?.postMessage({ type: 'margin:opened' }, new URL(frame.src).origin);
       } else {
         host.removeAttribute('data-open');
+        syncPush({ instant });
         if (host.contains(document.activeElement) || document.activeElement === host) {
           document.activeElement.blur();
         }
@@ -188,10 +243,14 @@ export async function controlOverlay (action, tabId, token) {
       if (changes.sidebarSide) {
         host.setAttribute('data-instant', '');
         setSide(changes.sidebarSide.newValue);
+        syncPush({ instant: true });
+      }
+      if (changes.sidebarMode) {
+        setMode(changes.sidebarMode.newValue);
       }
     });
     const closeFromOutside = () => {
-      if (alive() && closeOnOutside && host.hasAttribute('data-open')) {
+      if (alive() && closeOnOutside && host.getAttribute('data-mode') !== 'push' && host.hasAttribute('data-open')) {
         setOpen(false);
       }
     };
@@ -258,6 +317,7 @@ export async function controlOverlay (action, tabId, token) {
         closeIfPageFrameFocused();
       } else if (event.data?.type === 'margin:set-full') {
         host.toggleAttribute('data-full', Boolean(event.data.full));
+        syncPush({ instant: true });
       }
     };
     const offerPort = () => {
@@ -301,6 +361,7 @@ export async function controlOverlay (action, tabId, token) {
     for (const host of stale) {
       host.remove();
     }
+    document.getElementById(PUSH_STYLE_ID)?.remove();
     if (action.startsWith('capture') || (action === 'heal' && !wasOpen)) {
       return false;
     }

@@ -62,8 +62,11 @@ document.getElementById('provider-preset-slot').append(presetPicker);
 document.getElementById('language-slot').append(languagePicker);
 const sidePicker = createDropdown({ options: [{ value: 'right', label: t('options.sideRight') }, { value: 'left', label: t('options.sideLeft') }], value: 'right', label: t('options.side'), id: 'side' });
 document.getElementById('side-slot').append(sidePicker);
+const modePicker = createDropdown({ options: [{ value: 'overlay', label: t('options.modeOverlay') }, { value: 'push', label: t('options.modePush') }], value: 'overlay', label: t('options.mode'), id: 'mode' });
+document.getElementById('mode-slot').append(modePicker);
 const browserPlacesSidebar = !hostsOverlay();
 sidePicker.hidden = browserPlacesSidebar;
+document.getElementById('mode-field').hidden = browserPlacesSidebar;
 document.getElementById('privacy-link').href = t('options.privacyUrl');
 document.getElementById('app-version').textContent = chrome.runtime.getManifest().version;
 const sideHint = document.getElementById('side-hint');
@@ -183,6 +186,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   uiLanguagePicker.value = settings.uiLanguage;
   rolePicker.value = settings.roles;
   sidePicker.value = settings.sidebarSide;
+  modePicker.value = settings.sidebarMode;
   skillManager.setSkills(skills);
   toolManager.setTools(tools);
   webhookManager.set(webhookTools, webhookHeaders);
@@ -208,6 +212,7 @@ function readForm () {
       toolTipsHidden: !document.getElementById('showTips').checked,
       closeOnOutsideClick: document.getElementById('closeOutside').checked,
       sidebarSide: sidePicker.value,
+      sidebarMode: modePicker.value,
       uiLanguage: uiLanguagePicker.value,
       language: languagePicker.value,
       role: rolePicker.value,
@@ -395,6 +400,7 @@ document.getElementById('reset').addEventListener('click', () => {
   uiLanguagePicker.value = DEFAULT_SETTINGS.uiLanguage;
   rolePicker.value = DEFAULT_SETTINGS.roles;
   sidePicker.value = DEFAULT_SETTINGS.sidebarSide;
+  modePicker.value = DEFAULT_SETTINGS.sidebarMode;
   providerList.render();
   taskTable.render();
   updateSaveState();
