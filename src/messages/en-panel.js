@@ -217,6 +217,7 @@ export const EN_PANEL = Object.freeze({
     'error.notWebTab': 'This tab is not a web page (http/https), so Margin cannot read it.',
     'error.noTranscript': 'Could not get the transcript of this video ({source}). Turn on "Show transcript" on YouTube and try again.',
     'error.hostDisconnected': 'The native host disconnected.',
+    'error.hostExited': 'The native host exited before it started. Run bash native-host/install.sh in the extension folder to refresh it, then try again.',
     'error.hostBadReply': 'The native host sent an unexpected reply.',
     'error.providerRemoved': 'This provider was removed from settings.',
     'error.noProvider': 'No enabled provider has a model for this task. Open Settings to add or enable one.',

@@ -7,19 +7,21 @@ import { state } from './panel-state.js';
 /**
  * Show an error with a retry button and, when there is more to say, a details toggle.
  * The same error again, right after itself or after its retry, bumps a counter and shakes the card instead of stacking.
+ * Fallback notes between the two errors are dropped, so a chain that fails again reads as one card.
  * @param {string} text
  * @param {{ retry: (card: HTMLElement) => unknown, detail?: string, action?: { label: string, run: () => unknown } }} options action adds a button for the fix, such as granting a permission
  * @returns {HTMLElement}
  */
 export function showError (text, { retry, detail = '', action }) {
-  const last = thread.lastElementChild;
-  const repeatOf = last?.classList.contains('error') && last.dataset.text === text ? last : null;
+  const { repeatOf, fallbackNotes } = findRepeat(text);
   const card = repeatOf ?? buildErrorCard(text);
   const carried = repeatOf ? Number(card.dataset.count) : state.pendingRetry?.text === text ? state.pendingRetry.count : 0;
   errorRetries.set(card, retry);
   setErrorDetail(card, detail);
   setErrorAction(card, action);
-  if (!repeatOf) {
+  if (repeatOf) {
+    fallbackNotes.forEach((note) => note.remove());
+  } else {
     thread.append(card);
   }
   if (carried) {
@@ -36,6 +38,23 @@ export function showError (text, { retry, detail = '', action }) {
   followBottom();
 
   return card;
+}
+
+/**
+ * Find the error card the new error repeats: the last thread item, or the last one before only fallback notes.
+ * @param {string} text
+ * @returns {{ repeatOf: HTMLElement | null, fallbackNotes: Array<Element> }}
+ */
+function findRepeat (text) {
+  const fallbackNotes = [];
+  let item = thread.lastElementChild;
+  while (item?.classList.contains('is-fallback')) {
+    fallbackNotes.push(item);
+    item = item.previousElementSibling;
+  }
+  const repeatOf = item?.classList.contains('error') && item.dataset.text === text ? item : null;
+
+  return { repeatOf, fallbackNotes };
 }
 
 /**

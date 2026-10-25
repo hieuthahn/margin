@@ -20,6 +20,7 @@ function streamNative (step, { system, content, sessions, transcript, allowActio
   return new Promise((resolve, reject) => {
     const port = connectHost();
     let settled = false;
+    let answered = false;
     const settle = (callback) => {
       if (!settled) {
         settled = true;
@@ -34,6 +35,7 @@ function streamNative (step, { system, content, sessions, transcript, allowActio
     signal.addEventListener('abort', abort);
 
     port.onMessage.addListener((message) => {
+      answered = true;
       if (message.type === 'delta') {
         onText(message.text);
       } else if (message.type === 'done') {
@@ -48,7 +50,7 @@ function streamNative (step, { system, content, sessions, transcript, allowActio
     });
 
     port.onDisconnect.addListener(() => {
-      const reason = closeReason(port) ?? t('error.hostDisconnected');
+      const reason = closeReason(port, { answered }) ?? t('error.hostDisconnected');
       settle(() => reject(new Error(reason)));
     });
 
@@ -284,7 +286,7 @@ function requestHost (message, replyType) {
       }
     });
     port.onDisconnect.addListener(() => {
-      reject(new Error(closeReason(port) ?? t('error.hostDisconnected')));
+      reject(new Error(closeReason(port, { answered: false }) ?? t('error.hostDisconnected')));
     });
     port.postMessage(message);
   });

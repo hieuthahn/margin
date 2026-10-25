@@ -3,6 +3,7 @@ import { declaresPermission } from './platform.js';
 
 const ALL_SITES = Object.freeze(['http://*/*', 'https://*/*']);
 const HOST_NAME = 'dev.margin.host';
+const HOST_EXITED = /native host has exited/i;
 const PERMISSION_ERROR = /must request permission to access|'activeTab' permission is required|Cannot access contents of url/i;
 
 /**
@@ -166,9 +167,13 @@ export function connectHost () {
 
 /**
  * Read why a native host port closed, which Firefox puts on the port and Chrome on runtime.lastError.
+ * The browser's generic exit message before any reply means the host never started, so it becomes a hint to rerun the installer.
  * @param {chrome.runtime.Port & { error?: { message: string } | null }} port
+ * @param {{ answered?: boolean }} [options] answered tells whether the host sent a message before closing
  * @returns {string | undefined}
  */
-export function closeReason (port) {
-  return port.error?.message ?? chrome.runtime.lastError?.message;
+export function closeReason (port, { answered = true } = {}) {
+  const reason = port.error?.message ?? chrome.runtime.lastError?.message;
+
+  return !answered && reason && HOST_EXITED.test(reason) ? t('error.hostExited') : reason;
 }
