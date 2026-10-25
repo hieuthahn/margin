@@ -217,6 +217,7 @@ export const VI_PANEL = Object.freeze({
     'error.notWebTab': 'Tab này không phải trang web (http/https), nên Margin không đọc được.',
     'error.noTranscript': 'Không lấy được transcript của video ({source}). Bật "Hiện bản chép lời" trên YouTube rồi thử lại.',
     'error.hostDisconnected': 'Native host đã ngắt kết nối.',
+    'error.hostExited': 'Native host đã thoát trước khi khởi động. Chạy bash native-host/install.sh trong thư mục extension để làm mới, rồi thử lại.',
     'error.hostBadReply': 'Native host trả về dữ liệu lạ.',
     'error.providerRemoved': 'Provider đã bị xóa khỏi cài đặt.',
     'error.noProvider': 'Chưa bật provider nào có model cho tác vụ này. Mở Cài đặt để thêm hoặc bật một provider.',

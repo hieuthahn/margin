@@ -8,7 +8,7 @@ REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ALLOWED_ORIGINS="$(grep -Eo '^[a-p]{32}' "$REPO_DIR/native-host/extension-id.txt" | sed 's|.*|"chrome-extension://&/"|' | paste -sd, - | sed 's/,/, /g')"
 # Firefox names an extension by its gecko ID, the line with an @.
 FIREFOX_IDS="$(grep -Eo '^[^[:space:]]+@[^[:space:]]+' "$REPO_DIR/native-host/extension-id.txt" | sed 's|.*|"&"|' | paste -sd, - | sed 's/,/, /g' || true)"
-NODE_BIN="$(command -v node)"
+NODE_BIN="$(command -v node || true)"
 CLAUDE_BIN="${MARGIN_CLAUDE_BIN:-$HOME/.local/bin/claude}"
 CODEX_BIN="${MARGIN_CODEX_BIN:-$(command -v codex || true)}"
 SUPPORT_DIR="$HOME/Library/Application Support/Margin"
@@ -63,12 +63,52 @@ mkdir -p "$SUPPORT_DIR"
 
 cat > "$WRAPPER" <<EOF
 #!/bin/bash
-export USER="\${USER:-\$(id -un)}"
-export LOGNAME="\${LOGNAME:-\$USER}"
-export PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin:/usr/sbin:/sbin:\$PATH"
+INSTALL_NODE="$NODE_BIN"
+INSTALL_CODEX="$CODEX_BIN"
 export MARGIN_CLAUDE_BIN="$CLAUDE_BIN"
+HOST_SCRIPT="$REPO_DIR/native-host/host.mjs"
+EOF
+cat >> "$WRAPPER" <<'EOF'
+export USER="${USER:-$(id -un)}"
+export LOGNAME="${LOGNAME:-$USER}"
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+find_bin() {
+  local name="$1" version dir candidate
+  while IFS= read -r version; do
+    candidate="$HOME/.nvm/versions/node/$version/bin/$name"
+    if [ -x "$candidate" ]; then
+      echo "$candidate"
+      return 0
+    fi
+  done < <(ls -1 "$HOME/.nvm/versions/node" 2>/dev/null | grep -E '^v[0-9]+' | sort -t. -k1.2,1nr -k2,2nr -k3,3nr)
+  for dir in /opt/homebrew/bin /usr/local/bin; do
+    if [ -x "$dir/$name" ]; then
+      echo "$dir/$name"
+      return 0
+    fi
+  done
+  candidate="$(command -v "$name" 2>/dev/null || true)"
+  if [ -x "$candidate" ]; then
+    echo "$candidate"
+    return 0
+  fi
+  return 1
+}
+
+NODE_BIN="$(find_bin node || true)"
+[ -x "$NODE_BIN" ] || NODE_BIN="$INSTALL_NODE"
+if [ ! -x "$NODE_BIN" ]; then
+  echo "Margin native host: found no node. Install Node.js, then rerun native-host/install.sh." >&2
+  exit 1
+fi
+CODEX_BIN="${MARGIN_CODEX_BIN:-}"
+[ -x "$CODEX_BIN" ] || CODEX_BIN="$(find_bin codex || true)"
+[ -x "$CODEX_BIN" ] || CODEX_BIN="$INSTALL_CODEX"
+[ -x "$CODEX_BIN" ] || CODEX_BIN=""
 export MARGIN_CODEX_BIN="$CODEX_BIN"
-exec "$NODE_BIN" "$REPO_DIR/native-host/host.mjs"
+export PATH="$(dirname "$NODE_BIN"):$PATH"
+exec "$NODE_BIN" "$HOST_SCRIPT"
 EOF
 chmod +x "$WRAPPER"
 
