@@ -140,6 +140,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   toolTipsHidden: false,
   closeOnOutsideClick: false,
   sidebarSide: 'right',
+  sidebarMode: 'overlay',
   providers: [],
   providerChain: DEFAULT_CHAIN,
 });
@@ -206,6 +207,7 @@ export async function loadSettings () {
     toolTipsHidden: Boolean(stored.toolTipsHidden),
     closeOnOutsideClick: Boolean(stored.closeOnOutsideClick),
     sidebarSide: stored.sidebarSide === 'left' ? 'left' : 'right',
+    sidebarMode: stored.sidebarMode === 'push' ? 'push' : 'overlay',
     providers,
     providerChain,
   };
