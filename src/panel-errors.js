@@ -108,7 +108,8 @@ export function buildErrorCard (text) {
  * @param {string} detail
  */
 export function setErrorDetail (card, detail) {
-  const text = detail.trim() === card.dataset.text ? '' : detail.trim();
+  const trimmed = detail.trim();
+  const text = trimmed.replace(/^\w*Error: /, '') === card.dataset.text ? '' : trimmed;
   const moreButton = card.querySelector('.error-more');
   card.querySelector('.error-detail').textContent = text;
   moreButton.hidden = !text;

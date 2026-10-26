@@ -6,6 +6,7 @@ await panel.fill('#prompt', 'xin chào'); await panel.press('#prompt', 'Enter');
 await panel.waitForSelector('.message.error .error-retry');
 let list = await cards();
 ok('reply error shows retry', list.length === 1 && list[0].buttons.includes('Thử lại'), JSON.stringify(list));
+ok('details that only repeat the error as Error: message stay hidden', !list[0].buttons.includes('Chi tiết'), JSON.stringify(list));
 await panel.click('.message.error .error-retry');
 await panel.waitForFunction(() => document.querySelector('.message.error .error-count:not([hidden])'), null, { timeout: 10000 });
 list = await cards();
