@@ -222,8 +222,9 @@ export async function controlOverlay (action, tabId, token) {
         host.removeAttribute('data-side');
       }
     };
+    const nativePush = Boolean(chrome.runtime.getManifest().side_panel);
     const setMode = (mode) => {
-      if (mode === 'push') {
+      if (mode === 'push' && !nativePush) {
         host.setAttribute('data-mode', 'push');
       } else {
         host.removeAttribute('data-mode');
@@ -448,7 +449,7 @@ export async function controlOverlay (action, tabId, token) {
       host.remove();
     }
     document.getElementById(PUSH_STYLE_ID)?.remove();
-    if (action.startsWith('capture') || (action === 'heal' && !wasOpen)) {
+    if (action.startsWith('capture') || (['heal', 'close'].includes(action) && !wasOpen)) {
       return false;
     }
     if (wasOpen && (action === 'toggle' || action === 'close')) {

@@ -33,11 +33,10 @@ export function wireThreadAndComposer () {
     });
   }
   document.documentElement.classList.toggle('tab-panel', tabPanel);
-  if (embedded || tabPanel) {
-    resumeConversation();
-  } else {
+  if (!embedded && !tabPanel) {
     connectToBackground();
   }
+  resumeConversation();
   updateSendState();
   state.promptInput.focus();
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());

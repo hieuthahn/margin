@@ -8,8 +8,22 @@ const PANEL_PORT = 'margin-panel';
 const OPEN_TABS_KEY = 'overlayTabs';
 const openPanels = new Map();
 const sidebarAction = globalThis.browser?.sidebarAction;
+let pushMode = false;
+let modeKnown = false;
+const modeLoaded = chrome.storage.local.get('sidebarMode').then(({ sidebarMode }) => {
+  pushMode = sidebarMode === 'push';
+  modeKnown = true;
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.sidebarMode) {
+    pushMode = changes.sidebarMode.newValue === 'push';
+    modeKnown = true;
+  }
+});
 
 installFrameProxy();
+chrome.sidePanel?.setOptions({ enabled: false }).catch(() => {});
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'update') {
@@ -18,6 +32,16 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
 });
 
+/**
+ * Name a side panel in the registry: a panel bound to a tab by its tab, any other by its window.
+ * @param {number} windowId
+ * @param {number | null | undefined} tabId
+ * @returns {string}
+ */
+function panelKey (windowId, tabId) {
+  return Number.isInteger(tabId) ? `tab:${tabId}` : `window:${windowId}`;
+}
+
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {
     return;
@@ -25,13 +49,13 @@ chrome.runtime.onConnect.addListener((port) => {
 
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
-      openPanels.set(message.windowId, { port, embedded: message.embedded !== false });
+      openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false });
     }
   });
   port.onDisconnect.addListener(() => {
-    for (const [windowId, open] of openPanels) {
+    for (const [key, open] of openPanels) {
       if (open.port === port) {
-        openPanels.delete(windowId);
+        openPanels.delete(key);
       }
     }
   });
@@ -118,7 +142,18 @@ async function returnToSource (panelTabId, sourceId) {
 }
 
 /**
- * Toggle the sidebar for a tab: in-page on web pages, the browser side panel elsewhere.
+ * Bind the browser's side panel to a tab and open it; sidePanel.open must stay the first call that waits, to keep the user gesture.
+ * @param {chrome.tabs.Tab} tab
+ * @returns {Promise<void>}
+ */
+function openTabSidePanel (tab) {
+  chrome.sidePanel.setOptions({ tabId: tab.id, path: `panel.html?tab=${tab.id}`, enabled: true }).catch((error) => console.error('sidePanel.setOptions failed', error));
+
+  return chrome.sidePanel.open({ tabId: tab.id });
+}
+
+/**
+ * Toggle the sidebar for a tab: the tab's own side panel in Sidebar mode and where a page cannot host the overlay, the in-page overlay otherwise.
  * @param {chrome.tabs.Tab | undefined} tab
  */
 function toggleSidebar (tab) {
@@ -133,7 +168,13 @@ function toggleSidebar (tab) {
     return;
   }
 
-  const open = openPanels.get(tab.windowId);
+  if (chrome.sidePanel && !sidebarAction && !modeKnown) {
+    modeLoaded.then(() => toggleSidebar(tab));
+
+    return;
+  }
+
+  const open = openPanels.get(panelKey(tab.windowId, tab.id)) ?? openPanels.get(panelKey(tab.windowId));
   if (open?.embedded === false && sidebarAction) {
     sidebarAction.close().catch((error) => console.error('sidebar close failed', error));
 
@@ -145,7 +186,18 @@ function toggleSidebar (tab) {
     return;
   }
 
-  if (canHostOverlay(tab.url) && hostsOverlay()) {
+  const hostable = canHostOverlay(tab.url) && hostsOverlay();
+  if (chrome.sidePanel && !sidebarAction && (pushMode || !hostable)) {
+    openTabSidePanel(tab).catch((error) => {
+      console.error('sidePanel.open failed', error);
+      if (hostable) {
+        runOverlay(tab.id, 'toggle').catch(() => {});
+      }
+    });
+
+    return;
+  }
+  if (hostable) {
     runOverlay(tab.id, 'toggle').catch((error) => console.error('overlay toggle failed', error));
 
     return;
@@ -164,9 +216,6 @@ function toggleSidebar (tab) {
 
     return;
   }
-  chrome.sidePanel.open({ windowId: tab.windowId }).catch((error) => {
-    console.error('sidePanel.open failed', error);
-  });
 }
 
 chrome.commands.onCommand.addListener((command, tab) => {
@@ -190,7 +239,27 @@ async function openInTab (sourceId) {
   await markTab(sourceId, false);
 }
 
-chrome.runtime.onMessage.addListener((message, sender) => {
+/**
+ * Show a tab's in-page sidebar for a side panel that hands the chat over to it.
+ * @param {number} tabId
+ * @returns {Promise<boolean>} whether the page could host the sidebar
+ */
+async function showOverlay (tabId) {
+  const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+  if (!tab || !canHostOverlay(tab.url) || !hostsOverlay()) {
+    return false;
+  }
+  await runOverlay(tabId, 'open');
+
+  return true;
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'show-overlay' && Number.isInteger(message.tabId)) {
+    showOverlay(message.tabId).then(sendResponse, () => sendResponse(false));
+
+    return true;
+  }
   if (message?.type === 'overlay-state' && sender.tab?.id !== undefined) {
     markTab(sender.tab.id, message.open);
   } else if (message?.type === 'open-in-tab' && Number.isInteger(message.tabId)) {
