@@ -181,8 +181,71 @@ export async function setup ({ grantNative = true, storage = {} } = {}) {
     return { exists: Boolean(host), open: Boolean(host?.hasAttribute('data-open')) };
   });
 
+  const sidebarState = () => browserUi.evaluate(() => ({
+    open: Boolean(SidebarController.isOpen),
+    url: SidebarController.isOpen ? SidebarController.browser.contentDocument.getElementById('webext-panels-browser')?.currentURI?.spec ?? '' : '',
+  }));
+  const waitSidebar = async (open, panelUrl = '') => {
+    let state = await sidebarState();
+    for (let tries = 0; tries < 60 && !(state.open === open && (!open || !panelUrl || state.url.endsWith(panelUrl))); tries += 1) {
+      await sleep(150);
+      state = await sidebarState();
+    }
+
+    return state;
+  };
+  /**
+   * Run a function inside the open sidebar's panel through a frame script, since BiDi cannot address a sidebar.
+   * @param {Function} func receives the panel's document and window
+   * @param {...unknown} args
+   * @returns {Promise<any>}
+   */
+  const inSidebar = (func, ...args) => browserUi.evaluate(async (source, list, extId) => {
+    const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+    const findView = () => [...ExtensionParent.GlobalManager.getExtension(extId).views].find((candidate) => candidate.viewType === 'sidebar');
+    let view = findView();
+    for (let tries = 0; tries < 30 && !view; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      view = findView();
+    }
+    const { messageManager } = view.xulBrowser;
+    const channel = `test:${Math.random()}`;
+    const reply = new Promise((resolve) => {
+      messageManager.addMessageListener(channel, (message) => resolve(message.data));
+      setTimeout(() => resolve({ error: 'timeout' }), 8000);
+    });
+    const script = `(async () => { try { const value = await ((document, window) => (${source})(...${JSON.stringify(list)}))(content.document, content); sendAsyncMessage(${JSON.stringify(channel)}, { value: JSON.stringify(value ?? null) }); } catch (error) { sendAsyncMessage(${JSON.stringify(channel)}, { error: String(error) }); } })()`;
+    messageManager.loadFrameScript(`data:application/javascript,${encodeURIComponent(script)}`, false);
+    const { value, error } = await reply;
+    if (error) {
+      throw new Error(error);
+    }
+
+    return JSON.parse(value);
+  }, func.toString(), args, EXT_ID);
+  const clickInSidebar = async (selector) => {
+    const spot = await inSidebar((query) => {
+      const box = document.querySelector(query).getBoundingClientRect();
+
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }, selector);
+    const origin = await browserUi.evaluate(() => {
+      const inner = SidebarController.browser.contentDocument.getElementById('webext-panels-browser');
+
+      return { x: inner.screenX - window.mozInnerScreenX, y: inner.screenY - window.mozInnerScreenY };
+    });
+    const x = Math.round(origin.x + spot.x);
+    const y = Math.round(origin.y + spot.y);
+    await send('input.performActions', { context: chromeWindow.context, actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x, y }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
+    await send('input.releaseActions', { context: chromeWindow.context });
+  };
+
   return {
     send,
+    sidebarState,
+    waitSidebar,
+    inSidebar,
+    clickInSidebar,
     version: session.version,
     browserUi,
     page,
