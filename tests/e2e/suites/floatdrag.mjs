@@ -101,11 +101,15 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(250);
 ok('clicking a header button does not move the card', JSON.stringify(await box()) === JSON.stringify(beforeButtons));
 
 await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'push' })); await page.waitForTimeout(400);
-const pushed = await box();
-ok('sidebar mode ignores the floating position', pushed.right === 1200 && pushed.top === 0 && pushed.bottom === 800 && (await marginRight()) === pushed.width, JSON.stringify(pushed));
-await dragBy(-200, 0);
-ok('sidebar mode does not move on toolbar drag', JSON.stringify(await box()) === JSON.stringify(pushed));
-ok('the toolbar shows no grab cursor in sidebar mode', await sidebar.evaluate(() => getComputedStyle(document.querySelector('.toolbar')).cursor !== 'grab'));
+if (process.env.MARGIN_FIREFOX) {
+  const pushed = await box();
+  ok('sidebar mode ignores the floating position', pushed.right === 1200 && pushed.top === 0 && pushed.bottom === 800 && (await marginRight()) === pushed.width, JSON.stringify(pushed));
+  await dragBy(-200, 0);
+  ok('sidebar mode does not move on toolbar drag', JSON.stringify(await box()) === JSON.stringify(pushed));
+  ok('the toolbar shows no grab cursor in sidebar mode', await sidebar.evaluate(() => getComputedStyle(document.querySelector('.toolbar')).cursor !== 'grab'));
+} else {
+  ok('Chrome keeps the floating card where it was when the mode turns to Sidebar elsewhere', JSON.stringify(await box()) === JSON.stringify(beforeButtons) && (await marginRight()) === 0, JSON.stringify(await box()));
+}
 await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'overlay' })); await page.waitForTimeout(400);
 ok('floating comes back to the remembered position', (await box()).left === beforeButtons.left, JSON.stringify(await box()));
 

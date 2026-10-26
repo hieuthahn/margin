@@ -1,22 +1,34 @@
-import { chromium, chromePath, allSitesDir } from '../paths.mjs';
-import { startMock } from '../mock.mjs';
 import { ext, overlaySource } from '../harness.mjs';
-const server = await startMock();
-const port = server.address().port;
-const context = await chromium.launchPersistentContext('', {
-  executablePath: chromePath,
-  headless: true, locale: 'vi-VN', viewport: { width: 1200, height: 800 },
-  args: ['--lang=vi-VN', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`],
-});
-let [sw] = context.serviceWorkers();
-sw ??= await context.waitForEvent('serviceworker');
+import { launchSidePanel } from '../sidepanel.mjs';
+const h = await launchSidePanel();
+const { context, sw, port } = h;
+const origin = `http://127.0.0.1:${port}`;
 const ok = (label, cond, extra = '') => console.log(cond ? 'PASS' : 'FAIL', label, extra);
-const runOn = (match, action) => sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(${JSON.stringify(match)})); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [${JSON.stringify(action)}, tab.id, await mintPanelToken(tab.id)] }); return r.result; })()`);
-const run = (action) => runOn(`:${port}/page`, action);
 const setStored = (values) => sw.evaluate((v) => chrome.storage.local.set(v), values);
-const margins = (target) => target.evaluate(() => { const s = getComputedStyle(document.documentElement); return { left: Math.round(parseFloat(s.marginLeft)), right: Math.round(parseFloat(s.marginRight)) }; });
-const box = () => page.evaluate(() => { const r = document.querySelector('margin-sidebar').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) }; });
-const pushStyle = (target) => target.evaluate(() => Boolean(document.getElementById('margin-push-style')));
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const run = (id, action) => sw.evaluate(`(async () => { ${overlaySource}; const [r] = await chrome.scripting.executeScript({ target: { tabId: ${id} }, func: controlOverlay, args: [${JSON.stringify(action)}, ${id}, await mintPanelToken(${id})] }); return r.result; })()`);
+const overlayOpen = (page) => page.evaluate(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open') ?? false);
+const margins = (page) => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { left: Math.round(parseFloat(s.marginLeft)), right: Math.round(parseFloat(s.marginRight)) }; });
+const texts = (session) => h.evalIn(session, 'JSON.stringify([...document.querySelectorAll(".message")].map((e) => e.textContent))').then((json) => JSON.parse(json ?? '[]').join('|'));
+const open = async (id) => {
+  await h.toggle(id);
+  await h.grantOpen(await sw.evaluate(() => globalThis.openCalls.length) - 1);
+  const target = await h.waitFor(() => h.sidePanelFor(id));
+  if (target) {
+    await pause(1500);
+  }
+
+  return target;
+};
+const gone = (id) => h.waitFor(async () => !(await h.sidePanelFor(id)), 4000);
+const choose = async (session, label) => {
+  await h.clickIn(session, '#mode-switch .dd-trigger');
+  await h.waitFor(() => h.evalIn(session, 'Boolean(document.querySelector("#mode-switch .dd-pop:popover-open"))'));
+  await pause(300);
+  const index = await h.evalIn(session, `[...document.querySelectorAll("#mode-switch .dd-opt")].findIndex((e) => e.textContent.includes(${JSON.stringify(label)}))`);
+  await h.clickIn(session, `#mode-switch .dd-opt:nth-child(${index + 1})`);
+  await pause(600);
+};
 
 const options = await context.newPage();
 await options.goto(`chrome-extension://${ext}/options.html`);
@@ -30,75 +42,137 @@ ok('push is saved', (await sw.evaluate(() => chrome.storage.local.get('sidebarMo
 await options.click('#reset');
 ok('reset puts the picker back on floating', (await options.textContent('#mode-slot .dd-text')) === 'Nổi');
 await options.close();
-await setStored({ sidebarMode: 'bogus' });
 
 const page = await context.newPage();
-await page.goto(`http://127.0.0.1:${port}/page`);
-await run('open'); await page.waitForTimeout(800);
-ok('default overlay leaves no page margin', JSON.stringify(await margins(page)) === '{"left":0,"right":0}' && !(await pushStyle(page)), JSON.stringify(await margins(page)));
-ok('default overlay has no data-mode', await page.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-mode')));
-await run('close'); await page.waitForTimeout(400);
+await page.goto(`${origin}/fixed`);
+const idA = await h.tabIdOf('/fixed');
+await page.bringToFront();
 
-await setStored({ sidebarMode: 'push' }); await page.waitForTimeout(200);
-await run('open'); await page.waitForTimeout(800);
-const opened = await box();
-ok('push mode sets data-mode', await page.evaluate(() => document.querySelector('margin-sidebar').getAttribute('data-mode') === 'push'));
-ok('push open margins the page by the panel width', JSON.stringify(await margins(page)) === JSON.stringify({ left: 0, right: opened.width }) && opened.width > 300, JSON.stringify({ margins: await margins(page), opened }));
-ok('the page content ends where the panel starts', await page.evaluate(() => Math.round(document.body.getBoundingClientRect().right) <= document.querySelector('margin-sidebar').getBoundingClientRect().left + 1));
-
-await page.mouse.move(opened.left + 1, 300); await page.mouse.down(); await page.mouse.move(opened.left - 99, 300, { steps: 6 }); await page.mouse.up();
-await page.waitForTimeout(200);
-const wider = await box();
-ok('grip resize widens the panel', wider.width > opened.width + 50, JSON.stringify({ before: opened.width, after: wider.width }));
-ok('grip resize keeps the margin equal to the width', (await margins(page)).right === wider.width, JSON.stringify(await margins(page)));
-
-await setStored({ closeOnOutsideClick: true }); await page.waitForTimeout(200);
-await page.mouse.click(100, 200); await page.waitForTimeout(100);
-await page.mouse.click(100, 200); await page.waitForTimeout(500);
-ok('close on outside click never closes push mode', await page.evaluate(() => document.querySelector('margin-sidebar').hasAttribute('data-open')));
-await setStored({ closeOnOutsideClick: false });
-
-await run('capture-hide');
-ok('capture-hide keeps the page margin', (await margins(page)).right === wider.width, JSON.stringify(await margins(page)));
-await run('capture-show');
-ok('capture-show keeps the page margin', (await margins(page)).right === wider.width, JSON.stringify(await margins(page)));
-
-await run('close'); await page.waitForTimeout(500);
-ok('close removes the margin', JSON.stringify(await margins(page)) === '{"left":0,"right":0}', JSON.stringify(await margins(page)));
-ok('close removes the injected style', !(await pushStyle(page)));
-
-await setStored({ sidebarSide: 'left' }); await page.waitForTimeout(200);
-await run('open'); await page.waitForTimeout(800);
-const left = await box();
-ok('left side pushes from the left', JSON.stringify(await margins(page)) === JSON.stringify({ left: left.width, right: 0 }) && left.left === 0, JSON.stringify({ margins: await margins(page), left }));
-await run('close'); await page.waitForTimeout(500);
-await setStored({ sidebarSide: 'right' }); await page.waitForTimeout(200);
-
-await setStored({ sidebarMode: 'overlay' }); await page.waitForTimeout(200);
-await run('open'); await page.waitForTimeout(800);
-ok('overlay again leaves the page alone', JSON.stringify(await margins(page)) === '{"left":0,"right":0}');
-await setStored({ sidebarMode: 'push' }); await page.waitForTimeout(300);
-ok('switching to push while open pushes at once', (await margins(page)).right === (await box()).width, JSON.stringify(await margins(page)));
-await setStored({ sidebarMode: 'overlay' }); await page.waitForTimeout(300);
-ok('switching to overlay while open frees the page at once', JSON.stringify(await margins(page)) === '{"left":0,"right":0}' && !(await pushStyle(page)), JSON.stringify(await margins(page)));
-await run('close'); await page.waitForTimeout(400);
+await setStored({ sidebarMode: 'overlay' });
+await pause(200);
+await h.toggle(idA);
+await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
+ok('floating mode still opens the overlay', await overlayOpen(page));
+ok('floating mode asks the browser for no side panel', await sw.evaluate(() => globalThis.openCalls.length) === 0);
+await h.toggle(idA);
+await page.waitForFunction(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
 
 await setStored({ sidebarMode: 'push' });
-const page2 = await context.newPage();
-await page2.goto(`http://127.0.0.1:${port}/page?b`);
-const plant = (open) => page2.evaluate((isOpen) => {
-  const stale = document.createElement('crest-ai-sidebar');
-  if (isOpen) { stale.setAttribute('data-open', ''); }
-  const style = document.createElement('style');
-  style.id = 'margin-push-style';
-  style.textContent = 'html { margin-right: 400px !important; }';
-  document.documentElement.append(stale, style);
-}, open);
-await plant(true);
-ok('planted stale margin is in effect', (await margins(page2)).right === 400);
-await runOn('/page?b', 'toggle'); await page2.waitForTimeout(400);
-ok('heal removes the stale margin with the stale host', (await margins(page2)).right === 0 && !(await pushStyle(page2)), JSON.stringify(await margins(page2)));
-await plant(false);
-await runOn('/page?b', 'heal'); await page2.waitForTimeout(400);
-ok('heal removes a stale margin when no host was open', (await margins(page2)).right === 0 && !(await pushStyle(page2)), JSON.stringify(await margins(page2)));
-await context.close(); server.close();
+await pause(300);
+const emptyPanel = await open(idA);
+ok('toggle in push mode opens the side panel bound to the tab', Boolean(emptyPanel) && new URL(emptyPanel.url).search === `?tab=${idA}`, JSON.stringify(emptyPanel?.url));
+const opened = (await sw.evaluate(() => globalThis.openCalls.map((call) => call.options)))[0];
+ok('the background asks to open that tab, not the window', JSON.stringify(opened) === JSON.stringify({ tabId: idA }), JSON.stringify(opened));
+ok('the overlay stays closed', !(await overlayOpen(page)));
+ok('the page keeps a zero html margin and no push style', JSON.stringify(await margins(page)) === '{"left":0,"right":0}' && !(await page.evaluate(() => Boolean(document.getElementById('margin-push-style')))), JSON.stringify(await margins(page)));
+ok('the fixed header ends at the viewport edge', await page.evaluate(() => Math.round(document.getElementById('hd').getBoundingClientRect().right) === innerWidth));
+const emptySession = await h.attach(emptyPanel.targetId);
+ok('a new tab starts with an empty conversation', (await h.evalIn(emptySession, 'document.querySelectorAll(".message").length')) === 0 && await h.evalIn(emptySession, 'Boolean(document.getElementById("mode-switch"))'));
+ok('the switcher shows Sidebar as the mode', (await h.evalIn(emptySession, 'document.querySelector("#mode-switch .dd-text")?.textContent')) === 'Thanh bên');
+
+await h.toggle(idA);
+ok('toggling again closes the side panel', await gone(idA));
+ok('a closed side panel asks for no new open', await sw.evaluate(() => globalThis.openCalls.length) === 1);
+
+const now = Date.now();
+await sw.evaluate(({ id, url, now }) => Promise.all([
+  chrome.storage.local.set({ conversations: [{ id: 'conv-seed', title: 'Cuộc trò chuyện cũ', url, preset: 'Chat', sessions: {}, createdAt: now, updatedAt: now, messages: [{ role: 'user', text: 'câu hỏi cũ' }, { role: 'assistant', text: 'trả lời cũ' }] }] }),
+  chrome.storage.session.set({ [`overlayConversation:${id}`]: 'conv-seed' }),
+]), { id: idA, url: `${origin}/fixed`, now });
+const reopened = await open(idA);
+const reopenedSession = await h.attach(reopened.targetId);
+await h.waitFor(async () => (await texts(reopenedSession)).includes('trả lời cũ'));
+ok('the side panel resumes the conversation stored for the tab', (await texts(reopenedSession)).includes('trả lời cũ'), await texts(reopenedSession));
+
+const pageB = await context.newPage();
+await pageB.goto(`${origin}/page?b`);
+await pageB.bringToFront();
+const idB = await h.tabIdOf('/page?b');
+const panelB = await open(idB);
+const sessionB = await h.attach(panelB.targetId);
+ok('a second tab gets its own side panel', Boolean(panelB) && new URL(panelB.url).search === `?tab=${idB}` && panelB.targetId !== reopened.targetId, JSON.stringify((await h.sidePanels()).map((panel) => panel.url)));
+ok('no side panel exists without a tab', (await h.sidePanels()).every((panel) => new URL(panel.url).searchParams.has('tab')));
+ok('the second panel does not show the first tab conversation', !(await texts(sessionB)).includes('trả lời cũ'), await texts(sessionB));
+ok('the first panel still shows its own conversation', (await texts(reopenedSession)).includes('trả lời cũ'));
+await h.toggle(idB);
+ok('closing the second panel leaves the first one open', await gone(idB) && Boolean(await h.sidePanelFor(idA)));
+await pageB.close();
+await page.bringToFront();
+
+await choose(reopenedSession, 'Nổi');
+await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
+const floatFrame = page.frames().find((frame) => frame.url().includes('/panel.html'));
+await floatFrame.waitForFunction(() => document.querySelector('.message.assistant')?.textContent.includes('trả lời cũ'));
+ok('Sidebar to Floating writes the mode and opens the overlay', (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'overlay' && await overlayOpen(page));
+ok('Sidebar to Floating closes the side panel', await gone(idA));
+ok('the overlay shows the same conversation', (await floatFrame.$$eval('.message', (all) => all.map((e) => e.textContent))).join('|').includes('trả lời cũ'));
+ok('the overlay is inset again, with no page margin', await page.evaluate(() => Math.round(document.querySelector('margin-sidebar').getBoundingClientRect().right) === innerWidth - 12) && JSON.stringify(await margins(page)) === '{"left":0,"right":0}');
+
+await floatFrame.click('#close-panel');
+await page.waitForTimeout(500);
+ok('the overlay opened from the side panel closes from its own close button', !(await overlayOpen(page)));
+await run(idA, 'open');
+await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
+await floatFrame.click('#mode-switch .dd-trigger');
+await floatFrame.waitForSelector('#mode-switch .dd-pop:popover-open');
+await page.waitForTimeout(300);
+await floatFrame.click('#mode-switch .dd-opt:has-text("Thanh bên")');
+const swapped = await h.waitFor(() => h.sidePanelFor(idA));
+ok('Floating to Sidebar opens the side panel for the tab', Boolean(swapped) && new URL(swapped.url).search === `?tab=${idA}`, JSON.stringify(swapped?.url));
+await page.waitForFunction(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
+ok('Floating to Sidebar closes the overlay and writes the mode', !(await overlayOpen(page)) && (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push');
+await pause(1500);
+const swappedSession = await h.attach(swapped.targetId);
+await h.waitFor(async () => (await texts(swappedSession)).includes('trả lời cũ'));
+ok('Floating to Sidebar keeps the conversation', (await texts(swappedSession)).includes('trả lời cũ'), await texts(swappedSession));
+ok('the page stays unmargined after the swap', JSON.stringify(await margins(page)) === '{"left":0,"right":0}');
+
+await h.pressKey(swappedSession, { key: 'm', code: 'KeyM', keyCode: 77, alt: true });
+ok('Alt+M inside the side panel closes it', await gone(idA));
+
+const reopenForTab = await open(idA);
+const tabSession = await h.attach(reopenForTab.targetId);
+const [newTab] = await Promise.all([context.waitForEvent('page'), choose(tabSession, 'Mở trong tab mới')]);
+await newTab.waitForLoadState();
+ok('Open in New Tab works from the side panel', newTab.url() === `chrome-extension://${ext}/panel.html?source=${idA}`, newTab.url());
+ok('Open in New Tab closes the side panel', await gone(idA));
+await newTab.waitForSelector('.message.assistant');
+ok('the tab panel continues the same conversation', (await newTab.$$eval('.message', (all) => all.map((e) => e.textContent))).join('|').includes('trả lời cũ'));
+await newTab.close();
+
+const pageC = await context.newPage();
+await pageC.goto(`${origin}/page?c`);
+await pageC.bringToFront();
+const idC = await h.tabIdOf('/page?c');
+const panelC = await open(idC);
+const sessionC = await h.attach(panelC.targetId);
+const [tabC] = await Promise.all([context.waitForEvent('page'), choose(sessionC, 'Mở trong tab mới')]);
+await tabC.waitForLoadState();
+ok('Open in New Tab from a page that never had the overlay plants no overlay host', await pageC.evaluate(() => document.querySelector('margin-sidebar') === null));
+await tabC.close();
+await pageC.close();
+await page.bringToFront();
+
+await setStored({ sidebarMode: 'overlay' });
+await pause(300);
+const plain = await context.newPage();
+await plain.goto(`chrome-extension://${ext}/options.html#other`);
+await plain.bringToFront();
+const idPlain = await h.tabIdOf('options.html#other');
+const plainPanel = await open(idPlain);
+ok('a page that cannot host the overlay opens the side panel in floating mode', Boolean(plainPanel) && new URL(plainPanel.url).search === `?tab=${idPlain}`, JSON.stringify(plainPanel?.url));
+const plainSession = await h.attach(plainPanel.targetId);
+await choose(plainSession, 'Thanh bên');
+ok('Sidebar on a page that cannot host the overlay keeps the side panel', (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push' && Boolean(await h.sidePanelFor(idPlain)));
+await choose(plainSession, 'Nổi');
+ok('Floating on a page that cannot host the overlay keeps the side panel', (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'overlay' && Boolean(await h.sidePanelFor(idPlain)));
+await h.toggle(idPlain);
+ok('toggle closes the side panel of a page that cannot host the overlay', await gone(idPlain));
+await setStored({ sidebarMode: 'push' });
+await pause(300);
+const plainAgain = await open(idPlain);
+ok('toggle in push mode opens it again on such a page', Boolean(plainAgain));
+await h.toggle(idPlain);
+await gone(idPlain);
+await h.close();
+process.exit(0);

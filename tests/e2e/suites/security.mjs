@@ -35,9 +35,16 @@ await sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.ta
 await host.waitForTimeout(900);
 const sidebar = host.frames().find((frame) => frame.url().includes('/panel.html'));
 await sidebar.waitForSelector('#mode-switch .dd-trigger');
-await sidebar.click('#mode-switch .dd-trigger'); await sidebar.click('#mode-switch .dd-opt:has-text("Thanh bên")'); await host.waitForTimeout(300);
-ok('the mode switcher still reaches the sidebar host', await host.evaluate(() => document.querySelector('margin-sidebar').getAttribute('data-mode') === 'push'));
-await sidebar.click('#mode-switch .dd-trigger'); await sidebar.click('#mode-switch .dd-opt:has-text("Nổi")'); await host.waitForTimeout(300);
+await sidebar.click('#mode-switch .dd-trigger'); await sidebar.click('#mode-switch .dd-opt:has-text("Thanh bên")'); await host.waitForTimeout(600);
+if (process.env.MARGIN_FIREFOX) {
+  ok('the mode switcher still reaches the sidebar host', await host.evaluate(() => document.querySelector('margin-sidebar').getAttribute('data-mode') === 'push'));
+  await sidebar.click('#mode-switch .dd-trigger'); await sidebar.click('#mode-switch .dd-opt:has-text("Nổi")'); await host.waitForTimeout(300);
+} else {
+  ok('the mode switcher still reaches the sidebar host', await host.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')) && (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push');
+  await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'overlay' }));
+  await sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page') && t.active); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); return r.result; })()`);
+  await host.waitForTimeout(900);
+}
 await host.mouse.click(100, 300); await host.waitForTimeout(400);
 await sw.evaluate(() => chrome.storage.local.set({ closeOnOutsideClick: true })); await host.waitForTimeout(200);
 await host.mouse.click(300, 600); await host.waitForTimeout(100);

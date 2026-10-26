@@ -20,6 +20,7 @@ const SKIPPED = Object.freeze({
   local: 'needs a Chrome profile that carries its own native host',
   tools: 'needs a Chrome profile that carries its own native host',
   framerelay: 'Chrome only: it strips Chrome APIs to stand in for Firefox, which the Firefox suites cover directly',
+  pushmode: 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client, while Firefox keeps the page-margin push that modeswitch covers',
   heal: 'Chrome only: it reloads the extension through chrome://extensions',
   'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
 });
