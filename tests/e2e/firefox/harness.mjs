@@ -240,8 +240,14 @@ export async function setup ({ grantNative = true, storage = {} } = {}) {
     await send('input.releaseActions', { context: chromeWindow.context });
   };
 
+  const pressAltM = async () => {
+    await send('input.performActions', { context: chromeWindow.context, actions: [{ type: 'key', id: 'keys', actions: [{ type: 'keyDown', value: '\uE00A' }, { type: 'keyDown', value: 'm' }, { type: 'keyUp', value: 'm' }, { type: 'keyUp', value: '\uE00A' }] }] });
+    await send('input.releaseActions', { context: chromeWindow.context });
+  };
+
   return {
     send,
+    pressAltM,
     sidebarState,
     waitSidebar,
     inSidebar,

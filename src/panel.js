@@ -18,7 +18,7 @@ import { renderHistory, resetThread, showView } from './panel-history.js';
 import { installTooltips } from './tooltip.js';
 import { syncCliModels } from './llm.js';
 import { state } from './panel-state.js';
-import { mountModeSwitcher } from './panel-mode.js';
+import { mountModeSwitcher, returnToNativePanel } from './panel-mode.js';
 import { mountToolbarDrag } from './panel-drag.js';
 
 await initI18n();
@@ -127,7 +127,7 @@ document.addEventListener('keydown', (event) => {
     if (sourceTabId === null) {
       closePanel();
     } else {
-      chrome.runtime.sendMessage({ type: 'return-to-source' }).catch(() => {});
+      returnToNativePanel();
     }
   } else if (event.key === 'Escape' && (!historyView.hidden || !settingsView.hidden)) {
     showView('chat');
