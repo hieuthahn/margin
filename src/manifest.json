@@ -57,12 +57,11 @@
     }
   ],
   "commands": {
-    "toggle-sidebar": {
+    "_execute_action": {
       "suggested_key": {
         "default": "Alt+M",
         "mac": "Alt+M"
-      },
-      "description": "__MSG_commandToggle__"
+      }
     }
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy36vk2713MwwkgT3L8+6myYrIWtCiq48+SJPbFmudHJZN2fALPL9RTu2hiln6aduwd4jzdr1LPAm+rxHzU0QIRA50Rbt+Z/5EG1IihdI1j6LgtOB7o821w3brxpeiQYv547i9a+8+B/AX5C2lFJsotuAmX42kowNn7yUdR3hq40TfzGuy2DS5UFCYAkWXrwlHn0ifzHG+N1SCO76UGYpiMh/dev+TmygZqJZ3Hm3yL12Gf7vBZTxxBhRrerDG6E36vXsz/F5Z/HHjiwjZYO0C3xlaf+cu0Jdj8s8VkcaL1QpsD0E1qSj+oiVMXoLV55BtAwCZTosiM29dRh4+CsGOQIDAQAB"

@@ -12,6 +12,7 @@ const manifest = JSON.parse(await readFile(`${stage}/manifest.json`, 'utf8'));
 const { side_panel: sidePanel, key, minimum_chrome_version: minimumChrome, ...rest } = manifest;
 const safari = {
   ...rest,
+  commands: { 'toggle-sidebar': { ...rest.commands._execute_action, description: '__MSG_commandToggle__' } },
   permissions: rest.permissions.filter((permission) => !SAFARI_MISSING.includes(permission)),
   optional_permissions: rest.optional_permissions.filter((permission) => !SAFARI_MISSING.includes(permission)),
   background: { service_worker: rest.background.service_worker },

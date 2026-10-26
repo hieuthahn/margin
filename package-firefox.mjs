@@ -11,6 +11,7 @@ const manifest = JSON.parse(await readFile(`${stage}/manifest.json`, 'utf8'));
 const { side_panel: sidePanel, key, minimum_chrome_version: minimumChrome, ...rest } = manifest;
 const firefox = {
   ...rest,
+  commands: { 'toggle-sidebar': { ...rest.commands._execute_action, description: '__MSG_commandToggle__' } },
   // Firefox refuses identity as an optional permission and grants it without a prompt.
   permissions: [...rest.permissions.filter((permission) => !['sidePanel', 'favicon'].includes(permission)), 'identity'],
   optional_permissions: rest.optional_permissions.filter((permission) => permission !== 'identity'),
