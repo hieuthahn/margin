@@ -9,6 +9,7 @@ export const VI_PANEL = Object.freeze({
     'mode.sidebar': 'Thanh bên',
     'mode.floating': 'Nổi',
     'mode.newTab': 'Mở trong tab mới',
+    'mode.pressKey': 'Nhấn {key}',
     'presets.aria': 'Tác vụ nhanh',
     'task.summary': 'Tóm tắt',
     'task.requirements': 'Yêu cầu khách hàng',

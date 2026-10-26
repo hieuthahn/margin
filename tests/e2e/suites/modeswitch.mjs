@@ -22,7 +22,7 @@ const menu = async () => {
   await sidebar.waitForSelector('#mode-switch .dd-pop:popover-open');
   await page.waitForTimeout(250);
 
-  return sidebar.$$eval('#mode-switch .dd-opt', (all) => all.map((e) => ({ text: e.textContent.trim(), checked: e.getAttribute('aria-selected') === 'true' && getComputedStyle(e.querySelector('.dd-check')).visibility === 'visible' })));
+  return sidebar.$$eval('#mode-switch .dd-opt', (all) => all.map((e) => ({ text: e.querySelector('.dd-opt-label').textContent.trim(), checked: e.getAttribute('aria-selected') === 'true' && getComputedStyle(e.querySelector('.dd-check')).visibility === 'visible' })));
 };
 const choose = async (label) => {
   await menu();
@@ -53,7 +53,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(250);
 const native = !process.env.MARGIN_FIREFOX;
 const hostOpen = () => page.evaluate(() => document.querySelector('margin-sidebar').hasAttribute('data-open'));
 const reopenFloating = async () => {
-  await sw.evaluate(async (match) => chrome.sidePanel.close({ tabId: (await chrome.tabs.query({})).find((t) => (t.url ?? '').includes(match)).id }).catch(() => {}), `:${port}/page`);
+  await sw.evaluate(async (match) => chrome.sidePanel?.close({ tabId: (await chrome.tabs.query({})).find((t) => (t.url ?? '').includes(match)).id }).catch(() => {}), `:${port}/page`);
   await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'overlay' }));
   await run('open'); await page.waitForTimeout(800);
   sidebar = page.frames().find((frame) => frame.url().includes('/panel.html'));
@@ -67,41 +67,22 @@ ok('choosing Sidebar writes the mode', (await stored()) === 'push', await stored
 if (native) {
   const bound = await nativeOptions();
   ok('choosing Sidebar binds the browser side panel to the tab and closes the overlay', bound.enabled && /^panel\.html\?tab=\d+$/.test(bound.path) && !(await hostOpen()), JSON.stringify(bound));
-  ok('choosing Sidebar leaves the page margin alone', await noMargin(), JSON.stringify(await margins()));
-  await reopenFloating();
-  ok('the floating overlay opens again after Sidebar', (await box()).right === 1188);
 } else {
-  const pushed = await box();
-  ok('choosing Sidebar margins the page without reopening', (await margins()).right === pushed.width && pushed.right === 1200 && pushed.top === 0, JSON.stringify({ margins: await margins(), pushed }));
-  ok('the panel kept its document and the host stayed open', await sidebar.evaluate(() => window.sameDocument === true) && await page.evaluate(() => document.querySelector('margin-sidebar').dataset.marker === 'same' && document.querySelector('margin-sidebar').hasAttribute('data-open')));
-  const afterSidebar = await menu();
-  ok('Sidebar now carries the only checkmark', JSON.stringify(afterSidebar.map((o) => o.checked)) === '[true,false,false]', JSON.stringify(afterSidebar));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(250);
-
-  await choose('Nổi');
-  ok('choosing Floating writes the mode', (await stored()) === 'overlay', await stored());
-  ok('choosing Floating removes the page margin', await noMargin(), JSON.stringify(await margins()));
-  ok('choosing Floating insets the host again', (await box()).right === 1188);
+  ok('choosing Sidebar closes the overlay', !(await hostOpen()));
 }
+ok('choosing Sidebar leaves the page margin alone', await noMargin(), JSON.stringify(await margins()));
+await reopenFloating();
+ok('the floating overlay opens again after Sidebar', (await box()).right === 1188);
 
 await sidebar.focus(trigger);
 await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250);
 await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-if (native) {
-  ok('the keyboard opens the menu and picks Sidebar', (await stored()) === 'push' && !(await hostOpen()) && (await nativeOptions()).enabled, `${await stored()} ${await hostOpen()}`);
-  await reopenFloating();
-  await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'push' })); await page.waitForTimeout(600);
-  ok('a change made elsewhere moves the switcher', await sidebar.evaluate(() => document.getElementById('mode-switch').dataset.mode) === 'push');
-  ok('Sidebar mode put the open overlay away and left the page alone', !(await hostOpen()) && await noMargin());
-  await reopenFloating();
-} else {
-  ok('the keyboard opens the menu and picks Sidebar', (await stored()) === 'push' && (await margins()).right > 300, `${await stored()} ${JSON.stringify(await margins())}`);
-  ok('focus returns to the switcher after picking', await sidebar.evaluate(() => document.activeElement?.closest('#mode-switch') !== null));
-  await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'overlay' })); await page.waitForTimeout(400);
-  const synced = await menu();
-  ok('a change made elsewhere moves the checkmark', JSON.stringify(synced.map((o) => o.checked)) === '[false,true,false]', JSON.stringify(synced));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(250);
-}
+ok('the keyboard opens the menu and picks Sidebar', (await stored()) === 'push' && !(await hostOpen()) && (!native || (await nativeOptions()).enabled), `${await stored()} ${await hostOpen()}`);
+await reopenFloating();
+await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'push' })); await page.waitForTimeout(600);
+ok('a change made elsewhere moves the switcher', await sidebar.evaluate(() => document.getElementById('mode-switch').dataset.mode) === 'push');
+ok('Sidebar mode put the open overlay away and left the page alone', !(await hostOpen()) && await noMargin());
+await reopenFloating();
 
 // The Firefox run stands in a frame for the background and BiDi cannot see top-level moz-extension tabs.
 if (!process.env.MARGIN_FIREFOX) {

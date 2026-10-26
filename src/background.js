@@ -9,10 +9,21 @@ const OPEN_TABS_KEY = 'overlayTabs';
 const openPanels = new Map();
 const sidebarAction = globalThis.browser?.sidebarAction;
 const nativePanel = Boolean(chrome.sidePanel) && !sidebarAction;
-let pushMode = false;
-const modeLoaded = chrome.storage.local.get('sidebarMode').then(({ sidebarMode }) => {
+const MODE_MIRROR_KEY = 'sidebarMode';
+let pushMode = Boolean(sidebarAction) && globalThis.localStorage?.getItem(MODE_MIRROR_KEY) === 'push';
+
+/**
+ * Set the display mode and mirror it into localStorage, which a cold Firefox event page reads synchronously where storage.local would cost the user gesture.
+ * @param {unknown} sidebarMode
+ */
+function setPushMode (sidebarMode) {
   pushMode = sidebarMode === 'push';
-});
+  if (sidebarAction) {
+    globalThis.localStorage?.setItem(MODE_MIRROR_KEY, pushMode ? 'push' : 'overlay');
+  }
+}
+
+const modeLoaded = chrome.storage.local.get('sidebarMode').then(({ sidebarMode }) => setPushMode(sidebarMode));
 
 installFrameProxy();
 chrome.sidePanel?.setOptions({ enabled: false }).catch(() => {});
@@ -24,6 +35,17 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 });
 
 /**
+ * Name the panel Firefox's sidebar shows for a tab: the tab's own in Sidebar mode and where a page cannot host the overlay, else null for the default.
+ * @param {chrome.tabs.Tab} tab
+ * @returns {string | null}
+ */
+function sidebarPanelPath (tab) {
+  const wanted = tabPanelSource(tab.url) === null && (pushMode || (tab.url !== undefined && !canHostOverlay(tab.url)));
+
+  return wanted ? `panel.html?tab=${tab.id}` : null;
+}
+
+/**
  * Enable a tab's own side panel ahead of any gesture where the browser should show it, and disable it elsewhere.
  * Disabling a tab closes other tabs' open panels in Chrome, so a sweep disables only an active tab without an open panel; showOverlay disables the one that hands over.
  * @param {chrome.tabs.Tab} tab
@@ -31,6 +53,11 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
  * @returns {Promise<void>}
  */
 async function syncTabPanel (tab, { force = false, eager = true } = {}) {
+  if (sidebarAction) {
+    await sidebarAction.setPanel({ tabId: tab.id, panel: sidebarPanelPath(tab) }).catch((error) => console.error('sidebarAction.setPanel failed', error));
+
+    return;
+  }
   const wanted = force || (tabPanelSource(tab.url) === null && (pushMode || (tab.url !== undefined && !canHostOverlay(tab.url))));
   if (!wanted && !eager) {
     return;
@@ -44,14 +71,16 @@ async function syncTabPanel (tab, { force = false, eager = true } = {}) {
 }
 
 /**
- * Let the browser open the side panel on a toolbar click or shortcut in Sidebar mode, and put the overlays away.
+ * Point each tab at the browser's own side panel for Sidebar mode, and put the overlays away.
  * @returns {Promise<void>}
  */
 async function applyMode () {
-  if (!nativePanel) {
+  if (!nativePanel && !sidebarAction) {
     return;
   }
-  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: pushMode }).catch((error) => console.error('sidePanel.setPanelBehavior failed', error));
+  if (nativePanel) {
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: pushMode }).catch((error) => console.error('sidePanel.setPanelBehavior failed', error));
+  }
   await Promise.all((await chrome.tabs.query({})).map((tab) => syncTabPanel(tab, { eager: tab.active && !openPanels.has(panelKey(tab.windowId, tab.id)) })));
   if (pushMode) {
     await Promise.all([...await loadOpenTabs()].map((tabId) => runOverlay(tabId, 'close').catch(() => {})));
@@ -62,12 +91,12 @@ modeLoaded.then(applyMode);
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.sidebarMode) {
-    pushMode = changes.sidebarMode.newValue === 'push';
+    setPushMode(changes.sidebarMode.newValue);
     applyMode();
   }
 });
 
-if (nativePanel) {
+if (nativePanel || sidebarAction) {
   chrome.tabs.onCreated.addListener((tab) => syncTabPanel(tab));
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.status === 'loading' || changeInfo.url) {
@@ -198,6 +227,15 @@ function openTabSidePanel (tab) {
 }
 
 /**
+ * Open Firefox's sidebar on a tab's own panel; neither call may follow an await, or the user gesture is lost.
+ * @param {chrome.tabs.Tab} tab
+ */
+function openSidebar (tab) {
+  sidebarAction.setPanel({ tabId: tab.id, panel: `panel.html?tab=${tab.id}` }).catch((error) => console.error('sidebarAction.setPanel failed', error));
+  sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
+}
+
+/**
  * Toggle the in-page overlay unless Sidebar mode hands the toolbar click to the browser's side panel.
  * @param {chrome.tabs.Tab} tab
  * @returns {Promise<void>}
@@ -239,6 +277,11 @@ function toggleSidebar (tab) {
   }
 
   const hostable = canHostOverlay(tab.url) && hostsOverlay();
+  if (sidebarAction && (pushMode || !hostable)) {
+    openSidebar(tab);
+
+    return;
+  }
   if (nativePanel && !hostable) {
     openTabSidePanel(tab).catch((error) => console.error('sidePanel.open failed', error));
 
@@ -246,13 +289,6 @@ function toggleSidebar (tab) {
   }
   if (hostable) {
     toggleOverlay(tab).catch((error) => console.error('overlay toggle failed', error));
-
-    return;
-  }
-
-  // Firefox shows its own sidebar where a page cannot host the overlay, such as about: pages and the add-ons site.
-  if (sidebarAction) {
-    sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
 
     return;
   }

@@ -10,7 +10,6 @@ export async function controlOverlay (action, tabId, token) {
   const STALE_TAGS = 'margin-sidebar, crest-ai-sidebar';
   const OPEN_MS = 160;
   const CLOSE_MS = 110;
-  const SETTLE_BLUR_MS = 220;
   const DOUBLE_CLICK_MS = 260;
   const SETTLE_MS = 600;
   const PUSH_STYLE_ID = 'margin-push-style';
@@ -51,14 +50,6 @@ export async function controlOverlay (action, tabId, token) {
       }
       :host([data-side="left"]) { inset-inline: var(--gap) auto !important; }
       :host([data-moved]) { inset: var(--fy) auto auto var(--fx) !important; }
-      :host([data-mode="push"]) {
-        --gap: 0px !important;
-        --round: 0px !important;
-        inset: 0 0 0 auto !important;
-        height: auto !important;
-        transform: none !important;
-      }
-      :host([data-mode="push"][data-side="left"]) { inset: 0 auto 0 0 !important; }
       :host([data-open]) {
         opacity: 1 !important;
         transform: none !important;
@@ -89,11 +80,8 @@ export async function controlOverlay (action, tabId, token) {
       :host([data-side="left"]) .grip { inset-inline: auto -4px; }
       :host([data-capture]) { visibility: hidden !important; }
       .shield { position: fixed; inset: 0; cursor: grabbing; }
-      :host([data-mode="push"][data-open]:not([data-instant])) .frame { animation: settle ${SETTLE_BLUR_MS}ms ease-out; }
-      @keyframes settle { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: blur(0); } }
       @media (prefers-reduced-motion: reduce) {
         :host, :host([data-open]) { transform: none !important; transition: none !important; }
-        .frame { animation: none !important; }
       }
       .frame {
         display: block;
@@ -104,8 +92,6 @@ export async function controlOverlay (action, tabId, token) {
         box-shadow: 0 0 0 1px oklch(50% 0 none / 0.22), 0 24px 64px -8px oklch(0% 0 none / 0.3), 0 6px 16px oklch(0% 0 none / 0.12);
         color-scheme: normal;
       }
-      :host([data-mode="push"]) .frame { box-shadow: -1px 0 0 oklch(0% 0 none / 0.12); }
-      :host([data-mode="push"][data-side="left"]) .frame { box-shadow: 1px 0 0 oklch(0% 0 none / 0.12); }
     `;
     const frame = document.createElement('iframe');
     frame.className = 'frame';
@@ -121,9 +107,7 @@ export async function controlOverlay (action, tabId, token) {
     shadow.append(style, grip, frame);
 
     let width = DEFAULT_WIDTH;
-    const edgeGap = () => (host.getAttribute('data-mode') === 'push' ? 0 : FLOAT_GAP);
     let moved = null;
-    const floating = () => host.getAttribute('data-mode') !== 'push';
     const place = (x, y) => {
       moved = {
         x: Math.round(Math.min(Math.max(x, 0), Math.max(0, window.innerWidth - host.offsetWidth))),
@@ -134,7 +118,7 @@ export async function controlOverlay (action, tabId, token) {
       host.setAttribute('data-moved', '');
     };
     const keepInside = () => {
-      if (moved && floating()) {
+      if (moved) {
         place(moved.x, moved.y);
       }
     };
@@ -165,51 +149,8 @@ export async function controlOverlay (action, tabId, token) {
     const setWidth = (next) => {
       width = Math.round(Math.min(Math.max(next, MIN_WIDTH), window.innerWidth * 0.9));
       host.style.setProperty('--margin-width', `${width}px`);
-      syncPush({ instant: true });
     };
-    let pushStyle = null;
-    let pushTimer = 0;
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const syncPush = ({ instant = false } = {}) => {
-      clearTimeout(pushTimer);
-      const pushing = host.getAttribute('data-mode') === 'push' && host.hasAttribute('data-open');
-      if (!pushing && !pushStyle) {
-        return;
-      }
-      const edge = host.getAttribute('data-side') === 'left' ? 'left' : 'right';
-      const still = instant || reducedMotion.matches;
-      const write = (px) => {
-        const timing = pushing ? `${OPEN_MS}ms cubic-bezier(0.32, 0.72, 0, 1)` : `${CLOSE_MS}ms cubic-bezier(0.23, 1, 0.32, 1)`;
-        pushStyle.textContent = `html { margin-${edge}: ${px}px !important; transition: ${still ? 'none' : `margin-${edge} ${timing}`} !important; }`;
-      };
-      if (!pushStyle) {
-        pushStyle = document.createElement('style');
-        pushStyle.id = PUSH_STYLE_ID;
-        write(0);
-      }
-      if (!pushStyle.isConnected) {
-        document.documentElement.append(pushStyle);
-        void document.documentElement.offsetWidth;
-      }
-      if (pushing) {
-        write(Math.min(width, Math.round(window.innerWidth * 0.9)));
-      } else {
-        write(0);
-        const drop = () => {
-          pushStyle.remove();
-          pushStyle = null;
-        };
-        if (still) {
-          drop();
-        } else {
-          pushTimer = setTimeout(drop, CLOSE_MS + 50);
-        }
-      }
-    };
-    window.addEventListener('resize', () => {
-      syncPush({ instant: true });
-      keepInside();
-    });
+    window.addEventListener('resize', keepInside);
     const saveWidth = () => {
       if (alive()) {
         chrome.storage.local.set({ overlayWidth: width }).catch(() => {});
@@ -222,19 +163,8 @@ export async function controlOverlay (action, tabId, token) {
         host.removeAttribute('data-side');
       }
     };
-    const nativePush = Boolean(chrome.runtime.getManifest().side_panel);
-    const setMode = (mode) => {
-      if (mode === 'push' && !nativePush) {
-        host.setAttribute('data-mode', 'push');
-      } else {
-        host.removeAttribute('data-mode');
-      }
-      syncPush({ instant: true });
-      keepInside();
-    };
-    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'sidebarMode', 'floatPosition']).then(({ overlayWidth, uiLanguage, sidebarSide, sidebarMode, floatPosition }) => {
+    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'floatPosition']).then(({ overlayWidth, uiLanguage, sidebarSide, floatPosition }) => {
       setSide(sidebarSide);
-      setMode(sidebarMode);
       if (overlayWidth) {
         setWidth(overlayWidth);
       }
@@ -253,8 +183,8 @@ export async function controlOverlay (action, tabId, token) {
       const onLeft = host.getAttribute('data-side') === 'left';
       const anchor = onLeft ? host.offsetLeft : host.offsetLeft + host.offsetWidth;
       const follow = (moveEvent) => {
-        setWidth((onLeft ? moveEvent.clientX : window.innerWidth - moveEvent.clientX) - edgeGap());
-        if (moved && floating()) {
+        setWidth((onLeft ? moveEvent.clientX : window.innerWidth - moveEvent.clientX) - FLOAT_GAP);
+        if (moved) {
           place(onLeft ? anchor : anchor - host.offsetWidth, moved.y);
         }
       };
@@ -288,13 +218,11 @@ export async function controlOverlay (action, tabId, token) {
         keepInside();
         await nextFrame();
         host.setAttribute('data-open', '');
-        syncPush({ instant });
         openedAt = performance.now();
         frame.focus();
         frame.contentWindow?.postMessage({ type: 'margin:opened' }, new URL(frame.src).origin);
       } else {
         host.removeAttribute('data-open');
-        syncPush({ instant });
         if (host.contains(document.activeElement) || document.activeElement === host) {
           document.activeElement.blur();
         }
@@ -317,14 +245,10 @@ export async function controlOverlay (action, tabId, token) {
       if (changes.sidebarSide) {
         host.setAttribute('data-instant', '');
         setSide(changes.sidebarSide.newValue);
-        syncPush({ instant: true });
-      }
-      if (changes.sidebarMode) {
-        setMode(changes.sidebarMode.newValue);
       }
     });
     const closeFromOutside = () => {
-      if (alive() && closeOnOutside && host.getAttribute('data-mode') !== 'push' && host.hasAttribute('data-open')) {
+      if (alive() && closeOnOutside && host.hasAttribute('data-open')) {
         setOpen(false);
       }
     };
@@ -387,7 +311,7 @@ export async function controlOverlay (action, tabId, token) {
         channels = [channel];
       } else if (event.data?.type === 'margin:close') {
         setOpen(false);
-      } else if (event.data?.type === 'margin:drag' && floating()) {
+      } else if (event.data?.type === 'margin:drag') {
         const { phase, sx, sy, dx, dy } = event.data;
         if (phase === 'start' && [sx, sy].every(Number.isFinite)) {
           const { left, top } = host.getBoundingClientRect();
@@ -399,7 +323,7 @@ export async function controlOverlay (action, tabId, token) {
         } else if (phase === 'end') {
           endDrag();
         }
-      } else if (event.data?.type === 'margin:drag-reset' && floating()) {
+      } else if (event.data?.type === 'margin:drag-reset') {
         moved = null;
         host.removeAttribute('data-moved');
         chrome.storage.local.remove('floatPosition').catch(() => {});

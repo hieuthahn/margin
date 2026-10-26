@@ -1,8 +1,12 @@
 import { t } from './i18n.js';
 import { createDropdown } from './dropdown.js';
 import { boundTab, embedded, postToHost, sidePanel } from './panel-dom.js';
+import { canHostOverlay } from './overlay.js';
+import { hostsOverlay } from './platform.js';
+import { readShortcut } from './shortcut.js';
 
 const LAYOUT_ICON = '<svg class="dd-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path class="glyph-sidebar" d="M15 4v16"/><rect class="glyph-floating" x="12" y="12" width="6" height="4" rx="1" fill="currentColor"/></svg>';
+const firefoxSidebar = Boolean(chrome.runtime.getManifest().sidebar_action);
 const modeOf = (stored) => (stored === 'push' ? 'push' : 'overlay');
 
 /**
@@ -20,9 +24,10 @@ async function openSidePanel () {
  */
 export async function mountModeSwitcher () {
   const { sidebarMode } = await chrome.storage.local.get('sidebarMode');
+  const { shortcut } = firefoxSidebar && embedded ? await readShortcut().catch(() => ({ shortcut: '' })) : { shortcut: '' };
   const switcher = createDropdown({
     options: [
-      { value: 'push', label: t('mode.sidebar') },
+      { value: 'push', label: t('mode.sidebar'), hint: shortcut && t('mode.pressKey', { key: shortcut }) },
       { value: 'overlay', label: t('mode.floating') },
       { value: 'new-tab', label: t('mode.newTab'), action: true, divided: true },
     ],
@@ -36,12 +41,24 @@ export async function mountModeSwitcher () {
     switcher.dataset.mode = mode;
   };
   show(modeOf(sidebarMode));
+  let sourceHostsOverlay = false;
+  if (firefoxSidebar && sidePanel) {
+    chrome.tabs.get(boundTab).then((tab) => {
+      sourceHostsOverlay = canHostOverlay(tab.url) && hostsOverlay();
+    }, () => {});
+  }
   Object.assign(switcher.querySelector('.dd-trigger'), { title: t('mode.label') }).dataset.tipText = '';
   switcher.addEventListener('change', async () => {
     const mode = switcher.value;
     show(mode);
+    if (firefoxSidebar && mode === 'overlay' && sidePanel && sourceHostsOverlay) {
+      chrome.runtime.sendMessage({ type: 'show-overlay', tabId: boundTab }).catch(() => {});
+      globalThis.browser.sidebarAction.close().catch((error) => console.error('sidebar close failed', error));
+    }
     await chrome.storage.local.set({ sidebarMode: mode });
-    if (mode === 'push' && embedded && chrome.sidePanel?.open) {
+    if (mode === 'push' && embedded && firefoxSidebar) {
+      postToHost({ type: 'margin:close' });
+    } else if (mode === 'push' && embedded && chrome.sidePanel?.open) {
       try {
         await openSidePanel();
         postToHost({ type: 'margin:close' });
@@ -50,7 +67,7 @@ export async function mountModeSwitcher () {
         show('overlay');
         await chrome.storage.local.set({ sidebarMode: 'overlay' });
       }
-    } else if (mode === 'overlay' && sidePanel && await chrome.runtime.sendMessage({ type: 'show-overlay', tabId: boundTab }).catch(() => false)) {
+    } else if (mode === 'overlay' && sidePanel && !firefoxSidebar && await chrome.runtime.sendMessage({ type: 'show-overlay', tabId: boundTab }).catch(() => false)) {
       window.close();
     }
   });

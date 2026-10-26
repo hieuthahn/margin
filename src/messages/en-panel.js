@@ -9,6 +9,7 @@ export const EN_PANEL = Object.freeze({
     'mode.sidebar': 'Sidebar',
     'mode.floating': 'Floating',
     'mode.newTab': 'Open in New Tab',
+    'mode.pressKey': 'Press {key}',
     'presets.aria': 'Quick tasks',
     'task.summary': 'Summarize',
     'task.requirements': 'Client requirements',

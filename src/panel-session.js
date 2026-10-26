@@ -1,4 +1,4 @@
-import { boundTab, contextItems, embedded, pageChip, postToHost, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, thread } from './panel-dom.js';
+import { boundTab, contextItems, embedded, pageChip, postToHost, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
 import { listConversations } from './history-store.js';
 import { openConversation, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -31,6 +31,11 @@ export async function connectToBackground () {
 export function closePanel () {
   if (embedded) {
     postToHost({ type: 'margin:close' });
+
+    return;
+  }
+  if (sidePanel && globalThis.browser?.sidebarAction) {
+    globalThis.browser.sidebarAction.close().catch(() => window.close());
 
     return;
   }
