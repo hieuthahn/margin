@@ -90,12 +90,10 @@ await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter'); await 
 if (native) {
   ok('the keyboard opens the menu and picks Sidebar', (await stored()) === 'push' && !(await hostOpen()) && (await nativeOptions()).enabled, `${await stored()} ${await hostOpen()}`);
   await reopenFloating();
-  await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'push' })); await page.waitForTimeout(400);
-  const synced = await menu();
-  ok('a change made elsewhere moves the checkmark', JSON.stringify(synced.map((o) => o.checked)) === '[true,false,false]', JSON.stringify(synced));
-  ok('a change made elsewhere leaves the overlay and the page alone', await hostOpen() && await noMargin());
-  await page.keyboard.press('Escape'); await page.waitForTimeout(250);
-  await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'overlay' })); await page.waitForTimeout(300);
+  await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'push' })); await page.waitForTimeout(600);
+  ok('a change made elsewhere moves the switcher', await sidebar.evaluate(() => document.getElementById('mode-switch').dataset.mode) === 'push');
+  ok('Sidebar mode put the open overlay away and left the page alone', !(await hostOpen()) && await noMargin());
+  await reopenFloating();
 } else {
   ok('the keyboard opens the menu and picks Sidebar', (await stored()) === 'push' && (await margins()).right > 300, `${await stored()} ${JSON.stringify(await margins())}`);
   ok('focus returns to the switcher after picking', await sidebar.evaluate(() => document.activeElement?.closest('#mode-switch') !== null));

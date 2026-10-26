@@ -20,6 +20,24 @@ const open = async (id) => {
 
   return target;
 };
+const openNative = async (id) => {
+  const ready = await h.waitFor(async () => { const state = await h.panelState(id); return state.enabled && state.path === `panel.html?tab=${id}` && state.openOnClick && state; });
+  if (!ready) {
+    return undefined;
+  }
+  await h.nativeOpen(id);
+  const target = await h.waitFor(() => h.sidePanelFor(id));
+  if (target) {
+    await pause(1500);
+  }
+
+  return target;
+};
+const closeFrom = async (session, id) => {
+  await h.pressKey(session, { key: 'm', code: 'KeyM', keyCode: 77, alt: true });
+
+  return gone(id);
+};
 const gone = (id) => h.waitFor(async () => !(await h.sidePanelFor(id)), 4000);
 const choose = async (session, label) => {
   await h.clickIn(session, '#mode-switch .dd-trigger');
@@ -54,15 +72,17 @@ await h.toggle(idA);
 await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
 ok('floating mode still opens the overlay', await overlayOpen(page));
 ok('floating mode asks the browser for no side panel', await sw.evaluate(() => globalThis.openCalls.length) === 0);
-await h.toggle(idA);
-await page.waitForFunction(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
+ok('floating mode leaves the toolbar click to the worker', (await h.panelState(idA)).openOnClick === false && (await h.panelState(idA)).enabled === false, JSON.stringify(await h.panelState(idA)));
 
 await setStored({ sidebarMode: 'push' });
-await pause(300);
-const emptyPanel = await open(idA);
-ok('toggle in push mode opens the side panel bound to the tab', Boolean(emptyPanel) && new URL(emptyPanel.url).search === `?tab=${idA}`, JSON.stringify(emptyPanel?.url));
-const opened = (await sw.evaluate(() => globalThis.openCalls.map((call) => call.options)))[0];
-ok('the background asks to open that tab, not the window', JSON.stringify(opened) === JSON.stringify({ tabId: idA }), JSON.stringify(opened));
+await page.waitForFunction(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
+ok('Sidebar mode set elsewhere closes the open overlay', !(await overlayOpen(page)));
+await h.toggle(idA);
+await pause(600);
+ok('a toolbar click that reaches the worker in Sidebar mode never shows the overlay', !(await overlayOpen(page)) && !(await h.sidePanelFor(idA)));
+const emptyPanel = await openNative(idA);
+ok('Sidebar mode readies the tab panel before any gesture and the browser opens it', Boolean(emptyPanel) && new URL(emptyPanel.url).search === `?tab=${idA}`, JSON.stringify(emptyPanel?.url));
+ok('the background never calls sidePanel.open in Sidebar mode', await sw.evaluate(() => globalThis.openCalls.length) === 0);
 ok('the overlay stays closed', !(await overlayOpen(page)));
 ok('the page keeps a zero html margin and no push style', JSON.stringify(await margins(page)) === '{"left":0,"right":0}' && !(await page.evaluate(() => Boolean(document.getElementById('margin-push-style')))), JSON.stringify(await margins(page)));
 ok('the fixed header ends at the viewport edge', await page.evaluate(() => Math.round(document.getElementById('hd').getBoundingClientRect().right) === innerWidth));
@@ -70,16 +90,15 @@ const emptySession = await h.attach(emptyPanel.targetId);
 ok('a new tab starts with an empty conversation', (await h.evalIn(emptySession, 'document.querySelectorAll(".message").length')) === 0 && await h.evalIn(emptySession, 'Boolean(document.getElementById("mode-switch"))'));
 ok('the switcher shows Sidebar as the mode', (await h.evalIn(emptySession, 'document.querySelector("#mode-switch .dd-text")?.textContent')) === 'Thanh bên');
 
-await h.toggle(idA);
-ok('toggling again closes the side panel', await gone(idA));
-ok('a closed side panel asks for no new open', await sw.evaluate(() => globalThis.openCalls.length) === 1);
+ok('Alt+M inside the side panel closes it', await closeFrom(emptySession, idA));
+ok('a closed side panel asks for no new open', await sw.evaluate(() => globalThis.openCalls.length) === 0);
 
 const now = Date.now();
 await sw.evaluate(({ id, url, now }) => Promise.all([
   chrome.storage.local.set({ conversations: [{ id: 'conv-seed', title: 'Cuộc trò chuyện cũ', url, preset: 'Chat', sessions: {}, createdAt: now, updatedAt: now, messages: [{ role: 'user', text: 'câu hỏi cũ' }, { role: 'assistant', text: 'trả lời cũ' }] }] }),
   chrome.storage.session.set({ [`overlayConversation:${id}`]: 'conv-seed' }),
 ]), { id: idA, url: `${origin}/fixed`, now });
-const reopened = await open(idA);
+const reopened = await openNative(idA);
 const reopenedSession = await h.attach(reopened.targetId);
 await h.waitFor(async () => (await texts(reopenedSession)).includes('trả lời cũ'));
 ok('the side panel resumes the conversation stored for the tab', (await texts(reopenedSession)).includes('trả lời cũ'), await texts(reopenedSession));
@@ -88,14 +107,13 @@ const pageB = await context.newPage();
 await pageB.goto(`${origin}/page?b`);
 await pageB.bringToFront();
 const idB = await h.tabIdOf('/page?b');
-const panelB = await open(idB);
+const panelB = await openNative(idB);
 const sessionB = await h.attach(panelB.targetId);
 ok('a second tab gets its own side panel', Boolean(panelB) && new URL(panelB.url).search === `?tab=${idB}` && panelB.targetId !== reopened.targetId, JSON.stringify((await h.sidePanels()).map((panel) => panel.url)));
 ok('no side panel exists without a tab', (await h.sidePanels()).every((panel) => new URL(panel.url).searchParams.has('tab')));
 ok('the second panel does not show the first tab conversation', !(await texts(sessionB)).includes('trả lời cũ'), await texts(sessionB));
 ok('the first panel still shows its own conversation', (await texts(reopenedSession)).includes('trả lời cũ'));
-await h.toggle(idB);
-ok('closing the second panel leaves the first one open', await gone(idB) && Boolean(await h.sidePanelFor(idA)));
+ok('closing the second panel leaves the first one open', await closeFrom(sessionB, idB) && Boolean(await h.sidePanelFor(idA)));
 await pageB.close();
 await page.bringToFront();
 
@@ -105,6 +123,15 @@ const floatFrame = page.frames().find((frame) => frame.url().includes('/panel.ht
 await floatFrame.waitForFunction(() => document.querySelector('.message.assistant')?.textContent.includes('trả lời cũ'));
 ok('Sidebar to Floating writes the mode and opens the overlay', (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'overlay' && await overlayOpen(page));
 ok('Sidebar to Floating closes the side panel', await gone(idA));
+ok('Sidebar to Floating disables the tab panel', (await h.panelState(idA)).enabled === false && (await h.panelState(idA)).openOnClick === false, JSON.stringify(await h.panelState(idA)));
+const other = await context.newPage();
+await other.goto(`${origin}/page?other`);
+await other.bringToFront();
+await pause(300);
+await page.bringToFront();
+await pause(600);
+ok('reselecting the tab does not bring the side panel back', !(await h.sidePanelFor(idA)) && (await h.panelState(idA)).enabled === false);
+await other.close();
 ok('the overlay shows the same conversation', (await floatFrame.$$eval('.message', (all) => all.map((e) => e.textContent))).join('|').includes('trả lời cũ'));
 ok('the overlay is inset again, with no page margin', await page.evaluate(() => Math.round(document.querySelector('margin-sidebar').getBoundingClientRect().right) === innerWidth - 12) && JSON.stringify(await margins(page)) === '{"left":0,"right":0}');
 
@@ -118,6 +145,7 @@ await floatFrame.waitForSelector('#mode-switch .dd-pop:popover-open');
 await page.waitForTimeout(300);
 await floatFrame.click('#mode-switch .dd-opt:has-text("Thanh bên")');
 const swapped = await h.waitFor(() => h.sidePanelFor(idA));
+ok('the real switcher click opened the panel with no stubbed sidePanel.open', await sw.evaluate(() => globalThis.openCalls.length) === 0);
 ok('Floating to Sidebar opens the side panel for the tab', Boolean(swapped) && new URL(swapped.url).search === `?tab=${idA}`, JSON.stringify(swapped?.url));
 await page.waitForFunction(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
 ok('Floating to Sidebar closes the overlay and writes the mode', !(await overlayOpen(page)) && (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push');
@@ -127,10 +155,9 @@ await h.waitFor(async () => (await texts(swappedSession)).includes('trả lời 
 ok('Floating to Sidebar keeps the conversation', (await texts(swappedSession)).includes('trả lời cũ'), await texts(swappedSession));
 ok('the page stays unmargined after the swap', JSON.stringify(await margins(page)) === '{"left":0,"right":0}');
 
-await h.pressKey(swappedSession, { key: 'm', code: 'KeyM', keyCode: 77, alt: true });
-ok('Alt+M inside the side panel closes it', await gone(idA));
+ok('Alt+M inside the side panel closes it again after a swap', await closeFrom(swappedSession, idA));
 
-const reopenForTab = await open(idA);
+const reopenForTab = await openNative(idA);
 const tabSession = await h.attach(reopenForTab.targetId);
 const [newTab] = await Promise.all([context.waitForEvent('page'), choose(tabSession, 'Mở trong tab mới')]);
 await newTab.waitForLoadState();
@@ -144,7 +171,7 @@ const pageC = await context.newPage();
 await pageC.goto(`${origin}/page?c`);
 await pageC.bringToFront();
 const idC = await h.tabIdOf('/page?c');
-const panelC = await open(idC);
+const panelC = await openNative(idC);
 const sessionC = await h.attach(panelC.targetId);
 const [tabC] = await Promise.all([context.waitForEvent('page'), choose(sessionC, 'Mở trong tab mới')]);
 await tabC.waitForLoadState();
@@ -170,9 +197,17 @@ await h.toggle(idPlain);
 ok('toggle closes the side panel of a page that cannot host the overlay', await gone(idPlain));
 await setStored({ sidebarMode: 'push' });
 await pause(300);
-const plainAgain = await open(idPlain);
-ok('toggle in push mode opens it again on such a page', Boolean(plainAgain));
-await h.toggle(idPlain);
-await gone(idPlain);
+const plainAgain = await openNative(idPlain);
+ok('Sidebar mode opens it again on such a page', Boolean(plainAgain));
+await closeFrom(await h.attach(plainAgain.targetId), idPlain);
+
+await page.bringToFront();
+ok('the service worker is stopped', await h.stopWorker());
+const asleep = await h.panelState(idA);
+ok('with the worker asleep the tab keeps its panel options and the click behavior', asleep.enabled && asleep.path === `panel.html?tab=${idA}` && asleep.openOnClick, JSON.stringify(asleep));
+const cold = await openNative(idA);
+ok('the browser opens the tab panel with no worker running', Boolean(cold) && new URL(cold.url).search === `?tab=${idA}`, JSON.stringify(cold?.url));
+await pause(1000);
+ok('waking the worker adds no overlay beside the panel', !(await overlayOpen(page)));
 await h.close();
 process.exit(0);

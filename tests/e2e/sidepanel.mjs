@@ -74,7 +74,7 @@ export async function launchSidePanel () {
   const evalIn = async (sessionId, expression) => (await browser.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)).result?.value;
 
   /**
-   * Replay the background's pending sidePanel.open through a real gesture, since only a page can hold one.
+   * Replay the background's pending sidePanel.open through a real gesture, since only a page can hold one; only the overlay-mode path on a page that cannot host the overlay still calls it.
    * @param {number} [index]
    */
   const grantOpen = async (index = 0) => {
@@ -84,6 +84,24 @@ export async function launchSidePanel () {
     await sw.evaluate((i) => globalThis.openCalls[i].resolve(), index);
 
     return options;
+  };
+  const panelState = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `Promise.all([chrome.sidePanel.getOptions({ tabId: ${tabId} }), chrome.sidePanel.getPanelBehavior()]).then(([options, behavior]) => ({ ...options, openOnClick: behavior.openPanelOnActionClick }))`, awaitPromise: true, returnByValue: true }).then((reply) => reply.result.value);
+
+  /**
+   * Stand in for the browser's own toolbar click, which automation cannot press: open the tab's panel from a real gesture.
+   * @param {number} tabId
+   */
+  const nativeOpen = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
+  const stopWorker = async () => {
+    const workerCdp = await context.newCDPSession(helper);
+    const stopped = new Promise((resolve) => {
+      workerCdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => versions.some((version) => version.runningStatus === 'stopped') && resolve(true));
+      setTimeout(resolve, 6000, false);
+    });
+    await workerCdp.send('ServiceWorker.enable');
+    await workerCdp.send('ServiceWorker.stopAllWorkers');
+
+    return stopped;
   };
   const clickIn = async (sessionId, selector) => {
     const { x, y } = JSON.parse(await evalIn(sessionId, `JSON.stringify((() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })())`));
@@ -99,5 +117,5 @@ export async function launchSidePanel () {
     server.close();
   };
 
-  return { context, sw, server, port, browser, helper, tabIdOf, sidePanels, sidePanelFor, waitFor, attach, evalIn, clickIn, grantOpen, toggle, pressKey, close };
+  return { context, sw, server, port, browser, helper, tabIdOf, sidePanels, sidePanelFor, waitFor, attach, evalIn, clickIn, grantOpen, nativeOpen, panelState, stopWorker, toggle, pressKey, close };
 }
