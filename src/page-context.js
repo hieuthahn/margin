@@ -68,7 +68,7 @@ async function readYouTube (tab) {
     source = transcript ? 'transcript-panel' : `${source}, transcript-panel-empty`;
   }
   if (!transcript) {
-    throw new Error(t('error.noTranscript', { source }));
+    throw Object.assign(new Error(t('error.noTranscript')), { detail: t('error.transcriptSources', { source }) });
   }
 
   const body = [
