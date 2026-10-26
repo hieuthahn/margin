@@ -361,6 +361,15 @@ button {
   border-block-end: 1px solid var(--border);
 }
 
+html[data-float] .toolbar {
+  cursor: grab;
+  user-select: none;
+}
+
+html[data-dragging] .toolbar {
+  cursor: grabbing;
+}
+
 html:not(.embedded) .close-button {
   display: none;
 }

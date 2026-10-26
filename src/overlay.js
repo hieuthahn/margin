@@ -8,13 +8,15 @@
 export async function controlOverlay (action, tabId, token) {
   const HOST_TAG = 'margin-sidebar';
   const STALE_TAGS = 'margin-sidebar, crest-ai-sidebar';
-  const OPEN_MS = 280;
-  const CLOSE_MS = 200;
+  const OPEN_MS = 160;
+  const CLOSE_MS = 110;
+  const SETTLE_BLUR_MS = 220;
   const DOUBLE_CLICK_MS = 260;
   const SETTLE_MS = 600;
   const PUSH_STYLE_ID = 'margin-push-style';
   const FLOAT_GAP = 12;
   const FLOAT_ROUND = 16;
+  const FLOAT_SLACK = 64;
   const DEFAULT_WIDTH = 400;
   const MIN_WIDTH = 320;
   const alive = () => Boolean(globalThis.chrome?.runtime?.id);
@@ -35,26 +37,33 @@ export async function controlOverlay (action, tabId, token) {
         --gap: ${FLOAT_GAP}px !important;
         --round: ${FLOAT_ROUND}px !important;
         position: fixed !important;
-        inset-block: var(--gap) !important;
-        inset-inline: auto var(--gap) !important;
+        inset: var(--gap) var(--gap) auto auto !important;
         z-index: 2147483647 !important;
         display: block !important;
         width: min(var(--margin-width, ${DEFAULT_WIDTH}px), calc(100vw - 2 * var(--gap))) !important;
+        height: max(min(360px, 100vh - 2 * var(--gap)), calc(100vh - 2 * var(--gap) - ${FLOAT_SLACK}px)) !important;
         border-radius: var(--round) !important;
-        transform: translate3d(calc(100% + var(--gap)), 0, 0) !important;
+        opacity: 0 !important;
+        transform: scale(0.97) !important;
+        transform-origin: top center !important;
         visibility: hidden !important;
-        transition: transform ${CLOSE_MS}ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear ${CLOSE_MS}ms !important;
-        will-change: transform;
+        transition: opacity ${CLOSE_MS}ms ease, transform ${CLOSE_MS}ms ease, visibility 0s linear ${CLOSE_MS}ms !important;
       }
-      :host([data-mode="push"]) { --gap: 0px !important; --round: 0px !important; }
-      :host([data-side="left"]) {
-        inset-inline: var(--gap) auto !important;
-        transform: translate3d(calc(-100% - var(--gap)), 0, 0) !important;
+      :host([data-side="left"]) { inset-inline: var(--gap) auto !important; }
+      :host([data-moved]) { inset: var(--fy) auto auto var(--fx) !important; }
+      :host([data-mode="push"]) {
+        --gap: 0px !important;
+        --round: 0px !important;
+        inset: 0 0 0 auto !important;
+        height: auto !important;
+        transform: none !important;
       }
+      :host([data-mode="push"][data-side="left"]) { inset: 0 auto 0 0 !important; }
       :host([data-open]) {
+        opacity: 1 !important;
         transform: none !important;
         visibility: visible !important;
-        transition: transform ${OPEN_MS}ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s !important;
+        transition: opacity ${OPEN_MS}ms ease-out, transform ${OPEN_MS}ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s !important;
       }
       :host([data-instant]), :host([data-capture]) { transition: none !important; }
       :host([data-resizing]) .frame { pointer-events: none; }
@@ -79,9 +88,12 @@ export async function controlOverlay (action, tabId, token) {
       @media (hover: hover) and (pointer: fine) { .grip:hover::after { opacity: 1; } }
       :host([data-side="left"]) .grip { inset-inline: auto -4px; }
       :host([data-capture]) { visibility: hidden !important; }
+      .shield { position: fixed; inset: 0; cursor: grabbing; }
+      :host([data-mode="push"][data-open]:not([data-instant])) .frame { animation: settle ${SETTLE_BLUR_MS}ms ease-out; }
+      @keyframes settle { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: blur(0); } }
       @media (prefers-reduced-motion: reduce) {
-        :host { transform: none !important; opacity: 0; transition: opacity ${CLOSE_MS}ms ease, visibility 0s linear ${CLOSE_MS}ms !important; }
-        :host([data-open]) { opacity: 1; transition: opacity ${OPEN_MS}ms ease, visibility 0s !important; }
+        :host, :host([data-open]) { transform: none !important; transition: none !important; }
+        .frame { animation: none !important; }
       }
       .frame {
         display: block;
@@ -110,6 +122,46 @@ export async function controlOverlay (action, tabId, token) {
 
     let width = DEFAULT_WIDTH;
     const edgeGap = () => (host.getAttribute('data-mode') === 'push' ? 0 : FLOAT_GAP);
+    let moved = null;
+    const floating = () => host.getAttribute('data-mode') !== 'push';
+    const place = (x, y) => {
+      moved = {
+        x: Math.round(Math.min(Math.max(x, 0), Math.max(0, window.innerWidth - host.offsetWidth))),
+        y: Math.round(Math.min(Math.max(y, 0), Math.max(0, window.innerHeight - host.offsetHeight))),
+      };
+      host.style.setProperty('--fx', `${moved.x}px`);
+      host.style.setProperty('--fy', `${moved.y}px`);
+      host.setAttribute('data-moved', '');
+    };
+    const keepInside = () => {
+      if (moved && floating()) {
+        place(moved.x, moved.y);
+      }
+    };
+    const saveFloat = () => {
+      if (alive()) {
+        chrome.storage.local.set({ floatPosition: moved }).catch(() => {});
+      }
+    };
+    const shield = document.createElement('div');
+    shield.className = 'shield';
+    let dragStart = null;
+    const dragBy = (dx, dy) => {
+      if (dragStart) {
+        place(dragStart.x + dx, dragStart.y + dy);
+      }
+    };
+    const endDrag = () => {
+      if (dragStart) {
+        dragStart = null;
+        shield.remove();
+        host.removeAttribute('data-dragging');
+        saveFloat();
+      }
+    };
+    shield.addEventListener('pointermove', (event) => dragBy(event.screenX - dragStart.sx, event.screenY - dragStart.sy));
+    shield.addEventListener('pointerup', endDrag);
+    shield.addEventListener('pointercancel', endDrag);
     const setWidth = (next) => {
       width = Math.round(Math.min(Math.max(next, MIN_WIDTH), window.innerWidth * 0.9));
       host.style.setProperty('--margin-width', `${width}px`);
@@ -154,7 +206,10 @@ export async function controlOverlay (action, tabId, token) {
         }
       }
     };
-    window.addEventListener('resize', () => syncPush({ instant: true }));
+    window.addEventListener('resize', () => {
+      syncPush({ instant: true });
+      keepInside();
+    });
     const saveWidth = () => {
       if (alive()) {
         chrome.storage.local.set({ overlayWidth: width }).catch(() => {});
@@ -174,12 +229,16 @@ export async function controlOverlay (action, tabId, token) {
         host.removeAttribute('data-mode');
       }
       syncPush({ instant: true });
+      keepInside();
     };
-    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'sidebarMode']).then(({ overlayWidth, uiLanguage, sidebarSide, sidebarMode }) => {
+    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'sidebarMode', 'floatPosition']).then(({ overlayWidth, uiLanguage, sidebarSide, sidebarMode, floatPosition }) => {
       setSide(sidebarSide);
       setMode(sidebarMode);
       if (overlayWidth) {
         setWidth(overlayWidth);
+      }
+      if (Number.isFinite(floatPosition?.x) && Number.isFinite(floatPosition?.y)) {
+        place(floatPosition.x, floatPosition.y);
       }
       if (gripTitles[uiLanguage]) {
         grip.title = gripTitles[uiLanguage];
@@ -190,7 +249,14 @@ export async function controlOverlay (action, tabId, token) {
       event.preventDefault();
       grip.setPointerCapture(event.pointerId);
       host.setAttribute('data-resizing', '');
-      const follow = (moveEvent) => setWidth((host.getAttribute('data-side') === 'left' ? moveEvent.clientX : window.innerWidth - moveEvent.clientX) - edgeGap());
+      const onLeft = host.getAttribute('data-side') === 'left';
+      const anchor = onLeft ? host.offsetLeft : host.offsetLeft + host.offsetWidth;
+      const follow = (moveEvent) => {
+        setWidth((onLeft ? moveEvent.clientX : window.innerWidth - moveEvent.clientX) - edgeGap());
+        if (moved && floating()) {
+          place(onLeft ? anchor : anchor - host.offsetWidth, moved.y);
+        }
+      };
       const finish = () => {
         grip.removeEventListener('pointermove', follow);
         host.removeAttribute('data-resizing');
@@ -202,6 +268,7 @@ export async function controlOverlay (action, tabId, token) {
     });
     grip.addEventListener('dblclick', () => {
       setWidth(DEFAULT_WIDTH);
+      keepInside();
       saveWidth();
     });
 
@@ -217,6 +284,7 @@ export async function controlOverlay (action, tabId, token) {
       host.toggleAttribute('data-instant', instant);
       if (open) {
         await Promise.all([loaded, settled]);
+        keepInside();
         await nextFrame();
         host.setAttribute('data-open', '');
         syncPush({ instant });
@@ -318,6 +386,22 @@ export async function controlOverlay (action, tabId, token) {
         channels = [channel];
       } else if (event.data?.type === 'margin:close') {
         setOpen(false);
+      } else if (event.data?.type === 'margin:drag' && floating()) {
+        const { phase, sx, sy, dx, dy } = event.data;
+        if (phase === 'start' && [sx, sy].every(Number.isFinite)) {
+          const { left, top } = host.getBoundingClientRect();
+          dragStart = { x: left, y: top, sx, sy };
+          host.setAttribute('data-dragging', '');
+          shadow.append(shield);
+        } else if (phase === 'move' && [dx, dy].every(Number.isFinite)) {
+          dragBy(dx, dy);
+        } else if (phase === 'end') {
+          endDrag();
+        }
+      } else if (event.data?.type === 'margin:drag-reset' && floating()) {
+        moved = null;
+        host.removeAttribute('data-moved');
+        chrome.storage.local.remove('floatPosition').catch(() => {});
       } else if (event.data?.type === 'margin:blur') {
         closeIfPageFrameFocused();
       }

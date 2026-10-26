@@ -18,6 +18,7 @@ import { installTooltips } from './tooltip.js';
 import { syncCliModels } from './llm.js';
 import { state } from './panel-state.js';
 import { mountModeSwitcher } from './panel-mode.js';
+import { mountToolbarDrag } from './panel-drag.js';
 
 await initI18n();
 applyI18n();
@@ -160,6 +161,7 @@ window.addEventListener('message', (event) => {
 });
 if (embedded) {
   await mountModeSwitcher();
+  await mountToolbarDrag();
 }
 installTooltips();
 await refreshSkills();
