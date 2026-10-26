@@ -124,7 +124,11 @@ wireBarAndTools();
 document.addEventListener('keydown', (event) => {
   if (!embedded && event.altKey && event.code === 'KeyM') {
     event.preventDefault();
-    closePanel();
+    if (sourceTabId === null) {
+      closePanel();
+    } else {
+      chrome.runtime.sendMessage({ type: 'return-to-source' }).catch(() => {});
+    }
   } else if (event.key === 'Escape' && (!historyView.hidden || !settingsView.hidden)) {
     showView('chat');
   }

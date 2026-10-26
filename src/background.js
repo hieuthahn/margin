@@ -195,6 +195,8 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     markTab(sender.tab.id, message.open);
   } else if (message?.type === 'open-in-tab' && Number.isInteger(message.tabId)) {
     openInTab(message.tabId).catch((error) => console.error('open in tab failed', error));
+  } else if (message?.type === 'return-to-source' && sender.tab?.id !== undefined && tabPanelSource(sender.url) !== null) {
+    returnToSource(sender.tab.id, tabPanelSource(sender.url)).catch((error) => console.error('return to source failed', error));
   }
 });
 

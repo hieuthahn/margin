@@ -65,11 +65,12 @@ await tabA.waitForFunction(() => document.body.textContent.includes('câu từ o
 const both = await stored();
 ok('a turn sent in the overlay reaches the open tab panel without duplicates', both.length === 6 && new Set(both).size === 6, JSON.stringify(both));
 
-await toggle(tabAId);
+await tabA.bringToFront();
+await tabA.keyboard.press('Alt+KeyM').catch(() => {});
 await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
 await tabA.waitForEvent('close', { timeout: 5000 }).catch(() => {});
-ok('toggle on the tab panel closes it', !(await tabOf(`panel.html?source=${pageA}`)));
-ok('toggle on the tab panel activates the source tab with its overlay open', (await sw.evaluate((i) => chrome.tabs.get(i).then((t) => t.active), pageA)) && JSON.stringify(await host()) === '[true]');
+ok('Alt+M on the tab panel closes it', !(await tabOf(`panel.html?source=${pageA}`)));
+ok('Alt+M on the tab panel activates the source tab with its overlay open', (await sw.evaluate((i) => chrome.tabs.get(i).then((t) => t.active), pageA)) && JSON.stringify(await host()) === '[true]');
 
 const [tabB] = await Promise.all([context.waitForEvent('page'), openInTab(idB)]);
 watch(tabB);
