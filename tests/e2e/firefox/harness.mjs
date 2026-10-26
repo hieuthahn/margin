@@ -178,7 +178,7 @@ export async function setup ({ grantNative = true, storage = {} } = {}) {
   const overlayState = () => page.evaluate(() => {
     const host = document.querySelector('margin-sidebar');
 
-    return { exists: Boolean(host), open: Boolean(host?.hasAttribute('data-open')), full: Boolean(host?.hasAttribute('data-full')) };
+    return { exists: Boolean(host), open: Boolean(host?.hasAttribute('data-open')) };
   });
 
   return {

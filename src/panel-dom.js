@@ -119,4 +119,3 @@ export const THUMB_UP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path 
 export const THUMB_DOWN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 14V2"/><path d="M9 18.1 10 14H4.2a2 2 0 0 1-1.9-2.6l2.3-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.8a2 2 0 0 0-1.8 1.1L12 22a3.1 3.1 0 0 1-3-3.9Z"/></svg>';
 export const IMAGE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.3-1.3a2.4 2.4 0 0 0-3.4 0L11 18"/><circle cx="12" cy="8" r="2"/><rect width="16" height="16" x="6" y="2" rx="2"/></svg>';
 export const SPARKLE_ICON ='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.9 4.6 2.6 7.1 9.5 9.5-6.9 2.4-8.6 4.9-9.5 9.5-.9-4.6-2.6-7.1-9.5-9.5 6.9-2.4 8.6-4.9 9.5-9.5Z"/></svg>';
-export const fullButton = document.getElementById('toggle-full');

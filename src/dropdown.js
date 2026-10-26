@@ -8,7 +8,7 @@ const GAP = 4;
 let nextId = 0;
 
 /**
- * @typedef {{ value: string, label?: string, hint?: string }} DropdownOption
+ * @typedef {{ value: string, label?: string, hint?: string, action?: boolean, divided?: boolean }} DropdownOption an `action` option fires an `action` event instead of becoming the value, `divided` draws a rule above it
  */
 
 /**
@@ -33,13 +33,14 @@ function normalize (options) {
  *   emptyText?: string,
  *   dataset?: Record<string, string>,
  *   id?: string,
+ *   icon?: string,
  * }} config
  * @returns {HTMLDivElement & { value: string, placeholder: string, setOptions: (options: ReadonlyArray<string | DropdownOption>) => void }}
  */
-export function createDropdown ({ options, value = '', placeholder = '', searchable = false, allowCustom = false, label = '', emptyText = t('dropdown.empty'), dataset = {}, id }) {
+export function createDropdown ({ options, value = '', placeholder = '', searchable = false, allowCustom = false, label = '', emptyText = t('dropdown.empty'), dataset = {}, id, icon = '' }) {
   const uid = `dd-${nextId++}`;
   const root = document.createElement('div');
-  root.className = 'dd';
+  root.className = icon ? 'dd dd-menu' : 'dd';
   if (id) {
     root.id = id;
   }
@@ -54,7 +55,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     focusTarget = trigger.querySelector('input');
   } else {
     trigger.type = 'button';
-    trigger.innerHTML = `<span class="dd-text"></span>${CHEVRON_ICON}`;
+    trigger.innerHTML = `${icon}<span class="dd-text"></span>${CHEVRON_ICON}`;
     focusTarget = trigger;
     textElement = trigger.querySelector('.dd-text');
   }
@@ -134,6 +135,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
       element.setAttribute('role', 'option');
       element.setAttribute('aria-selected', String(item.value === current));
       element.dataset.index = String(index);
+      element.classList.toggle('is-divided', Boolean(item.divided));
       element.innerHTML = `<span class="dd-opt-text"><span class="dd-opt-label"></span></span>${CHECK_ICON}`;
       element.querySelector('.dd-opt-label').textContent = item.label;
       if (item.hint) {
@@ -161,7 +163,9 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
 
   const place = () => {
     const rect = trigger.getBoundingClientRect();
-    pop.style.minWidth = `${rect.width}px`;
+    if (!icon) {
+      pop.style.minWidth = `${rect.width}px`;
+    }
     pop.style.maxHeight = '280px';
     const below = window.innerHeight - rect.bottom - GAP;
     const flip = below < Math.min(pop.offsetHeight, 200) && rect.top > below;
@@ -170,7 +174,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     const height = pop.offsetHeight;
     pop.style.top = `${flip ? Math.max(GAP, rect.top - GAP - height) : rect.bottom + GAP}px`;
     const width = pop.offsetWidth;
-    pop.style.left = `${Math.max(GAP, Math.min(rect.left, window.innerWidth - width - GAP))}px`;
+    pop.style.left = `${Math.max(GAP, Math.min(icon ? rect.right - width : rect.left, window.innerWidth - width - GAP))}px`;
   };
 
   const onOutside = (event) => {
@@ -215,6 +219,12 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
   const choose = (index) => {
     const item = visible[index];
     if (!item) {
+      return;
+    }
+    if (item.action) {
+      close();
+      root.dispatchEvent(new CustomEvent('action', { bubbles: true, detail: item.value }));
+
       return;
     }
     const changed = item.value !== current;

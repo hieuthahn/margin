@@ -125,10 +125,11 @@ const sidebar = await (async () => {
     await overlayPage.waitForTimeout(100);
   }
 })();
-await sidebar.waitForSelector('#toggle-full');
-await sidebar.click('#toggle-full');
+await sidebar.waitForSelector('#mode-switch .dd-trigger');
+await sidebar.click('#mode-switch .dd-trigger');
+await sidebar.click('#mode-switch .dd-opt:has-text("Sidebar"), #mode-switch .dd-opt:has-text("Thanh bên")');
 await overlayPage.waitForTimeout(300);
-ok('the full width button reaches the overlay from a frame without the APIs', await overlayPage.evaluate(() => document.querySelector('margin-sidebar').hasAttribute('data-full')));
+ok('the mode switcher reaches the overlay from a frame without the APIs', await overlayPage.evaluate(() => document.querySelector('margin-sidebar').getAttribute('data-mode') === 'push'));
 await sidebar.click('#close-panel');
 await overlayPage.waitForTimeout(500);
 ok('the close button closes the overlay from a frame without the APIs', await overlayPage.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')));
