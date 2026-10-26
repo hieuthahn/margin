@@ -60,13 +60,13 @@ await tabB.fill('#prompt', '');
 
 await pageB.close();
 await tabB.waitForFunction(() => !document.querySelector('#context-chips [data-id="active-page"]'), null, { timeout: 5000 });
-ok('closing the source tab drops the page chip', true);
+ok('closing the source tab drops the page chip', !(await tabB.$('#context-chips [data-id="active-page"]')));
 await tabB.fill('#prompt', 'còn chạy không'); await tabB.press('#prompt', 'Enter');
 await tabB.waitForFunction(() => document.querySelector('.message.assistant .reply-actions'), null, { timeout: 15000 });
-ok('the tab panel still answers after its source closed', true);
+ok('the tab panel still answers after its source closed', Boolean(await tabB.$('.message.assistant .reply-actions')));
 await tabB.reload();
 await tabB.waitForSelector('.preset, .message');
-ok('reloading with a closed source works', true);
+ok('reloading with a closed source works', Boolean(await tabB.$('#prompt')));
 ok('no uncaught error in the tab panels', errors.length === 0, errors.join(' | '));
 
 for (const scheme of ['light', 'dark']) {
