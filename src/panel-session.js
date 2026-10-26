@@ -1,4 +1,4 @@
-import { contextItems, embedded, pageChip, postToHost, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, thread } from './panel-dom.js';
+import { boundTab, contextItems, embedded, pageChip, postToHost, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, thread } from './panel-dom.js';
 import { listConversations } from './history-store.js';
 import { openConversation, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -14,7 +14,7 @@ import { state } from './panel-state.js';
 export async function connectToBackground () {
   const { id: windowId } = await chrome.windows.getCurrent();
   const port = chrome.runtime.connect({ name: 'margin-panel' });
-  port.postMessage({ type: 'panel-ready', windowId, embedded });
+  port.postMessage({ type: 'panel-ready', windowId, embedded, tab: boundTab });
   port.onMessage.addListener((message) => {
     if (message?.type === 'close') {
       closePanel();

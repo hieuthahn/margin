@@ -74,7 +74,7 @@ Run `npm run store:shots` to retake them, or name one, as in `npm run store:shot
 | --- | --- |
 | `activeTab` | Reads the page the user opened Margin on with the toolbar icon or the shortcut. |
 | `scripting` | Extracts the page text, styles, and selection from that page, and shows the sidebar overlay on it. |
-| `sidePanel` | Shows Margin in the browser's side panel on pages that cannot host the overlay. |
+| `sidePanel` | Shows Margin in the browser's side panel in Sidebar mode and on pages that cannot host the overlay. |
 | `storage` | Keeps settings, skills, API keys, and chat history on the device. |
 | `unlimitedStorage` | Chat history keeps image thumbnails and extracted document text, which can pass the default quota. |
 | Optional host access | Reads another site, calls an AI provider's API, calls the URL of a webhook tool the user added, or connects to an MCP server the user added, only after the user allows that site or turns on Read every site. |

@@ -1,4 +1,4 @@
-export const TOGGLE_COMMAND = 'toggle-sidebar';
+export const TOGGLE_COMMAND = Object.keys(chrome.runtime.getManifest().commands ?? {})[0] ?? 'toggle-sidebar';
 export const SHORTCUTS_URL = 'chrome://extensions/shortcuts';
 
 /**

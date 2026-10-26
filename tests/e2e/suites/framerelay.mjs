@@ -126,13 +126,22 @@ const sidebar = await (async () => {
   }
 })();
 await sidebar.waitForSelector('#mode-switch .dd-trigger');
-await sidebar.click('#mode-switch .dd-trigger');
-await sidebar.click('#mode-switch .dd-opt:has-text("Sidebar"), #mode-switch .dd-opt:has-text("Thanh bên")');
-await overlayPage.waitForTimeout(300);
-ok('the mode switcher reaches the overlay from a frame without the APIs', await overlayPage.evaluate(() => document.querySelector('margin-sidebar').getAttribute('data-mode') === 'push'));
 await sidebar.click('#close-panel');
 await overlayPage.waitForTimeout(500);
 ok('the close button closes the overlay from a frame without the APIs', await overlayPage.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')));
+await sw.evaluate(`(async () => { ${overlaySource}; const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1:${port}/page?overlay' }); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
+await overlayPage.waitForTimeout(900);
+await sidebar.click('#mode-switch .dd-trigger');
+await sidebar.click('#mode-switch .dd-opt:has-text("Sidebar"), #mode-switch .dd-opt:has-text("Thanh bên")');
+await overlayPage.waitForTimeout(300);
+if (process.env.MARGIN_FIREFOX) {
+  ok('the mode switcher reaches the overlay from a frame without the APIs', await overlayPage.evaluate(() => document.querySelector('margin-sidebar').getAttribute('data-mode') === 'push'));
+} else {
+  ok('the mode switcher reaches the overlay from a frame without the APIs', (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push');
+  await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'overlay' }));
+  await sw.evaluate(`(async () => { ${overlaySource}; const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1:${port}/page?overlay' }); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
+  await overlayPage.waitForTimeout(900);
+}
 
 await context.close();
 

@@ -1,13 +1,13 @@
 import { setup, ok, ext } from '../harness.mjs';
 const { context, sw, server } = await setup();
-const real = await sw.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === 'toggle-sidebar')?.shortcut);
+const real = await sw.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === '_execute_action')?.shortcut);
 ok('Chrome assigns Alt+M by default', /^(Alt\+M|⌥M)$/.test(real ?? ''), real);
 const opt = await context.newPage();
 await opt.addInitScript(() => {
   let current = 'Alt+M';
   globalThis.updates = [];
   globalThis.browser = { commands: { update: async ({ shortcut }) => { if (shortcut === 'Alt+Q') { throw new Error('bad'); } globalThis.updates.push(shortcut); current = shortcut; } } };
-  chrome.commands.getAll = async () => [{ name: 'toggle-sidebar', shortcut: current }];
+  chrome.commands.getAll = async () => [{ name: '_execute_action', shortcut: current }];
 });
 await opt.goto(`chrome-extension://${ext}/options.html#shortcut`);
 await opt.waitForFunction(() => document.querySelector('#shortcut-key')?.classList.contains('is-recording'));

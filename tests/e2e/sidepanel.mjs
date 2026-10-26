@@ -1,0 +1,121 @@
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { chromium, chromePath, allSitesDir } from './paths.mjs';
+import { startMock } from './mock.mjs';
+import { ext } from './harness.mjs';
+
+/**
+ * Open a raw DevTools client on the browser, since Playwright cannot see the native side panel's target.
+ * @param {string} dir - The browser's user data directory.
+ * @returns {Promise<{ send: Function, close: Function }>}
+ */
+async function connectBrowser (dir) {
+  const [debugPort, path] = (await readFile(`${dir}/DevToolsActivePort`, 'utf8')).trim().split('\n');
+  const socket = new WebSocket(`ws://127.0.0.1:${debugPort}${path}`);
+  await new Promise((resolve) => socket.addEventListener('open', resolve));
+  let counter = 0;
+  const pending = new Map();
+  socket.addEventListener('message', (message) => {
+    const data = JSON.parse(message.data);
+    pending.get(data.id)?.(data);
+  });
+
+  return {
+    send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      counter += 1;
+      pending.set(counter, (data) => (data.error ? reject(new Error(data.error.message)) : resolve(data.result)));
+      socket.send(JSON.stringify({ id: counter, method, params, sessionId }));
+    }),
+    close: () => socket.close(),
+  };
+}
+
+/**
+ * Launch Chrome with the extension and a DevTools client that reaches the native side panel.
+ * @returns {Promise<object>}
+ */
+export async function launchSidePanel () {
+  const server = await startMock();
+  const port = server.address().port;
+  const dir = await mkdtemp(`${tmpdir()}/margin-sp-`);
+  const context = await chromium.launchPersistentContext(dir, {
+    executablePath: chromePath,
+    headless: true, locale: 'vi-VN', viewport: { width: 1200, height: 800 },
+    args: ['--lang=vi-VN', '--remote-debugging-port=0', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`],
+  });
+  let [sw] = context.serviceWorkers();
+  sw ??= await context.waitForEvent('serviceworker');
+  const browser = await connectBrowser(dir);
+  const helper = await context.newPage();
+  await helper.goto(`chrome-extension://${ext}/options.html`);
+  const helperCdp = await context.newCDPSession(helper);
+  await sw.evaluate(() => {
+    globalThis.openCalls = [];
+    const open = chrome.sidePanel.open.bind(chrome.sidePanel);
+    globalThis.openAsync = open;
+    chrome.sidePanel.open = (options) => new Promise((resolve, reject) => {
+      globalThis.openCalls.push({ options, resolve, reject });
+    });
+  });
+  const tabIdOf = (needle) => sw.evaluate(async (match) => (await chrome.tabs.query({})).find((tab) => (tab.url ?? '').includes(match))?.id, needle);
+  const sidePanels = async () => (await browser.send('Target.getTargets')).targetInfos.filter((info) => info.type === 'page' && info.url.startsWith(`chrome-extension://${ext}/panel.html`) && !info.url.includes('embedded'));
+  const sidePanelFor = async (tabId) => (await sidePanels()).find((info) => new URL(info.url).searchParams.get('tab') === String(tabId));
+  const waitFor = async (check, timeout = 6000) => {
+    const end = Date.now() + timeout;
+    for (;;) {
+      const value = await check();
+      if (value || Date.now() > end) {
+        return value;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+  const attach = async (targetId) => (await browser.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const evalIn = async (sessionId, expression) => (await browser.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)).result?.value;
+
+  /**
+   * Replay the background's pending sidePanel.open through a real gesture, since only a page can hold one; only the overlay-mode path on a page that cannot host the overlay still calls it.
+   * @param {number} [index]
+   */
+  const grantOpen = async (index = 0) => {
+    await waitFor(() => sw.evaluate((i) => globalThis.openCalls.length > i, index));
+    const options = await sw.evaluate((i) => globalThis.openCalls[i].options, index);
+    await helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open(${JSON.stringify(options)})`, userGesture: true, awaitPromise: true });
+    await sw.evaluate((i) => globalThis.openCalls[i].resolve(), index);
+
+    return options;
+  };
+  const panelState = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `Promise.all([chrome.sidePanel.getOptions({ tabId: ${tabId} }), chrome.sidePanel.getPanelBehavior()]).then(([options, behavior]) => ({ ...options, openOnClick: behavior.openPanelOnActionClick }))`, awaitPromise: true, returnByValue: true }).then((reply) => reply.result.value);
+
+  /**
+   * Stand in for the browser's own toolbar click, which automation cannot press: open the tab's panel from a real gesture.
+   * @param {number} tabId
+   */
+  const nativeOpen = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
+  const stopWorker = async () => {
+    const workerCdp = await context.newCDPSession(helper);
+    const stopped = new Promise((resolve) => {
+      workerCdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => versions.some((version) => version.runningStatus === 'stopped') && resolve(true));
+      setTimeout(resolve, 6000, false);
+    });
+    await workerCdp.send('ServiceWorker.enable');
+    await workerCdp.send('ServiceWorker.stopAllWorkers');
+
+    return stopped;
+  };
+  const clickIn = async (sessionId, selector) => {
+    const { x, y } = JSON.parse(await evalIn(sessionId, `JSON.stringify((() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })())`));
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await browser.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, sessionId);
+    }
+  };
+  const toggle = (tabId) => sw.evaluate(async (id) => { chrome.action.onClicked.dispatch(await chrome.tabs.get(id)); }, tabId);
+  const pressKey = (sessionId, { key, code, keyCode, alt = false }) => ['keyDown', 'keyUp'].reduce((chain, type) => chain.then(() => browser.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keyCode, modifiers: alt ? 1 : 0 }, sessionId)), Promise.resolve());
+  const close = async () => {
+    browser.close();
+    await context.close();
+    server.close();
+  };
+
+  return { context, sw, server, port, browser, helper, tabIdOf, sidePanels, sidePanelFor, waitFor, attach, evalIn, clickIn, grantOpen, nativeOpen, panelState, stopWorker, toggle, pressKey, close };
+}

@@ -7,7 +7,10 @@ export const MARKDOWN_HINT = /[*_`~#>|[]|^\s*(?:[-+]|\d+\.)\s/m;
 export const panelParams = new URLSearchParams(location.search);
 export const embedded = panelParams.has('embedded');
 export const tabPanel = !embedded && sourceTabId !== null;
-export const resumeKeyPromise = Promise.resolve(embedded && panelParams.get('tab') ? `overlayConversation:${panelParams.get('tab')}` : tabPanel ? `overlayConversation:${sourceTabId}` : null);
+const tabParam = panelParams.get('tab');
+export const boundTab = sourceTabId ?? (tabParam && Number.isInteger(Number(tabParam)) ? Number(tabParam) : null);
+export const sidePanel = !embedded && sourceTabId === null && boundTab !== null;
+export const resumeKeyPromise = Promise.resolve(boundTab === null ? null : `overlayConversation:${boundTab}`);
 let hostPort = null;
 if (embedded) {
   window.addEventListener('message', (event) => {

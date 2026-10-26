@@ -2,7 +2,7 @@ import './frame-shim.js';
 import { applyI18n, initI18n, t } from './i18n.js';
 import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
-import { chatBack, composer, embedded, postToHost, rearmFrameToken, emptyHint, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
+import { chatBack, composer, embedded, postToHost, sidePanel, rearmFrameToken, emptyHint, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
 import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-composer.js';
 import { closePanel, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
@@ -169,8 +169,10 @@ window.addEventListener('message', (event) => {
     reportBlurUnlessFocusStays();
   }
 });
-if (embedded) {
+if (embedded || sidePanel) {
   await mountModeSwitcher();
+}
+if (embedded) {
   await mountToolbarDrag();
 }
 installTooltips();

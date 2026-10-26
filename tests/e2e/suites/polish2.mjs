@@ -1,7 +1,7 @@
 import { setup, ok } from '../harness.mjs';
 const { context, sw, page, panel, server } = await setup({ model: 'm-a' });
 const FX = 480;
-const sc = await panel.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === 'toggle-sidebar')?.shortcut);
+const sc = await panel.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === '_execute_action')?.shortcut);
 ok('test browser assigned a shortcut', Boolean(sc), sc);
 await panel.waitForSelector('#shortcut-notice:not([hidden])');
 ok('notice teaches the shortcut until it fires', (await panel.textContent('#shortcut-notice')).includes(sc), await panel.textContent('#shortcut-notice strong'));
@@ -12,7 +12,7 @@ await page.screenshot({ path: 'shortcut-try.png', clip: { x: FX, y: 0, width: 42
 await sw.evaluate(() => chrome.storage.local.set({ shortcutUsedAt: Date.now() }));
 await panel.waitForTimeout(300);
 ok('notice hides once the shortcut fires', await panel.$eval('#shortcut-notice', (e) => e.hidden));
-await panel.evaluate(() => { chrome.commands.getAll = async () => [{ name: 'toggle-sidebar', shortcut: '' }]; });
+await panel.evaluate(() => { chrome.commands.getAll = async () => [{ name: '_execute_action', shortcut: '' }]; });
 await sw.evaluate(() => chrome.storage.local.remove('shortcutUsedAt'));
 await panel.waitForTimeout(300);
 ok('missing shortcut shows a warning with steps', await panel.$eval('#shortcut-notice', (e) => !e.hidden && e.classList.contains('is-warning')) && !(await panel.$eval('.shortcut-steps', (e) => e.hidden)), await panel.textContent('#shortcut-notice'));
@@ -61,7 +61,7 @@ await sw.evaluate(() => chrome.storage.local.remove('shortcutNoticeHidden')); aw
 const [tab] = await Promise.all([context.waitForEvent('page', { timeout: 3000 }).catch(() => null), panel.click('.shortcut-change')]);
 ok('set shortcut opens the browser shortcuts page', tab ? tab.url().startsWith('chrome://extensions') : false, tab?.url());
 await panel.evaluate(() => {
-  chrome.commands.getAll = async () => [{ name: 'toggle-sidebar', shortcut: 'Alt+Shift+M' }];
+  chrome.commands.getAll = async () => [{ name: '_execute_action', shortcut: 'Alt+Shift+M' }];
   globalThis.browser = { commands: { openShortcutSettings: async () => { globalThis.firefoxShortcutsOpened = true; } } };
   window.dispatchEvent(new Event('focus'));
 });
