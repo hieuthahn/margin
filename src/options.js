@@ -62,7 +62,7 @@ document.getElementById('provider-preset-slot').append(presetPicker);
 document.getElementById('language-slot').append(languagePicker);
 const sidePicker = createDropdown({ options: [{ value: 'right', label: t('options.sideRight') }, { value: 'left', label: t('options.sideLeft') }], value: 'right', label: t('options.side'), id: 'side' });
 document.getElementById('side-slot').append(sidePicker);
-const modePicker = createDropdown({ options: [{ value: 'overlay', label: t('options.modeOverlay') }, { value: 'push', label: t('options.modePush') }], value: 'overlay', label: t('options.mode'), id: 'mode' });
+const modePicker = createDropdown({ options: [{ value: 'push', label: t('options.modePush') }, { value: 'overlay', label: t('options.modeOverlay') }], value: 'overlay', label: t('options.mode'), id: 'mode' });
 document.getElementById('mode-slot').append(modePicker);
 const browserPlacesSidebar = !hostsOverlay();
 sidePicker.hidden = browserPlacesSidebar;
