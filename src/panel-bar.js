@@ -5,6 +5,7 @@ import { renderContext, showMessageContext } from './panel-composer.js';
 import { currentLocale, t } from './i18n.js';
 import { beginRequest, endRequest, rememberConversation, setPageChip } from './panel-session.js';
 import { gatherMaterial } from './page-context.js';
+import { queryPageTab } from './source-tab.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
 import { describeError } from './llm.js';
 import { createConversation } from './history-store.js';
@@ -122,7 +123,7 @@ export function buildPageChip () {
  */
 export async function refreshPageTab () {
   const tab = await readActiveTab();
-  const [active] = tab ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
+  const active = tab ? await queryPageTab() : undefined;
   state.pageTab = tab ? { ...tab, icon: faviconFor(active?.url, active?.favIconUrl) } : null;
   renderContext();
   renderPresets();

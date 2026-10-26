@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 import { controlOverlay } from './overlay.js';
 import { hiddenTabError, isPermissionError, withSiteAccess } from './permissions.js';
+import { queryPageTab, sourceTabId } from './source-tab.js';
 import {
   collectDesignSignals,
   readArticle,
@@ -11,11 +12,11 @@ import {
 const MAX_BODY_CHARS = 600000;
 
 /**
- * Return the active tab of the window that hosts the panel.
+ * Return the tab the panel reads: the one it was opened from, else the active tab of its window.
  * @returns {Promise<chrome.tabs.Tab>}
  */
 export async function getActiveTab () {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const tab = await queryPageTab();
   if (tab?.id && tab.url === undefined) {
     throw hiddenTabError();
   }
@@ -170,6 +171,9 @@ async function readDesign (tab) {
  * @returns {Promise<string | null>}
  */
 async function captureIfAllowed (tab) {
+  if (sourceTabId !== null) {
+    return null;
+  }
   try {
     return await captureWithoutOverlay(tab);
   } catch (error) {

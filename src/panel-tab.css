@@ -1,0 +1,25 @@
+.tab-panel {
+  --tab-gutter: max(14px, calc((100% - 1000px) / 2));
+}
+
+.tab-panel .toolbar {
+  padding-inline: var(--tab-gutter);
+}
+
+.tab-panel .thread {
+  padding-inline: var(--tab-gutter);
+}
+
+.tab-panel .presets {
+  padding-inline: var(--tab-gutter);
+}
+
+.tab-panel .shortcut-notice,
+.tab-panel .composer,
+.tab-panel .queue {
+  margin-inline: var(--tab-gutter);
+}
+
+.tab-panel .composer {
+  margin-block-end: 20px;
+}

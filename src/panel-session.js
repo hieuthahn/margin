@@ -71,6 +71,26 @@ export async function resumeConversation () {
 }
 
 /**
+ * Pick up turns another surface saved to the conversation this panel shows, while no reply is in flight.
+ * @param {chrome.storage.StorageChange | undefined} change
+ * @returns {Promise<void>}
+ */
+export async function syncConversation (change) {
+  if (state.activeRequest) {
+    return;
+  }
+  if (!state.conversation) {
+    await resumeConversation();
+
+    return;
+  }
+  const stored = change?.newValue?.find((candidate) => candidate.id === state.conversation.id);
+  if (stored && stored.updatedAt > state.conversation.updatedAt) {
+    await openConversation(stored);
+  }
+}
+
+/**
  * Enable the send button only when there is text to send or a reply to stop.
  */
 export function updateSendState () {

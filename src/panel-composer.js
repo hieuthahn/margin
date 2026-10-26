@@ -8,6 +8,7 @@ import { buildPageChip } from './panel-bar.js';
 import { buildChip, buildMessageContext } from './attachments.js';
 import { makeItem, readFileItem } from './context-items.js';
 import { readTabMaterial } from './page-context.js';
+import { queryWindowTabs } from './source-tab.js';
 import { state } from './panel-state.js';
 
 /**
@@ -245,7 +246,7 @@ export function pickMenu (index) {
  * @returns {Promise<{ tabs: Array<chrome.tabs.Tab>, groups: Array<{ title: string, tabs: Array<chrome.tabs.Tab> }>, hidden: number }>}
  */
 export async function listMentionTargets () {
-  const all = (await chrome.tabs.query({ currentWindow: true })).filter((tab) => !tab.hidden && !tab.discarded);
+  const all = (await queryWindowTabs()).filter((tab) => !tab.hidden && !tab.discarded);
   const tabs = all.filter((tab) => /^https?:/.test(tab.url ?? ''));
   const hidden = await hasAllSites() ? 0 : all.filter((tab) => tab.url === undefined).length;
   let groups = [];

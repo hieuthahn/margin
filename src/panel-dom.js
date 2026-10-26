@@ -1,11 +1,13 @@
 import { claimPanelToken, mintPanelToken } from './panel-token.js';
+import { sourceTabId } from './source-tab.js';
 
 export const loadMarkdown = () => import('./markdown.js');
 export const STICKY_THRESHOLD_PX = 48;
 export const MARKDOWN_HINT = /[*_`~#>|[]|^\s*(?:[-+]|\d+\.)\s/m;
 export const panelParams = new URLSearchParams(location.search);
 export const embedded = panelParams.has('embedded');
-export const resumeKeyPromise = Promise.resolve(embedded && panelParams.get('tab') ? `overlayConversation:${panelParams.get('tab')}` : null);
+export const tabPanel = !embedded && sourceTabId !== null;
+export const resumeKeyPromise = Promise.resolve(embedded && panelParams.get('tab') ? `overlayConversation:${panelParams.get('tab')}` : tabPanel ? `overlayConversation:${sourceTabId}` : null);
 let hostPort = null;
 if (embedded) {
   window.addEventListener('message', (event) => {
