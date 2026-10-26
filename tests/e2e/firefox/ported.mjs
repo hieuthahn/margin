@@ -38,7 +38,6 @@ const EXPECTED = Object.freeze({
   'native-opt': 'expects identity to be optional, and the Firefox build declares it required',
   e2e: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
   tasks: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
-  modeswitch: 'checks Open in New Tab from a stand-in background frame, and BiDi cannot see top-level moz-extension tabs (opening works in Zen by hand)',
   newtab: 'dispatches chrome.action.onClicked in a stand-in background frame that has no chrome.action, and BiDi cannot see top-level moz-extension tabs',
 });
 
