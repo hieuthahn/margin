@@ -13,6 +13,8 @@ export async function controlOverlay (action, tabId, token) {
   const DOUBLE_CLICK_MS = 260;
   const SETTLE_MS = 600;
   const PUSH_STYLE_ID = 'margin-push-style';
+  const FLOAT_GAP = 12;
+  const FLOAT_ROUND = 16;
   const DEFAULT_WIDTH = 400;
   const MIN_WIDTH = 320;
   const alive = () => Boolean(globalThis.chrome?.runtime?.id);
@@ -30,32 +32,35 @@ export async function controlOverlay (action, tabId, token) {
     style.textContent = `
       :host {
         all: initial !important;
+        --gap: ${FLOAT_GAP}px !important;
+        --round: ${FLOAT_ROUND}px !important;
         position: fixed !important;
-        inset-block: 0 !important;
-        inset-inline: auto 0 !important;
+        inset-block: var(--gap) !important;
+        inset-inline: auto var(--gap) !important;
         z-index: 2147483647 !important;
         display: block !important;
-        width: min(var(--margin-width, ${DEFAULT_WIDTH}px), 100vw) !important;
-        transform: translate3d(100%, 0, 0) !important;
+        width: min(var(--margin-width, ${DEFAULT_WIDTH}px), calc(100vw - 2 * var(--gap))) !important;
+        border-radius: var(--round) !important;
+        transform: translate3d(calc(100% + var(--gap)), 0, 0) !important;
         visibility: hidden !important;
         transition: transform ${CLOSE_MS}ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear ${CLOSE_MS}ms !important;
         will-change: transform;
       }
+      :host([data-mode="push"]) { --gap: 0px !important; --round: 0px !important; }
       :host([data-side="left"]) {
-        inset-inline: 0 auto !important;
-        transform: translate3d(-100%, 0, 0) !important;
+        inset-inline: var(--gap) auto !important;
+        transform: translate3d(calc(-100% - var(--gap)), 0, 0) !important;
       }
       :host([data-open]) {
         transform: none !important;
         visibility: visible !important;
         transition: transform ${OPEN_MS}ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s !important;
       }
-      :host([data-full]) { width: 100vw !important; }
       :host([data-instant]), :host([data-capture]) { transition: none !important; }
       :host([data-resizing]) .frame { pointer-events: none; }
       .grip {
         position: absolute;
-        inset-block: 0;
+        inset-block: var(--round);
         inset-inline: -4px auto;
         z-index: 1;
         width: 8px;
@@ -73,7 +78,6 @@ export async function controlOverlay (action, tabId, token) {
       :host([data-resizing]) .grip::after { opacity: 1; }
       @media (hover: hover) and (pointer: fine) { .grip:hover::after { opacity: 1; } }
       :host([data-side="left"]) .grip { inset-inline: auto -4px; }
-      :host([data-full]) .grip { display: none; }
       :host([data-capture]) { visibility: hidden !important; }
       @media (prefers-reduced-motion: reduce) {
         :host { transform: none !important; opacity: 0; transition: opacity ${CLOSE_MS}ms ease, visibility 0s linear ${CLOSE_MS}ms !important; }
@@ -84,10 +88,10 @@ export async function controlOverlay (action, tabId, token) {
         width: 100%;
         height: 100%;
         border: 0;
-        box-shadow: -1px 0 0 oklch(0% 0 none / 0.08), -16px 0 40px oklch(0% 0 none / 0.14);
+        border-radius: var(--round);
+        box-shadow: 0 0 0 1px oklch(50% 0 none / 0.22), 0 24px 64px -8px oklch(0% 0 none / 0.3), 0 6px 16px oklch(0% 0 none / 0.12);
         color-scheme: normal;
       }
-      :host([data-side="left"]) .frame { box-shadow: 1px 0 0 oklch(0% 0 none / 0.08), 16px 0 40px oklch(0% 0 none / 0.14); }
       :host([data-mode="push"]) .frame { box-shadow: -1px 0 0 oklch(0% 0 none / 0.12); }
       :host([data-mode="push"][data-side="left"]) .frame { box-shadow: 1px 0 0 oklch(0% 0 none / 0.12); }
     `;
@@ -105,6 +109,7 @@ export async function controlOverlay (action, tabId, token) {
     shadow.append(style, grip, frame);
 
     let width = DEFAULT_WIDTH;
+    const edgeGap = () => (host.getAttribute('data-mode') === 'push' ? 0 : FLOAT_GAP);
     const setWidth = (next) => {
       width = Math.round(Math.min(Math.max(next, MIN_WIDTH), window.innerWidth * 0.9));
       host.style.setProperty('--margin-width', `${width}px`);
@@ -115,7 +120,7 @@ export async function controlOverlay (action, tabId, token) {
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const syncPush = ({ instant = false } = {}) => {
       clearTimeout(pushTimer);
-      const pushing = host.getAttribute('data-mode') === 'push' && host.hasAttribute('data-open') && !host.hasAttribute('data-full');
+      const pushing = host.getAttribute('data-mode') === 'push' && host.hasAttribute('data-open');
       if (!pushing && !pushStyle) {
         return;
       }
@@ -185,7 +190,7 @@ export async function controlOverlay (action, tabId, token) {
       event.preventDefault();
       grip.setPointerCapture(event.pointerId);
       host.setAttribute('data-resizing', '');
-      const follow = (moveEvent) => setWidth(host.getAttribute('data-side') === 'left' ? moveEvent.clientX : window.innerWidth - moveEvent.clientX);
+      const follow = (moveEvent) => setWidth((host.getAttribute('data-side') === 'left' ? moveEvent.clientX : window.innerWidth - moveEvent.clientX) - edgeGap());
       const finish = () => {
         grip.removeEventListener('pointermove', follow);
         host.removeAttribute('data-resizing');
@@ -315,9 +320,6 @@ export async function controlOverlay (action, tabId, token) {
         setOpen(false);
       } else if (event.data?.type === 'margin:blur') {
         closeIfPageFrameFocused();
-      } else if (event.data?.type === 'margin:set-full') {
-        host.toggleAttribute('data-full', Boolean(event.data.full));
-        syncPush({ instant: true });
       }
     };
     const offerPort = () => {

@@ -361,30 +361,8 @@ button {
   border-block-end: 1px solid var(--border);
 }
 
-html:not(.embedded) .close-button,
-html:not(.embedded) .full-button {
+html:not(.embedded) .close-button {
   display: none;
-}
-
-.full-button .icon-collapse,
-.full .full-button .icon-expand {
-  display: none;
-}
-
-.full .full-button .icon-collapse {
-  display: block;
-}
-
-.full .thread {
-  padding-inline: max(14px, calc((100% - 760px) / 2));
-}
-
-.full .presets {
-  padding-inline: max(12px, calc((100% - 760px) / 2));
-}
-
-.full .composer {
-  margin-inline: max(12px, calc((100% - 760px) / 2));
 }
 
 .chat-back {

@@ -21,14 +21,14 @@ const pushStyle = (target) => target.evaluate(() => Boolean(document.getElementB
 const options = await context.newPage();
 await options.goto(`chrome-extension://${ext}/options.html`);
 await options.waitForSelector('#mode-slot .dd-trigger');
-ok('mode picker defaults to over the page', (await options.textContent('#mode-slot .dd-text')) === 'Phủ lên trang');
+ok('mode picker defaults to floating', (await options.textContent('#mode-slot .dd-text')) === 'Nổi');
 await options.click('#mode-slot .dd-trigger');
-await options.click('#mode-slot .dd-opt:has-text("Cạnh trang")');
+await options.click('#mode-slot .dd-opt:has-text("Thanh bên")');
 await options.click('.save');
 await options.waitForFunction(() => document.querySelector('.save').disabled);
 ok('push is saved', (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push');
 await options.click('#reset');
-ok('reset puts the picker back on over the page', (await options.textContent('#mode-slot .dd-text')) === 'Phủ lên trang');
+ok('reset puts the picker back on floating', (await options.textContent('#mode-slot .dd-text')) === 'Nổi');
 await options.close();
 await setStored({ sidebarMode: 'bogus' });
 
@@ -62,13 +62,6 @@ await run('capture-hide');
 ok('capture-hide keeps the page margin', (await margins(page)).right === wider.width, JSON.stringify(await margins(page)));
 await run('capture-show');
 ok('capture-show keeps the page margin', (await margins(page)).right === wider.width, JSON.stringify(await margins(page)));
-
-const sidebar = page.frames().find((frame) => frame.url().includes('/panel.html'));
-await sidebar.waitForSelector('#toggle-full');
-await sidebar.click('#toggle-full'); await page.waitForTimeout(300);
-ok('data-full never pushes the page to zero width', await page.evaluate(() => document.querySelector('margin-sidebar').hasAttribute('data-full')) && JSON.stringify(await margins(page)) === '{"left":0,"right":0}', JSON.stringify(await margins(page)));
-await sidebar.click('#toggle-full'); await page.waitForTimeout(300);
-ok('leaving data-full pushes the page again', (await margins(page)).right === wider.width, JSON.stringify(await margins(page)));
 
 await run('close'); await page.waitForTimeout(500);
 ok('close removes the margin', JSON.stringify(await margins(page)) === '{"left":0,"right":0}', JSON.stringify(await margins(page)));

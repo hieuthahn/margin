@@ -34,10 +34,10 @@ await host.evaluate(() => {
 await sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page') && t.active); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); return r.result; })()`);
 await host.waitForTimeout(900);
 const sidebar = host.frames().find((frame) => frame.url().includes('/panel.html'));
-await sidebar.waitForSelector('#toggle-full');
-await sidebar.click('#toggle-full'); await host.waitForTimeout(300);
-ok('the full width button still reaches the sidebar host', await host.evaluate(() => document.querySelector('margin-sidebar').hasAttribute('data-full')));
-await sidebar.click('#toggle-full'); await host.waitForTimeout(300);
+await sidebar.waitForSelector('#mode-switch .dd-trigger');
+await sidebar.click('#mode-switch .dd-trigger'); await sidebar.click('#mode-switch .dd-opt:has-text("Thanh bên")'); await host.waitForTimeout(300);
+ok('the mode switcher still reaches the sidebar host', await host.evaluate(() => document.querySelector('margin-sidebar').getAttribute('data-mode') === 'push'));
+await sidebar.click('#mode-switch .dd-trigger'); await sidebar.click('#mode-switch .dd-opt:has-text("Nổi")'); await host.waitForTimeout(300);
 await host.mouse.click(100, 300); await host.waitForTimeout(400);
 await sw.evaluate(() => chrome.storage.local.set({ closeOnOutsideClick: true })); await host.waitForTimeout(200);
 await host.mouse.click(300, 600); await host.waitForTimeout(100);
