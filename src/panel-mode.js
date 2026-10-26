@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 import { createDropdown } from './dropdown.js';
 import { boundTab, embedded, postToHost, sidePanel } from './panel-dom.js';
+import { sourceTabId } from './source-tab.js';
 import { canHostOverlay } from './overlay.js';
 import { hostsOverlay } from './platform.js';
 import { readShortcut } from './shortcut.js';
@@ -8,6 +9,15 @@ import { readShortcut } from './shortcut.js';
 const LAYOUT_ICON = '<svg class="dd-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path class="glyph-sidebar" d="M15 4v16"/><rect class="glyph-floating" x="12" y="12" width="6" height="4" rx="1" fill="currentColor"/></svg>';
 const firefoxSidebar = Boolean(chrome.runtime.getManifest().sidebar_action);
 const modeOf = (stored) => (stored === 'push' ? 'push' : 'overlay');
+let storedMode = 'overlay';
+chrome.storage.local.get('sidebarMode').then(({ sidebarMode }) => {
+  storedMode = modeOf(sidebarMode);
+});
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.sidebarMode) {
+    storedMode = modeOf(changes.sidebarMode.newValue);
+  }
+});
 
 /**
  * Bind the browser's side panel to this tab and open it; the call must run inside the click that asked for it.
@@ -16,6 +26,27 @@ const modeOf = (stored) => (stored === 'push' ? 'push' : 'overlay');
 async function openSidePanel () {
   await chrome.sidePanel.setOptions({ tabId: boundTab, path: `panel.html?tab=${boundTab}`, enabled: true });
   await chrome.sidePanel.open({ tabId: boundTab });
+}
+
+/**
+ * Reopen the browser's native panel on a tab panel's source tab in Sidebar mode and tell the background to hand over; the call must run inside the key or click that asked for it, and on Firefox before any await.
+ * @returns {Promise<void>}
+ */
+export async function returnToNativePanel () {
+  let nativeOpened = false;
+  if (storedMode === 'push' && sourceTabId !== null) {
+    if (firefoxSidebar) {
+      const { sidebarAction } = globalThis.browser;
+      sidebarAction.setPanel({ tabId: sourceTabId, panel: `panel.html?tab=${sourceTabId}` }).catch(() => {});
+      sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
+      nativeOpened = true;
+    } else if (chrome.sidePanel?.open) {
+      nativeOpened = await chrome.sidePanel.setOptions({ tabId: sourceTabId, path: `panel.html?tab=${sourceTabId}`, enabled: true })
+        .then(() => chrome.sidePanel.open({ tabId: sourceTabId }))
+        .then(() => true, () => false);
+    }
+  }
+  await chrome.runtime.sendMessage({ type: 'return-to-source', nativeOpened }).catch(() => {});
 }
 
 /**
@@ -72,8 +103,12 @@ export async function mountModeSwitcher () {
     }
   });
   switcher.addEventListener('action', async () => {
-    await chrome.runtime.sendMessage({ type: 'open-in-tab', tabId: boundTab ?? 0 }).catch(() => {});
-    if (sidePanel) {
+    const sent = chrome.runtime.sendMessage({ type: 'open-in-tab', tabId: boundTab ?? 0 }).catch(() => {});
+    if (sidePanel && firefoxSidebar) {
+      globalThis.browser.sidebarAction.close().catch((error) => console.error('sidebar close failed', error));
+    }
+    await sent;
+    if (sidePanel && !firefoxSidebar) {
       window.close();
     }
   });

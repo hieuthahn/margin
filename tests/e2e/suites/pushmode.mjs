@@ -157,6 +157,9 @@ ok('the page stays unmargined after the swap', JSON.stringify(await margins(page
 
 ok('Alt+M inside the side panel closes it again after a swap', await closeFrom(swappedSession, idA));
 
+const pageOther = await context.newPage();
+await pageOther.goto(`${origin}/page?o`);
+await page.bringToFront();
 const reopenForTab = await openNative(idA);
 const tabSession = await h.attach(reopenForTab.targetId);
 const [newTab] = await Promise.all([context.waitForEvent('page'), choose(tabSession, 'Mở trong tab mới')]);
@@ -165,7 +168,22 @@ ok('Open in New Tab works from the side panel', newTab.url() === `chrome-extensi
 ok('Open in New Tab closes the side panel', await gone(idA));
 await newTab.waitForSelector('.message.assistant');
 ok('the tab panel continues the same conversation', (await newTab.$$eval('.message', (all) => all.map((e) => e.textContent))).join('|').includes('trả lời cũ'));
-await newTab.close();
+await pageOther.bringToFront();
+await page.bringToFront();
+await newTab.bringToFront();
+await pause(500);
+ok('reselecting the source tab does not bring the closed side panel back', !(await h.sidePanelFor(idA)), JSON.stringify([(await h.sidePanels()).map((p) => p.url), await h.panelState(idA)]));
+await newTab.keyboard.press('Alt+KeyM');
+const returnedPanel = await h.waitFor(() => h.sidePanelFor(idA));
+ok('Alt+M in the tab panel reopens the native side panel on the source tab', Boolean(returnedPanel) && new URL(returnedPanel.url).search === `?tab=${idA}`, JSON.stringify(returnedPanel?.url));
+await newTab.waitForEvent('close', { timeout: 5000 }).catch(() => {});
+ok('Alt+M in the tab panel closes the tab panel and activates the source tab', !(await h.tabIdOf(`panel.html?source=${idA}`)) && await sw.evaluate((id) => chrome.tabs.get(id).then((tab) => tab.active), idA));
+ok('Alt+M in Sidebar mode opens no overlay and no stubbed sidePanel.open', !(await overlayOpen(page)) && await sw.evaluate(() => globalThis.openCalls.length) === 0);
+await pause(1500);
+const returnedSession = await h.attach(returnedPanel.targetId);
+await h.waitFor(async () => (await texts(returnedSession)).includes('trả lời cũ'));
+ok('the reopened side panel keeps the same conversation', (await texts(returnedSession)).includes('trả lời cũ'), await texts(returnedSession));
+ok('Alt+M inside the reopened side panel closes it', await closeFrom(returnedSession, idA));
 
 const pageC = await context.newPage();
 await pageC.goto(`${origin}/page?c`);

@@ -1,4 +1,4 @@
-import { EXT_ID, ok, setup, sleep } from '../harness.mjs';
+import { EXT_ID, UUID, ok, setup, sleep } from '../harness.mjs';
 import { contextOf } from '../bidi.mjs';
 
 const h = await setup({ storage: { sidebarMode: 'push' } });
@@ -90,6 +90,36 @@ try {
   const returned = await h.waitSidebar(true, `panel.html?tab=${h.pageTab.id}`);
   await sleep(1500);
   ok('going back to the first tab brings its conversation back', returned.url.endsWith(`panel.html?tab=${h.pageTab.id}`) && (await h.inSidebar(messages)) === floatingCount, JSON.stringify(returned));
+
+  await h.send('browsingContext.activate', { context: h.page.context });
+  await h.waitSidebar(true, `panel.html?tab=${h.pageTab.id}`);
+  await sleep(1500);
+  const panelTabUrl = `moz-extension://${UUID}/panel.html?source=${h.pageTab.id}`;
+  const panelTabContext = async () => (await h.send('browsingContext.getTree', {})).contexts.find((node) => node.url === panelTabUrl)?.context ?? null;
+  await h.clickInSidebar('#mode-switch .dd-trigger');
+  await sleep(300);
+  await h.clickInSidebar('#mode-switch .dd-opt[data-index="2"]');
+  let tabContext = null;
+  for (let tries = 0; tries < 40 && !tabContext; tries += 1) {
+    await sleep(250);
+    tabContext = await panelTabContext();
+  }
+  ok('Open in New Tab from the sidebar opens panel.html?source=<id>', Boolean(tabContext), panelTabUrl);
+  ok('Open in New Tab closes the sidebar', !(await h.waitSidebar(false)).open);
+  const tabPanel = contextOf(h.send, tabContext);
+  await tabPanel.waitFor(() => document.querySelectorAll('.message').length > 0, [], 15000);
+  ok('the tab panel continues the same conversation', (await tabPanel.evaluate(messages)) === floatingCount, `${floatingCount}`);
+  await sleep(500);
+  await h.pressAltM();
+  const reopened = await h.waitSidebar(true, `panel.html?tab=${h.pageTab.id}`);
+  ok('Alt+M in the tab panel reopens the sidebar on the source tab', reopened.open && reopened.url.endsWith(`panel.html?tab=${h.pageTab.id}`), JSON.stringify(reopened));
+  for (let tries = 0; tries < 20 && await panelTabContext(); tries += 1) {
+    await sleep(250);
+  }
+  ok('Alt+M in the tab panel closes the tab panel', !(await panelTabContext()));
+  await sleep(1500);
+  ok('the reopened sidebar carries the same conversation', (await h.inSidebar(messages)) === floatingCount);
+  ok('Alt+M returned with no overlay on the source page', !(await h.overlayState()).open);
 } finally {
   await h.close();
 }
