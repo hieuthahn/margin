@@ -87,11 +87,49 @@ async function healOpenSidebars () {
 }
 
 /**
+ * Read the source tab id from a Margin tab panel URL.
+ * @param {string | undefined} url
+ * @returns {number | null} null when the URL is not a tab panel
+ */
+function tabPanelSource (url) {
+  const panel = new URL(chrome.runtime.getURL('panel.html'));
+  const parsed = URL.canParse(url ?? '') ? new URL(url) : null;
+  const source = parsed?.origin === panel.origin && parsed.pathname === panel.pathname ? parsed.searchParams.get('source') : null;
+
+  return source !== null && Number.isInteger(Number(source)) ? Number(source) : null;
+}
+
+/**
+ * Close a tab panel and continue its chat in the source tab's overlay; a missing source leaves the panel alone.
+ * @param {number} panelTabId
+ * @param {number} sourceId
+ * @returns {Promise<void>}
+ */
+async function returnToSource (panelTabId, sourceId) {
+  const source = await chrome.tabs.get(sourceId).catch(() => undefined);
+  if (!source) {
+    return;
+  }
+  await chrome.tabs.update(sourceId, { active: true });
+  if (canHostOverlay(source.url)) {
+    await runOverlay(sourceId, 'open');
+  }
+  await chrome.tabs.remove(panelTabId);
+}
+
+/**
  * Toggle the sidebar for a tab: in-page on web pages, the browser side panel elsewhere.
  * @param {chrome.tabs.Tab | undefined} tab
  */
 function toggleSidebar (tab) {
   if (tab?.windowId === undefined) {
+    return;
+  }
+
+  const sourceId = tabPanelSource(tab.url);
+  if (sourceId !== null) {
+    returnToSource(tab.id, sourceId).catch((error) => console.error('return to source failed', error));
+
     return;
   }
 
