@@ -192,10 +192,14 @@ export function permissionAction (error) {
 }
 
 /**
- * Describe an error for the details toggle: its type and raw message.
+ * Describe an error for the details toggle: the detail it carries, or its type and raw message.
  * @param {unknown} error
  * @returns {string}
  */
 export function errorDetail (error) {
+  if (typeof error?.detail === 'string') {
+    return error.detail;
+  }
+
   return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
