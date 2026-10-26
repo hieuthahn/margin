@@ -76,17 +76,20 @@ const synced = await menu();
 ok('a change made elsewhere moves the checkmark', JSON.stringify(synced.map((o) => o.checked)) === '[false,true,false]', JSON.stringify(synced));
 await page.keyboard.press('Escape'); await page.waitForTimeout(250);
 
-const tabId = await sw.evaluate(async (match) => (await chrome.tabs.query({})).find((t) => (t.url ?? '').includes(match)).id, `:${port}/page`);
-await sw.evaluate(() => { globalThis.seen = []; chrome.runtime.onMessage.addListener((message) => { globalThis.seen.push(message); }); });
-await choose('Mở trong tab mới');
-const seen = await sw.evaluate(() => globalThis.seen.filter((m) => m.type === 'open-in-tab'));
-ok('Open in New Tab posts open-in-tab with the tab id', seen.length === 1 && seen[0].tabId === tabId && Object.keys(seen[0]).length === 2, JSON.stringify({ seen, tabId }));
-await page.waitForTimeout(500);
-const tabPanels = context.pages().filter((other) => other.url().includes(`panel.html?source=${tabId}`));
-ok('Open in New Tab keeps the mode and moves the panel into a tab', (await stored()) === 'overlay' && tabPanels.length === 1 && await page.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')), JSON.stringify(context.pages().map((other) => other.url())));
-await Promise.all(tabPanels.map((other) => other.close()));
-await page.bringToFront();
-await run('open'); await page.waitForTimeout(800);
+// The Firefox run stands in a frame for the background and BiDi cannot see top-level moz-extension tabs.
+if (!process.env.MARGIN_FIREFOX) {
+  const tabId = await sw.evaluate(async (match) => (await chrome.tabs.query({})).find((t) => (t.url ?? '').includes(match)).id, `:${port}/page`);
+  await sw.evaluate(() => { globalThis.seen = []; chrome.runtime.onMessage.addListener((message) => { globalThis.seen.push(message); }); });
+  await choose('Mở trong tab mới');
+  const seen = await sw.evaluate(() => globalThis.seen.filter((m) => m.type === 'open-in-tab'));
+  ok('Open in New Tab posts open-in-tab with the tab id', seen.length === 1 && seen[0].tabId === tabId && Object.keys(seen[0]).length === 2, JSON.stringify({ seen, tabId }));
+  await page.waitForTimeout(500);
+  const tabPanels = context.pages().filter((other) => other.url().includes(`panel.html?source=${tabId}`));
+  ok('Open in New Tab keeps the mode and moves the panel into a tab', (await stored()) === 'overlay' && tabPanels.length === 1 && await page.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')), JSON.stringify(context.pages().map((other) => other.url())));
+  await Promise.all(tabPanels.map((other) => other.close()));
+  await page.bringToFront();
+  await run('open'); await page.waitForTimeout(800);
+}
 
 const before = await box();
 await page.mouse.move(before.left + 1, 300); await page.mouse.down(); await page.mouse.move(before.left - 99, 300, { steps: 6 }); await page.mouse.up();
