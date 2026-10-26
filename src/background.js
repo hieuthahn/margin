@@ -97,9 +97,6 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
       openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false });
-      if (nativePanel && message.embedded === false) {
-        chrome.storage.local.set({ shortcutUsedAt: Date.now() });
-      }
     }
   });
   port.onDisconnect.addListener(() => {
@@ -275,12 +272,7 @@ chrome.commands.onCommand.addListener((command, tab) => {
   }
 });
 
-chrome.action.onClicked.addListener((tab) => {
-  if (nativePanel) {
-    chrome.storage.local.set({ shortcutUsedAt: Date.now() });
-  }
-  toggleSidebar(tab);
-});
+chrome.action.onClicked.addListener(toggleSidebar);
 
 /**
  * Continue a tab's chat in a browser tab of its own beside it, and put the in-page sidebar away.
