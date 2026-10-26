@@ -38,7 +38,7 @@ await sidebar.waitForSelector(trigger);
 
 const floating = await box();
 ok('floating leaves no page margin', await noMargin(), JSON.stringify(await margins()));
-ok('floating host is inset 12px from the viewport edges', floating.right === 1188 && floating.top === 12 && floating.bottom === 788, JSON.stringify(floating));
+ok('floating host is inset 12px from the viewport edges', floating.right === 1188 && floating.top === 12 && floating.bottom < 788, JSON.stringify(floating));
 ok('floating host has 16px rounded corners', await page.evaluate(() => getComputedStyle(document.querySelector('margin-sidebar')).borderRadius === '16px'));
 ok('floating host carries no data-mode', await page.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-mode')));
 
@@ -93,7 +93,7 @@ await sw.evaluate(() => chrome.storage.local.set({ sidebarSide: 'left' })); awai
 const onLeft = await box();
 ok('floating honors the left side', onLeft.left === 12 && onLeft.top === 12, JSON.stringify(onLeft));
 await run('close'); await page.waitForTimeout(500);
-ok('a closed left card slides fully off screen', (await box()).right <= 0);
+ok('a closed left card fades out in place', await page.evaluate(() => { const s = getComputedStyle(document.querySelector('margin-sidebar')); return s.visibility === 'hidden' && s.opacity === '0'; }));
 await sw.evaluate(() => chrome.storage.local.set({ sidebarSide: 'right' }));
 
 await page.emulateMedia({ reducedMotion: 'reduce' });

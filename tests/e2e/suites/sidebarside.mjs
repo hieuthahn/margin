@@ -40,7 +40,7 @@ const wider = await box();
 ok('dragging the right edge widens a left sidebar', wider.width > left.width + 50, JSON.stringify({ before: left.width, after: wider.width }));
 await run('close'); await page.waitForTimeout(400);
 const hidden = await box();
-ok('closed left sidebar slides off the left', hidden.right <= 0, JSON.stringify(hidden));
+ok('closed left sidebar fades out in place', await page.evaluate(() => { const s = getComputedStyle(document.querySelector('margin-sidebar')); return s.visibility === 'hidden' && s.opacity === '0'; }), JSON.stringify(hidden));
 
 await sw.evaluate(() => chrome.storage.local.set({ sidebarSide: 'right' }));
 await page.waitForTimeout(200);
