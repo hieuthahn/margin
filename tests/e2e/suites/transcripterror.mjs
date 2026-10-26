@@ -1,0 +1,15 @@
+import { setup, ok, panelUrl } from '../harness.mjs';
+const { context, sw, page, server } = await setup();
+await context.route('https://www.youtube.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Video</title><p>No player here</p>' }));
+await page.goto('https://www.youtube.com/watch?v=none');
+await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
+const panel = await (await page.waitForSelector('#crest')).contentFrame();
+await panel.waitForSelector('.preset');
+await panel.click('.shortcut-dismiss').catch(() => {});
+await panel.click('.preset');
+await panel.waitForSelector('.message.error .error-more:not([hidden])', { timeout: 20000 });
+await panel.click('.message.error .error-more');
+const card = await panel.$eval('.message.error', (c) => ({ text: c.querySelector('.error-text').textContent, detail: c.querySelector('.error-detail').textContent, shown: !c.querySelector('.error-detail').hidden }));
+ok('transcript error keeps the source codes out of its message', card.text.startsWith('Không lấy được transcript của video. ') && !card.text.includes('transcript-panel-empty'), card.text);
+ok('details list the transcript sources tried', card.shown && card.detail === 'Nguồn transcript đã thử: none, transcript-panel-empty', card.detail);
+await context.close(); server.close();
