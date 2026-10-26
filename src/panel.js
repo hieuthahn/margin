@@ -9,6 +9,7 @@ import { createDropdown } from './dropdown.js';
 import { EFFORT_OPTIONS, effortOptions, saveSettings } from './settings.js';
 import { openShortcutSettings } from './shortcut.js';
 import { renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
+import { sourceTabId } from './source-tab.js';
 import { refreshBar, refreshPageTab, refreshSkills } from './panel-bar.js';
 import { mountOnboarding } from './onboarding.js';
 import { appendMessage } from './panel-messages.js';
@@ -92,6 +93,11 @@ window.addEventListener('focus', () => {
   refreshPageTab();
 });
 chrome.tabs.onActivated.addListener(() => refreshPageTab());
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (tabId === sourceTabId) {
+    refreshPageTab();
+  }
+});
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'complete' || changeInfo.title) {
     refreshPageTab();

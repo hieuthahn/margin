@@ -140,9 +140,23 @@ chrome.commands.onCommand.addListener((command, tab) => {
 
 chrome.action.onClicked.addListener(toggleSidebar);
 
+/**
+ * Continue a tab's chat in a browser tab of its own beside it, and put the in-page sidebar away.
+ * @param {number} sourceId
+ * @returns {Promise<void>}
+ */
+async function openInTab (sourceId) {
+  const source = await chrome.tabs.get(sourceId);
+  await chrome.tabs.create({ url: chrome.runtime.getURL(`panel.html?source=${sourceId}`), index: source.index + 1, windowId: source.windowId });
+  await runOverlay(sourceId, 'close').catch(() => {});
+  await markTab(sourceId, false);
+}
+
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === 'overlay-state' && sender.tab?.id !== undefined) {
     markTab(sender.tab.id, message.open);
+  } else if (message?.type === 'open-in-tab' && Number.isInteger(message.tabId)) {
+    openInTab(message.tabId).catch((error) => console.error('open in tab failed', error));
   }
 });
 

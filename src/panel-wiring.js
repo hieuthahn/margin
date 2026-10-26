@@ -1,4 +1,4 @@
-import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, followBottom, renderQueue, resumeConversation, stopAll, submitText, updateSendState } from './panel-session.js';
 import { runUserAction } from './panel-messages.js';
 import { seekVideo } from './timestamps.js';
@@ -31,6 +31,9 @@ export function wireThreadAndComposer () {
         state.promptInput.focus();
       }
     });
+  }
+  document.documentElement.classList.toggle('tab-panel', tabPanel);
+  if (embedded || tabPanel) {
     resumeConversation();
   } else {
     connectToBackground();
