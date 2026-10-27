@@ -1,21 +1,14 @@
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { claudeUsage, codexUsage, isSpent, runOnAccounts } from './accounts.mjs';
 import { approvedTools } from './approval.mjs';
+import { child, CLAUDE_BIN, runCli, startAppServer, WORK_DIR } from './cli.mjs';
 import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
 import { MAX_OUTGOING_BYTES, prependText, splitContent, withTranscript } from './content.mjs';
 import { inspectDesignMd } from './design-md.mjs';
 import { listLocalSkills, readLocalSkill } from './skills.mjs';
 import { resolveBrowserTools, toolActivity, userCodexServerOverrides, withToolInstructions } from './turn-tools.mjs';
 
-const CLAUDE_BIN = process.env.MARGIN_CLAUDE_BIN || process.env.CREST_AI_CLAUDE_BIN || join(homedir(), '.local/bin/claude');
-const CODEX_BIN = process.env.MARGIN_CODEX_BIN || process.env.CREST_AI_CODEX_BIN || 'codex';
-const LEGACY_WORK_DIR = join(homedir(), 'Library/Application Support/CrestAISidebar/sessions');
-// Claude Code files sessions by working folder, so keep the pre-rename folder while it exists or old chats stop resuming.
-const WORK_DIR = existsSync(LEGACY_WORK_DIR) ? LEGACY_WORK_DIR : join(homedir(), 'Library/Application Support/Margin/sessions');
-
-let child = null;
 let aborted = false;
 let pending = Buffer.alloc(0);
 
@@ -28,105 +21,6 @@ function send (message) {
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length, 0);
   process.stdout.write(Buffer.concat([header, body]));
-}
-
-/**
- * Spawn a CLI, feed it stdin, and hand each stdout JSON line to onEvent.
- * @param {string} command
- * @param {Array<string>} args
- * @param {string} input
- * @param {(event: object) => void} onEvent
- * @returns {Promise<{ code: number | null, stderr: string }>}
- */
-function runCli (command, args, input, onEvent) {
-  return new Promise((resolve) => {
-    child = spawn(command, args, { cwd: WORK_DIR, stdio: ['pipe', 'pipe', 'pipe'] });
-    let stdoutBuffer = '';
-    let stderr = '';
-
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => {
-      stdoutBuffer += chunk;
-      const lines = stdoutBuffer.split('\n');
-      stdoutBuffer = lines.pop();
-      for (const line of lines) {
-        try {
-          onEvent(JSON.parse(line));
-        } catch {
-          stderr += `${line}\n`;
-        }
-      }
-    });
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk;
-    });
-    child.on('error', (error) => resolve({ code: -1, stderr: error.message }));
-    child.on('close', (code) => resolve({ code, stderr }));
-    child.stdin.end(input);
-  });
-}
-
-/**
- * Start Codex app-server and return a minimal JSON-RPC client for it.
- * @param {Array<string>} args
- * @param {(message: object) => void} onNotification
- * @returns {{ request: (method: string, params: object) => Promise<object>, notify: (method: string) => void, closed: Promise<string> }}
- */
-function startAppServer (args, onNotification) {
-  child = spawn(CODEX_BIN, args, { cwd: WORK_DIR, stdio: ['pipe', 'pipe', 'pipe'] });
-  const waiting = new Map();
-  let nextId = 0;
-  let stdoutBuffer = '';
-  let stderr = '';
-  const write = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
-
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => {
-    stdoutBuffer += chunk;
-    const lines = stdoutBuffer.split('\n');
-    stdoutBuffer = lines.pop();
-    for (const line of lines) {
-      let message;
-      try {
-        message = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      if (message.method && message.id !== undefined) {
-        write({ id: message.id, result: message.method === 'mcpServer/elicitation/request' ? { action: 'decline' } : { decision: 'decline' } });
-      } else if (message.id !== undefined && waiting.has(message.id)) {
-        waiting.get(message.id)(message);
-        waiting.delete(message.id);
-      } else if (message.method) {
-        onNotification(message);
-      }
-    }
-  });
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => {
-    stderr = (stderr + chunk).slice(-4000);
-  });
-  const closed = new Promise((resolve) => {
-    child.on('error', (error) => resolve(error.message));
-    child.on('close', () => resolve(stderr));
-  });
-  closed.then((reason) => {
-    for (const resolve of waiting.values()) {
-      resolve({ error: { message: reason.trim().slice(-600) || 'Codex exited.' } });
-    }
-    waiting.clear();
-  });
-
-  return {
-    request: (method, params) => new Promise((resolve) => {
-      const id = ++nextId;
-      waiting.set(id, resolve);
-      write({ id, method, params });
-    }),
-    notify: (method) => write({ method }),
-    closed,
-  };
 }
 
 const CLAUDE_ALIASES = [
@@ -187,10 +81,11 @@ async function listCliModels () {
  * Run one turn on ChatGPT through Codex app-server, streaming the answer as it is written.
  * @param {object} request
  * @param {{ model: string, effort: string }} step
- * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string }>}
+ * @param {{ env: object, sessionId: string | null, last: boolean }} account
+ * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string, limited: boolean, usage: object | null }>}
  */
-async function runChatGpt (request, step) {
-  const sessionId = request.sessions?.chatgpt ?? null;
+async function runChatGpt (request, step, account) {
+  const { sessionId } = account;
   const { text, images } = splitContent(request.content);
   const imagePaths = images.map((image, index) => {
     const path = join(WORK_DIR, `image-${process.pid}-${index}.${image.mediaType.split('/')[1]}`);
@@ -206,10 +101,12 @@ async function runChatGpt (request, step) {
     ...(tool.blocked.length ? ['-c', `mcp_servers.${tool.name}.disabled_tools=${JSON.stringify(tool.blocked)}`] : []),
     '-c', `mcp_servers.${tool.name}.default_tools_approval_mode="approve"`,
   ]);
-  const args = ['app-server', '--disable', 'hooks', '--disable', 'plugins', '--disable', 'apps', ...userCodexServerOverrides(tools.map((tool) => tool.name)), ...toolConfig];
+  const args = ['app-server', '--disable', 'hooks', '--disable', 'plugins', '--disable', 'apps', ...userCodexServerOverrides(tools.map((tool) => tool.name), account.env.CODEX_HOME), ...toolConfig];
 
   let reply = '';
   let failure = '';
+  let limited = false;
+  let usage = null;
   const commentaryItems = new Set();
   let finishTurn;
   const turnFinished = new Promise((resolve) => {
@@ -228,6 +125,9 @@ async function runChatGpt (request, step) {
       send({ type: 'activity', label: params.item.text.split('\n')[0].slice(0, 90) });
     } else if (method === 'error' && !params.willRetry) {
       failure = params.error?.message ?? 'Codex reported an error.';
+      limited = params.error?.codexErrorInfo === 'usageLimitExceeded' && !reply;
+    } else if (method === 'account/rateLimits/updated') {
+      usage = codexUsage(params.rateLimits) ?? usage;
     } else if (method === 'thread/tokenUsage/updated' && params.tokenUsage?.last) {
       send({ type: 'usage', input: params.tokenUsage.last.inputTokens ?? 0, output: params.tokenUsage.last.outputTokens ?? 0, contextWindow: params.tokenUsage.modelContextWindow ?? null });
     } else if (method === 'turn/completed') {
@@ -236,7 +136,7 @@ async function runChatGpt (request, step) {
       }
       finishTurn();
     }
-  });
+  }, account.env);
   server.closed.then(finishTurn);
 
   const threadParams = { model: step.model, cwd: WORK_DIR, sandbox: 'read-only', approvalPolicy: 'never', baseInstructions: request.system };
@@ -246,6 +146,13 @@ async function runChatGpt (request, step) {
     failure = initialized.error.message;
   } else {
     server.notify('initialized');
+    const limits = await server.request('account/rateLimits/read');
+    usage = codexUsage(limits.result?.rateLimits);
+    limited = !account.last && (limits.result?.ordinaryUsageAllowed === false || isSpent(usage));
+  }
+  if (limited) {
+    failure = 'This account is near its usage limit.';
+  } else if (!initialized.error) {
     const opened = sessionId
       ? await server.request('thread/resume', { ...threadParams, threadId: sessionId })
       : await server.request('thread/start', threadParams);
@@ -272,17 +179,18 @@ async function runChatGpt (request, step) {
     rmSync(path, { force: true });
   }
 
-  return { ok: Boolean(reply) && !failure, text: reply, sessionId: threadId, reason: failure || (await server.closed).trim().slice(-600) || 'Codex did not answer.' };
+  return { ok: Boolean(reply) && !failure, text: reply, sessionId: threadId, reason: failure || (await server.closed).trim().slice(-600) || 'Codex did not answer.', limited, usage };
 }
 
 /**
  * Run one turn on Claude through Claude Code.
  * @param {object} request
  * @param {{ model: string, effort: string }} step
- * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string }>}
+ * @param {{ env: object, sessionId: string | null }} account
+ * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string, limited: boolean, usage: object | null }>}
  */
-async function runClaude (request, step) {
-  const sessionId = request.sessions?.claude ?? null;
+async function runClaude (request, step, account) {
+  const { sessionId } = account;
   const { tools } = request.resolvedTools;
   const allowed = tools.flatMap((tool) => tool.allowed.map((name) => `mcp__${tool.name}__${name}`));
   const blocked = tools.flatMap((tool) => tool.blocked.map((name) => `mcp__${tool.name}__${name}`));
@@ -311,6 +219,7 @@ async function runClaude (request, step) {
 
   let reply = '';
   let resultEvent = null;
+  let rateLimit = null;
   const { stderr } = await runCli(CLAUDE_BIN, args, input, (event) => {
     if (event.type === 'stream_event') {
       const delta = event.event?.delta;
@@ -325,21 +234,24 @@ async function runClaude (request, step) {
           send({ type: 'activity', label: toolActivity(tools, owner?.name ?? '', owner ? block.name.slice(`mcp__${owner.name}__`.length) : block.name) });
         }
       }
+    } else if (event.type === 'rate_limit_event') {
+      rateLimit = event.rate_limit_info;
     } else if (event.type === 'result') {
       resultEvent = event;
     }
-  });
+  }, account.env);
+  const usage = claudeUsage(rateLimit);
 
   const resolved = Object.keys(resultEvent?.modelUsage ?? {}).find((name) => name.includes(step.model)) ?? Object.keys(resultEvent?.modelUsage ?? {})[0];
   if (resolved) {
     send({ type: 'model-version', provider: 'claude', model: step.model, version: resolved });
   }
-  const usage = resultEvent?.usage;
-  if (usage) {
+  const tokens = resultEvent?.usage;
+  if (tokens) {
     send({
       type: 'usage',
-      input: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
-      output: usage.output_tokens ?? 0,
+      input: (tokens.input_tokens ?? 0) + (tokens.cache_read_input_tokens ?? 0) + (tokens.cache_creation_input_tokens ?? 0),
+      output: tokens.output_tokens ?? 0,
     });
   }
   if (resultEvent && !resultEvent.is_error) {
@@ -348,14 +260,17 @@ async function runClaude (request, step) {
       send({ type: 'delta', text: reply });
     }
 
-    return { ok: true, text: reply, sessionId: resultEvent.session_id, reason: '' };
+    return { ok: true, text: reply, sessionId: resultEvent.session_id, reason: '', limited: false, usage };
   }
+  const reason = String(resultEvent?.result ?? '').slice(0, 600) || stderr.trim().slice(-600) || 'Claude Code reported an error.';
 
   return {
     ok: Boolean(reply),
     text: reply,
     sessionId: resultEvent?.session_id ?? sessionId,
-    reason: String(resultEvent?.result ?? '').slice(0, 600) || stderr.trim().slice(-600) || 'Claude Code reported an error.',
+    reason,
+    limited: !reply && (rateLimit?.status === 'rejected' || /usage limit|hit your limit/i.test(reason)),
+    usage,
   };
 }
 
@@ -379,7 +294,12 @@ async function runChain (request) {
 
   for (const [index, step] of request.chain.entries()) {
     send({ type: 'provider', provider: step.provider, model: step.model, effort: step.effort });
-    const result = await RUNNERS[step.provider](request, step);
+    const result = await runOnAccounts(
+      step.provider,
+      request.sessions?.[step.provider] ?? null,
+      (account) => RUNNERS[step.provider](request, step, account),
+      (label) => send({ type: 'notice', code: 'account-switched', label }),
+    );
     if (aborted) {
       return;
     }

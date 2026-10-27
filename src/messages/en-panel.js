@@ -261,8 +261,4 @@ export const EN_PANEL = Object.freeze({
     'chat.mcpSignIn': 'The MCP server {name} needs you to sign in again. Open Settings and press Check tools. This turn ran without that server.',
     'chat.mcpFailed': 'Could not connect to the MCP server {name} ({reason}), so this turn ran without its tools.',
     'chat.mcpReview': 'The MCP server {name} has new or changed tools. Open Settings and press Check tools to approve them first.',
-    'chat.toolLimit': 'The model called tools for {n} rounds in this turn, so Margin stopped the tools and asked it to answer now.',
-    'chat.toolAccess': 'Margin may not call {host} for the {name} tool yet. Open Settings and save the webhook tool to allow it.',
-    'chat.toolMissing': '{name} is not installed on this computer, so this turn ran without it. If you do not use it, turn it off in Settings.',
-    'chat.toolDenied': '{name} is not allowed to run on this computer, so this turn ran without it. Margin will ask again next turn.',
 });

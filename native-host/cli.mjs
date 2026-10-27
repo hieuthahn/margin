@@ -1,0 +1,113 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+export const CLAUDE_BIN = process.env.MARGIN_CLAUDE_BIN || process.env.CREST_AI_CLAUDE_BIN || join(homedir(), '.local/bin/claude');
+const CODEX_BIN = process.env.MARGIN_CODEX_BIN || process.env.CREST_AI_CODEX_BIN || 'codex';
+const LEGACY_WORK_DIR = join(homedir(), 'Library/Application Support/CrestAISidebar/sessions');
+// Claude Code files sessions by working folder, so keep the pre-rename folder while it exists or old chats stop resuming.
+export const WORK_DIR = existsSync(LEGACY_WORK_DIR) ? LEGACY_WORK_DIR : join(homedir(), 'Library/Application Support/Margin/sessions');
+
+export let child = null;
+
+/**
+ * Spawn a CLI, feed it stdin, and hand each stdout JSON line to onEvent.
+ * @param {string} command
+ * @param {Array<string>} args
+ * @param {string} input
+ * @param {(event: object) => void} onEvent
+ * @param {object} [env]
+ * @returns {Promise<{ code: number | null, stderr: string }>}
+ */
+export function runCli (command, args, input, onEvent, env = process.env) {
+  return new Promise((resolve) => {
+    child = spawn(command, args, { cwd: WORK_DIR, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdoutBuffer = '';
+    let stderr = '';
+
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      stdoutBuffer += chunk;
+      const lines = stdoutBuffer.split('\n');
+      stdoutBuffer = lines.pop();
+      for (const line of lines) {
+        try {
+          onEvent(JSON.parse(line));
+        } catch {
+          stderr += `${line}\n`;
+        }
+      }
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', (error) => resolve({ code: -1, stderr: error.message }));
+    child.on('close', (code) => resolve({ code, stderr }));
+    child.stdin.end(input);
+  });
+}
+
+/**
+ * Start Codex app-server and return a minimal JSON-RPC client for it.
+ * @param {Array<string>} args
+ * @param {(message: object) => void} onNotification
+ * @param {object} [env]
+ * @returns {{ request: (method: string, params: object) => Promise<object>, notify: (method: string) => void, closed: Promise<string> }}
+ */
+export function startAppServer (args, onNotification, env = process.env) {
+  child = spawn(CODEX_BIN, args, { cwd: WORK_DIR, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const waiting = new Map();
+  let nextId = 0;
+  let stdoutBuffer = '';
+  let stderr = '';
+  const write = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
+
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    stdoutBuffer += chunk;
+    const lines = stdoutBuffer.split('\n');
+    stdoutBuffer = lines.pop();
+    for (const line of lines) {
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (message.method && message.id !== undefined) {
+        write({ id: message.id, result: message.method === 'mcpServer/elicitation/request' ? { action: 'decline' } : { decision: 'decline' } });
+      } else if (message.id !== undefined && waiting.has(message.id)) {
+        waiting.get(message.id)(message);
+        waiting.delete(message.id);
+      } else if (message.method) {
+        onNotification(message);
+      }
+    }
+  });
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => {
+    stderr = (stderr + chunk).slice(-4000);
+  });
+  const closed = new Promise((resolve) => {
+    child.on('error', (error) => resolve(error.message));
+    child.on('close', () => resolve(stderr));
+  });
+  closed.then((reason) => {
+    for (const resolve of waiting.values()) {
+      resolve({ error: { message: reason.trim().slice(-600) || 'Codex exited.' } });
+    }
+    waiting.clear();
+  });
+
+  return {
+    request: (method, params) => new Promise((resolve) => {
+      const id = ++nextId;
+      waiting.set(id, resolve);
+      write({ id, method, params });
+    }),
+    notify: (method) => write({ method }),
+    closed,
+  };
+}

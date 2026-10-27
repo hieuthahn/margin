@@ -261,8 +261,4 @@ export const VI_PANEL = Object.freeze({
     'chat.mcpSignIn': 'MCP server {name} cần đăng nhập lại. Mở Cài đặt và bấm Kiểm tra tool. Lượt này chạy không có server đó.',
     'chat.mcpFailed': 'Không kết nối được MCP server {name} ({reason}), nên lượt này chạy không có tool của nó.',
     'chat.mcpReview': 'MCP server {name} có tool mới hoặc vừa đổi mô tả. Mở Cài đặt, bấm Kiểm tra tool để duyệt trước.',
-    'chat.toolLimit': 'Model đã gọi tool {n} vòng trong lượt này, nên Margin dừng gọi tool và yêu cầu model trả lời luôn.',
-    'chat.toolAccess': 'Margin chưa có quyền gọi {host} cho tool {name}. Mở Cài đặt và lưu lại tool webhook để cấp quyền.',
-    'chat.toolMissing': 'Không tìm thấy {name} trên máy này, nên lượt này không có công cụ đó. Nếu không dùng, hãy tắt nó trong Cài đặt.',
-    'chat.toolDenied': 'Bạn chưa cho phép {name} chạy trên máy này, nên lượt này không có công cụ đó. Margin sẽ hỏi lại ở lượt sau.',
 });
