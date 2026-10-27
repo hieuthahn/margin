@@ -19,6 +19,7 @@ writeJson(join(home, '.claude-copy-of-a', '.claude.json'), { oauthAccount: { ema
 writeJson(join(home, '.claude-mem', 'notes.json'), {});
 writeJson(join(home, '.codex', 'auth.json'), { tokens: { id_token: idToken('c@x') } });
 writeJson(join(home, '.codex-t3', 'd', 'auth.json'), { tokens: { id_token: idToken('d@x') } });
+writeFileSync(join(home, '.codex-t3', 'd', 'config.toml'), '[mcp_servers.private]\ncommand = "private-mcp"\n');
 
 const shared = `
 const { appendFileSync, readFileSync } = require('node:fs');
@@ -69,7 +70,7 @@ process.stdin.on('data', (chunk) => {
       threadId = params.threadId ?? 't-' + name;
       out({ id, result: { thread: { id: threadId } } });
     } else if (method === 'turn/start') {
-      log({ cli: 'codex', name, resume: resumed ? threadId : null, transcript: params.input[0].text.includes('previous_conversation') });
+      log({ cli: 'codex', name, offPrivate: process.argv.includes('mcp_servers.private.enabled=false'), resume: resumed ? threadId : null, transcript: params.input[0].text.includes('previous_conversation') });
       out({ id, result: { turn: {} } });
       if (plan.limitError) {
         out({ method: 'error', params: { error: { message: "You've hit your usage limit.", codexErrorInfo: 'usageLimitExceeded' }, willRetry: false } });
@@ -156,6 +157,7 @@ ok('a rejected turn retries on the next account', JSON.stringify(run.calls.map((
 ok('the retry tells the panel', JSON.stringify(switched(run.messages)) === '["a@x"]', JSON.stringify(switched(run.messages)));
 
 run = await turn({ chatgpt: { default: { used: 0.95 } } }, 'chatgpt');
+ok('the account switched to has its own MCP servers turned off', run.calls[0]?.offPrivate === true, JSON.stringify(run.calls));
 ok('Codex skips an account past 90% before starting a turn', JSON.stringify(run.calls.map((call) => call.name)) === '["d"]' && done(run.messages)?.sessionId === 't-d', JSON.stringify(run.calls));
 
 run = await turn({ chatgpt: { default: { used: 0.95 }, d: { used: 0.97 } } }, 'chatgpt');

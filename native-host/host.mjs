@@ -101,7 +101,7 @@ async function runChatGpt (request, step, account) {
     ...(tool.blocked.length ? ['-c', `mcp_servers.${tool.name}.disabled_tools=${JSON.stringify(tool.blocked)}`] : []),
     '-c', `mcp_servers.${tool.name}.default_tools_approval_mode="approve"`,
   ]);
-  const args = ['app-server', '--disable', 'hooks', '--disable', 'plugins', '--disable', 'apps', ...userCodexServerOverrides(tools.map((tool) => tool.name)), ...toolConfig];
+  const args = ['app-server', '--disable', 'hooks', '--disable', 'plugins', '--disable', 'apps', ...userCodexServerOverrides(tools.map((tool) => tool.name), account.env.CODEX_HOME), ...toolConfig];
 
   let reply = '';
   let failure = '';

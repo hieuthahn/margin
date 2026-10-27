@@ -97,11 +97,13 @@ export function toolActivity (tools, server, tool) {
 
 /**
  * List config overrides that switch off the user's own Codex MCP servers for this session.
+ * @param {Array<string>} ownNames
+ * @param {string} [codexHome]
  * @returns {Array<string>}
  */
-export function userCodexServerOverrides (ownNames) {
+export function userCodexServerOverrides (ownNames, codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex')) {
   try {
-    const config = readFileSync(join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml'), 'utf8');
+    const config = readFileSync(join(codexHome, 'config.toml'), 'utf8');
     const names = new Set([...config.matchAll(/^\[mcp_servers\.([\w-]+)\]/gm)].map((match) => match[1]));
     for (const name of ownNames) {
       names.delete(name);
