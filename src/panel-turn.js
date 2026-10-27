@@ -174,6 +174,7 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
       content: withLanguage(content, settings.language),
       sessions: state.conversation.sessions ?? {},
       accountOrder: settings.accountOrder,
+      accountsOff: settings.accountsOff,
       transcript: priorTranscript(),
       allowActions: settings.allowActions,
       browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],

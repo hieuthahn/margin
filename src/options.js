@@ -175,6 +175,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
     providers: structuredClone(settings.providers),
     chain: structuredClone(settings.providerChain),
     accountOrder: structuredClone(settings.accountOrder),
+    accountsOff: structuredClone(settings.accountsOff),
     keys: { ...keys },
     taskModels: structuredClone(settings.taskModels),
     customTasks: structuredClone(settings.customTasks),
@@ -222,6 +223,7 @@ function readForm () {
       providers: state.providers,
       providerChain: state.chain,
       accountOrder: state.accountOrder,
+      accountsOff: state.accountsOff,
       taskModels,
       customTasks: state.customTasks.map((task) => ({ id: task.id, label: task.label.trim() })),
     },
@@ -390,6 +392,7 @@ document.getElementById('reset').addEventListener('click', () => {
   const apiSteps = state.chain.filter((step) => !isNativeProvider(step.id));
   state.chain = [...nativeDefaults, ...apiSteps];
   state.accountOrder = {};
+  state.accountsOff = {};
   for (const task of Object.keys(state.taskModels)) {
     state.taskModels[task] = {
       ...state.taskModels[task],

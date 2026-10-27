@@ -297,7 +297,7 @@ async function runChain (request) {
     const result = await runOnAccounts(
       step.provider,
       request.sessions?.[step.provider] ?? null,
-      request.accountOrder?.[step.provider] ?? [],
+      { order: request.accountOrder?.[step.provider] ?? [], off: request.accountsOff?.[step.provider] ?? [] },
       (account) => RUNNERS[step.provider](request, step, account),
       (label) => send({ type: 'notice', code: 'account-switched', label }),
     );

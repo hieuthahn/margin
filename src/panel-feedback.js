@@ -21,6 +21,8 @@ async function askQuietly ({ system, content }) {
     system,
     content,
     sessions: {},
+    accountOrder: settings.accountOrder,
+    accountsOff: settings.accountsOff,
     transcript: [],
     allowActions: false,
     browserTools: [],

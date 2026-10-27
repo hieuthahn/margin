@@ -94,4 +94,35 @@ const calls = (() => {
   }
 })();
 ok('a new chat runs on the first account in the saved order', JSON.stringify(calls) === '[".claude-team"]', JSON.stringify(calls));
+
+await opt.bringToFront();
+await claudeRow.locator('.account[data-id="team@x"] input').uncheck();
+const meSwitch = claudeRow.locator('.account[data-id="me@x"] input');
+ok('the last account still on cannot be turned off', await meSwitch.isDisabled() && (await meSwitch.getAttribute('title')) === 'Cần ít nhất một tài khoản đang bật.');
+await claudeRow.locator('.account[data-id="team@x"] input').check();
+ok('turning an account back on frees the other switch', !(await meSwitch.isDisabled()));
+await claudeRow.locator('.account[data-id="team@x"] input').uncheck();
+await opt.click('button.save');
+await opt.waitForFunction(() => document.querySelector('button.save').disabled);
+const off = await sw.evaluate(() => chrome.storage.local.get('accountsOff'));
+ok('Save stores the accounts turned off', JSON.stringify(off.accountsOff?.claude) === '["team@x"]', JSON.stringify(off));
+for (const scheme of ['light', 'dark']) {
+  await opt.emulateMedia({ colorScheme: scheme });
+  await claudeRow.screenshot({ path: `accountsui-off-${scheme}.png` });
+}
+
+rmSync(join(root, 'calls.log'), { force: true });
+await page.bringToFront();
+await page.click('#new-chat');
+await page.fill('#prompt', 'again');
+await page.press('#prompt', 'Enter');
+await page.waitForFunction(() => document.body.innerText.includes('from default'), null, { timeout: 15000 }).catch(() => {});
+const later = (() => {
+  try {
+    return readFileSync(join(root, 'calls.log'), 'utf8').trim().split('\n');
+  } catch {
+    return [];
+  }
+})();
+ok('a new chat skips the account turned off', JSON.stringify(later) === '["default"]', JSON.stringify(later));
 await context.close();

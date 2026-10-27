@@ -144,6 +144,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   providers: [],
   providerChain: DEFAULT_CHAIN,
   accountOrder: {},
+  accountsOff: {},
 });
 
 /**
@@ -211,8 +212,18 @@ export async function loadSettings () {
     sidebarMode: stored.sidebarMode === 'push' ? 'push' : 'overlay',
     providers,
     providerChain,
-    accountOrder: Object.fromEntries(Object.keys(NATIVE_PROVIDERS).map((id) => [id, (Array.isArray(stored.accountOrder?.[id]) ? stored.accountOrder[id] : []).filter((key) => typeof key === 'string')])),
+    accountOrder: keyLists(stored.accountOrder),
+    accountsOff: keyLists(stored.accountsOff),
   };
+}
+
+/**
+ * Read a stored account key list per CLI provider, dropping anything that is not a key.
+ * @param {unknown} stored
+ * @returns {Record<string, Array<string>>}
+ */
+function keyLists (stored) {
+  return Object.fromEntries(Object.keys(NATIVE_PROVIDERS).map((id) => [id, (Array.isArray(stored?.[id]) ? stored[id] : []).filter((key) => typeof key === 'string')]));
 }
 
 /**

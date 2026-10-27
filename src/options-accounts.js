@@ -16,7 +16,7 @@ export function orderAccounts (accounts, order) {
 
 /**
  * Mount the account priority lists shown under the Claude and ChatGPT rows.
- * @param {{ getState: () => { accountOrder: Record<string, Array<string>> }, onChange: () => void }} params
+ * @param {{ getState: () => { accountOrder: Record<string, Array<string>>, accountsOff: Record<string, Array<string>> }, onChange: () => void }} params
  * @returns {{ build: (providerId: string) => HTMLElement, load: (body: HTMLElement) => void }}
  */
 export function mountAccounts ({ getState, onChange }) {
@@ -31,6 +31,8 @@ export function mountAccounts ({ getState, onChange }) {
   function renderList (body, accounts) {
     const providerId = body.dataset.provider;
     const ordered = orderAccounts(accounts, getState().accountOrder[providerId] ?? []);
+    const off = getState().accountsOff[providerId] ?? [];
+    const onCount = accounts.filter((account) => !off.includes(account.key)).length;
     const list = body.querySelector('.account-list');
     list.replaceChildren(...ordered.map((account, index) => {
       const item = document.createElement('li');
@@ -38,6 +40,12 @@ export function mountAccounts ({ getState, onChange }) {
       item.dataset.id = account.key;
       const row = document.createElement('div');
       row.className = 'provider-row';
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.checked = !off.includes(account.key);
+      toggle.disabled = toggle.checked && onCount === 1;
+      toggle.title = toggle.disabled ? t('options.accountLastOn') : '';
+      toggle.setAttribute('aria-label', t('options.enable', { name: account.label }));
       const name = document.createElement('div');
       name.className = 'provider-name';
       name.innerHTML = '<strong></strong>';
@@ -47,7 +55,7 @@ export function mountAccounts ({ getState, onChange }) {
         used.textContent = t('options.accountUsed', { percent: Math.round(account.used * 100) });
         name.append(used);
       }
-      row.append(buildDragHandle(index, t('options.reorder', { name: account.label })), name);
+      row.append(buildDragHandle(index, t('options.reorder', { name: account.label })), toggle, name);
       item.append(row);
 
       return item;
@@ -67,6 +75,17 @@ export function mountAccounts ({ getState, onChange }) {
     body.hidden = true;
     body.innerHTML = '<span class="hint"></span><ul class="account-list"></ul>';
     const list = body.querySelector('.account-list');
+    list.addEventListener('change', (event) => {
+      const key = event.target.closest('.account')?.dataset.id;
+      if (!key) {
+        return;
+      }
+      const off = (getState().accountsOff[providerId] ?? []).filter((item) => item !== key);
+      getState().accountsOff[providerId] = event.target.checked ? off : [...off, key];
+      renderList(body, known[providerId] ?? []);
+      list.querySelector(`.account[data-id="${CSS.escape(key)}"] input`)?.focus();
+      onChange();
+    });
     makeSortable(list, {
       itemSelector: '.account',
       onMove: (from, to) => {
