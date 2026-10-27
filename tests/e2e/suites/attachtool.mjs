@@ -45,5 +45,14 @@ const cross = await ask('attachcross');
 ok('a file on another origin falls back to Margin\'s own fetch when the site is allowed', toolResult(cross).includes('PDF-DELTA'), toolResult(cross).slice(0, 300));
 
 
+await sw.evaluate(() => chrome.storage.local.get('providers').then(({ providers }) => chrome.storage.local.set({ providers: providers.map((provider) => ({ ...provider, defaultModel: 'attachpdf', models: ['attachpdf'] })) })));
+await panel.click('#new-chat');
+const beforeSkill = chats().length;
+await panel.click('.preset:has-text("Tóm tắt")');
+await panel.waitForFunction(() => document.querySelector('.message.assistant:last-of-type .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 }).catch(() => {});
+const skill = chats().slice(beforeSkill).map((entry) => entry.json);
+ok('a preset skill can read a linked PDF too', skill[0]?.tools?.some((tool) => tool.function.name === 'read_page_attachment') && toolResult(skill).includes('PDF-DELTA'), toolResult(skill).slice(0, 200));
+ok('a preset skill still gets no webhook or MCP tools', skill[0]?.tools?.length === 1, JSON.stringify(skill[0]?.tools?.map((tool) => tool.function.name)));
+
 await context.close();
 server.close();
