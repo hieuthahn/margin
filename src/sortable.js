@@ -35,6 +35,7 @@ function reducedMotion () {
  * @param {{ itemSelector: string, onMove: (from: number, to: number) => void }} options
  */
 export function makeSortable (list, { itemSelector, onMove }) {
+  list.dataset.sortable = '';
   const items = () => [...list.querySelectorAll(`:scope > ${itemSelector}`)];
   const tops = () => new Map(items().map((item) => [item.dataset.id, item.getBoundingClientRect().top]));
 
@@ -69,7 +70,7 @@ export function makeSortable (list, { itemSelector, onMove }) {
 
   list.addEventListener('keydown', (event) => {
     const handle = event.target.closest('[data-drag-handle]');
-    if (!handle || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) {
+    if (!handle || handle.closest('[data-sortable]') !== list || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) {
       return;
     }
     event.preventDefault();
@@ -88,7 +89,7 @@ export function makeSortable (list, { itemSelector, onMove }) {
 
   list.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('[data-drag-handle]');
-    if (!handle || event.button !== 0) {
+    if (!handle || handle.closest('[data-sortable]') !== list || event.button !== 0) {
       return;
     }
     event.preventDefault();

@@ -22,11 +22,12 @@ function ensureId (element, prefix) {
  * @param {HTMLButtonElement} button
  * @param {HTMLElement} body
  * @param {boolean} open
+ * @param {string} [closedKey]
  */
-export function setDisclosure (button, body, open) {
+export function setDisclosure (button, body, open, closedKey = 'options.edit') {
   body.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
-  button.textContent = t(open ? 'options.collapse' : 'options.edit');
+  button.textContent = t(open ? 'options.collapse' : closedKey);
 }
 
 /**
