@@ -125,4 +125,21 @@ const later = (() => {
   }
 })();
 ok('a new chat skips the account turned off', JSON.stringify(later) === '["default"]', JSON.stringify(later));
+
+rmSync(join(root, 'calls.log'), { force: true });
+await page.click('.message.assistant >> nth=-1 >> .reply-dislike');
+await page.fill('.feedback-note', 'Too long');
+await page.press('.feedback-note', 'Enter');
+const distillCalls = await (async () => {
+  for (let tries = 0; tries < 50; tries += 1) {
+    try {
+      return readFileSync(join(root, 'calls.log'), 'utf8').trim().split('\n');
+    } catch {
+      await page.waitForTimeout(200);
+    }
+  }
+
+  return [];
+})();
+ok('the hidden feedback prompt skips the account turned off', JSON.stringify(distillCalls) === '["default"]', JSON.stringify(distillCalls));
 await context.close();
