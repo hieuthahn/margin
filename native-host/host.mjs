@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { claudeUsage, codexUsage, isSpent, runOnAccounts } from './accounts.mjs';
 import { approvedTools } from './approval.mjs';
 import { child, CLAUDE_BIN, runCli, startAppServer, WORK_DIR } from './cli.mjs';
 import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
@@ -80,10 +81,11 @@ async function listCliModels () {
  * Run one turn on ChatGPT through Codex app-server, streaming the answer as it is written.
  * @param {object} request
  * @param {{ model: string, effort: string }} step
- * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string }>}
+ * @param {{ env: object, sessionId: string | null, last: boolean }} account
+ * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string, limited: boolean, usage: object | null }>}
  */
-async function runChatGpt (request, step) {
-  const sessionId = request.sessions?.chatgpt ?? null;
+async function runChatGpt (request, step, account) {
+  const { sessionId } = account;
   const { text, images } = splitContent(request.content);
   const imagePaths = images.map((image, index) => {
     const path = join(WORK_DIR, `image-${process.pid}-${index}.${image.mediaType.split('/')[1]}`);
@@ -103,6 +105,8 @@ async function runChatGpt (request, step) {
 
   let reply = '';
   let failure = '';
+  let limited = false;
+  let usage = null;
   const commentaryItems = new Set();
   let finishTurn;
   const turnFinished = new Promise((resolve) => {
@@ -121,6 +125,9 @@ async function runChatGpt (request, step) {
       send({ type: 'activity', label: params.item.text.split('\n')[0].slice(0, 90) });
     } else if (method === 'error' && !params.willRetry) {
       failure = params.error?.message ?? 'Codex reported an error.';
+      limited = params.error?.codexErrorInfo === 'usageLimitExceeded' && !reply;
+    } else if (method === 'account/rateLimits/updated') {
+      usage = codexUsage(params.rateLimits) ?? usage;
     } else if (method === 'thread/tokenUsage/updated' && params.tokenUsage?.last) {
       send({ type: 'usage', input: params.tokenUsage.last.inputTokens ?? 0, output: params.tokenUsage.last.outputTokens ?? 0, contextWindow: params.tokenUsage.modelContextWindow ?? null });
     } else if (method === 'turn/completed') {
@@ -129,7 +136,7 @@ async function runChatGpt (request, step) {
       }
       finishTurn();
     }
-  });
+  }, account.env);
   server.closed.then(finishTurn);
 
   const threadParams = { model: step.model, cwd: WORK_DIR, sandbox: 'read-only', approvalPolicy: 'never', baseInstructions: request.system };
@@ -139,6 +146,13 @@ async function runChatGpt (request, step) {
     failure = initialized.error.message;
   } else {
     server.notify('initialized');
+    const limits = await server.request('account/rateLimits/read');
+    usage = codexUsage(limits.result?.rateLimits);
+    limited = !account.last && (limits.result?.ordinaryUsageAllowed === false || isSpent(usage));
+  }
+  if (limited) {
+    failure = 'This account is near its usage limit.';
+  } else if (!initialized.error) {
     const opened = sessionId
       ? await server.request('thread/resume', { ...threadParams, threadId: sessionId })
       : await server.request('thread/start', threadParams);
@@ -165,17 +179,18 @@ async function runChatGpt (request, step) {
     rmSync(path, { force: true });
   }
 
-  return { ok: Boolean(reply) && !failure, text: reply, sessionId: threadId, reason: failure || (await server.closed).trim().slice(-600) || 'Codex did not answer.' };
+  return { ok: Boolean(reply) && !failure, text: reply, sessionId: threadId, reason: failure || (await server.closed).trim().slice(-600) || 'Codex did not answer.', limited, usage };
 }
 
 /**
  * Run one turn on Claude through Claude Code.
  * @param {object} request
  * @param {{ model: string, effort: string }} step
- * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string }>}
+ * @param {{ env: object, sessionId: string | null }} account
+ * @returns {Promise<{ ok: boolean, text: string, sessionId: string | null, reason: string, limited: boolean, usage: object | null }>}
  */
-async function runClaude (request, step) {
-  const sessionId = request.sessions?.claude ?? null;
+async function runClaude (request, step, account) {
+  const { sessionId } = account;
   const { tools } = request.resolvedTools;
   const allowed = tools.flatMap((tool) => tool.allowed.map((name) => `mcp__${tool.name}__${name}`));
   const blocked = tools.flatMap((tool) => tool.blocked.map((name) => `mcp__${tool.name}__${name}`));
@@ -204,6 +219,7 @@ async function runClaude (request, step) {
 
   let reply = '';
   let resultEvent = null;
+  let rateLimit = null;
   const { stderr } = await runCli(CLAUDE_BIN, args, input, (event) => {
     if (event.type === 'stream_event') {
       const delta = event.event?.delta;
@@ -218,21 +234,24 @@ async function runClaude (request, step) {
           send({ type: 'activity', label: toolActivity(tools, owner?.name ?? '', owner ? block.name.slice(`mcp__${owner.name}__`.length) : block.name) });
         }
       }
+    } else if (event.type === 'rate_limit_event') {
+      rateLimit = event.rate_limit_info;
     } else if (event.type === 'result') {
       resultEvent = event;
     }
-  });
+  }, account.env);
+  const usage = claudeUsage(rateLimit);
 
   const resolved = Object.keys(resultEvent?.modelUsage ?? {}).find((name) => name.includes(step.model)) ?? Object.keys(resultEvent?.modelUsage ?? {})[0];
   if (resolved) {
     send({ type: 'model-version', provider: 'claude', model: step.model, version: resolved });
   }
-  const usage = resultEvent?.usage;
-  if (usage) {
+  const tokens = resultEvent?.usage;
+  if (tokens) {
     send({
       type: 'usage',
-      input: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
-      output: usage.output_tokens ?? 0,
+      input: (tokens.input_tokens ?? 0) + (tokens.cache_read_input_tokens ?? 0) + (tokens.cache_creation_input_tokens ?? 0),
+      output: tokens.output_tokens ?? 0,
     });
   }
   if (resultEvent && !resultEvent.is_error) {
@@ -241,14 +260,17 @@ async function runClaude (request, step) {
       send({ type: 'delta', text: reply });
     }
 
-    return { ok: true, text: reply, sessionId: resultEvent.session_id, reason: '' };
+    return { ok: true, text: reply, sessionId: resultEvent.session_id, reason: '', limited: false, usage };
   }
+  const reason = String(resultEvent?.result ?? '').slice(0, 600) || stderr.trim().slice(-600) || 'Claude Code reported an error.';
 
   return {
     ok: Boolean(reply),
     text: reply,
     sessionId: resultEvent?.session_id ?? sessionId,
-    reason: String(resultEvent?.result ?? '').slice(0, 600) || stderr.trim().slice(-600) || 'Claude Code reported an error.',
+    reason,
+    limited: !reply && (rateLimit?.status === 'rejected' || /usage limit|hit your limit/i.test(reason)),
+    usage,
   };
 }
 
@@ -272,7 +294,12 @@ async function runChain (request) {
 
   for (const [index, step] of request.chain.entries()) {
     send({ type: 'provider', provider: step.provider, model: step.model, effort: step.effort });
-    const result = await RUNNERS[step.provider](request, step);
+    const result = await runOnAccounts(
+      step.provider,
+      request.sessions?.[step.provider] ?? null,
+      (account) => RUNNERS[step.provider](request, step, account),
+      (label) => send({ type: 'notice', code: 'account-switched', label }),
+    );
     if (aborted) {
       return;
     }

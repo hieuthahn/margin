@@ -17,11 +17,12 @@ export let child = null;
  * @param {Array<string>} args
  * @param {string} input
  * @param {(event: object) => void} onEvent
+ * @param {object} [env]
  * @returns {Promise<{ code: number | null, stderr: string }>}
  */
-export function runCli (command, args, input, onEvent) {
+export function runCli (command, args, input, onEvent, env = process.env) {
   return new Promise((resolve) => {
-    child = spawn(command, args, { cwd: WORK_DIR, stdio: ['pipe', 'pipe', 'pipe'] });
+    child = spawn(command, args, { cwd: WORK_DIR, env, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdoutBuffer = '';
     let stderr = '';
 
@@ -52,10 +53,11 @@ export function runCli (command, args, input, onEvent) {
  * Start Codex app-server and return a minimal JSON-RPC client for it.
  * @param {Array<string>} args
  * @param {(message: object) => void} onNotification
+ * @param {object} [env]
  * @returns {{ request: (method: string, params: object) => Promise<object>, notify: (method: string) => void, closed: Promise<string> }}
  */
-export function startAppServer (args, onNotification) {
-  child = spawn(CODEX_BIN, args, { cwd: WORK_DIR, stdio: ['pipe', 'pipe', 'pipe'] });
+export function startAppServer (args, onNotification, env = process.env) {
+  child = spawn(CODEX_BIN, args, { cwd: WORK_DIR, env, stdio: ['pipe', 'pipe', 'pipe'] });
   const waiting = new Map();
   let nextId = 0;
   let stdoutBuffer = '';
