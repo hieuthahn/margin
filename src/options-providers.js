@@ -26,12 +26,13 @@ export function sendsKeyInClear (baseUrl, key) {
  *   findProvider: (id: string) => object | undefined,
  *   labelOf: (id: string) => string,
  *   buildModelPicker: (providerId: string, options: object) => HTMLElement,
+ *   accounts: ReturnType<typeof import('./options-accounts.js').mountAccounts>,
  *   tasks: ReturnType<typeof import('./options-tasks.js').mountTaskTable>,
  *   onChange: () => void,
  * }} params
  * @returns {{ render: () => void, add: (presetId: string) => void }}
  */
-export function mountProviderList ({ root, getState, findProvider, labelOf, buildModelPicker, tasks, onChange }) {
+export function mountProviderList ({ root, getState, findProvider, labelOf, buildModelPicker, accounts, tasks, onChange }) {
   const openEditors = new Set();
 
   /**
@@ -143,8 +144,10 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       name.querySelector('span').textContent = provider ? provider.baseUrl || t('options.noBaseUrl') : t(isBuiltinProvider(step.id) ? 'options.builtinMeta' : 'options.cliMeta');
       row.append(buildDragHandle(index, t('options.reorder', { name: labelOf(step.id) })), toggle, name);
 
+      const cli = !provider && !isBuiltinProvider(step.id);
       const buttons = [
         ...(provider ? [['edit', openEditors.has(step.id) ? t('options.collapse') : t('options.edit'), '', false], ['remove', t('options.remove'), '', false]] : []),
+        ...(cli ? [['accounts', openEditors.has(step.id) ? t('options.collapse') : t('options.accounts'), '', false]] : []),
       ];
       for (const [action, text, title, disabled] of buttons) {
         const button = document.createElement('button');
@@ -165,6 +168,14 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (provider) {
         item.append(buildEditor(provider));
         linkDisclosure(row.querySelector('[data-action="edit"]'), item.querySelector('.provider-body'), name.querySelector('strong'));
+      } else if (cli) {
+        const body = accounts.build(step.id);
+        item.append(body);
+        linkDisclosure(row.querySelector('[data-action="accounts"]'), body, name.querySelector('strong'));
+        setDisclosure(row.querySelector('[data-action="accounts"]'), body, openEditors.has(step.id), 'options.accounts');
+        if (openEditors.has(step.id)) {
+          accounts.load(body);
+        }
       }
 
       return item;
@@ -248,6 +259,12 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         openEditors.add(id);
       }
       setDisclosure(button, item.querySelector('.provider-body'), openEditors.has(id));
+    } else if (button.dataset.action === 'accounts') {
+      if (!openEditors.delete(id)) {
+        openEditors.add(id);
+        accounts.load(item.querySelector('.provider-body'));
+      }
+      setDisclosure(button, item.querySelector('.provider-body'), openEditors.has(id), 'options.accounts');
     } else if (button.dataset.action === 'remove') {
       if (!confirm(t('options.removeConfirm', { name: labelOf(id) }))) {
         return;
