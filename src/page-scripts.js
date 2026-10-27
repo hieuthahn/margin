@@ -1,5 +1,6 @@
 import { collectDesignSignals, readArticle, readYouTubeFromPlayer, readYouTubeFromTranscriptPanel } from './extractors.js';
 import { controlOverlay } from './overlay.js';
+import { collectPageExtras } from './page-extras.js';
 
 /**
  * List the tools the page registered with WebMCP, read in the page's own world.
@@ -56,6 +57,7 @@ export function seekPlayer (targetSeconds) {
  */
 export const PAGE_SCRIPTS = Object.freeze({
   collectDesignSignals,
+  collectPageExtras,
   controlOverlay,
   readArticle,
   readPageTools,
