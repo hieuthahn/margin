@@ -1,0 +1,49 @@
+import { setup, ok, panelUrl } from '../harness.mjs';
+
+const { context, sw, page, server, port, chats } = await setup();
+await page.goto(`http://127.0.0.1:${port}/fullpage`);
+await page.waitForTimeout(500);
+await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
+const panel = await (await page.waitForSelector('#crest')).contentFrame();
+await panel.waitForSelector('.preset');
+
+/**
+ * Ask one question in a fresh chat with the given mock model and return every request the turn sent.
+ * @param {string} model
+ * @returns {Promise<Array<object>>}
+ */
+async function ask (model) {
+  await sw.evaluate((name) => chrome.storage.local.get('providers').then(({ providers }) => chrome.storage.local.set({ providers: providers.map((provider) => ({ ...provider, defaultModel: name, models: [name] })) })), model);
+  await panel.click('#new-chat');
+  const before = chats().length;
+  await panel.fill('#prompt', `Đọc tệp đính kèm ${model}`);
+  await panel.press('#prompt', 'Enter');
+  await panel.waitForFunction(() => document.querySelector('.message.assistant:last-of-type .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 }).catch(() => {});
+
+  return chats().slice(before).map((entry) => entry.json);
+}
+
+const toolResult = (requests) => JSON.stringify(requests.at(-1)?.messages.filter((message) => message.role === 'tool') ?? []);
+
+const pdf = await ask('attachpdf');
+ok('the attachment tool is offered when the page lists files', pdf[0]?.tools?.some((tool) => tool.function.name === 'read_page_attachment'), JSON.stringify(pdf[0]?.tools?.map((tool) => tool.function.name)));
+ok('the system prompt tells the model about the tool', JSON.stringify(pdf[0]?.messages[0]).includes('read_page_attachment with a URL'));
+ok('a linked PDF is downloaded and its text reaches the model', pdf.length === 2 && toolResult(pdf).includes('PDF-DELTA'), toolResult(pdf).slice(0, 300));
+
+const image = await ask('attachimg');
+const imageTurn = image.at(-1)?.messages ?? [];
+ok('a page image reaches the model as an image after the tool result', imageTurn.at(-2)?.role === 'tool' && imageTurn.at(-1)?.role === 'user' && JSON.stringify(imageTurn.at(-1)).includes('image_url'), JSON.stringify(imageTurn.slice(-2)).slice(0, 300));
+ok('the tool message itself stays plain text', typeof imageTurn.at(-2)?.content === 'string' && !('images' in (imageTurn.at(-2) ?? {})));
+
+const bad = await ask('attachbad');
+ok('an address the page does not list is refused', toolResult(bad).includes('not in the page'), toolResult(bad).slice(0, 200));
+
+const gone = await ask('attachgone');
+ok('a download that fails tells the model to ask the user for the file', toolResult(gone).includes('could not download') && toolResult(gone).includes('drop it into the chat'), toolResult(gone).slice(0, 300));
+
+const cross = await ask('attachcross');
+ok('a file on another origin falls back to Margin\'s own fetch when the site is allowed', toolResult(cross).includes('PDF-DELTA'), toolResult(cross).slice(0, 300));
+
+
+await context.close();
+server.close();
