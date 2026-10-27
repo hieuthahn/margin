@@ -141,7 +141,10 @@ const { scanAccounts } = await import('../../../native-host/accounts.mjs');
 ok('Claude accounts are the default login and each other email once', JSON.stringify(scanAccounts('claude').map((account) => account.key)) === '["a@x","b@x"]', JSON.stringify(scanAccounts('claude')));
 ok('Codex accounts include the T3 folders', JSON.stringify(scanAccounts('chatgpt').map((account) => account.key)) === '["c@x","d@x"]', JSON.stringify(scanAccounts('chatgpt')));
 
-let run = await turn({ claude: { default: { used: 0.95 } } }, 'claude');
+let run = await turn({ claude: { default: { used: 0 } } }, 'claude', 'from-before-rotation');
+ok('a session from before rotation resumes on the default account', run.calls[0]?.name === 'default' && run.calls[0]?.resume === 'from-before-rotation' && !switched(run.messages).length, JSON.stringify(run.calls));
+
+run = await turn({ claude: { default: { used: 0.95 } } }, 'claude');
 ok('a new chat starts on the default account', done(run.messages)?.sessionId === 's-default' && !switched(run.messages).length, JSON.stringify(run.calls));
 
 run = await turn({}, 'claude', 's-default');

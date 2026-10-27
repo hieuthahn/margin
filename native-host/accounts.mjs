@@ -136,7 +136,8 @@ export function isSpent (usage) {
  */
 export function accountQueue (provider, sessionId) {
   const { usage, owners } = loadState();
-  const owner = sessionId ? owners[sessionId] ?? 'default' : null;
+  const scanned = scanAccounts(provider);
+  const owner = sessionId ? owners[sessionId] ?? scanned[0]?.key : null;
   const reading = (account) => usage[`${provider}|${account.key}`];
   const rank = (account) => {
     const current = reading(account);
@@ -146,7 +147,7 @@ export function accountQueue (provider, sessionId) {
 
     return account.key === owner ? -1 : current?.resetsAt > Date.now() ? current.used : 0;
   };
-  const accounts = scanAccounts(provider).sort((first, second) => rank(first) - rank(second));
+  const accounts = scanned.sort((first, second) => rank(first) - rank(second));
 
   return accounts.map((account, index) => {
     const env = { ...process.env };
