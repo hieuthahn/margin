@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { ATTACHMENT_TOOL_NAME, ATTACHMENT_TOOL_RULE } from './page-attachments.js';
 import { isBuiltinProvider, streamBuiltin } from './builtin-ai.js';
 import { isNativeProvider, modelEfforts, providerKind, resolveEffort, streamChat } from './providers.js';
 import { loadCliModels, saveCliModels } from './settings.js';
@@ -164,7 +165,7 @@ async function callPageTool (call, tool, { pageTools, confirmTool, signal, onEve
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: null }>}
  */
-async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, browserTools = [], pageTools = null, allowActions = false, confirmTool, signal, onText, onEvent }) {
+async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, browserTools = [], pageTools = null, pageAttachments = null, allowActions = false, confirmTool, signal, onText, onEvent }) {
   const config = providers.find((provider) => provider.id === step.provider);
   if (!config) {
     throw new Error(t('error.providerRemoved'));
@@ -181,7 +182,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
   const pageToolMap = new Map((confirmTool ? pageTools?.tools ?? [] : []).map((tool) => [tool.functionName, tool]));
   const asFunction = (tool) => ({ type: 'function', function: { name: tool.functionName, description: tool.description, parameters: tool.inputSchema } });
   const tools = confirmTool
-    ? [...toFunctionTools(webhookTools), ...[...mcpTools.values()].map(asFunction), ...[...pageToolMap.values()].map(asFunction)]
+    ? [...toFunctionTools(webhookTools), ...[...mcpTools.values()].map(asFunction), ...[...pageToolMap.values()].map(asFunction), ...(pageAttachments ? [pageAttachments.tool] : [])]
     : [];
   let sent = false;
   const track = (event) => {
@@ -194,6 +195,12 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
       if (mcpTools.has(call.name)) {
         return callMcp(call, mcpTools.get(call.name), { session, confirmTool, signal, onEvent: track });
       }
+      if (pageAttachments && call.name === ATTACHMENT_TOOL_NAME) {
+        const args = parseArguments(call.arguments) ?? {};
+        onEvent({ type: 'activity', label: t('tool.calling', { name: pageAttachments.labelOf(args) }) });
+
+        return pageAttachments.call(args);
+      }
       if (pageToolMap.has(call.name)) {
         return callPageTool(call, pageToolMap.get(call.name), { pageTools, confirmTool, signal, onEvent: track });
       }
@@ -205,7 +212,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
     model: step.model,
     effort: resolveEffort(modelEfforts(config, step.model), step.effort),
     maxTokens: config.modelDetails?.[step.model]?.maxTokens,
-    system: tools.length ? [system, ...(session?.instructions ?? []), TOOL_RESULT_RULE].join('\n\n') : system,
+    system: tools.length ? [system, ...(session?.instructions ?? []), ...(confirmTool && pageAttachments ? [ATTACHMENT_TOOL_RULE] : []), TOOL_RESULT_RULE].join('\n\n') : system,
     content,
     transcript,
     signal,
@@ -238,6 +245,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
  *   webhookHeaders?: Record<string, string>,
  *   mcpServers?: Array<import('./mcp-tools.js').McpServer>,
  *   mcpHeaders?: Record<string, string>,
+ *   pageAttachments?: Awaited<ReturnType<typeof import('./page-attachments.js').openPageAttachments>>,
  *   confirmTool?: (call: { tool: import('./webhook-tools.js').WebhookTool, request: import('./webhook-tools.js').WebhookRequest, signal: AbortSignal }) => Promise<boolean>,
  *   language?: string,
  *   signal: AbortSignal,

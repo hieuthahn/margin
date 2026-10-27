@@ -1,0 +1,135 @@
+import { MAX_IMAGES, readFileItem } from './context-items.js';
+import { getActiveTab } from './page-context.js';
+import { collectPageExtras, fetchPageResource } from './page-extras.js';
+
+export const ATTACHMENT_TOOL_NAME = 'read_page_attachment';
+export const ATTACHMENT_TOOL_RULE = `You can call ${ATTACHMENT_TOOL_NAME} with a URL listed under "Linked files" or "Images on the page" in <page_content> to read that file's text or see that image. Call it when the answer depends on an attachment, one URL per call.`;
+
+const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_RESULT_CHARS = 100000;
+
+/**
+ * @typedef {{ url: string, name: string, kind: 'file' | 'image' }} PageAttachment
+ * @typedef {{ text: string, images?: Array<object> }} AttachmentResult
+ */
+
+/**
+ * Name an attachment from its label, else from the last part of its address.
+ * @param {string} label
+ * @param {string} url
+ * @returns {string}
+ */
+function attachmentName (label, url) {
+  const segment = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).at(-1) ?? '');
+
+  return segment || label || new URL(url).host;
+}
+
+/**
+ * List the files and images every frame of the tab shows, which is all the tool may fetch.
+ * @param {number} tabId
+ * @returns {Promise<Array<PageAttachment>>}
+ */
+async function listAttachments (tabId) {
+  const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: collectPageExtras }).catch(() => []);
+  const seen = new Set();
+
+  return results.flatMap((injection) => [
+    ...(injection.result?.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file' })),
+    ...(injection.result?.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image' })),
+  ]).filter((entry) => !seen.has(entry.url) && seen.add(entry.url));
+}
+
+/**
+ * Download a resource through the tab first, since the page's cookies and origin open most attachments, then from Margin itself.
+ * @param {number} tabId
+ * @param {string} url
+ * @returns {Promise<{ blob?: Blob, error?: string }>}
+ */
+async function download (tabId, url) {
+  const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: fetchPageResource, args: [url, MAX_BYTES] }).catch((error) => [{ result: { error: error.message } }]);
+  const fromTab = injection?.result ?? { error: 'the page did not answer' };
+  if (fromTab.dataUrl) {
+    return { blob: await (await fetch(fromTab.dataUrl)).blob() };
+  }
+  try {
+    const response = await fetch(url, { credentials: 'include' });
+    if (!response.ok) {
+      return { error: fromTab.error };
+    }
+    const blob = await response.blob();
+
+    return blob.size > MAX_BYTES ? { error: `the file is larger than ${MAX_BYTES / 1048576} MB` } : { blob };
+  } catch {
+    return { error: fromTab.error };
+  }
+}
+
+/**
+ * Turn a downloaded resource into tool output: the file's text, or the image as a block the model can see.
+ * @param {PageAttachment} entry
+ * @param {Blob} blob
+ * @returns {Promise<AttachmentResult>}
+ */
+async function readDownloaded (entry, blob) {
+  const name = /\.[a-z0-9]{2,5}$/i.test(entry.name) || !blob.type.startsWith('image/') ? entry.name : `${entry.name}.${blob.type.split('/')[1]}`;
+  let item;
+  try {
+    item = await readFileItem(new File([blob], name, { type: blob.type }));
+  } catch (error) {
+    return { text: `Margin downloaded ${entry.name} but could not read it: ${error.message}` };
+  }
+  if (item.image) {
+    return { text: `The image ${entry.name} is attached for you to look at.`, images: [{ type: 'image', source: { type: 'base64', media_type: item.image.mediaType, data: item.image.data } }] };
+  }
+  const cut = item.text.length > MAX_RESULT_CHARS || item.truncated;
+
+  return { text: `File: ${entry.name}${cut ? ' (cut to fit the size limit)' : ''}\n\n${item.text.slice(0, MAX_RESULT_CHARS)}` };
+}
+
+/**
+ * Offer the files and images of the active tab for one turn; calls refuse any address the page does not list.
+ * @returns {Promise<{ tool: object, call: (args: Record<string, unknown>) => Promise<AttachmentResult>, labelOf: (args: Record<string, unknown>) => string } | null>}
+ */
+export async function openPageAttachments () {
+  const tab = await getActiveTab().catch(() => null);
+  const attachments = tab ? await listAttachments(tab.id) : [];
+  if (attachments.length === 0) {
+    return null;
+  }
+  let imagesSent = 0;
+  const find = (args) => attachments.find((entry) => entry.url === String(args?.url ?? '').trim());
+
+  return {
+    tool: {
+      type: 'function',
+      function: {
+        name: ATTACHMENT_TOOL_NAME,
+        description: 'Read a file (PDF, Word, text, CSV, JSON) or look at an image that the open page links to. Pass the exact URL from the "Linked files" or "Images on the page" list.',
+        parameters: { type: 'object', properties: { url: { type: 'string', description: 'The exact URL from the list.' } }, required: ['url'] },
+      },
+    },
+    labelOf: (args) => find(args)?.name ?? ATTACHMENT_TOOL_NAME,
+    call: async (args) => {
+      const entry = find(args);
+      if (!entry) {
+        return { text: 'This URL is not in the page\'s list of files and images, so Margin did not fetch it. Use a URL from the list exactly as written.' };
+      }
+      const current = await chrome.tabs.get(tab.id).catch(() => null);
+      if (current?.url !== tab.url) {
+        return { text: 'The page changed since this turn started, so Margin did not fetch the attachment.' };
+      }
+      if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
+        return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.` };
+      }
+      const { blob, error } = await download(tab.id, entry.url);
+      if (!blob) {
+        return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.` };
+      }
+      const result = await readDownloaded(entry, blob);
+      imagesSent += result.images?.length ?? 0;
+
+      return result;
+    },
+  };
+}

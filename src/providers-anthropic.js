@@ -71,7 +71,7 @@ function parseToolInput (text) {
 function toAnthropicHistory (history) {
   return history.reduce((messages, entry) => {
     if (entry.role === 'tool') {
-      const result = { type: 'tool_result', tool_use_id: entry.tool_call_id, content: entry.content };
+      const result = { type: 'tool_result', tool_use_id: entry.tool_call_id, content: entry.images ? [{ type: 'text', text: entry.content }, ...entry.images] : entry.content };
       const last = messages.at(-1);
       if (last?.role === 'user' && last.content.every((block) => block.type === 'tool_result')) {
         last.content.push(result);
