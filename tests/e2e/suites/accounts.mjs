@@ -124,9 +124,10 @@ function exchange (message) {
  * @param {string} provider
  * @param {string | null} sessionId
  * @param {Record<string, Array<string>>} [accountOrder]
+ * @param {Record<string, Array<string>>} [accountsOff]
  * @returns {Promise<{ messages: Array<object>, calls: Array<object> }>}
  */
-async function turn (plan, provider, sessionId = null, accountOrder = undefined) {
+async function turn (plan, provider, sessionId = null, accountOrder = undefined, accountsOff = undefined) {
   writeFileSync(join(home, 'plan.json'), JSON.stringify(plan));
   rmSync(join(home, 'calls.log'), { force: true });
   const messages = await exchange({
@@ -137,6 +138,7 @@ async function turn (plan, provider, sessionId = null, accountOrder = undefined)
     transcript: [{ role: 'user', text: 'first' }, { role: 'assistant', text: 'answer' }],
     sessions: sessionId ? { [provider]: sessionId } : {},
     accountOrder,
+    accountsOff,
     browserTools: [],
   });
   let calls = [];
@@ -195,6 +197,17 @@ ok('an account that is not signed in is left out of the order', run.calls[0]?.na
 run = await turn({ claude: { default: { rejected: true } } }, 'claude', null, { claude: ['a@x', 'b@x'] });
 ok('a refused turn moves to the next account in the chosen order', JSON.stringify(run.calls.map((call) => call.name)) === '["default",".claude-b"]', JSON.stringify(run.calls));
 
+rmSync(join(home, 'Library/Application Support/Margin/sessions/accounts.json'));
+await turn({}, 'claude');
+run = await turn({}, 'claude', null, undefined, { claude: ['a@x'] });
+ok('a new chat skips an account that is turned off', JSON.stringify(run.calls.map((call) => call.name)) === '[".claude-b"]' && !switched(run.messages).length, JSON.stringify(run.calls));
+
+run = await turn({}, 'claude', 's-default', undefined, { claude: ['a@x'] });
+ok('a chat on an account turned off moves to the next one and says so', run.calls[0]?.name === '.claude-b' && run.calls[0]?.transcript === true && JSON.stringify(switched(run.messages)) === '["b@x"]', JSON.stringify(run.calls));
+
+run = await turn({}, 'claude', null, undefined, { claude: ['a@x', 'b@x'] });
+ok('turning every account off ends the turn with an error and runs nothing', !run.calls.length && run.messages.some((message) => message.type === 'error' && /turned off/.test(message.message)), JSON.stringify(run.messages));
+
 const [listed] = await exchange({ type: 'list-accounts' });
 ok('the host lists each provider\'s accounts in scan order', JSON.stringify(listed?.claude?.map((account) => account.key)) === '["a@x","b@x"]' && JSON.stringify(listed?.chatgpt?.map((account) => account.key)) === '["c@x","d@x"]', JSON.stringify(listed));
-ok('a listed account carries its last usage or null', listed?.claude?.[0]?.used === 1 && listed?.claude?.[1]?.used === 0.1 && listed?.chatgpt?.[0]?.used === null, JSON.stringify(listed?.claude));
+ok('a listed account carries its last usage or null', listed?.claude?.[0]?.used === 0.1 && listed?.claude?.[1]?.used === 0.1 && listed?.chatgpt?.[0]?.used === null, JSON.stringify(listed?.claude));

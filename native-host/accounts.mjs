@@ -130,15 +130,17 @@ export function isSpent (usage) {
 /**
  * Order a provider's accounts for one turn and give each the env and session it runs with.
  * The session's own account goes first while it has room, so a chat keeps its session; the rest follow the user's order.
+ * Accounts the user turned off are left out.
  * @param {string} provider
  * @param {string | null} sessionId
- * @param {Array<string>} [order]
+ * @param {{ order?: Array<string>, off?: Array<string> }} [preferences]
  * @returns {Array<{ key: string, label: string, env: object, sessionId: string | null, last: boolean }>}
  */
-export function accountQueue (provider, sessionId, order = []) {
+export function accountQueue (provider, sessionId, { order = [], off = [] } = {}) {
   const { usage, owners } = loadState();
-  const scanned = scanAccounts(provider);
-  const owner = sessionId ? owners[sessionId] ?? scanned[0]?.key : null;
+  const all = scanAccounts(provider);
+  const owner = sessionId ? owners[sessionId] ?? all[0]?.key : null;
+  const scanned = all.filter((account) => !off.includes(account.key));
   const keys = scanned.map((account) => account.key);
   const priority = [...order.filter((key) => keys.includes(key)), ...keys.filter((key) => !order.includes(key))];
   const rank = (account) => {
@@ -166,14 +168,14 @@ export function accountQueue (provider, sessionId, order = []) {
  * Run a turn on each account in order until one is not out of quota, remembering usage and the session's account.
  * @param {string} provider
  * @param {string | null} sessionId
- * @param {Array<string>} order
+ * @param {{ order?: Array<string>, off?: Array<string> }} preferences
  * @param {(account: object) => Promise<{ ok: boolean, sessionId: string | null, limited?: boolean, usage?: { used: number, resetsAt: number } }>} run
  * @param {(label: string) => void} onSwitch
  * @returns {Promise<object>}
  */
-export async function runOnAccounts (provider, sessionId, order, run, onSwitch) {
-  let result = null;
-  for (const [index, account] of accountQueue(provider, sessionId, order).entries()) {
+export async function runOnAccounts (provider, sessionId, preferences, run, onSwitch) {
+  let result = { ok: false, sessionId, reason: 'Every account is turned off in Settings → Providers → Accounts.' };
+  for (const [index, account] of accountQueue(provider, sessionId, preferences).entries()) {
     if (index > 0 || (sessionId && !account.sessionId)) {
       onSwitch(account.label);
     }
