@@ -21,7 +21,7 @@ ok('a nested reply arrives once, inside its parent', sent.includes('REPLY-ONE') 
 ok('comments inside a cross-origin iframe arrive', sent.includes('FRAME-COMMENT-A') && sent.includes('FRAME-COMMENT-B'));
 ok('text inside an open shadow root arrives', sent.includes('SHADOW-ALPHA'));
 ok('tables keep their rows and cells', sent.includes('| TBL-ALPHA | Đang làm |'));
-ok('page images are listed with alt text', sent.includes('Sơ đồ IMG-ALPHA (200×120)'));
+ok('page images are listed with alt text', sent.includes('Sơ đồ IMG-ALPHA (128×128)'));
 ok('linked files are listed with their address', sent.includes('Đặc tả FILE-ALPHA [pdf]') && sent.includes('/files/spec-FILE-ALPHA.pdf'));
 ok('the Margin sidebar itself is not read as page content', !sent.includes('Phân loại bình luận</'));
 

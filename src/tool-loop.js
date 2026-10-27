@@ -41,7 +41,7 @@ export function parseArguments (text) {
  *   messages: Array<object>,
  *   tools: Array<object>,
  *   requestTurn: (messages: Array<object>, tools: Array<object>) => Promise<ModelTurn>,
- *   callTool: (call: ToolCall) => Promise<string>,
+ *   callTool: (call: ToolCall) => Promise<string | { text: string, images?: Array<object> }>,
  *   onLimit?: () => void,
  *   maxRounds?: number,
  *   signal: AbortSignal,
@@ -63,7 +63,9 @@ export async function runToolLoop ({ messages, tools, requestTurn, callTool, onL
     });
     for (const call of turn.toolCalls) {
       signal.throwIfAborted();
-      history.push({ role: 'tool', tool_call_id: call.id, content: wrapToolResult(call.name, await callTool(call)) });
+      const result = await callTool(call);
+      const { text, images = [] } = typeof result === 'string' ? { text: result } : result;
+      history.push({ role: 'tool', tool_call_id: call.id, content: wrapToolResult(call.name, text), ...(images.length ? { images } : {}) });
     }
   }
   onLimit();

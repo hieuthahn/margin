@@ -11,6 +11,7 @@ import { addReplyActions, appendMessage, priorTranscript, recordMessage, setBusy
 import { youTubeVideoId } from './timestamps.js';
 import { buildSystemPrompt, withLanguage } from './prompts.js';
 import { openPageTools } from './webmcp.js';
+import { openPageAttachments } from './page-attachments.js';
 import { fasterGeminiModel, isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
 import { watchWait } from './panel-wait.js';
 import { isBuiltinProvider } from './builtin-ai.js';
@@ -182,6 +183,7 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
       webhookHeaders,
       mcpServers: useBrowserTools ? mcpServers : [],
       pageTools: useBrowserTools && settings.pageTools ? await openPageTools() : null,
+      pageAttachments: useBrowserTools && !state.pageExcluded ? await openPageAttachments() : null,
       mcpHeaders,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,

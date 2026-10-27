@@ -192,6 +192,33 @@ function toChatContent (content, withImages) {
 }
 
 /**
+ * Send tool messages as text and move the images they returned into one user turn after them, since chat tool messages carry text only.
+ * @param {Array<object>} messages
+ * @param {boolean} withImages
+ * @returns {Array<object>}
+ */
+function toChatHistory (messages, withImages) {
+  const turns = [];
+  let pending = [];
+  const flush = () => {
+    if (pending.length) {
+      turns.push({ role: 'user', content: toChatContent([{ type: 'text', text: 'The images the tool calls above returned.' }, ...pending], withImages) });
+      pending = [];
+    }
+  };
+  for (const { images, ...message } of messages) {
+    if (message.role !== 'tool') {
+      flush();
+    }
+    turns.push(message);
+    pending.push(...images ?? []);
+  }
+  flush();
+
+  return turns;
+}
+
+/**
  * Tell whether content carries an image block.
  * @param {string | Array<object>} content
  * @returns {boolean}
@@ -331,13 +358,13 @@ export async function streamChat ({ provider, model, effort, maxTokens, system, 
     method: 'POST',
     headers: buildHeaders(provider.apiKey),
     signal,
-    body: JSON.stringify({ model, stream: true, messages: turnMessages, ...(turnTools.length ? { tools: turnTools } : {}) }),
+    body: JSON.stringify({ model, stream: true, messages: toChatHistory(turnMessages, withImages), ...(turnTools.length ? { tools: turnTools } : {}) }),
   });
   const requestTurn = async (turnMessages, turnTools) => {
     let response;
     try {
       response = await send(turnMessages, turnTools);
-      if (!response.ok && withImages && hasImages(content) && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403 && response.status !== 429) {
+      if (!response.ok && withImages && (hasImages(content) || turnMessages.some((message) => message.images?.length)) && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403 && response.status !== 429) {
         onNotice(t('notice.noImage'));
         withImages = false;
         turnMessages[userIndex] = userTurn();

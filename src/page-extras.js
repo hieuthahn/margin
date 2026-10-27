@@ -115,3 +115,32 @@ export function collectPageExtras () {
     files,
   };
 }
+
+/**
+ * Download a page resource with the page's own cookies and return it as a data URL. Runs in the page.
+ * @param {string} url
+ * @param {number} maxBytes
+ * @returns {Promise<{ dataUrl?: string, type?: string, error?: string }>}
+ */
+export async function fetchPageResource (url, maxBytes) {
+  try {
+    const response = await fetch(url, { credentials: 'include' });
+    if (!response.ok) {
+      return { error: `HTTP ${response.status}` };
+    }
+    const blob = await response.blob();
+    if (blob.size > maxBytes) {
+      return { error: `the file is larger than ${Math.round(maxBytes / 1048576)} MB` };
+    }
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+
+    return { dataUrl, type: blob.type };
+  } catch (error) {
+    return { error: String(error?.message ?? error) };
+  }
+}
