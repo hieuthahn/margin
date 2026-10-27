@@ -143,6 +143,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   sidebarMode: 'overlay',
   providers: [],
   providerChain: DEFAULT_CHAIN,
+  accountOrder: {},
 });
 
 /**
@@ -210,6 +211,7 @@ export async function loadSettings () {
     sidebarMode: stored.sidebarMode === 'push' ? 'push' : 'overlay',
     providers,
     providerChain,
+    accountOrder: Object.fromEntries(Object.keys(NATIVE_PROVIDERS).map((id) => [id, (Array.isArray(stored.accountOrder?.[id]) ? stored.accountOrder[id] : []).filter((key) => typeof key === 'string')])),
   };
 }
 
