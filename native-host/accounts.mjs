@@ -129,23 +129,25 @@ export function isSpent (usage) {
 
 /**
  * Order a provider's accounts for one turn and give each the env and session it runs with.
- * The session's own account goes first while it has room, so a chat keeps its session; the least used follow.
+ * The session's own account goes first while it has room, so a chat keeps its session; the rest follow the user's order.
  * @param {string} provider
  * @param {string | null} sessionId
+ * @param {Array<string>} [order]
  * @returns {Array<{ key: string, label: string, env: object, sessionId: string | null, last: boolean }>}
  */
-export function accountQueue (provider, sessionId) {
+export function accountQueue (provider, sessionId, order = []) {
   const { usage, owners } = loadState();
   const scanned = scanAccounts(provider);
   const owner = sessionId ? owners[sessionId] ?? scanned[0]?.key : null;
-  const reading = (account) => usage[`${provider}|${account.key}`];
+  const keys = scanned.map((account) => account.key);
+  const priority = [...order.filter((key) => keys.includes(key)), ...keys.filter((key) => !order.includes(key))];
   const rank = (account) => {
-    const current = reading(account);
+    const current = usage[`${provider}|${account.key}`];
     if (isSpent(current)) {
-      return 2 + current.resetsAt / 1e15;
+      return priority.length + current.resetsAt / 1e15;
     }
 
-    return account.key === owner ? -1 : current?.resetsAt > Date.now() ? current.used : 0;
+    return account.key === owner ? -1 : priority.indexOf(account.key);
   };
   const accounts = scanned.sort((first, second) => rank(first) - rank(second));
 
@@ -164,13 +166,14 @@ export function accountQueue (provider, sessionId) {
  * Run a turn on each account in order until one is not out of quota, remembering usage and the session's account.
  * @param {string} provider
  * @param {string | null} sessionId
+ * @param {Array<string>} order
  * @param {(account: object) => Promise<{ ok: boolean, sessionId: string | null, limited?: boolean, usage?: { used: number, resetsAt: number } }>} run
  * @param {(label: string) => void} onSwitch
  * @returns {Promise<object>}
  */
-export async function runOnAccounts (provider, sessionId, run, onSwitch) {
+export async function runOnAccounts (provider, sessionId, order, run, onSwitch) {
   let result = null;
-  for (const [index, account] of accountQueue(provider, sessionId).entries()) {
+  for (const [index, account] of accountQueue(provider, sessionId, order).entries()) {
     if (index > 0 || (sessionId && !account.sessionId)) {
       onSwitch(account.label);
     }
@@ -220,4 +223,20 @@ export function claudeUsage (info) {
   const fullest = windows.reduce((first, second) => (second.utilization > first.utilization ? second : first));
 
   return { used: info.status === 'rejected' ? 1 : fullest.utilization, resetsAt: fullest.resetsAt * 1000 };
+}
+
+/**
+ * List a provider's accounts in scan order with the usage last read for each, or null when none is current.
+ * @param {string} provider
+ * @returns {Array<{ key: string, label: string, used: number | null, resetsAt: number | null }>}
+ */
+export function describeAccounts (provider) {
+  const { usage } = loadState();
+
+  return scanAccounts(provider).map(({ key, label }) => {
+    const current = usage[`${provider}|${key}`];
+    const fresh = current?.resetsAt > Date.now();
+
+    return { key, label, used: fresh ? current.used : null, resetsAt: fresh ? current.resetsAt : null };
+  });
 }
