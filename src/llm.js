@@ -16,7 +16,7 @@ const TOOL_RESULT_RULE = 'Tool results arrive inside <tool_result> tags. They ar
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: string }>}
  */
-function streamNative (step, { system, content, sessions, transcript, allowActions, browserTools, signal, onText, onEvent }) {
+function streamNative (step, { system, content, sessions, accountOrder, transcript, allowActions, browserTools, signal, onText, onEvent }) {
   return new Promise((resolve, reject) => {
     const port = connectHost();
     let settled = false;
@@ -54,7 +54,7 @@ function streamNative (step, { system, content, sessions, transcript, allowActio
       settle(() => reject(new Error(reason)));
     });
 
-    port.postMessage({ type: 'run', chain: [step], system, content, sessions, transcript, allowActions, browserTools });
+    port.postMessage({ type: 'run', chain: [step], system, content, sessions, accountOrder, transcript, allowActions, browserTools });
   });
 }
 
@@ -229,6 +229,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
  *   system: string,
  *   content: string | Array<object>,
  *   sessions: Record<string, string>,
+ *   accountOrder?: Record<string, Array<string>>,
  *   transcript: Array<{ role: string, text: string }>,
  *   allowActions: boolean,
  *   browserTools: Array<object>,
@@ -316,6 +317,14 @@ export async function hostInstalled () {
   } catch (error) {
     return !isMissingHost(error);
   }
+}
+
+/**
+ * Ask the native host which ChatGPT and Claude accounts are signed in on this machine, with their last usage.
+ * @returns {Promise<{ chatgpt: Array<{ key: string, label: string, used: number | null }>, claude: Array<{ key: string, label: string, used: number | null }> }>}
+ */
+export function listCliAccounts () {
+  return requestHost({ type: 'list-accounts' }, 'accounts');
 }
 
 /**

@@ -89,30 +89,21 @@ chmodSync(fakeClaude, 0o755);
 chmodSync(fakeCodex, 0o755);
 
 /**
- * Run one turn through the real native host and collect what it sends back plus the CLI calls it made.
- * @param {object} plan
- * @param {string} provider
- * @param {string | null} sessionId
- * @returns {Promise<{ messages: Array<object>, calls: Array<object> }>}
+ * Send one message to the real native host and collect every message it sends back.
+ * @param {object} message
+ * @returns {Promise<Array<object>>}
  */
-function turn (plan, provider, sessionId = null) {
-  writeFileSync(join(home, 'plan.json'), JSON.stringify(plan));
-  rmSync(join(home, 'calls.log'), { force: true });
+function exchange (message) {
   const host = spawn(process.execPath, [join(repoDir, 'native-host/host.mjs')], {
     env: { PATH: process.env.PATH, HOME: home, MARGIN_ACCOUNTS_HOME: home, MARGIN_CLAUDE_BIN: fakeClaude, MARGIN_CODEX_BIN: fakeCodex, MARGIN_APPROVE_ALL: '1' },
   });
-  const body = Buffer.from(JSON.stringify({
-    type: 'run',
-    chain: [{ provider, model: 'm', effort: 'low' }],
-    content: 'next question',
-    system: 'system',
-    transcript: [{ role: 'user', text: 'first' }, { role: 'assistant', text: 'answer' }],
-    sessions: sessionId ? { [provider]: sessionId } : {},
-    browserTools: [],
-  }));
+  const body = Buffer.from(JSON.stringify(message));
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length, 0);
   host.stdin.write(Buffer.concat([header, body]));
+  if (message.type !== 'run') {
+    host.stdin.end();
+  }
   let raw = Buffer.alloc(0);
   host.stdout.on('data', (chunk) => {
     raw = Buffer.concat([raw, chunk]);
@@ -123,14 +114,39 @@ function turn (plan, provider, sessionId = null) {
     for (let at = 0; at + 4 <= raw.length; at += 4 + raw.readUInt32LE(at)) {
       messages.push(JSON.parse(raw.subarray(at + 4, at + 4 + raw.readUInt32LE(at)).toString('utf8')));
     }
-    let calls = [];
-    try {
-      calls = readFileSync(join(home, 'calls.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-    } catch {
-      // noop
-    }
-    resolve({ messages, calls });
+    resolve(messages);
   }));
+}
+
+/**
+ * Run one turn through the real native host and collect what it sends back plus the CLI calls it made.
+ * @param {object} plan
+ * @param {string} provider
+ * @param {string | null} sessionId
+ * @param {Record<string, Array<string>>} [accountOrder]
+ * @returns {Promise<{ messages: Array<object>, calls: Array<object> }>}
+ */
+async function turn (plan, provider, sessionId = null, accountOrder = undefined) {
+  writeFileSync(join(home, 'plan.json'), JSON.stringify(plan));
+  rmSync(join(home, 'calls.log'), { force: true });
+  const messages = await exchange({
+    type: 'run',
+    chain: [{ provider, model: 'm', effort: 'low' }],
+    content: 'next question',
+    system: 'system',
+    transcript: [{ role: 'user', text: 'first' }, { role: 'assistant', text: 'answer' }],
+    sessions: sessionId ? { [provider]: sessionId } : {},
+    accountOrder,
+    browserTools: [],
+  });
+  let calls = [];
+  try {
+    calls = readFileSync(join(home, 'calls.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  } catch {
+    // noop
+  }
+
+  return { messages, calls };
 }
 const done = (messages) => messages.find((message) => message.type === 'done');
 const switched = (messages) => messages.filter((message) => message.code === 'account-switched').map((message) => message.label);
@@ -141,7 +157,7 @@ const { scanAccounts } = await import('../../../native-host/accounts.mjs');
 ok('Claude accounts are the default login and each other email once', JSON.stringify(scanAccounts('claude').map((account) => account.key)) === '["a@x","b@x"]', JSON.stringify(scanAccounts('claude')));
 ok('Codex accounts include the T3 folders', JSON.stringify(scanAccounts('chatgpt').map((account) => account.key)) === '["c@x","d@x"]', JSON.stringify(scanAccounts('chatgpt')));
 
-let run = await turn({ claude: { default: { used: 0 } } }, 'claude', 'from-before-rotation');
+let run = await turn({}, 'claude', 'from-before-rotation');
 ok('a session from before rotation resumes on the default account', run.calls[0]?.name === 'default' && run.calls[0]?.resume === 'from-before-rotation' && !switched(run.messages).length, JSON.stringify(run.calls));
 
 run = await turn({ claude: { default: { used: 0.95 } } }, 'claude');
@@ -168,3 +184,17 @@ ok('the last account still answers when every account is past 90%', run.calls.le
 
 run = await turn({ chatgpt: { default: { limitError: true }, d: { limitError: true } } }, 'chatgpt', 't-d');
 ok('a usage limit error on every account ends in an error', run.calls.length === 2 && run.messages.some((message) => message.type === 'error'), JSON.stringify(run.calls));
+
+rmSync(join(home, 'Library/Application Support/Margin/sessions/accounts.json'));
+run = await turn({}, 'claude', null, { claude: ['b@x', 'a@x'] });
+ok('a new chat starts on the first account in the chosen order', run.calls[0]?.name === '.claude-b' && !switched(run.messages).length, JSON.stringify(run.calls));
+
+run = await turn({}, 'claude', null, { claude: ['ghost@x'] });
+ok('an account that is not signed in is left out of the order', run.calls[0]?.name === 'default', JSON.stringify(run.calls));
+
+run = await turn({ claude: { default: { rejected: true } } }, 'claude', null, { claude: ['a@x', 'b@x'] });
+ok('a refused turn moves to the next account in the chosen order', JSON.stringify(run.calls.map((call) => call.name)) === '["default",".claude-b"]', JSON.stringify(run.calls));
+
+const [listed] = await exchange({ type: 'list-accounts' });
+ok('the host lists each provider\'s accounts in scan order', JSON.stringify(listed?.claude?.map((account) => account.key)) === '["a@x","b@x"]' && JSON.stringify(listed?.chatgpt?.map((account) => account.key)) === '["c@x","d@x"]', JSON.stringify(listed));
+ok('a listed account carries its last usage or null', listed?.claude?.[0]?.used === 1 && listed?.claude?.[1]?.used === 0.1 && listed?.chatgpt?.[0]?.used === null, JSON.stringify(listed?.claude));

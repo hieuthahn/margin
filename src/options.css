@@ -96,6 +96,8 @@ select, input[type="text"] { padding: 6px 8px; border: 1px solid var(--border); 
 @media (hover: hover) and (pointer: fine) { .provider-row button.danger:hover { color: var(--danger); border-color: var(--danger); } }
 .provider-body { display: grid; gap: 10px; padding: 4px 10px 12px 36px; }
 .provider-body[hidden] { display: none; }
+.account-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.account .provider-row { padding: 4px 0; }
 .provider-body .field { display: grid; grid-template-rows: auto auto 1fr; align-content: start; align-items: start; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .field-helper { color: var(--text-muted); font-size: 11.5px; line-height: 1.4; opacity: .85; }
 .provider-body input { width: 100%; box-sizing: border-box; }

@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { claudeUsage, codexUsage, isSpent, runOnAccounts } from './accounts.mjs';
+import { claudeUsage, codexUsage, describeAccounts, isSpent, runOnAccounts } from './accounts.mjs';
 import { approvedTools } from './approval.mjs';
 import { child, CLAUDE_BIN, runCli, startAppServer, WORK_DIR } from './cli.mjs';
 import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
@@ -297,6 +297,7 @@ async function runChain (request) {
     const result = await runOnAccounts(
       step.provider,
       request.sessions?.[step.provider] ?? null,
+      request.accountOrder?.[step.provider] ?? [],
       (account) => RUNNERS[step.provider](request, step, account),
       (label) => send({ type: 'notice', code: 'account-switched', label }),
     );
@@ -335,6 +336,8 @@ process.stdin.on('data', (chunk) => {
       listCliModels()
         .then(send, (error) => send({ type: 'error', message: error.message }))
         .finally(() => process.stdout.write('', () => process.exit(0)));
+    } else if (message.type === 'list-accounts') {
+      send({ type: 'accounts', claude: describeAccounts('claude'), chatgpt: describeAccounts('chatgpt') });
     } else if (message.type === 'list-skills') {
       send({ type: 'skills', skills: listLocalSkills() });
     } else if (message.type === 'read-skill') {

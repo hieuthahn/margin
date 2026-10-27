@@ -1,0 +1,97 @@
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { chromium, chromePath, allSitesDir, repoDir } from '../paths.mjs';
+import { ext, ok, panelUrl } from '../harness.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'margin-accountsui-'));
+process.once('exit', () => rmSync(root, { recursive: true, force: true }));
+const home = join(root, 'home');
+const writeJson = (path, value) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(value));
+};
+writeJson(join(home, '.claude.json'), { oauthAccount: { emailAddress: 'me@x' } });
+writeJson(join(home, '.claude-team', '.claude.json'), { oauthAccount: { emailAddress: 'team@x' } });
+writeJson(join(home, 'Library/Application Support/Margin/sessions/accounts.json'), { usage: { 'claude|me@x': { used: 0.43, resetsAt: Date.now() + 3600_000 } }, owners: {} });
+
+const fakeClaude = join(root, 'claude');
+writeFileSync(fakeClaude, `#!${process.execPath}
+const { appendFileSync } = require('node:fs');
+const { basename } = require('node:path');
+const name = process.env.CLAUDE_CONFIG_DIR ? basename(process.env.CLAUDE_CONFIG_DIR) : 'default';
+process.stdin.resume();
+process.stdin.on('end', () => {
+  appendFileSync(${JSON.stringify(join(root, 'calls.log'))}, name + '\\n');
+  const out = (value) => process.stdout.write(JSON.stringify(value) + '\\n');
+  out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'from ' + name } } });
+  out({ type: 'result', is_error: false, result: 'from ' + name, session_id: 's-' + name });
+});
+`);
+chmodSync(fakeClaude, 0o755);
+
+const profile = join(root, 'profile');
+const wrapper = join(root, 'margin-host');
+writeFileSync(wrapper, [
+  '#!/bin/bash',
+  `export HOME=${JSON.stringify(home)}`,
+  `export MARGIN_ACCOUNTS_HOME=${JSON.stringify(home)}`,
+  `export MARGIN_CLAUDE_BIN=${JSON.stringify(fakeClaude)}`,
+  'export MARGIN_APPROVE_ALL=1',
+  `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(join(repoDir, 'native-host/host.mjs'))}`,
+  '',
+].join('\n'));
+chmodSync(wrapper, 0o755);
+writeJson(join(profile, 'NativeMessagingHosts/dev.margin.host.json'), { name: 'dev.margin.host', description: 'Margin e2e', path: wrapper, type: 'stdio', allowed_origins: [`chrome-extension://${ext}/`] });
+
+const context = await chromium.launchPersistentContext(profile, { executablePath: chromePath, headless: true, locale: 'vi-VN', viewport: { width: 760, height: 900 }, args: ['--lang=vi-VN', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
+let [sw] = context.serviceWorkers();
+sw ??= await context.waitForEvent('serviceworker');
+await sw.evaluate(() => chrome.storage.local.set({ providerChain: [{ id: 'claude', enabled: true }, { id: 'chatgpt', enabled: false }], browserTools: [], roles: ['developer'] }));
+
+const opt = await context.newPage();
+await opt.goto(`chrome-extension://${ext}/options.html#providers`);
+await opt.waitForSelector('.provider[data-id="claude"]');
+const claudeRow = opt.locator('.provider[data-id="claude"]');
+const toggle = claudeRow.locator('[data-action="accounts"]');
+ok('the Claude row offers its accounts', (await toggle.textContent()) === 'Tài khoản' && (await toggle.getAttribute('aria-expanded')) === 'false');
+ok('the ChatGPT row offers its accounts too', await opt.locator('.provider[data-id="chatgpt"] [data-action="accounts"]').count() === 1);
+await toggle.click();
+await claudeRow.locator('.account').nth(1).waitFor({ timeout: 10000 }).catch(() => {});
+const names = await claudeRow.locator('.account strong').allTextContents();
+ok('the accounts list in scan order with the default first', JSON.stringify(names) === '["me@x","team@x"]', JSON.stringify(names));
+const used = await claudeRow.locator('.account .provider-name span').allTextContents();
+ok('an account with a reading shows its usage and one without shows none', JSON.stringify(used) === '["Đã dùng 43%"]', JSON.stringify(used));
+ok('the toggle reads Collapse while open', (await toggle.textContent()) === 'Thu gọn' && (await toggle.getAttribute('aria-expanded')) === 'true');
+const before = await opt.evaluate(() => [...document.querySelectorAll('.provider')].map((item) => item.dataset.id).join());
+
+for (const scheme of ['light', 'dark']) {
+  await opt.emulateMedia({ colorScheme: scheme });
+  await claudeRow.screenshot({ path: `accountsui-${scheme}.png` });
+}
+
+await claudeRow.locator('.account').first().locator('[data-drag-handle]').press('ArrowDown');
+const moved = await claudeRow.locator('.account strong').allTextContents();
+ok('ArrowDown on a handle moves the account down', JSON.stringify(moved) === '["team@x","me@x"]', JSON.stringify(moved));
+ok('moving an account leaves the provider order alone', before === await opt.evaluate(() => [...document.querySelectorAll('.provider')].map((item) => item.dataset.id).join()));
+ok('the moved handle keeps focus', await opt.evaluate(() => document.activeElement?.closest('.account')?.dataset.id) === 'me@x', await opt.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
+await opt.click('button.save');
+await opt.waitForFunction(() => document.querySelector('button.save').disabled);
+const stored = await sw.evaluate(() => chrome.storage.local.get('accountOrder'));
+ok('Save stores the chosen order', JSON.stringify(stored.accountOrder?.claude) === '["team@x","me@x"]', JSON.stringify(stored));
+
+const page = await context.newPage();
+await page.goto(await panelUrl(sw));
+await page.waitForSelector('#prompt');
+await page.fill('#prompt', 'hello');
+await page.press('#prompt', 'Enter');
+await page.waitForFunction(() => document.body.innerText.includes('from .claude-team'), null, { timeout: 15000 }).catch(() => {});
+const calls = (() => {
+  try {
+    return readFileSync(join(root, 'calls.log'), 'utf8').trim().split('\n');
+  } catch {
+    return [];
+  }
+})();
+ok('a new chat runs on the first account in the saved order', JSON.stringify(calls) === '[".claude-team"]', JSON.stringify(calls));
+await context.close();

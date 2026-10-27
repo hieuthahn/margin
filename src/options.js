@@ -7,6 +7,7 @@ import { mountToolManager } from './options-tools.js';
 import { mountWebhookManager } from './options-webhooks.js';
 import { mountMcpManager } from './options-mcp.js';
 import { isTrustedFrame, mountSectionNav, showPaneOf } from './options-nav.js';
+import { mountAccounts } from './options-accounts.js';
 import { mountProviderList, sendsKeyInClear } from './options-providers.js';
 import { mountShortcutRow } from './options-shortcut.js';
 import { mountTaskTable } from './options-tasks.js';
@@ -106,7 +107,8 @@ const taskTable = mountTaskTable({
   buildModelPicker,
   onChange: () => changed(),
 });
-const providerList = mountProviderList({ root: providerRoot, getState: () => state, findProvider, labelOf, buildModelPicker, tasks: taskTable, onChange: () => changed() });
+const accountLists = mountAccounts({ getState: () => state, onChange: () => changed() });
+const providerList = mountProviderList({ root: providerRoot, getState: () => state, findProvider, labelOf, buildModelPicker, accounts: accountLists, tasks: taskTable, onChange: () => changed() });
 /**
  * Build a searchable model picker for an API provider that also accepts a typed model id.
  * @param {string} providerId
@@ -172,6 +174,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   state = {
     providers: structuredClone(settings.providers),
     chain: structuredClone(settings.providerChain),
+    accountOrder: structuredClone(settings.accountOrder),
     keys: { ...keys },
     taskModels: structuredClone(settings.taskModels),
     customTasks: structuredClone(settings.customTasks),
@@ -218,6 +221,7 @@ function readForm () {
       role: rolePicker.value,
       providers: state.providers,
       providerChain: state.chain,
+      accountOrder: state.accountOrder,
       taskModels,
       customTasks: state.customTasks.map((task) => ({ id: task.id, label: task.label.trim() })),
     },
@@ -385,6 +389,7 @@ document.getElementById('reset').addEventListener('click', () => {
   const nativeDefaults = DEFAULT_CHAIN.map((step) => ({ ...step }));
   const apiSteps = state.chain.filter((step) => !isNativeProvider(step.id));
   state.chain = [...nativeDefaults, ...apiSteps];
+  state.accountOrder = {};
   for (const task of Object.keys(state.taskModels)) {
     state.taskModels[task] = {
       ...state.taskModels[task],
