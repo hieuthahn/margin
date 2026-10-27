@@ -39,6 +39,10 @@ process.stdin.on('data', (chunk) => { input += chunk; });
 process.stdin.on('end', () => {
   log({ cli: 'claude', name, resume: args.includes('--resume') ? args[args.indexOf('--resume') + 1] : null, transcript: input.includes('previous_conversation') });
   const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+  if (plan.refusedText) {
+    out({ type: 'result', is_error: true, result: "You've hit your weekly limit · resets 9pm (Asia/Saigon)", session_id: 'x' });
+    process.exit(1);
+  }
   if (plan.rejected) {
     out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt, unifiedWindows: { five_hour: { utilization: 1, resetsAt } } } });
     out({ type: 'result', is_error: true, result: "You've hit your limit", session_id: 'x' });
@@ -207,6 +211,9 @@ ok('a chat on an account turned off moves to the next one and says so', run.call
 
 run = await turn({}, 'claude', null, undefined, { claude: ['a@x', 'b@x'] });
 ok('turning every account off ends the turn with an error and runs nothing', !run.calls.length && run.messages.some((message) => message.type === 'error' && /turned off/.test(message.message)), JSON.stringify(run.messages));
+
+run = await turn({ claude: { default: { refusedText: true } } }, 'claude');
+ok('a weekly limit message without a rate limit event still moves the turn on', JSON.stringify(run.calls.map((call) => call.name)) === '["default",".claude-b"]' && Boolean(done(run.messages)), JSON.stringify(run.calls));
 
 const [listed] = await exchange({ type: 'list-accounts' });
 ok('the host lists each provider\'s accounts in scan order', JSON.stringify(listed?.claude?.map((account) => account.key)) === '["a@x","b@x"]' && JSON.stringify(listed?.chatgpt?.map((account) => account.key)) === '["c@x","d@x"]', JSON.stringify(listed));
