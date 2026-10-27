@@ -272,13 +272,24 @@ export function readArticle () {
     if (!article?.textContent?.trim()) {
       return fallback;
     }
+    const content = new DOMParser().parseFromString(article.content ?? '', 'text/html').body;
+    for (const block of content.querySelectorAll('p, div, section, article, h1, h2, h3, h4, h5, h6, li, tr, blockquote, pre, figure, figcaption, dt, dd, br, hr')) {
+      block.after('\n');
+    }
+    for (const item of content.querySelectorAll('li')) {
+      item.prepend('- ');
+    }
+    for (const cell of content.querySelectorAll('td, th')) {
+      cell.after(' | ');
+    }
+    const text = content.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
     return {
       title: article.title || document.title,
       url: location.href,
       byline: article.byline ?? '',
       selection,
-      text: article.textContent.replace(/\n{3,}/g, '\n\n').trim(),
+      text: text || article.textContent.trim(),
       source: 'readability',
     };
   } catch {

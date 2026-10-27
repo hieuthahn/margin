@@ -8,6 +8,8 @@ import {
   readYouTubeFromPlayer,
   readYouTubeFromTranscriptPanel,
 } from './extractors.js';
+import { collectPageExtras } from './page-extras.js';
+import { formatPageExtras } from './page-sections.js';
 
 const MAX_BODY_CHARS = 600000;
 
@@ -83,50 +85,75 @@ async function readYouTube (tab) {
 }
 
 /**
- * Read a regular page as article material, preferring the user's selection.
+ * Read a regular page as article material plus what Readability drops, preferring the user's selection.
  * @param {chrome.tabs.Tab} tab
  * @returns {Promise<object>}
  */
 async function readPage (tab) {
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['readability.js'] });
   const article = await runInTab(tab.id, readArticle);
-  const framed = article.selection.length > 40 ? null : await readLargestFrame(tab.id, article.text.length);
-  const usesSelection = !framed && article.selection.length > 40;
-  const text = framed?.text ?? (usesSelection ? article.selection : article.text);
-  const byline = framed ? framed.byline : article.byline;
-  const body = byline ? `Byline: ${byline}\n\n${text}` : text;
+  if (article.selection.length > 40) {
+    return { kind: 'selection', title: article.title, url: tab.url, source: 'selection', ...capBody(article.selection) };
+  }
+  const frames = await readFrames(tab.id);
+  const framed = largestFrame(frames, article.text.length);
+  const text = framed?.article.text ?? article.text;
+  const byline = framed ? framed.article.byline : article.byline;
+  const extras = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
+  const main = byline ? `Byline: ${byline}\n\n${text}` : text;
+  const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);
+  const cut = main.length > mainBudget;
+  const body = [cut ? main.slice(0, mainBudget) : main, extras].filter(Boolean).join('\n\n');
 
   return {
-    kind: usesSelection ? 'selection' : 'article',
-    title: article.title || framed?.title,
+    kind: 'article',
+    title: article.title || framed?.article.title,
     url: tab.url,
-    source: framed ? `iframe ${framed.origin}, ${framed.source}` : usesSelection ? 'selection' : article.source,
+    source: framed ? `iframe ${new URL(framed.article.url).origin}, ${framed.article.source}` : article.source,
     ...capBody(body),
+    ...(cut ? { truncated: true } : {}),
   };
 }
 
 /**
- * Read every embedded frame and return the one with the most text, when it holds clearly more than the page itself.
- * Apps such as Claude artifacts or Notion embeds show their content in a cross-origin iframe the top page cannot see.
+ * Read every frame's article and extras, falling back to the top frame alone when frames refuse injection.
  * @param {number} tabId
- * @param {number} topLength
- * @returns {Promise<{ text: string, byline: string, title: string, source: string, origin: string } | null>}
+ * @returns {Promise<Array<{ frameId: number, article: object | null, extras: object | null }>>}
  */
-async function readLargestFrame (tabId, topLength) {
-  try {
-    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['readability.js'] });
-    const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: readArticle });
-    const best = results
-      .filter((injection) => injection.frameId !== 0 && injection.result?.text)
-      .sort((a, b) => b.result.text.length - a.result.text.length)[0];
-    if (!best || best.result.text.length < Math.max(400, topLength * 1.5)) {
-      return null;
-    }
+async function readFrames (tabId) {
+  const run = async (allFrames) => {
+    const target = { tabId, allFrames };
+    await chrome.scripting.executeScript({ target, files: ['readability.js'] });
+    const [articles, extras] = await Promise.all([
+      chrome.scripting.executeScript({ target, func: readArticle }),
+      chrome.scripting.executeScript({ target, func: collectPageExtras }),
+    ]);
+    const extrasByFrame = new Map(extras.map((injection) => [injection.frameId, injection.result ?? null]));
 
-    return { ...best.result, origin: URL.canParse(best.result.url) ? new URL(best.result.url).origin : 'unknown' };
+    return articles
+      .map((injection) => ({ frameId: injection.frameId, article: injection.result ?? null, extras: extrasByFrame.get(injection.frameId) ?? null }))
+      .sort((left, right) => left.frameId - right.frameId);
+  };
+  try {
+    return await run(true);
   } catch {
-    return null;
+    return run(false).catch(() => []);
   }
+}
+
+/**
+ * Return the embedded frame with the most text when it holds clearly more than the page itself.
+ * Apps such as Claude artifacts or Notion embeds show their content in a cross-origin iframe the top page cannot see.
+ * @param {Array<{ frameId: number, article: object | null }>} frames
+ * @param {number} topLength
+ * @returns {{ article: object } | null}
+ */
+function largestFrame (frames, topLength) {
+  const best = frames
+    .filter((frame) => frame.frameId !== 0 && frame.article?.text && URL.canParse(frame.article.url))
+    .sort((left, right) => right.article.text.length - left.article.text.length)[0];
+
+  return best && best.article.text.length >= Math.max(400, topLength * 1.5) ? best : null;
 }
 
 /**
