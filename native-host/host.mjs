@@ -269,7 +269,7 @@ async function runClaude (request, step, account) {
     text: reply,
     sessionId: resultEvent?.session_id ?? sessionId,
     reason,
-    limited: !reply && (rateLimit?.status === 'rejected' || /usage limit|hit your limit/i.test(reason)),
+    limited: !reply && (rateLimit?.status === 'rejected' || /usage limit|hit your (?:\w+ )?limit/i.test(reason)),
     usage,
   };
 }
