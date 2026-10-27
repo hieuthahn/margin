@@ -122,10 +122,10 @@ function announceReply (message) {
 /**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
- * @param {{ profile: string, useBrowserTools: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
+ * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
  * @returns {Promise<boolean>} false when the turn ended in an error or was stopped
  */
-export async function runTurn (content, { profile, useBrowserTools, task = 'chat' }) {
+export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
   let ok = true;
   let settleTurn;
   state.pendingTurn = new Promise((resolve) => {
@@ -183,7 +183,7 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
       webhookHeaders,
       mcpServers: useBrowserTools ? mcpServers : [],
       pageTools: useBrowserTools && settings.pageTools ? await openPageTools() : null,
-      pageAttachments: useBrowserTools && !state.pageExcluded ? await openPageAttachments() : null,
+      pageAttachments: readAttachments && !state.pageExcluded ? await openPageAttachments() : null,
       mcpHeaders,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
@@ -317,7 +317,7 @@ function fasterModel (settings, providerId, model) {
  * @param {{ provider: string, model: string }} target
  * @param {object} settings
  * @param {string | Array<object>} content
- * @param {{ profile: string, useBrowserTools: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
+ * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
  * @returns {Promise<boolean>}
  */
 async function rerunWith ({ provider: providerId, model }, settings, content, route) {
