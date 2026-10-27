@@ -213,6 +213,8 @@ export async function runTurn (content, { profile, useBrowserTools, task = 'chat
             mcpNotices.add(`${event.code}|${event.label}`);
             replyElement.before(appendMessage('meta', t(`chat.${{ 'mcp-failed': 'mcpFailed', 'mcp-signin': 'mcpSignIn', 'mcp-review': 'mcpReview' }[event.code]}`, { name: event.label, reason: shortReason(event.reason ?? '', (event.reason ?? '').split('\n')[0].slice(0, 80)) })));
           }
+        } else if (event.type === 'notice' && event.code === 'account-switched') {
+          replyElement.before(appendMessage('meta', t('chat.accountSwitched', { name: event.label })));
         } else if (event.type === 'notice' && event.code === 'tool-access') {
           replyElement.before(appendMessage('meta', t('chat.toolAccess', { name: event.label, host: event.host })));
         } else if (event.type === 'notice' && ['tool-missing', 'tool-denied'].includes(event.code) && !noticedTools.has(event.label)) {
