@@ -51,6 +51,7 @@ function buildIcon () {
  *   element: HTMLElement,
  *   setLabel: (label: string) => void,
  *   addStep: (label: string, doneLabel?: string) => void,
+ *   failStep: (failedLabel: string) => void,
  *   setElapsed: (seconds: number | null) => void,
  *   done: () => void,
  *   resume: () => void,
@@ -111,12 +112,14 @@ export function createThinking (replyElement) {
     fitWidth();
   };
   let activeStep = null;
+  let activeFailed = false;
   const finishActiveStep = () => {
     if (!activeStep) {
       return;
     }
     const step = document.createElement('li');
     step.className = 'thinking-step';
+    step.toggleAttribute('data-failed', activeFailed);
     const marker = document.createElement('span');
     marker.className = 'thinking-step-marker';
     marker.setAttribute('aria-hidden', 'true');
@@ -127,6 +130,7 @@ export function createThinking (replyElement) {
     steps.append(step);
     steps.hidden = false;
     activeStep = null;
+    activeFailed = false;
   };
   const attach = () => {
     if (!root.isConnected) {
@@ -162,6 +166,12 @@ export function createThinking (replyElement) {
       finishActiveStep();
       activeStep = doneLabel;
       roll(text);
+    },
+    failStep (failedLabel) {
+      if (activeStep) {
+        activeStep = failedLabel;
+        activeFailed = true;
+      }
     },
     setElapsed (seconds) {
       elapsed.textContent = seconds === null ? '' : t('wait.elapsed', { label: '', n: seconds });

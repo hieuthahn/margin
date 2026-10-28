@@ -10,7 +10,7 @@ const MAX_RESULT_CHARS = 100000;
 
 /**
  * @typedef {{ url: string, name: string, kind: 'file' | 'image' }} PageAttachment
- * @typedef {{ text: string, images?: Array<object> }} AttachmentResult
+ * @typedef {{ text: string, images?: Array<object>, failed?: boolean }} AttachmentResult
  */
 
 /**
@@ -77,7 +77,7 @@ async function readDownloaded (entry, blob) {
   try {
     item = await readFileItem(new File([blob], name, { type: blob.type }));
   } catch (error) {
-    return { text: `Margin downloaded ${entry.name} but could not read it: ${error.message}` };
+    return { text: `Margin downloaded ${entry.name} but could not read it: ${error.message}`, failed: true };
   }
   if (item.image) {
     return { text: `The image ${entry.name} is attached for you to look at.`, images: [{ type: 'image', source: { type: 'base64', media_type: item.image.mediaType, data: item.image.data } }] };
@@ -113,18 +113,18 @@ export async function openPageAttachments () {
     call: async (args) => {
       const entry = find(args);
       if (!entry) {
-        return { text: 'This URL is not in the page\'s list of files and images, so Margin did not fetch it. Use a URL from the list exactly as written.' };
+        return { text: 'This URL is not in the page\'s list of files and images, so Margin did not fetch it. Use a URL from the list exactly as written.', failed: true };
       }
       const current = await chrome.tabs.get(tab.id).catch(() => null);
       if (current?.url !== tab.url) {
-        return { text: 'The page changed since this turn started, so Margin did not fetch the attachment.' };
+        return { text: 'The page changed since this turn started, so Margin did not fetch the attachment.', failed: true };
       }
       if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
-        return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.` };
+        return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.`, failed: true };
       }
       const { blob, error } = await download(tab.id, entry.url);
       if (!blob) {
-        return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.` };
+        return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.`, failed: true };
       }
       const result = await readDownloaded(entry, blob);
       imagesSent += result.images?.length ?? 0;

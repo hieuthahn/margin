@@ -97,4 +97,13 @@ ok('loop stops after 8 rounds', hooks().length - loopStart === 8, hooks().length
 ok('last request goes out without tools', chats().length - chatStart === 9 && !chats().at(-1).json.tools, chats().length - chatStart);
 ok('limit note shown', (await panel.$$eval('.message.meta', (m) => m.map((x) => x.textContent).join(' '))).includes('8 vòng'));
 
+await useModel('toolcall');
+await useHook({ url: `${base}/hook500?t={{title}}` });
+await ask('Tạo ticket hỏng');
+await panel.waitForSelector('[data-tool-answer="allow"]', { timeout: 10000 });
+await panel.click('[data-tool-answer="allow"]');
+await waitReply();
+const failedSteps = await panel.$$eval('.message.assistant:last-of-type .thinking-step', (items) => items.map((item) => ({ text: item.textContent, failed: item.hasAttribute('data-failed') })));
+ok('a webhook that answers 500 is marked failed in the trail', failedSteps.length === 1 && failedSteps[0].failed && failedSteps[0].text === 'Gọi create_ticket bị lỗi', JSON.stringify(failedSteps));
+
 await context.close(); server.close();

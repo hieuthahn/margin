@@ -93,12 +93,16 @@ async function callWebhook (call, { webhookTools, webhookHeaders, confirmTool, s
   onEvent({ type: 'tool-sent', name: tool.name });
   try {
     const { status, text } = await sendWebhook(request, { timeoutSeconds: tool.timeoutSeconds, signal });
+    if (status >= 400) {
+      onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: tool.name }) });
+    }
 
     return `HTTP ${status}\n${text}`;
   } catch (error) {
     if (signal.aborted) {
       throw error;
     }
+    onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: tool.name }) });
 
     return error.name === 'TimeoutError' ? `The call timed out after ${tool.timeoutSeconds} seconds.` : `The call failed: ${error.message}`;
   }
@@ -126,11 +130,17 @@ async function callMcp (call, tool, { session, confirmTool, signal, onEvent }) {
   }
   onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: label }), doneLabel: t('tool.called', { name: label }) });
   try {
-    return await session.call(tool, args);
+    const { text, failed } = await session.call(tool, args);
+    if (failed) {
+      onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: label }) });
+    }
+
+    return text;
   } catch (error) {
     if (signal.aborted) {
       throw error;
     }
+    onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: label }) });
 
     return `The call failed: ${error.message}`;
   }
@@ -155,8 +165,12 @@ async function callPageTool (call, tool, { pageTools, confirmTool, signal, onEve
   }
   onEvent({ type: 'tool-sent', name: label });
   onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: label }), doneLabel: t('tool.called', { name: label }) });
+  const { text, failed } = await pageTools.call(tool, args);
+  if (failed) {
+    onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: label }) });
+  }
 
-  return pageTools.call(tool, args);
+  return text;
 }
 
 /**
@@ -197,9 +211,16 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
       }
       if (pageAttachments && call.name === ATTACHMENT_TOOL_NAME) {
         const args = parseArguments(call.arguments) ?? {};
-        onEvent({ type: 'activity', step: true, label: t('tool.reading', { name: pageAttachments.labelOf(args) }), doneLabel: t('tool.read', { name: pageAttachments.labelOf(args) }) });
+        const name = pageAttachments.labelOf(args);
+        onEvent({ type: 'activity', step: true, label: t('tool.reading', { name }), doneLabel: t('tool.read', { name }) });
 
-        return pageAttachments.call(args);
+        return pageAttachments.call(args).then((result) => {
+          if (result.failed) {
+            onEvent({ type: 'step-failed', doneLabel: t('tool.readFailed', { name }) });
+          }
+
+          return result;
+        });
       }
       if (pageToolMap.has(call.name)) {
         return callPageTool(call, pageToolMap.get(call.name), { pageTools, confirmTool, signal, onEvent: track });

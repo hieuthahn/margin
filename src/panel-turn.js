@@ -203,6 +203,8 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
           rememberModelVersion(event.provider, event.model, event.version);
         } else if (event.type === 'usage') {
           turnUsage = { input: event.input, output: event.output };
+        } else if (event.type === 'step-failed') {
+          thinking.failStep(event.doneLabel);
         } else if (event.type === 'activity') {
           if (event.step) {
             working = true;

@@ -379,7 +379,7 @@ function resultText (result) {
  *   held: Array<McpTool>,
  *   failed: Array<{ server: McpServer, message: string, signIn: boolean }>,
  *   instructions: Array<string>,
- *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<string>,
+ *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<{ text: string, failed: boolean }>,
  *   close: () => Promise<void>,
  * }>}
  */
@@ -417,7 +417,11 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
     held,
     failed,
     instructions: servers.filter((server) => clients.has(server.id) && server.instructions).map((server) => server.instructions),
-    call: async (tool, args) => resultText(await clients.get(tool.server.id).callTool({ name: tool.name, arguments: args }, { signal })),
+    call: async (tool, args) => {
+      const result = await clients.get(tool.server.id).callTool({ name: tool.name, arguments: args }, { signal });
+
+      return { text: resultText(result), failed: Boolean(result.isError) };
+    },
     close: async () => {
       await Promise.all([...clients.values()].map((client) => client.close().catch(() => {})));
     },
