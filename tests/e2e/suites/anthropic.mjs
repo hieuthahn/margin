@@ -88,6 +88,7 @@ await panel.waitForFunction(() => document.querySelectorAll('.message.assistant'
 const second = calls.filter((c) => c.path === '/v1/messages').at(-1);
 ok('second turn alternates user, assistant, user', second.body.messages.map((m) => m.role).join(',') === 'user,assistant,user' && second.body.messages[1].content[0].text.includes('Xin chào từ Claude.'), second.body.messages.map((m) => m.role).join(','));
 
+const replied = (count) => panel.waitForFunction((n) => document.querySelectorAll('.message.assistant .reply-actions').length >= n && !document.body.classList.contains('busy'), count, { timeout: 10000 });
 const pick = async (picker, text) => { await panel.click(`${picker} .dd-trigger`);  await panel.waitForSelector('.dd-pop:popover-open .dd-opt'); await panel.locator(".dd-pop:popover-open .dd-opt").filter({ has: panel.locator(".dd-opt-label", { hasText: new RegExp(`^${text}$`) }) }).click(); await panel.waitForTimeout(300); };
 await pick('#model-picker', 'claude-opus-5-5');
 const barEffort = await panel.$eval('#effort-picker', (e) => ({ hidden: e.hidden, value: e.value }));
@@ -96,18 +97,18 @@ await panel.click('#effort-picker .dd-trigger'); await panel.waitForSelector('.d
 const barEfforts = await panel.$$eval('.dd-pop:popover-open .dd-opt', (os) => os.map((o) => o.textContent.trim()));
 await panel.click('.dd-pop:popover-open .dd-opt:has-text("Max")'); await panel.waitForTimeout(300);
 await panel.fill('#prompt', 'nghĩ kỹ'); await panel.press('#prompt', 'Enter');
-await panel.waitForFunction(() => document.querySelectorAll('.message.assistant').length >= 3, null, { timeout: 10000 });
+await replied(3);
 ok('bar effort list follows the model and Max goes out', barEfforts.join(',') === 'Low,Medium,High,XHigh,Max' && calls.filter((c) => c.path === '/v1/messages').at(-1).body.output_config?.effort === 'max', barEfforts.join(','));
 await pick('#model-picker', 'claude-old');
 const oldEffort = await panel.$eval('#effort-picker', (e) => e.hidden);
 await panel.fill('#prompt', 'model cũ'); await panel.press('#prompt', 'Enter');
-await panel.waitForFunction(() => document.querySelectorAll('.message.assistant').length >= 4, null, { timeout: 10000 });
+await replied(4);
 const old = calls.filter((c) => c.path === '/v1/messages').at(-1).body;
 ok('model without effort hides the picker, sends no output_config and caps max_tokens at its own limit', oldEffort && !old.output_config && old.max_tokens === 8192 && old.model === 'claude-old', JSON.stringify({ oldEffort, o: old.output_config, m: old.max_tokens }));
 await pick('#model-picker', 'm-a');
 const dsEffort = await panel.$eval('#effort-picker', (e) => e.hidden);
 await panel.fill('#prompt', 'deepseek'); await panel.press('#prompt', 'Enter');
-await panel.waitForFunction(() => document.querySelectorAll('.message.assistant').length >= 5, null, { timeout: 10000 });
+await replied(5);
 const dsBody = chats().at(-1)?.json ?? {};
 ok('OpenAI-compatible model hides effort and its request carries no output_config or max_tokens', dsEffort && dsBody.model === 'm-a' && !('output_config' in dsBody) && !('max_tokens' in dsBody), JSON.stringify(Object.keys(dsBody)));
 await pick('#model-picker', 'Tự động');
@@ -116,7 +117,7 @@ await panel.waitForTimeout(300);
 await sw.evaluate(() => chrome.storage.local.remove('taskModels'));
 await panel.waitForTimeout(300);
 await panel.fill('#prompt', 'mặc định'); await panel.press('#prompt', 'Enter');
-await panel.waitForFunction(() => document.querySelectorAll('.message.assistant').length >= 6, null, { timeout: 10000 });
+await replied(6);
 const fallbackEffort = calls.filter((c) => c.path === '/v1/messages').at(-1).body.output_config?.effort;
 ok('untouched effort follows the chat task preset (low), not a fixed medium', fallbackEffort === 'low', String(fallbackEffort));
 

@@ -66,5 +66,23 @@ const jump = async (key) => {
 };
 { const end = await jump('End'); ok('End on the closed model picker opens it on the last model', end.open && end.count > 1 && end.active === end.last, JSON.stringify(end)); }
 { const home = await jump('Home'); ok('Home on the closed model picker opens it on the first model', home.open && home.active === home.first, JSON.stringify(home)); }
+const glideFit = () => panel.evaluate(() => {
+  const glide = document.querySelector('.dd-pop:popover-open .dd-glide');
+  const option = document.querySelector('.dd-pop:popover-open .dd-opt.is-active');
+  const [g, o] = [glide?.getBoundingClientRect(), option?.getBoundingClientRect()];
+
+  return { shown: Boolean(glide && !glide.hidden), dx: Math.abs(g.left - o.left) + Math.abs(g.top - o.top), dw: Math.abs(g.width - o.width) + Math.abs(g.height - o.height), clear: getComputedStyle(option).backgroundColor };
+});
+await panel.focus('#model-picker [role="combobox"]');
+await page.keyboard.press('ArrowDown');
+await panel.waitForTimeout(250);
+{ const fit = await glideFit(); ok('the highlight sits on the active model when the picker opens', fit.shown && fit.dx < 1 && fit.dw < 1, JSON.stringify(fit)); }
+await page.keyboard.press('End');
+await panel.waitForTimeout(250);
+{ const fit = await glideFit(); ok('the highlight glides to the model the keys move to', fit.shown && fit.dx < 1 && fit.dw < 1 && fit.clear === 'rgba(0, 0, 0, 0)', JSON.stringify(fit)); }
+await panel.hover('.dd-pop:popover-open .dd-opt >> nth=0');
+await panel.waitForTimeout(250);
+{ const fit = await glideFit(); ok('the highlight follows the pointer', fit.shown && fit.dx < 1, JSON.stringify(fit)); }
+await page.keyboard.press('Escape');
 await page.screenshot({ path: 'bar.png' });
 await context.close(); server.close();

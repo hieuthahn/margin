@@ -107,14 +107,40 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     root.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
+  const glide = document.createElement('div');
+  glide.className = 'dd-glide';
+  glide.setAttribute('aria-hidden', 'true');
+  const moveGlide = (element) => {
+    glide.hidden = !element?.offsetHeight;
+    if (glide.hidden) {
+      glide.style.height = '';
+
+      return;
+    }
+    const jump = !glide.style.height;
+    glide.classList.toggle('is-instant', jump);
+    glide.style.height = `${element.offsetHeight}px`;
+    glide.style.width = `${element.offsetWidth}px`;
+    glide.style.transform = `translate(${element.offsetLeft}px, ${element.offsetTop}px)`;
+    if (jump) {
+      void glide.offsetWidth;
+      glide.classList.remove('is-instant');
+    }
+  };
+
   const setActive = (index, { scroll = true } = {}) => {
     active = visible.length ? Math.max(0, Math.min(index, visible.length - 1)) : -1;
+    let activeElement = null;
     for (const [position, element] of [...pop.querySelectorAll('.dd-opt')].entries()) {
       element.classList.toggle('is-active', position === active);
-      if (position === active && scroll) {
-        element.scrollIntoView({ block: 'nearest' });
+      if (position === active) {
+        activeElement = element;
+        if (scroll) {
+          element.scrollIntoView({ block: 'nearest' });
+        }
       }
     }
+    moveGlide(activeElement);
     if (active >= 0) {
       focusTarget.setAttribute('aria-activedescendant', `${uid}-opt-${active}`);
     } else {
@@ -156,7 +182,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
       empty.textContent = emptyText;
       elements.push(empty);
     }
-    pop.replaceChildren(...elements);
+    pop.replaceChildren(glide, ...elements);
     const selected = visible.findIndex((item) => item.value === current);
     setActive(needle ? 0 : Math.max(selected, 0));
   };
@@ -195,6 +221,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     renderList();
     pop.showPopover();
     place();
+    setActive(active);
     root.classList.add('is-open');
     focusTarget.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', onOutside, true);
