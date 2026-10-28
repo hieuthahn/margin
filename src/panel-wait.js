@@ -14,12 +14,12 @@ async function waitThresholds () {
 
 /**
  * Count the seconds a reply waits for its first token, and offer a faster model once the wait runs long.
- * @param {HTMLElement} typing
- * @param {HTMLElement} activity
+ * @param {ReturnType<typeof import('./panel-thinking.js').createThinking>} thinking
  * @param {(model: string) => void} onSwitch
- * @returns {{ restart: (label: string, fasterModel?: string) => void, stop: () => void }}
+ * @returns {{ restart: (fasterModel?: string) => void, stop: () => void }}
  */
-export function watchWait (typing, activity, onSwitch) {
+export function watchWait (thinking, onSwitch) {
+  const typing = thinking.element;
   const thresholds = waitThresholds();
   let timer = null;
   let generation = 0;
@@ -29,9 +29,10 @@ export function watchWait (typing, activity, onSwitch) {
     clearInterval(timer);
     timer = null;
     typing.querySelector('.wait-switch')?.remove();
+    thinking.setElapsed(null);
   };
 
-  const restart = async (label, fasterModel = '') => {
+  const restart = async (fasterModel = '') => {
     stop();
     const current = generation;
     const startedAt = Date.now();
@@ -42,7 +43,7 @@ export function watchWait (typing, activity, onSwitch) {
     timer = setInterval(() => {
       const waited = Date.now() - startedAt;
       if (waited >= notice) {
-        activity.textContent = t('wait.elapsed', { label, n: Math.floor(waited / 1000) });
+        thinking.setElapsed(Math.floor(waited / 1000));
       }
       if (waited >= offer && fasterModel && !typing.querySelector('.wait-switch')) {
         const button = document.createElement('button');

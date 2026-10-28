@@ -590,19 +590,6 @@ body.busy .quick-action {
   font-size: 11px;
 }
 
-.reply-pending {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.activity {
-  color: var(--text-muted);
-  font-size: 12px;
-  animation: block-in 200ms var(--ease-out);
-}
-
 .reply-action svg {
   width: 13px;
   height: 13px;

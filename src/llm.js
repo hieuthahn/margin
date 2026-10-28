@@ -89,7 +89,7 @@ async function callWebhook (call, { webhookTools, webhookHeaders, confirmTool, s
   if (!await confirmTool({ tool, request, signal })) {
     return 'The user declined this call. Do not retry it unless the user asks.';
   }
-  onEvent({ type: 'activity', label: t('tool.calling', { name: tool.name }) });
+  onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: tool.name }), doneLabel: t('tool.called', { name: tool.name }) });
   onEvent({ type: 'tool-sent', name: tool.name });
   try {
     const { status, text } = await sendWebhook(request, { timeoutSeconds: tool.timeoutSeconds, signal });
@@ -124,7 +124,7 @@ async function callMcp (call, tool, { session, confirmTool, signal, onEvent }) {
     }
     onEvent({ type: 'tool-sent', name: label });
   }
-  onEvent({ type: 'activity', label: t('tool.calling', { name: label }) });
+  onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: label }), doneLabel: t('tool.called', { name: label }) });
   try {
     return await session.call(tool, args);
   } catch (error) {
@@ -154,7 +154,7 @@ async function callPageTool (call, tool, { pageTools, confirmTool, signal, onEve
     return 'The user declined this call. Do not retry it unless the user asks.';
   }
   onEvent({ type: 'tool-sent', name: label });
-  onEvent({ type: 'activity', label: t('tool.calling', { name: label }) });
+  onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: label }), doneLabel: t('tool.called', { name: label }) });
 
   return pageTools.call(tool, args);
 }
@@ -197,7 +197,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
       }
       if (pageAttachments && call.name === ATTACHMENT_TOOL_NAME) {
         const args = parseArguments(call.arguments) ?? {};
-        onEvent({ type: 'activity', label: t('tool.calling', { name: pageAttachments.labelOf(args) }) });
+        onEvent({ type: 'activity', step: true, label: t('tool.reading', { name: pageAttachments.labelOf(args) }), doneLabel: t('tool.read', { name: pageAttachments.labelOf(args) }) });
 
         return pageAttachments.call(args);
       }

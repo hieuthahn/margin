@@ -14,6 +14,7 @@ import { openPageTools } from './webmcp.js';
 import { openPageAttachments } from './page-attachments.js';
 import { fasterGeminiModel, isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
 import { watchWait } from './panel-wait.js';
+import { createThinking } from './panel-thinking.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { renderContext } from './panel-composer.js';
 import { markFirstAnswer } from './panel-notices.js';
@@ -137,11 +138,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     list.remove();
   }
   const replyElement = appendMessage('assistant');
-  const typing = document.createElement('div');
-  typing.className = 'reply-pending';
-  typing.innerHTML = '<span class="typing"><span></span><span></span><span></span></span><span class="activity"></span>';
-  replyElement.append(typing);
-  const activity = typing.querySelector('.activity');
+  const thinking = createThinking(replyElement);
   const body = document.createElement('div');
   let renderer = null;
   let turnUsage = null;
@@ -151,7 +148,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   setBusy(true);
   let waitingProvider = '';
   let switchTo = null;
-  const wait = watchWait(typing, activity, (model) => {
+  const wait = watchWait(thinking, (model) => {
     switchTo = { provider: waitingProvider, model };
     controller.abort();
   });
@@ -159,7 +156,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   const ensureRenderer = () => {
     if (!renderer) {
       wait.stop();
-      typing.remove();
+      thinking.done();
       replyElement.append(body);
       renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(state.conversation?.url ?? '')) });
     }
@@ -194,17 +191,21 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       onEvent: (event) => {
         if (event.type === 'provider') {
           modelVersion = '';
-          activity.textContent = `${providerLabel(settings, event.provider)} · ${event.model}`;
+          thinking.setLabel(`${providerLabel(settings, event.provider)} · ${event.model}`);
           waitingProvider = event.provider;
-          wait.restart(activity.textContent, fasterModel(settings, event.provider, event.model));
+          wait.restart(fasterModel(settings, event.provider, event.model));
         } else if (event.type === 'model-version') {
           modelVersion = event.version;
           rememberModelVersion(event.provider, event.model, event.version);
         } else if (event.type === 'usage') {
           turnUsage = { input: event.input, output: event.output };
         } else if (event.type === 'activity') {
-          activity.textContent = event.label;
-          wait.restart(event.label);
+          if (event.step) {
+            thinking.addStep(event.label, event.doneLabel);
+          } else {
+            thinking.setLabel(event.label);
+          }
+          wait.restart();
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
         } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.local) {
@@ -228,7 +229,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
           if (renderer) {
             renderer = null;
             body.remove();
-            replyElement.append(typing);
+            thinking.resume();
           }
           const note = appendMessage('meta', t('chat.fallback', { from: providerLabel(settings, event.from), reason: shortReason(event.reason), to: providerLabel(settings, event.to) }));
           note.title = event.reason;
@@ -287,6 +288,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     }
   } finally {
     wait.stop();
+    thinking.done();
     state.activeRequest = null;
     setBusy(false);
     settleTurn();
