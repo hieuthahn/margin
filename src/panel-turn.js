@@ -270,7 +270,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     if (switchTo) {
       appendMessage('meta', t('wait.switched', { model: switchTo.model.replace(/^models\//, '') }));
     } else if (controller.signal.aborted) {
-      appendMessage('meta', t('chat.stopped'));
+      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
     } else {
       const noAi = state.onboardingShown && isMissingHost(error);
       const errorElement = showError(noAi ? t('error.noAi') : describeError(error), {
@@ -292,7 +292,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     state.activeRequest = null;
     setBusy(false);
     settleTurn();
-    announceReply(ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t('chat.stopped') : '');
+    announceReply(ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
   }
   if (switchTo) {
     return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });

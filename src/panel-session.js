@@ -113,9 +113,11 @@ export function renderQueue () {
     const row = document.createElement('div');
     row.className = 'queued';
     row.dataset.index = String(index);
-    row.innerHTML = '<span class="queued-label"></span><span class="queued-text"></span><button type="button" class="queued-edit"></button><button type="button" class="queued-remove"></button>';
+    row.innerHTML = '<span class="queued-label"></span><span class="queued-text"></span><button type="button" class="queued-now"></button><button type="button" class="queued-edit"></button><button type="button" class="queued-remove"></button>';
     row.querySelector('.queued-label').textContent = t('queue.label', { n: index + 1 });
     row.querySelector('.queued-text').textContent = items.length ? `${text} · ${t('queue.withContext', { n: items.length })}` : text;
+    row.querySelector('.queued-now').textContent = t('queue.now');
+    row.querySelector('.queued-now').setAttribute('aria-label', t('queue.nowLabel', { text }));
     row.querySelector('.queued-edit').textContent = t('queue.edit');
     row.querySelector('.queued-remove').textContent = '×';
     row.querySelector('.queued-remove').setAttribute('aria-label', t('queue.remove'));
@@ -132,6 +134,16 @@ export function stopAll () {
   queue.length = 0;
   renderQueue();
   state.activeRequest?.abort();
+}
+
+/**
+ * Put a message at the front of the queue and stop the running reply, so the message goes next.
+ * @param {{ text: string, items: Array<object> }} entry
+ */
+export function steerNow (entry) {
+  queue.unshift(entry);
+  renderQueue();
+  state.activeRequest?.abort(Object.assign(new DOMException('Steered', 'AbortError'), { steer: true }));
 }
 
 /**

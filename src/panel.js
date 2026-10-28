@@ -27,7 +27,7 @@ state.expandTipsNext = false;
 state.tipNeed = TOOL_NEEDS[0].id;
 state.promptInput = createComposer(document.getElementById('prompt-host'), {
   placeholder: t('composer.placeholder'),
-  attributes: { id: 'prompt', role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'slash-menu', 'aria-label': t('composer.placeholder') },
+  attributes: { id: 'prompt', role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'slash-menu', 'aria-label': t('composer.placeholder'), 'aria-describedby': 'steer-hint' },
   onSubmit: () => composer.requestSubmit(),
   onKeyDown: (event) => handleMenuKey(event),
   onPaste: (event) => pasteFiles(event),
