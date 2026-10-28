@@ -51,5 +51,20 @@ await panel.click('#model-picker .dd-trigger'); await panel.waitForSelector('.dd
 await panel.click('.dd-pop:popover-open .dd-opt:has-text("gpt-x")');
 await panel.waitForTimeout(400);
 { const o = (await sw.evaluate(() => chrome.storage.local.get('modelOverride'))).modelOverride; ok('bar clamps unsupported effort to model default', o?.model === 'gpt-x' && o?.effort === 'high' && (await panel.$eval('#effort-picker', (e) => e.value)) === 'high', JSON.stringify(o)); }
+const jump = async (key) => {
+  await panel.focus('#model-picker [role="combobox"]');
+  await page.keyboard.press(key);
+  const result = await panel.evaluate(() => {
+    const target = document.querySelector('#model-picker [role="combobox"]');
+    const options = [...document.querySelectorAll('.dd-pop:popover-open .dd-opt')].map((option) => option.id);
+
+    return { open: target.getAttribute('aria-expanded') === 'true', active: target.getAttribute('aria-activedescendant'), first: options[0], last: options.at(-1), count: options.length };
+  });
+  await page.keyboard.press('Escape');
+
+  return result;
+};
+{ const end = await jump('End'); ok('End on the closed model picker opens it on the last model', end.open && end.count > 1 && end.active === end.last, JSON.stringify(end)); }
+{ const home = await jump('Home'); ok('Home on the closed model picker opens it on the first model', home.open && home.active === home.first, JSON.stringify(home)); }
 await page.screenshot({ path: 'bar.png' });
 await context.close(); server.close();

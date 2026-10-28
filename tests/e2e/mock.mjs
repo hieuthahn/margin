@@ -105,6 +105,7 @@ export function startMock (port = 0) {
       if (auth === 'Bearer bad') { res.writeHead(401, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'Invalid API key' } })); return; }
       if (req.url.startsWith('/gemini/') && req.url.endsWith('/models')) { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: ['models/gemini-3.9-flash-preview', 'models/gemini-3.8-flash-queued', 'models/gemini-3.5-flash', 'models/gemini-3.1-flash-lite', 'models/text-embedding-004'].map((id) => ({ id })) })); return; }
       if (req.url.endsWith('/models')) { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'm-b' }, { id: 'm-a' }, { id: 'think' }] })); return; }
+      if (req.url.startsWith('/hook500')) { res.writeHead(500, { ...cors, 'Content-Type': 'text/plain' }); res.end('down'); return; }
       if (req.url.startsWith('/hook')) { res.writeHead(200, { ...cors, 'Content-Type': 'text/plain' }); res.end(`ZEBRA42 got ${body || req.url}`); return; }
       if (await answerOauth(req, res, body, cors)) { return; }
       if (req.url.startsWith('/mcphang')) { return; }

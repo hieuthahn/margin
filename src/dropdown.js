@@ -252,6 +252,10 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
       if (key === 'ArrowDown' || key === 'ArrowUp' || (!searchable && (key === 'Enter' || key === ' '))) {
         event.preventDefault();
         open();
+      } else if (!searchable && (key === 'Home' || key === 'End')) {
+        event.preventDefault();
+        open();
+        setActive(key === 'Home' ? 0 : visible.length - 1);
       }
 
       return;

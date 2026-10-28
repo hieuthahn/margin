@@ -173,6 +173,9 @@
   background: color-mix(in oklch, var(--accent) 45%, var(--surface));
 }
 
+.thinking-step[data-failed] .thinking-step-marker {
+  background: var(--danger);
+}
 
 .thinking-step-label {
   overflow: clip;

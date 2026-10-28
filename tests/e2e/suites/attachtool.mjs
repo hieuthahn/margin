@@ -25,7 +25,10 @@ async function ask (model) {
 
 const toolResult = (requests) => JSON.stringify(requests.at(-1)?.messages.filter((message) => message.role === 'tool') ?? []);
 
+const steps = () => panel.$$eval('.message.assistant:last-of-type .thinking-step', (items) => items.map((item) => ({ text: item.textContent, failed: item.hasAttribute('data-failed') })));
 const pdf = await ask('attachpdf');
+const pdfSteps = await steps();
+ok('a file that reads well is a plain done step', pdfSteps.length === 1 && !pdfSteps[0].failed && pdfSteps[0].text.startsWith('Đã đọc'), JSON.stringify(pdfSteps));
 ok('the attachment tool is offered when the page lists files', pdf[0]?.tools?.some((tool) => tool.function.name === 'read_page_attachment'), JSON.stringify(pdf[0]?.tools?.map((tool) => tool.function.name)));
 ok('the system prompt tells the model about the tool', JSON.stringify(pdf[0]?.messages[0]).includes('read_page_attachment with a URL'));
 ok('a linked PDF is downloaded and its text reaches the model', pdf.length === 2 && toolResult(pdf).includes('PDF-DELTA'), toolResult(pdf).slice(0, 300));
@@ -38,7 +41,12 @@ ok('the tool message itself stays plain text', typeof imageTurn.at(-2)?.content 
 const bad = await ask('attachbad');
 ok('an address the page does not list is refused', toolResult(bad).includes('not in the page'), toolResult(bad).slice(0, 200));
 
+const badSteps = await steps();
+ok('a refused address is marked failed in the trail', badSteps.length === 1 && badSteps[0].failed, JSON.stringify(badSteps));
+
 const gone = await ask('attachgone');
+const goneSteps = await steps();
+ok('a file that fails to download is marked failed in the trail', goneSteps.length === 1 && goneSteps[0].failed && goneSteps[0].text.startsWith('Không đọc được'), JSON.stringify(goneSteps));
 ok('a download that fails tells the model to ask the user for the file', toolResult(gone).includes('could not download') && toolResult(gone).includes('drop it into the chat'), toolResult(gone).slice(0, 300));
 
 const cross = await ask('attachcross');

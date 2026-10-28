@@ -45,7 +45,7 @@ function parseSchema (schema) {
 
 /**
  * Read the WebMCP tools of the active tab for one turn; calls go back to that page only while it stays on the same address.
- * @returns {Promise<{ host: string, tools: Array<PageTool>, call: (tool: PageTool, args: Record<string, unknown>) => Promise<string> } | null>}
+ * @returns {Promise<{ host: string, tools: Array<PageTool>, call: (tool: PageTool, args: Record<string, unknown>) => Promise<{ text: string, failed: boolean }> } | null>}
  */
 export async function openPageTools () {
   const tab = await getActiveTab().catch(() => null);
@@ -74,12 +74,12 @@ export async function openPageTools () {
     call: async (tool, args) => {
       const current = await chrome.tabs.get(tab.id).catch(() => null);
       if (current?.url !== tab.url) {
-        return 'The page changed since this turn started, so Margin did not run the tool.';
+        return { text: 'The page changed since this turn started, so Margin did not run the tool.', failed: true };
       }
       const [answer] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: runPageTool, args: [tool.name, args] });
       const { result, error } = answer?.result ?? { error: 'The page did not answer.' };
 
-      return error ? `The tool reported an error:\n${error}` : resultText(result);
+      return error ? { text: `The tool reported an error:\n${error}`, failed: true } : { text: resultText(result), failed: false };
     },
   };
 }
