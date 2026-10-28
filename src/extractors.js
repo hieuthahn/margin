@@ -250,17 +250,20 @@ export function collectDesignSignals () {
 
 /**
  * Return the selected text and a Readability article from the page, falling back to body text.
- * @returns {{ title: string, url: string, byline: string, selection: string, text: string, source: string }}
+ * @returns {{ title: string, url: string, byline: string, selection: string, text: string, source: string, area: number }}
  */
 export function readArticle () {
   const selection = String(window.getSelection?.() ?? '').trim();
+  const area = innerWidth * innerHeight;
+  // An unrendered frame's innerText falls back to textContent, which includes the source of its scripts.
   const fallback = {
     title: document.title,
     url: location.href,
     byline: '',
     selection,
-    text: document.body?.innerText ?? '',
+    text: area > 0 ? document.body?.innerText ?? '' : '',
     source: 'body',
+    area,
   };
 
   if (typeof window.__marginReadability !== 'function') {
@@ -291,6 +294,7 @@ export function readArticle () {
       selection,
       text: text || article.textContent.trim(),
       source: 'readability',
+      area,
     };
   } catch {
     return fallback;
