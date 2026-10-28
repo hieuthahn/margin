@@ -17,10 +17,10 @@ await panel.press('#prompt', 'Enter');
 for (let wait = 0; chats().length === before && wait < 300; wait++) await panel.waitForTimeout(100);
 const sent = JSON.stringify(chats().at(-1)?.json.messages ?? []);
 
-ok('comments loaded by scrolling the window to the end arrive', ['SCROLL-W1-1', 'SCROLL-W2-3', 'SCROLL-W3-5'].every((mark) => sent.includes(mark)), sent.slice(-500));
-ok('comments loaded by scrolling a comment panel arrive', ['SCROLL-P1-1', 'SCROLL-P2-5'].every((mark) => sent.includes(mark)));
+ok('comments from one scroll load of the window arrive', ['SCROLL-W1-1', 'SCROLL-W1-5'].every((mark) => sent.includes(mark)), sent.slice(-500));
+ok('comments from one scroll load of a comment panel arrive', ['SCROLL-P1-1', 'SCROLL-P1-5'].every((mark) => sent.includes(mark)));
 ok('the first comments still arrive', sent.includes('SCROLL-W0-1') && sent.includes('SCROLL-P0-5'));
-ok('the read stops once the list stops growing', !sent.includes('SCROLL-W4') && !sent.includes('SCROLL-P3'));
+ok('only one extra load runs per list', !sent.includes('SCROLL-W2') && !sent.includes('SCROLL-P2'));
 ok('the article stays the article', sent.includes('Đoạn đề xuất số 29') && sent.indexOf('Đoạn đề xuất số 0') < sent.indexOf('Comments and replies'));
 const scrollAfter = await page.evaluate(() => ({ window: window.scrollY, panel: document.querySelector('.comments-panel').scrollTop }));
 ok('the window and the comment panel scroll back to where they were', Math.abs(scrollAfter.window - scrollBefore.window) <= 1 && Math.abs(scrollAfter.panel - scrollBefore.panel) <= 1, JSON.stringify({ scrollBefore, scrollAfter }));

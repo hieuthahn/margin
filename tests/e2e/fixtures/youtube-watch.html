@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>Video thử - YouTube</title>
+<script>
+window.ytInitialPlayerResponse = {
+  videoDetails: { title: 'Video thử bình luận', author: 'Kênh Thử', shortDescription: 'Mô tả video thử.' },
+  captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: 'https://www.youtube.com/api/timedtext?v=yt', languageCode: 'vi', kind: '' }] } },
+};
+</script>
+<div id="player" style="height:500px">Trình phát</div>
+<div style="height:1600px">Mô tả và video liên quan</div>
+<ytd-comments id="comments"><ytd-item-section-renderer id="sections"><div id="contents"></div></ytd-item-section-renderer></ytd-comments>
+<script>
+let batches = 0;
+const contents = document.querySelector('#contents');
+const addBatch = () => {
+  const batch = batches;
+  batches += 1;
+  document.querySelector('ytd-continuation-item-renderer')?.remove();
+  for (let i = 1; i <= 3; i += 1) {
+    const thread = document.createElement('ytd-comment-thread-renderer');
+    thread.innerHTML = `<div style="height:120px"><a id="author-text"><span>@nguoi${batch}${i}</span></a><span id="published-time-text">2 ngày trước</span><yt-attributed-string id="content-text">YT-C${batch}-${i}: video rất hữu ích cho người mới.</yt-attributed-string><span id="vote-count-middle">${batch * 10 + i}</span><div id="replies"><button id="more-replies">${i} phản hồi</button></div></div>`;
+    contents.append(thread);
+  }
+  const more = document.createElement('ytd-continuation-item-renderer');
+  more.style.cssText = 'display:block;height:20px';
+  contents.append(more);
+  new IntersectionObserver((entries, observer) => {
+    if (entries.some((entry) => entry.isIntersecting)) {
+      observer.disconnect();
+      setTimeout(addBatch, 400);
+    }
+  }).observe(more);
+};
+new IntersectionObserver((entries, observer) => {
+  if (entries.some((entry) => entry.isIntersecting)) {
+    observer.disconnect();
+    setTimeout(addBatch, 400);
+  }
+}).observe(document.querySelector('#comments'));
+</script>
