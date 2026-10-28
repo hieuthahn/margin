@@ -127,17 +127,19 @@ const sidebar = await (async () => {
 })();
 await sidebar.waitForSelector('#mode-switch .dd-trigger');
 await sidebar.click('#close-panel');
-await overlayPage.waitForTimeout(500);
+await overlayPage.waitForFunction(() => !document.querySelector('margin-sidebar').hasAttribute('data-open'), null, { timeout: 5000 }).catch(() => {});
 ok('the close button closes the overlay from a frame without the APIs', await overlayPage.evaluate(() => !document.querySelector('margin-sidebar').hasAttribute('data-open')));
 await sw.evaluate(`(async () => { ${overlaySource}; const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1:${port}/page?overlay' }); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
-await overlayPage.waitForTimeout(900);
+await overlayPage.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'), null, { timeout: 5000 }).catch(() => {});
+await sidebar.waitForSelector('#mode-switch .dd-trigger');
 await sidebar.click('#mode-switch .dd-trigger');
 await sidebar.click('#mode-switch .dd-opt:has-text("Sidebar"), #mode-switch .dd-opt:has-text("Thanh bên")');
-await overlayPage.waitForTimeout(300);
+for (let tries = 0; tries < 50 && (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode !== 'push'; tries += 1) {
+  await overlayPage.waitForTimeout(100);
+}
 ok('the mode switcher reaches the overlay from a frame without the APIs', (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push');
 await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'overlay' }));
 await sw.evaluate(`(async () => { ${overlaySource}; const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1:${port}/page?overlay' }); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);
-await overlayPage.waitForTimeout(900);
 
 await context.close();
 
@@ -156,7 +158,7 @@ const lines = await grant?.$$eval('#grant-list li', (items) => items.map((item) 
 ok('a permission request opens Margin\'s own window that names the site', Boolean(lines?.some((line) => line.includes('example.org'))), JSON.stringify(lines));
 await grant?.click('#grant-cancel');
 ok('declining in that window answers the frame with false', await granted === false);
-await narrowPage.waitForTimeout(800);
+await grant?.waitForEvent('close', { timeout: 5000 }).catch(() => {});
 ok('the permission window closes after the answer', Boolean(grant?.isClosed()));
 
 await narrow.context.close();
