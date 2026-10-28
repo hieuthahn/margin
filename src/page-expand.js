@@ -135,3 +135,50 @@ export async function expandHiddenComments () {
 
   return { clicked, rounds, stopped };
 }
+
+/**
+ * Click the "Xem thêm" / "See more" controls that reveal truncated text inside the main content, once each. Runs in the page.
+ * Only a control whose whole label is the expander, inside article, main or a role=article post, qualifies; links that navigate and forms never do.
+ * @returns {Promise<number>} how many controls it clicked
+ */
+export async function expandTruncatedText () {
+  const MAX_CLICKS = 30;
+  const EXPANDER = /^[\s.…]*(?:xem\s+thêm|đọc\s+tiếp|đọc\s+thêm|hiển\s+thị\s+thêm|see\s+more|read\s+more|show\s+more|more)[\s.…]*$/i;
+  const MAIN = 'article, main, [role="main"], [role="article"]';
+  const startUrl = location.href;
+  const { scrollX, scrollY } = window;
+
+  const qualifies = (element) => {
+    const text = (element.innerText || element.getAttribute('aria-label') || '').trim();
+    if (!EXPANDER.test(text) || !element.closest(MAIN) || element.closest('form')) {
+      return false;
+    }
+    if (element.tagName === 'A') {
+      const href = element.getAttribute('href');
+      if (!(href === null || href === '' || href === '#' || /^javascript:/i.test(href))) {
+        return false;
+      }
+    } else if (element.tagName !== 'BUTTON' && element.getAttribute('role') !== 'button') {
+      return false;
+    }
+    if (element.getAttribute('type') === 'submit' || element.hasAttribute('aria-haspopup') || element.getAttribute('aria-expanded') === 'true' || element.disabled) {
+      return false;
+    }
+    const box = element.getBoundingClientRect();
+
+    return box.width > 0 && box.height > 0;
+  };
+
+  const controls = [...document.querySelectorAll('button, [role="button"], a')].filter(qualifies).slice(0, MAX_CLICKS);
+  for (const control of controls) {
+    control.click();
+  }
+  if (controls.length) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  if (location.href === startUrl) {
+    window.scrollTo(scrollX, scrollY);
+  }
+
+  return controls.length;
+}

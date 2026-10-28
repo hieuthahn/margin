@@ -1,7 +1,7 @@
 import { collectDesignSignals, readArticle, readYouTubeFromPlayer, readYouTubeFromTranscriptPanel } from './extractors.js';
 import { controlOverlay } from './overlay.js';
 import { collectPageExtras, fetchPageResource } from './page-extras.js';
-import { expandHiddenComments } from './page-expand.js';
+import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 
 /**
  * List the tools the page registered with WebMCP, read in the page's own world.
@@ -61,6 +61,7 @@ export const PAGE_SCRIPTS = Object.freeze({
   collectPageExtras,
   controlOverlay,
   expandHiddenComments,
+  expandTruncatedText,
   fetchPageResource,
   readArticle,
   readPageTools,

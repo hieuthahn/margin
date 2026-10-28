@@ -9,7 +9,7 @@ import {
   readYouTubeFromTranscriptPanel,
 } from './extractors.js';
 import { collectPageExtras } from './page-extras.js';
-import { expandHiddenComments } from './page-expand.js';
+import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 import { formatPageExtras } from './page-sections.js';
 
 const MAX_BODY_CHARS = 600000;
@@ -96,13 +96,17 @@ async function readPage (tab) {
   if (article.selection.length > 40) {
     return { kind: 'selection', title: article.title, url: tab.url, source: 'selection', ...capBody(article.selection) };
   }
+  const opened = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: expandTruncatedText })
+    .then((results) => results.reduce((sum, injection) => sum + (injection.result ?? 0), 0))
+    .catch(() => 0);
   const frames = await readFrames(tab.id);
-  const framed = largestFrame(frames, article.text.length);
-  const text = framed?.article.text ?? article.text;
-  const byline = framed ? framed.article.byline : article.byline;
-  const expanded = frames.reduce((sum, frame) => sum + frame.expanded, 0);
+  const top = frames.find((frame) => frame.frameId === 0)?.article ?? article;
+  const framed = largestFrame(frames, top.text.length);
+  const text = framed?.article.text ?? top.text;
+  const byline = framed ? framed.article.byline : top.byline;
+  const expanded = opened + frames.reduce((sum, frame) => sum + frame.expanded, 0);
   const sections = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
-  const extras = [expanded ? `(Margin expanded ${expanded} "show more" controls in the comments before reading.)` : '', sections].filter(Boolean).join('\n\n');
+  const extras = [expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
   const main = byline ? `Byline: ${byline}\n\n${text}` : text;
   const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);
   const cut = main.length > mainBudget;
