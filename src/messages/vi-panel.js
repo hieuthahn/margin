@@ -168,6 +168,7 @@ export const VI_PANEL = Object.freeze({
     'feedback.goodTitle': 'Điều gì làm câu trả lời này tốt?',
     'feedback.badTitle': 'Câu trả lời này chưa tốt ở đâu?',
     'feedback.placeholder': 'Ví dụ: ngắn hơn, giữ số liệu, bớt gạch đầu dòng',
+    'feedback.reasons': 'Sai thông tin|Dài quá|Chưa đúng ý|Thiếu chi tiết',
     'feedback.skip': 'Bỏ qua',
     'feedback.save': 'Gửi',
     'feedback.thanks': 'Cảm ơn bạn đã đánh giá.',

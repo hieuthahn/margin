@@ -168,6 +168,7 @@ export const EN_PANEL = Object.freeze({
     'feedback.goodTitle': 'What made this answer good?',
     'feedback.badTitle': 'What fell short in this answer?',
     'feedback.placeholder': 'For example: shorter, keep the numbers, fewer bullets',
+    'feedback.reasons': 'Not accurate|Too long|Missed the point|Too thin',
     'feedback.skip': 'Skip',
     'feedback.save': 'Send',
     'feedback.thanks': 'Thanks for rating.',

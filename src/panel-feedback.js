@@ -55,14 +55,33 @@ export function openFeedbackForm (element, rating, { task, reply, onNote }) {
   const form = document.createElement('form');
   form.className = 'feedback-form';
   form.dataset.rating = rating;
-  const label = document.createElement('label');
-  label.className = 'feedback-title';
-  label.textContent = t(rating === 'up' ? 'feedback.goodTitle' : 'feedback.badTitle');
+  const title = document.createElement('p');
+  title.className = 'feedback-title';
+  title.id = `feedback-title-${Date.now()}`;
+  title.textContent = t(rating === 'up' ? 'feedback.goodTitle' : 'feedback.badTitle');
   const input = document.createElement('textarea');
   input.className = 'feedback-note';
   input.rows = 2;
   input.placeholder = t('feedback.placeholder');
-  label.append(input);
+  input.setAttribute('aria-labelledby', title.id);
+  const reasons = document.createElement('div');
+  reasons.className = 'feedback-reasons';
+  const picked = () => input.value.split(',').map((part) => part.trim()).filter(Boolean);
+  for (const reason of rating === 'down' ? t('feedback.reasons').split('|') : []) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'feedback-reason';
+    chip.textContent = reason;
+    chip.setAttribute('aria-pressed', 'false');
+    chip.addEventListener('click', () => {
+      const chosen = picked();
+      const next = chosen.includes(reason) ? chosen.filter((part) => part !== reason) : [...chosen, reason];
+      input.value = next.join(', ');
+      chip.setAttribute('aria-pressed', String(next.includes(reason)));
+      input.focus();
+    });
+    reasons.append(chip);
+  }
   const skip = document.createElement('button');
   skip.type = 'button';
   skip.className = 'feedback-skip';
@@ -74,7 +93,7 @@ export function openFeedbackForm (element, rating, { task, reply, onNote }) {
   const buttons = document.createElement('div');
   buttons.className = 'feedback-buttons';
   buttons.append(skip, save);
-  form.append(label, buttons);
+  form.append(title, ...(reasons.childElementCount ? [reasons] : []), input, buttons);
   element.querySelector('.reply-actions')?.after(form);
 
   const finish = async (note) => {
