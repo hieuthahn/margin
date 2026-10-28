@@ -235,9 +235,6 @@ export function createStreamRenderer (container, streamOptions = {}) {
   const committed = document.createElement('div');
   const tail = document.createElement('div');
   tail.className = 'stream-tail';
-  const caret = document.createElement('span');
-  caret.className = 'stream-caret';
-  caret.setAttribute('aria-hidden', 'true');
   container.replaceChildren(committed, tail);
   container.setAttribute('aria-busy', 'true');
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -281,8 +278,6 @@ export function createStreamRenderer (container, streamOptions = {}) {
       fadeReveals(scratch, reveals, now);
     }
     tail.replaceChildren(...scratch.childNodes);
-    const blocks = tail.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6');
-    (blocks[blocks.length - 1] ?? tail).append(caret);
     if (shown < markdown.length) {
       frame = requestAnimationFrame(render);
     } else if (drained) {
