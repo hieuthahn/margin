@@ -182,7 +182,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
       empty.textContent = emptyText;
       elements.push(empty);
     }
-    pop.replaceChildren(glide, ...elements);
+    pop.replaceChildren(...elements, glide);
     const selected = visible.findIndex((item) => item.value === current);
     setActive(needle ? 0 : Math.max(selected, 0));
   };

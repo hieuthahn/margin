@@ -138,16 +138,13 @@
 .dd-glide {
   position: absolute;
   inset: 0 auto auto 0;
+  z-index: -1;
   border-radius: 6px;
   background: var(--surface-hover);
   pointer-events: none;
 }
 
-.dd-glide ~ .dd-opt {
-  position: relative;
-}
-
-.dd-glide:not([hidden]) ~ .dd-opt.is-active {
+.dd-pop:has(> .dd-glide:not([hidden])) .dd-opt.is-active {
   background: transparent;
 }
 
