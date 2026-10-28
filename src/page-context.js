@@ -11,6 +11,7 @@ import {
 import { collectPageExtras } from './page-extras.js';
 import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 import { formatPageExtras } from './page-sections.js';
+import { readYouTubeComments } from './youtube-comments.js';
 
 const MAX_BODY_CHARS = 600000;
 
@@ -74,15 +75,18 @@ async function readYouTube (tab) {
     throw Object.assign(new Error(t('error.noTranscript')), { detail: t('error.transcriptSources', { source }) });
   }
 
+  const { comments } = await runInTab(tab.id, readYouTubeComments).catch(() => ({ comments: [] }));
+  const commentLines = comments.map((comment, index) => `[${index + 1}] ${comment.replace(/\n/g, '\n    ')}`);
   const body = [
     `Channel: ${video.channel}`,
     `Description: ${video.description}`,
     '',
     'Transcript:',
     transcript,
+    ...(commentLines.length ? ['', `## Comments (${commentLines.length})`, ...commentLines] : []),
   ].join('\n');
 
-  return { kind: 'youtube-transcript', title: video.title, url: tab.url, source, ...capBody(body) };
+  return { kind: 'youtube-transcript', title: video.title, url: tab.url, source: commentLines.length ? `${source}, ${commentLines.length} comments` : source, ...capBody(body) };
 }
 
 /**

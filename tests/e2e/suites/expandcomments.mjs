@@ -16,8 +16,8 @@ await panel.press('#prompt', 'Enter');
 for (let wait = 0; chats().length === before && wait < 200; wait++) await panel.waitForTimeout(100);
 const sent = JSON.stringify(chats().at(-1)?.json.messages ?? []);
 
-ok('comments loaded by repeated "Xem thêm bình luận" clicks arrive', ['LOADED-C1-1', 'LOADED-C2-3', 'LOADED-C3-2'].every((mark) => sent.includes(mark)), sent.slice(-600));
-ok('the loader stops once the button disappears', !sent.includes('LOADED-C4'));
+ok('comments from one "Xem thêm bình luận" load arrive', ['LOADED-C1-1', 'LOADED-C1-2', 'LOADED-C1-3'].every((mark) => sent.includes(mark)), sent.slice(-600));
+ok('only one extra load runs', !sent.includes('LOADED-C2'));
 ok('hidden replies behind "Xem 2 phản hồi" arrive', sent.includes('HIDDEN-REPLY-A') && sent.includes('HIDDEN-REPLY-B'));
 ok('a truncated comment behind "Xem thêm" arrives in full', sent.includes('EXPANDED-TEXT-ALPHA'));
 ok('a "Tải thêm phản hồi" button inside an iframe is expanded too', sent.includes('FRAME-COMMENT-C'));

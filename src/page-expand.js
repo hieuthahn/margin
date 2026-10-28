@@ -1,24 +1,17 @@
 /**
- * Click the controls that reveal hidden comments and scroll comment regions to their end until they stop growing, then restore every scroll. Runs in the page.
+ * Load one more batch of comments: click the controls that reveal hidden comments and scroll comment regions to their end once, then restore every scroll. Runs in the page.
  * Only controls that name comments or replies, or say "more" inside a comment region, qualify; forms, links that navigate and popups never do.
- * @returns {Promise<{ clicked: number, rounds: number, stopped: 'quiet' | 'budget' | 'navigated' }>}
+ * @returns {Promise<{ clicked: number }>}
  */
 export async function expandHiddenComments () {
-  const MAX_ROUNDS = 8;
-  const MAX_CLICKS = 40;
-  const MAX_PER_ROUND = 20;
-  const TIME_BUDGET_MS = 6000;
+  const MAX_CLICKS = 20;
   const NAMES_COMMENTS = /bình\s*luận|phản\s*hồi|trả\s*lời|thảo\s*luận|comments?\b|repl(?:y|ies)\b|discussion/i;
   const EXPAND_VERB = /xem|hiển\s*thị|hiện|tải|mở|show|see|view|load|read|more|thêm|all|tất\s*cả/i;
   const GENERIC_MORE = /(?:xem|hiển\s*thị|hiện|tải|show|see|read|load|view)\s+(?:thêm|more)|^\W*(?:thêm|more)\W*$/i;
-  const LOADER = /thêm|more/i;
   const REFUSED = /ẩn|thu\s*gọn|ít\s*hơn|\bhide\b|collapse|\bless\b|viết|gửi|đăng|^\W*thêm\s+bình\s*luận|write|post|add|send|leave/i;
   const REGION_WORD = /comment|reply|replies|review|discussion|bình[\s-]?luận|trả[\s-]?lời|đánh[\s-]?giá/i;
 
-  const startUrl = location.href;
-  const startedAt = performance.now();
   const { scrollX, scrollY } = window;
-  const clickedOnce = new WeakSet();
   const scrolledBoxes = new Map();
   const CONTROL_TAGS = /^(BUTTON|A|INPUT|TEXTAREA|SELECT|LABEL|FORM|SCRIPT|STYLE|SVG|PATH|IMG|TIME|SPAN|B|I|STRONG|EM)$/;
 
@@ -51,9 +44,6 @@ export async function expandHiddenComments () {
     }
     const box = element.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) {
-      return false;
-    }
-    if (clickedOnce.has(element) && !LOADER.test(text)) {
       return false;
     }
     const namesComments = NAMES_COMMENTS.test(text) && (EXPAND_VERB.test(text) || /\d/.test(text));
@@ -96,44 +86,22 @@ export async function expandHiddenComments () {
     }
   });
 
-  let clicked = 0;
-  let rounds = 0;
-  let stopped = 'quiet';
-  let known = commentNodes().length;
-  while (true) {
-    if (rounds >= MAX_ROUNDS || clicked >= MAX_CLICKS || performance.now() - startedAt > TIME_BUDGET_MS) {
-      stopped = 'budget';
-      break;
-    }
-    const candidates = [...document.querySelectorAll('button, [role="button"], a')].filter(qualifies).slice(0, Math.min(MAX_PER_ROUND, MAX_CLICKS - clicked));
-    const nodes = commentNodes();
-    if (candidates.length === 0 && nodes.length === 0) {
-      break;
-    }
-    rounds += 1;
-    for (const control of candidates) {
-      clickedOnce.add(control);
-      control.click();
-      clicked += 1;
-    }
-    await scrollRegionsToEnd(nodes);
-    await settle(candidates.length ? 150 : 500, 1500);
-    if (location.href !== startUrl) {
-      stopped = 'navigated';
-      break;
-    }
-    const count = commentNodes().length;
-    if (candidates.length === 0 && count <= known) {
-      break;
-    }
-    known = count;
+  const controls = [...document.querySelectorAll('button, [role="button"], a')].filter(qualifies).slice(0, MAX_CLICKS);
+  const nodes = commentNodes();
+  if (controls.length === 0 && nodes.length === 0) {
+    return { clicked: 0 };
   }
+  for (const control of controls) {
+    control.click();
+  }
+  await scrollRegionsToEnd(nodes);
+  await settle(500, 1500);
   for (const [box, top] of scrolledBoxes) {
     box.scrollTop = top;
   }
   window.scrollTo(scrollX, scrollY);
 
-  return { clicked, rounds, stopped };
+  return { clicked: controls.length };
 }
 
 /**

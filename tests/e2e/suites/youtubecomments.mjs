@@ -1,0 +1,40 @@
+import { readFile } from 'node:fs/promises';
+import { setup, ok, panelUrl } from '../harness.mjs';
+import { fixturesDir } from '../paths.mjs';
+
+const { context, sw, page, server, chats } = await setup();
+const watch = await readFile(`${fixturesDir}/youtube-watch.html`, 'utf8');
+await context.route('https://www.youtube.com/**', (route) => {
+  if (route.request().url().includes('/api/timedtext')) {
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ events: [{ tStartMs: 5000, segs: [{ utf8: 'CAP-ALPHA xin chào' }] }] }) });
+  }
+
+  return route.fulfill({ contentType: 'text/html', body: watch });
+});
+const videoUrl = 'https://www.youtube.com/watch?v=yt-comments';
+await page.goto(videoUrl);
+await page.waitForTimeout(300);
+await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
+const panel = await (await page.waitForSelector('#crest')).contentFrame();
+await panel.waitForSelector('.preset');
+await page.evaluate(() => window.scrollTo(0, 40));
+const scrollBefore = await page.evaluate(() => window.scrollY);
+ok('the video page starts with no comments loaded', await page.evaluate(() => document.querySelectorAll('ytd-comment-thread-renderer').length === 0));
+
+const before = chats().length;
+await panel.fill('#prompt', 'Người xem nói gì về video?');
+await panel.press('#prompt', 'Enter');
+for (let wait = 0; chats().length === before && wait < 200; wait++) await panel.waitForTimeout(100);
+const sent = JSON.stringify(chats().at(-1)?.json.messages ?? []);
+
+ok('the transcript still arrives', sent.includes('CAP-ALPHA'), sent.slice(0, 300));
+ok('the first batch of comments arrives', ['YT-C0-1', 'YT-C0-3'].every((mark) => sent.includes(mark)), sent.slice(-600));
+ok('one extra batch of comments arrives', ['YT-C1-1', 'YT-C1-3'].every((mark) => sent.includes(mark)));
+ok('only one extra batch is loaded', !sent.includes('YT-C2'));
+ok('each comment keeps its author, likes and reply count', sent.includes('@nguoi12') && sent.includes('12 likes') && sent.includes('2 phản hồi'));
+ok('comments come after the transcript', sent.indexOf('CAP-ALPHA') < sent.indexOf('YT-C0-1'));
+ok('the page scrolls back to where it was', Math.abs(await page.evaluate(() => window.scrollY) - scrollBefore) <= 1);
+ok('the page did not navigate', page.url() === videoUrl);
+
+await context.close();
+server.close();
