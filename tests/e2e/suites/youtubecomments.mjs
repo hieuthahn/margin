@@ -32,6 +32,9 @@ ok('the first batch of comments arrives', ['YT-C0-1', 'YT-C0-3'].every((mark) =>
 ok('one extra batch of comments arrives', ['YT-C1-1', 'YT-C1-3'].every((mark) => sent.includes(mark)));
 ok('only one extra batch is loaded', !sent.includes('YT-C2'));
 ok('each comment keeps its author, likes and reply count', sent.includes('@nguoi12') && sent.includes('12 likes') && sent.includes('2 phản hồi'));
+ok('replies nested in each comment arrive', ['YT-R0-1-1', 'YT-R0-3-3', 'YT-R1-2-2'].every((mark) => sent.includes(mark)), sent.slice(-800));
+ok('each reply sits under its own comment with its author', sent.indexOf('YT-C0-3') < sent.indexOf('YT-R0-3-1') && sent.indexOf('YT-R0-3-1') < sent.indexOf('YT-C1-1') && sent.includes('@traloi033'));
+ok('replies from the unread third batch do not appear', !sent.includes('YT-R2'));
 ok('comments come after the transcript', sent.indexOf('CAP-ALPHA') < sent.indexOf('YT-C0-1'));
 ok('the page scrolls back to where it was', Math.abs(await page.evaluate(() => window.scrollY) - scrollBefore) <= 1);
 ok('the page did not navigate', page.url() === videoUrl);

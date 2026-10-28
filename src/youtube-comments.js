@@ -1,10 +1,13 @@
 /**
- * Scroll to a YouTube video's comments, read the first batch plus one more, then restore the scroll. Runs in the page.
+ * Scroll to a YouTube video's comments, read the first batch plus one more with the replies under each, then restore the scroll. Runs in the page.
  * @returns {Promise<{ comments: Array<string>, batches: number }>}
  */
 export async function readYouTubeComments () {
   const FIRST_WAIT_MS = 5000;
   const MORE_WAIT_MS = 3000;
+  const REPLIES_WAIT_MS = 3000;
+  const MAX_REPLY_THREADS = 40;
+  const REPLY_SELECTOR = 'ytd-comment-replies-renderer ytd-comment-view-model, ytd-comment-replies-renderer ytd-comment-renderer';
   const section = document.querySelector('ytd-comments#comments') ?? document.querySelector('#comments');
   if (!section) {
     return { comments: [], batches: 0 };
@@ -21,6 +24,19 @@ export async function readYouTubeComments () {
   };
   const textOf = (thread, selector) => (thread.querySelector(selector)?.innerText ?? '').replace(/\s+/g, ' ').trim();
 
+  const replyCounts = new Map();
+  const openReplies = async () => {
+    const opened = [...threads()]
+      .map((thread) => ({ thread, button: thread.querySelector('ytd-comment-replies-renderer #more-replies') }))
+      .filter(({ thread, button }) => button && thread.querySelectorAll(REPLY_SELECTOR).length === 0)
+      .slice(0, MAX_REPLY_THREADS);
+    for (const { thread, button } of opened) {
+      replyCounts.set(thread, button.innerText.replace(/\s+/g, ' ').trim());
+      button.click();
+    }
+    await waitFor(() => opened.every(({ thread }) => thread.querySelectorAll(REPLY_SELECTOR).length > 0), REPLIES_WAIT_MS);
+  };
+
   let batches = 0;
   try {
     section.scrollIntoView({ block: 'start' });
@@ -33,6 +49,7 @@ export async function readYouTubeComments () {
         window.scrollBy(0, 200);
         batches += await waitFor(() => threads().length > first, MORE_WAIT_MS) ? 1 : 0;
       }
+      await openReplies();
     }
   } finally {
     window.scrollTo(scrollX, scrollY);
@@ -42,10 +59,15 @@ export async function readYouTubeComments () {
     const author = textOf(thread, '#author-text');
     const time = textOf(thread, '#published-time-text');
     const likes = textOf(thread, '#vote-count-middle');
-    const replies = textOf(thread, '#more-replies');
-    const meta = [time, likes ? `${likes} likes` : '', replies].filter(Boolean).join(', ');
+    const replyCount = replyCounts.get(thread) ?? textOf(thread, '#more-replies');
+    const meta = [time, likes ? `${likes} likes` : '', replyCount].filter(Boolean).join(', ');
+    const replies = [...thread.querySelectorAll(REPLY_SELECTOR)].map((reply) => {
+      const replyLikes = textOf(reply, '#vote-count-middle');
 
-    return `${author}${meta ? ` (${meta})` : ''}\n${textOf(thread, '#content-text')}`;
+      return `↳ ${textOf(reply, '#author-text')}${replyLikes ? ` (${replyLikes} likes)` : ''}: ${textOf(reply, '#content-text')}`;
+    });
+
+    return [`${author}${meta ? ` (${meta})` : ''}`, textOf(thread, '#content-text'), ...replies].join('\n');
   }).filter((comment) => comment.trim());
 
   return { comments, batches };
