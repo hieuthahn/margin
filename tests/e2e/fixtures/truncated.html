@@ -1,0 +1,12 @@
+<!doctype html><title>Bài đăng bị rút gọn</title>
+<main>
+<article><h1>Thông báo nghỉ lễ</h1>
+<p id="lead">Công ty thông báo lịch nghỉ lễ năm nay cho toàn bộ nhân viên, áp dụng từ ngày 30 tháng 4 và kéo dài đến hết ngày 3 tháng 5, các phòng ban cần sắp xếp người trực…<button onclick="document.getElementById('lead').textContent = 'Công ty thông báo lịch nghỉ lễ năm nay cho toàn bộ nhân viên, áp dụng từ ngày 30 tháng 4 và kéo dài đến hết ngày 3 tháng 5, các phòng ban cần sắp xếp người trực. BODY-FULL-ALPHA: phòng kỹ thuật trực luân phiên theo ca, mỗi ca hai người.'">Xem thêm</button></p>
+__PARAGRAPHS__
+<p><button onclick="bump()">Xem thêm bài viết liên quan</button> <a href="/other" onclick="bump()">Xem thêm</a></p>
+</article>
+<div role="article" class="post"><p class="post-text">Nhóm thiết kế đã hoàn thành bộ nhận diện mới, gồm logo, bảng màu và bộ font… <span role="button" tabindex="0" onclick="this.parentElement.textContent = 'Nhóm thiết kế đã hoàn thành bộ nhận diện mới, gồm logo, bảng màu và bộ font. BODY-FULL-BETA: bản hướng dẫn sử dụng sẽ gửi vào thứ hai.'">See more</span></p></div>
+</main>
+<footer><button onclick="bump()">Xem thêm</button></footer>
+<p>Số lần bấm nhầm: <output id="decoys">0</output></p>
+<script>function bump () { const out = document.getElementById('decoys'); out.textContent = String(Number(out.textContent) + 1); }</script>

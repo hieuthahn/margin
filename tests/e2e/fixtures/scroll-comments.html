@@ -1,0 +1,43 @@
+<!doctype html><title>Bài thảo luận dài</title>
+<article><h1>Đề xuất đổi quy trình duyệt chi</h1>
+__PARAGRAPHS__
+</article>
+<section id="comments"><h2>Bình luận</h2>
+<div id="window-list"></div>
+<div id="window-sentinel" style="height:1px"></div>
+</section>
+<aside class="comments-panel" style="height:200px;overflow:auto;border:1px solid #ccc">
+<div id="panel-list"></div>
+</aside>
+<script>
+const addItems = (list, prefix, batch, count) => {
+  for (let i = 1; i <= count; i += 1) {
+    const item = document.createElement('div');
+    item.className = 'comment';
+    item.style.minHeight = '60px';
+    item.innerHTML = `<b>Người ${batch}.${i}</b><p>${prefix}${batch}-${i}: ý kiến về quy trình duyệt chi mới.</p>`;
+    list.append(item);
+  }
+};
+let windowBatches = 0;
+addItems(document.getElementById('window-list'), 'SCROLL-W', 0, 5);
+new IntersectionObserver((entries) => {
+  if (entries.some((entry) => entry.isIntersecting) && windowBatches < 3) {
+    windowBatches += 1;
+    const batch = windowBatches;
+    setTimeout(() => addItems(document.getElementById('window-list'), 'SCROLL-W', batch, 5), 300);
+  }
+}).observe(document.getElementById('window-sentinel'));
+let panelBatches = 0;
+let panelLoading = false;
+const panel = document.querySelector('.comments-panel');
+addItems(document.getElementById('panel-list'), 'SCROLL-P', 0, 5);
+panel.addEventListener('scroll', () => {
+  if (!panelLoading && panelBatches < 2 && panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 20) {
+    panelLoading = true;
+    panelBatches += 1;
+    const batch = panelBatches;
+    setTimeout(() => { addItems(document.getElementById('panel-list'), 'SCROLL-P', batch, 5); panelLoading = false; }, 300);
+  }
+});
+</script>
