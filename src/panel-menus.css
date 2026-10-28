@@ -135,22 +135,26 @@
   background: var(--surface-hover);
 }
 
-.dd-glide {
+.dd-pop[data-glide]::before {
+  content: "";
   position: absolute;
   inset: 0 auto auto 0;
   z-index: -1;
+  inline-size: var(--glide-w);
+  block-size: var(--glide-h);
   border-radius: 6px;
   background: var(--surface-hover);
+  transform: translate(var(--glide-x), var(--glide-y));
   pointer-events: none;
 }
 
-.dd-pop:has(> .dd-glide:not([hidden])) .dd-opt.is-active {
+.dd-pop[data-glide] .dd-opt.is-active {
   background: transparent;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .dd-glide:not(.is-instant) {
-    transition: transform 160ms var(--ease-out), width 160ms var(--ease-out), height 160ms var(--ease-out);
+  .dd-pop[data-glide]:not(.is-glide-instant)::before {
+    transition: transform 160ms var(--ease-out), inline-size 160ms var(--ease-out), block-size 160ms var(--ease-out);
   }
 }
 

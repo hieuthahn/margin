@@ -67,11 +67,12 @@ const jump = async (key) => {
 { const end = await jump('End'); ok('End on the closed model picker opens it on the last model', end.open && end.count > 1 && end.active === end.last, JSON.stringify(end)); }
 { const home = await jump('Home'); ok('Home on the closed model picker opens it on the first model', home.open && home.active === home.first, JSON.stringify(home)); }
 const glideFit = () => panel.evaluate(() => {
-  const glide = document.querySelector('.dd-pop:popover-open .dd-glide');
-  const option = document.querySelector('.dd-pop:popover-open .dd-opt.is-active');
-  const [g, o] = [glide?.getBoundingClientRect(), option?.getBoundingClientRect()];
+  const pop = document.querySelector('.dd-pop:popover-open');
+  const option = pop.querySelector('.dd-opt.is-active');
+  const glide = getComputedStyle(pop, '::before');
+  const [x, y] = glide.transform.match(/-?[\d.]+/g).slice(-2).map(Number);
 
-  return { shown: Boolean(glide && !glide.hidden), dx: Math.abs(g.left - o.left) + Math.abs(g.top - o.top), dw: Math.abs(g.width - o.width) + Math.abs(g.height - o.height), clear: getComputedStyle(option).backgroundColor };
+  return { shown: pop.hasAttribute('data-glide'), dx: Math.abs(x - option.offsetLeft) + Math.abs(y - option.offsetTop), dw: Math.abs(parseFloat(glide.width) - option.offsetWidth) + Math.abs(parseFloat(glide.height) - option.offsetHeight), clear: getComputedStyle(option).backgroundColor };
 });
 await panel.focus('#model-picker [role="combobox"]');
 await page.keyboard.press('ArrowDown');

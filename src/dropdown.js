@@ -107,24 +107,21 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     root.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
-  const glide = document.createElement('div');
-  glide.className = 'dd-glide';
-  glide.setAttribute('aria-hidden', 'true');
   const moveGlide = (element) => {
-    glide.hidden = !element?.offsetHeight;
-    if (glide.hidden) {
-      glide.style.height = '';
-
+    const shown = Boolean(element?.offsetHeight);
+    const jump = shown && !pop.hasAttribute('data-glide');
+    pop.toggleAttribute('data-glide', shown);
+    if (!shown) {
       return;
     }
-    const jump = !glide.style.height;
-    glide.classList.toggle('is-instant', jump);
-    glide.style.height = `${element.offsetHeight}px`;
-    glide.style.width = `${element.offsetWidth}px`;
-    glide.style.transform = `translate(${element.offsetLeft}px, ${element.offsetTop}px)`;
+    pop.classList.toggle('is-glide-instant', jump);
+    pop.style.setProperty('--glide-x', `${element.offsetLeft}px`);
+    pop.style.setProperty('--glide-y', `${element.offsetTop}px`);
+    pop.style.setProperty('--glide-w', `${element.offsetWidth}px`);
+    pop.style.setProperty('--glide-h', `${element.offsetHeight}px`);
     if (jump) {
-      void glide.offsetWidth;
-      glide.classList.remove('is-instant');
+      void pop.offsetWidth;
+      pop.classList.remove('is-glide-instant');
     }
   };
 
@@ -182,7 +179,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
       empty.textContent = emptyText;
       elements.push(empty);
     }
-    pop.replaceChildren(...elements, glide);
+    pop.replaceChildren(...elements);
     const selected = visible.findIndex((item) => item.value === current);
     setActive(needle ? 0 : Math.max(selected, 0));
   };
