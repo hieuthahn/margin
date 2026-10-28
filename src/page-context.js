@@ -103,7 +103,7 @@ async function readPage (tab) {
   const opened = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: expandTruncatedText })
     .then((results) => results.reduce((sum, injection) => sum + (injection.result ?? 0), 0))
     .catch(() => 0);
-  const frames = await readFrames(tab.id);
+  const frames = (await readFrames(tab.id)).filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
   const top = frames.find((frame) => frame.frameId === 0)?.article ?? article;
   const framed = largestFrame(frames, top.text.length);
   const text = framed?.article.text ?? top.text;
