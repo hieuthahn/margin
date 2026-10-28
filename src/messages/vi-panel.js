@@ -196,6 +196,7 @@ export const VI_PANEL = Object.freeze({
     'wait.switched': 'Model chờ quá lâu, đã chuyển sang {model}.',
     'thinking.steps': 'Các bước đã làm',
     'thinking.worked': 'Đã làm trong {time} · {n} bước',
+    'thinking.workedOne': 'Đã làm trong {time} · 1 bước',
     'thinking.seconds': '{n} giây',
     'thinking.minutes': '{m} phút {n} giây',
     'chat.stopped': 'Đã dừng.',

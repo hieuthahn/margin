@@ -1,5 +1,5 @@
 import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
-import { connectToBackground, followBottom, renderQueue, resumeConversation, steerNow, stopAll, syncConversation, submitText, updateSendState } from './panel-session.js';
+import { connectToBackground, followBottom, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, updateSendState } from './panel-session.js';
 import { runUserAction } from './panel-messages.js';
 import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
@@ -108,7 +108,7 @@ export function wireThreadAndComposer () {
       state.promptInput.focus();
     }
   });
-  installPresets(runSkill);
+  installPresets((skill) => runExclusive(() => runSkill(skill)));
   // Firefox still moves focus on mousedown after a cancelled pointerdown, and the prompt's blur would close the menu before the click lands.
   for (const type of ['pointerdown', 'mousedown']) {
     slashMenu.addEventListener(type, (event) => event.preventDefault());
@@ -324,6 +324,9 @@ export function wireBarAndTools () {
   let submitNow = false;
   composer.addEventListener('keydown', (event) => {
     submitNow = event.key === 'Enter' && (event.metaKey || event.ctrlKey);
+    setTimeout(() => {
+      submitNow = false;
+    });
   }, { capture: true });
   document.getElementById('steer-hint').textContent = t('composer.steerHint', { key: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↵' : 'Ctrl+↵' });
   composer.addEventListener('submit', (event) => {

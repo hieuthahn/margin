@@ -1,7 +1,7 @@
 import { t } from './i18n.js';
 import { describeError, hostInstalled, isMissingHost, streamReply } from './llm.js';
 import { hasNative } from './permissions.js';
-import { followBottom } from './panel-session.js';
+import { followBottom, runExclusive } from './panel-session.js';
 import { buildChain, cliModelName, loadCliModels, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride } from './settings.js';
 import { hostBrowserTools, loadBrowserTools } from './browser-tools.js';
 import { loadWebhookHeaders, loadWebhookTools } from './webhook-tools.js';
@@ -153,10 +153,14 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     controller.abort();
   });
 
+  let working = true;
   const ensureRenderer = () => {
-    if (!renderer) {
+    if (working) {
+      working = false;
       wait.stop();
       thinking.done();
+    }
+    if (!renderer) {
       replyElement.append(body);
       renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(state.conversation?.url ?? '')) });
     }
@@ -201,11 +205,14 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
           turnUsage = { input: event.input, output: event.output };
         } else if (event.type === 'activity') {
           if (event.step) {
+            working = true;
             thinking.addStep(event.label, event.doneLabel);
           } else {
             thinking.setLabel(event.label);
           }
-          wait.restart();
+          if (working) {
+            wait.restart();
+          }
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
         } else if (event.type === 'notice' && event.code === 'mcp-failed' && event.local) {
@@ -229,6 +236,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
           if (renderer) {
             renderer = null;
             body.remove();
+            working = true;
             thinking.resume();
           }
           const note = appendMessage('meta', t('chat.fallback', { from: providerLabel(settings, event.from), reason: shortReason(event.reason), to: providerLabel(settings, event.to) }));
@@ -276,11 +284,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       const errorElement = showError(noAi ? t('error.noAi') : describeError(error), {
         detail: noAi ? t('error.hostMissing') : error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error),
         action: permissionAction(error),
-        retry: async (card) => {
-          if (!state.activeRequest && await runTurn(content, { profile, useBrowserTools, task })) {
+        retry: (card) => runExclusive(async () => {
+          if (await runTurn(content, { profile, useBrowserTools, task })) {
             card.remove();
           }
-        },
+        }),
       });
       if (await needsOnboarding() && !errorElement.querySelector('.error-setup')) {
         offerSetup(errorElement);

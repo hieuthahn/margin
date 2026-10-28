@@ -189,7 +189,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .reply-pending:not([data-done]) .thinking-pill {
+  .reply-pending:not([data-done], [data-reopened]) .thinking-pill {
     animation: thinking-in 260ms var(--ease-out) 400ms both;
   }
 

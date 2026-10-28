@@ -84,10 +84,13 @@ export function createThinking (replyElement) {
 
   let finished = false;
   let toggle = null;
+  let expanded = false;
 
+  const measure = document.createRange();
   const fitWidth = () => {
     label.title = label.textContent;
-    textBox.style.width = `${label.scrollWidth + 1}px`;
+    measure.selectNodeContents(label);
+    textBox.style.width = `${Math.ceil(measure.getBoundingClientRect().width) + 1}px`;
   };
   const roll = (text) => {
     if (labelText.data === text) {
@@ -134,6 +137,7 @@ export function createThinking (replyElement) {
     if (!toggle) {
       return;
     }
+    root.setAttribute('data-reopened', '');
     toggle.replaceWith(pill);
     pill.prepend(...toggle.querySelectorAll(':scope > .thinking-icon'));
     pill.append(textBox);
@@ -177,20 +181,20 @@ export function createThinking (replyElement) {
         return;
       }
       root.setAttribute('data-done', '');
-      roll(t('thinking.worked', { time: duration(Math.max(1, Math.round((Date.now() - startedAt) / 1000))), n: count }));
+      roll(t(count === 1 ? 'thinking.workedOne' : 'thinking.worked', { time: duration(Math.max(1, Math.round((Date.now() - startedAt) / 1000))), n: count }));
       toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'thinking-pill thinking-toggle';
-      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-expanded', String(expanded));
       toggle.setAttribute('aria-controls', steps.id || (steps.id = `thinking-steps-${startedAt}`));
       toggle.append(...pill.childNodes);
       toggle.insertAdjacentHTML('beforeend', CHEVRON);
       pill.replaceWith(toggle);
-      steps.hidden = true;
+      steps.hidden = !expanded;
       toggle.addEventListener('click', () => {
-        const open = toggle.getAttribute('aria-expanded') !== 'true';
-        toggle.setAttribute('aria-expanded', String(open));
-        steps.hidden = !open;
+        expanded = !expanded;
+        toggle.setAttribute('aria-expanded', String(expanded));
+        steps.hidden = !expanded;
       });
     },
     resume () {

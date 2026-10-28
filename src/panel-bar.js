@@ -3,7 +3,7 @@ import { resetThread } from './panel-history.js';
 import { appendMessage, appendStatus, attachUserActions } from './panel-messages.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { currentLocale, t } from './i18n.js';
-import { beginRequest, endRequest, rememberConversation, setPageChip } from './panel-session.js';
+import { beginRequest, endRequest, rememberConversation, runExclusive, setPageChip } from './panel-session.js';
 import { gatherMaterial } from './page-context.js';
 import { queryPageTab } from './source-tab.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
@@ -43,14 +43,14 @@ export async function runSkill (skill, note = '', items = []) {
     material = await gatherMaterial(skill.needs);
   } catch (error) {
     status.remove();
-    showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runSkill(skill, note, items) });
+    showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
     endRequest(controller);
 
     return;
   }
   if (controller.signal.aborted) {
     status.remove();
-    appendMessage('meta', t('chat.stopped'));
+    appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
     endRequest(controller);
 
     return;

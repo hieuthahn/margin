@@ -69,7 +69,26 @@ ok('the summary says how long it worked and how many steps it took', /Đã làm 
 ok('the trail folds away behind the summary', done.expanded === 'false' && done.listHidden === true);
 ok('a finished step reads in the past tense', done.doneStep.includes('Đã đọc') && done.doneStep.includes('spec-FILE-ALPHA.pdf'), done.doneStep);
 await panel.click('.thinking-toggle');
+const fit = await panel.evaluate(() => {
+  const label = document.querySelector('.thinking-toggle .activity');
+  const range = document.createRange();
+  range.selectNodeContents(label);
+
+  return { box: label.parentElement.getBoundingClientRect().width, text: range.getBoundingClientRect().width };
+});
+ok('the summary pill hugs its shorter label', fit.box - fit.text <= 3, JSON.stringify(fit));
 ok('the summary button unfolds the trail', await panel.getAttribute('.thinking-toggle', 'aria-expanded') === 'true' && !(await panel.$eval('.thinking-steps', (list) => list.hidden)));
+
+await useModel('attachtalk');
+await ask('Đọc đặc tả rồi nói');
+await panel.waitForFunction(() => /câu \d+/.test(document.querySelector('.message.assistant')?.textContent ?? '') && document.body.classList.contains('busy'), null, { timeout: 15000 });
+const talking = await panel.evaluate(() => {
+  const root = document.querySelector('.message.assistant .reply-pending');
+
+  return { done: root?.hasAttribute('data-done'), toggle: Boolean(root?.querySelector('.thinking-toggle')), elapsed: root?.querySelector('.thinking-elapsed')?.textContent ?? '' };
+});
+ok('a tool call after some text closes the pill again once the answer resumes', talking.done && talking.toggle && !talking.elapsed, JSON.stringify(talking));
+await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 15000 });
 
 await useModel('m-a');
 await ask('Chào bạn');

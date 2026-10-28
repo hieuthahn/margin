@@ -77,11 +77,18 @@ export function openFeedbackForm (element, rating, { task, reply, onNote }) {
       const chosen = picked();
       const next = chosen.includes(reason) ? chosen.filter((part) => part !== reason) : [...chosen, reason];
       input.value = next.join(', ');
-      chip.setAttribute('aria-pressed', String(next.includes(reason)));
+      syncChips();
       input.focus();
     });
     reasons.append(chip);
   }
+  const syncChips = () => {
+    const chosen = picked();
+    for (const chip of reasons.children) {
+      chip.setAttribute('aria-pressed', String(chosen.includes(chip.textContent)));
+    }
+  };
+  input.addEventListener('input', syncChips);
   const skip = document.createElement('button');
   skip.type = 'button';
   skip.className = 'feedback-skip';
@@ -121,10 +128,13 @@ export function openFeedbackForm (element, rating, { task, reply, onNote }) {
     finish(note);
   });
   skip.addEventListener('click', () => finish(''));
-  input.addEventListener('keydown', (event) => {
+  form.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       finish('');
-    } else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    }
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       form.requestSubmit();
     }

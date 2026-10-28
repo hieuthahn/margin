@@ -196,6 +196,7 @@ export const EN_PANEL = Object.freeze({
     'wait.switched': 'The model kept you waiting, so Margin switched to {model}.',
     'thinking.steps': 'Steps taken',
     'thinking.worked': 'Worked for {time} · {n} steps',
+    'thinking.workedOne': 'Worked for {time} · 1 step',
     'thinking.seconds': '{n}s',
     'thinking.minutes': '{m}m {n}s',
     'chat.stopped': 'Stopped.',

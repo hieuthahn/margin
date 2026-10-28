@@ -36,7 +36,20 @@ await panel.waitForFunction((count) => [...document.querySelectorAll('.message.m
 await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 30000 });
 ok('the shortcut stops the reply and sends the draft right away', (await userTexts()).slice(-2).join('|') === 'Câu bốn|Câu năm', (await userTexts()).join('|'));
 ok('the shortcut sent exactly one new request', chats().length === before + 1, `${chats().length - before}`);
+ok('the prompt drops the hint description when nothing runs', !(await panel.evaluate(() => document.querySelector('#prompt [aria-describedby], #prompt[aria-describedby]'))));
 ok('the hint hides when nothing runs', await panel.evaluate(() => getComputedStyle(document.getElementById('steer-hint')).display === 'none'));
+
+let failNext = 1;
+await context.route('**/chat/completions', (route) => (failNext-- > 0 ? route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: { message: 'bad once' } }) }) : route.continue()));
+await send('Câu sáu');
+await panel.waitForSelector('.error-retry', { timeout: 10000 });
+await panel.click('.error-retry');
+await panel.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 5000 });
+await panel.waitForTimeout(400);
+await send('Câu bảy');
+await panel.locator('.queued', { hasText: 'Câu bảy' }).locator('.queued-now').click();
+await panel.waitForFunction(() => !document.body.classList.contains('busy') && document.getElementById('queue').hidden && [...document.querySelectorAll('.message.user')].at(-1)?.textContent.includes('Câu bảy'), null, { timeout: 30000 });
+ok('sending now during a retried reply still sends the note', (await userTexts()).at(-1) === 'Câu bảy', (await userTexts()).join('|'));
 
 await context.close();
 server.close();
