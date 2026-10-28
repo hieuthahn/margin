@@ -1,5 +1,6 @@
 import { collectDesignSignals, readArticle, readYouTubeFromPlayer, readYouTubeFromTranscriptPanel } from './extractors.js';
 import { controlOverlay } from './overlay.js';
+import { readYouTubeComments } from './youtube-comments.js';
 import { collectPageExtras, fetchPageResource } from './page-extras.js';
 import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 
@@ -65,6 +66,7 @@ export const PAGE_SCRIPTS = Object.freeze({
   fetchPageResource,
   readArticle,
   readPageTools,
+  readYouTubeComments,
   readYouTubeFromPlayer,
   readYouTubeFromTranscriptPanel,
   runPageTool,
