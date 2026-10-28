@@ -280,11 +280,6 @@ kbd {
     animation-name: block-in;
   }
 
-  .typing span {
-    animation: none;
-    opacity: 0.6;
-  }
-
   .history-busy {
     animation: none;
   }

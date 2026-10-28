@@ -101,6 +101,11 @@ export async function syncConversation (change) {
 export function updateSendState () {
   const hasDraft = !state.promptInput.isEmpty || contextItems.some((item) => !item.loading && !item.error);
   document.body.classList.toggle('has-draft', hasDraft);
+  if (hasDraft && document.body.classList.contains('busy')) {
+    document.getElementById('prompt')?.setAttribute('aria-describedby', 'steer-hint');
+  } else {
+    document.getElementById('prompt')?.removeAttribute('aria-describedby');
+  }
   sendButton.disabled = !state.activeRequest && !hasDraft;
   sendButton.setAttribute('aria-label', t(!state.activeRequest ? 'composer.send' : hasDraft ? 'composer.queue' : 'composer.stop'));
 }
@@ -113,9 +118,11 @@ export function renderQueue () {
     const row = document.createElement('div');
     row.className = 'queued';
     row.dataset.index = String(index);
-    row.innerHTML = '<span class="queued-label"></span><span class="queued-text"></span><button type="button" class="queued-edit"></button><button type="button" class="queued-remove"></button>';
+    row.innerHTML = '<span class="queued-label"></span><span class="queued-text"></span><button type="button" class="queued-now"></button><button type="button" class="queued-edit"></button><button type="button" class="queued-remove"></button>';
     row.querySelector('.queued-label').textContent = t('queue.label', { n: index + 1 });
     row.querySelector('.queued-text').textContent = items.length ? `${text} · ${t('queue.withContext', { n: items.length })}` : text;
+    row.querySelector('.queued-now').textContent = t('queue.now');
+    row.querySelector('.queued-now').setAttribute('aria-label', t('queue.nowLabel', { text }));
     row.querySelector('.queued-edit').textContent = t('queue.edit');
     row.querySelector('.queued-remove').textContent = '×';
     row.querySelector('.queued-remove').setAttribute('aria-label', t('queue.remove'));
@@ -135,22 +142,60 @@ export function stopAll () {
 }
 
 /**
+ * Put a message at the front of the queue and stop the running reply, so the message goes next.
+ * @param {{ text: string, items: Array<object> }} entry
+ */
+export function steerNow (entry) {
+  queue.unshift(entry);
+  renderQueue();
+  state.activeRequest?.abort(Object.assign(new DOMException('Steered', 'AbortError'), { steer: true }));
+  runExclusive(async () => {});
+}
+
+let draining = false;
+
+/**
+ * Run a typed message as a slash skill when it names one, or as a follow-up question.
+ * @param {{ text: string, items: Array<object> }} entry
+ * @returns {Promise<void>}
+ */
+function runEntry ({ text, items }) {
+  const called = matchSlash(text, state.skills);
+
+  return called ? runSkill(called.skill, called.note, items) : sendFollowUp(text, items);
+}
+
+/**
+ * Run one request and then every message queued behind it, unless another request already holds the panel.
+ * @param {() => Promise<unknown>} task
+ * @returns {Promise<boolean>} false when the panel was busy and the task did not run.
+ */
+export async function runExclusive (task) {
+  if (state.activeRequest || draining) {
+    return false;
+  }
+  draining = true;
+  try {
+    await task();
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      renderQueue();
+      await runEntry(next);
+    }
+  } finally {
+    draining = false;
+  }
+
+  return true;
+}
+
+/**
  * Send a message now, or queue it while a reply is running, then work through the queue in order.
  * @param {string} text
  * @returns {Promise<void>}
  */
 export async function submitText (text, items = []) {
-  if (state.activeRequest) {
+  if (!await runExclusive(() => runEntry({ text, items }))) {
     queue.push({ text, items });
-    renderQueue();
-
-    return;
-  }
-  let next = { text, items };
-  while (next) {
-    const called = matchSlash(next.text, state.skills);
-    await (called ? runSkill(called.skill, called.note, next.items) : sendFollowUp(next.text, next.items));
-    next = queue.shift();
     renderQueue();
   }
 }

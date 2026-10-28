@@ -118,10 +118,13 @@ export function startMock (port = 0) {
         res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' });
         const emit = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
         const sent = JSON.stringify(json.messages);
-        const wanted = { attachpdf: /\/files\/spec-[^\s"\\]+/, attachimg: /\/img\/[^\s"\\]+/, attachgone: /\/files\/missing-[^\s"\\]+/, attachcross: /\/nocors\/files\/[^\s"\\]+/ }[model];
+        const wanted = { attachpdf: /\/files\/spec-[^\s"\\]+/, attachtalk: /\/files\/spec-[^\s"\\]+/, attachimg: /\/img\/[^\s"\\]+/, attachgone: /\/files\/missing-[^\s"\\]+/, attachcross: /\/nocors\/files\/[^\s"\\]+/ }[model];
         const page = sent.match(/https?:\/\/[^/\s"\\]+/)?.[0] ?? '';
         const url = model === 'attachbad' ? 'http://evil.example/steal.pdf' : model === 'attachcross' ? sent.match(/http:\/\/localhost:\d+\/nocors\/files\/[^\s"\\]+/)?.[0] : `${page}${sent.match(wanted)?.[0] ?? ''}`;
-        if (!(json.messages ?? []).some((m) => m.role === 'tool') && json.tools?.some((tool) => tool.function.name === 'read_page_attachment')) {
+        if (model === 'attachtalk' && (json.messages ?? []).some((m) => m.role === 'tool')) {
+          for (let i = 0; i < 40 && !res.destroyed; i += 1) { emit({ choices: [{ delta: { content: i ? `câu ${i} ` : 'Đã đọc. ' } }] }); await new Promise((r) => setTimeout(r, 60)); }
+        } else if (!(json.messages ?? []).some((m) => m.role === 'tool') && json.tools?.some((tool) => tool.function.name === 'read_page_attachment')) {
+          if (model === 'attachtalk') { emit({ choices: [{ delta: { content: 'Để tôi đọc tệp. ' } }] }); }
           emit({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'read_page_attachment', arguments: JSON.stringify({ url }) } }] } }] });
         } else {
           emit({ choices: [{ delta: { content: 'Đã đọc.' } }] });
