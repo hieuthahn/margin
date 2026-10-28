@@ -20,29 +20,6 @@
   }
 }
 
-.stream-caret {
-  display: inline-block;
-  inline-size: 6px;
-  block-size: 6px;
-  margin-inline-start: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-  vertical-align: middle;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .stream-caret {
-    animation: stream-dot 1s ease-in-out infinite;
-  }
-}
-
-@keyframes stream-dot {
-  50% {
-    opacity: 0.35;
-    transform: scale(0.8);
-  }
-}
-
 .assistant > div > div > :first-child {
   margin-block-start: 0;
 }

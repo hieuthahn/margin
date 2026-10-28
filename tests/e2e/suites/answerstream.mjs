@@ -7,15 +7,14 @@ await panel.waitForSelector('.message.assistant .stream-tail', { timeout: 10000 
 await panel.waitForTimeout(300);
 const streaming = await panel.evaluate(() => {
   const tail = document.querySelector('.message.assistant .stream-tail');
-  const caret = tail.querySelector('.stream-caret');
 
-  return { busy: tail.parentElement.getAttribute('aria-busy'), caret: Boolean(caret), hidden: caret?.getAttribute('aria-hidden'), atEnd: Boolean(caret) && !caret.nextSibling };
+  return { busy: tail.parentElement.getAttribute('aria-busy'), dots: document.querySelectorAll('.stream-caret').length };
 });
 ok('the answer is marked busy while it streams', streaming.busy === 'true', JSON.stringify(streaming));
-ok('a dot marks where the text grows, hidden from screen readers', streaming.caret && streaming.hidden === 'true' && streaming.atEnd, JSON.stringify(streaming));
+ok('no dot chases the text while it streams', streaming.dots === 0, JSON.stringify(streaming));
 await panel.waitForSelector('.message.assistant .reply-actions', { timeout: 30000 });
 const finished = await panel.evaluate(() => ({ busy: document.querySelector('.message.assistant [aria-busy]')?.getAttribute('aria-busy') ?? null, carets: document.querySelectorAll('.stream-caret').length }));
-ok('the finished answer is no longer busy and the dot is gone', finished.busy === null && finished.carets === 0, JSON.stringify(finished));
+ok('the finished answer is no longer busy', finished.busy === null, JSON.stringify(finished));
 
 await panel.click('.reply-dislike');
 const reasons = await panel.$$eval('.feedback-reason', (chips) => chips.map((chip) => chip.textContent));
