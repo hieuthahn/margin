@@ -9,6 +9,7 @@ import {
   readYouTubeFromTranscriptPanel,
 } from './extractors.js';
 import { collectPageExtras } from './page-extras.js';
+import { expandHiddenComments } from './page-expand.js';
 import { formatPageExtras } from './page-sections.js';
 
 const MAX_BODY_CHARS = 600000;
@@ -99,7 +100,9 @@ async function readPage (tab) {
   const framed = largestFrame(frames, article.text.length);
   const text = framed?.article.text ?? article.text;
   const byline = framed ? framed.article.byline : article.byline;
-  const extras = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
+  const expanded = frames.reduce((sum, frame) => sum + frame.expanded, 0);
+  const sections = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
+  const extras = [expanded ? `(Margin expanded ${expanded} "show more" controls in the comments before reading.)` : '', sections].filter(Boolean).join('\n\n');
   const main = byline ? `Byline: ${byline}\n\n${text}` : text;
   const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);
   const cut = main.length > mainBudget;
@@ -109,7 +112,7 @@ async function readPage (tab) {
     kind: 'article',
     title: article.title || framed?.article.title,
     url: tab.url,
-    source: framed ? `iframe ${new URL(framed.article.url).origin}, ${framed.article.source}` : article.source,
+    source: [framed ? `iframe ${new URL(framed.article.url).origin}, ${framed.article.source}` : article.source, expanded ? `expanded ${expanded}` : ''].filter(Boolean).join(', '),
     ...capBody(body),
     ...(cut ? { truncated: true } : {}),
   };
@@ -118,20 +121,20 @@ async function readPage (tab) {
 /**
  * Read every frame's article and extras, falling back to the top frame alone when frames refuse injection.
  * @param {number} tabId
- * @returns {Promise<Array<{ frameId: number, article: object | null, extras: object | null }>>}
+ * @returns {Promise<Array<{ frameId: number, article: object | null, extras: object | null, expanded: number }>>}
  */
 async function readFrames (tabId) {
   const run = async (allFrames) => {
     const target = { tabId, allFrames };
     await chrome.scripting.executeScript({ target, files: ['readability.js'] });
-    const [articles, extras] = await Promise.all([
-      chrome.scripting.executeScript({ target, func: readArticle }),
-      chrome.scripting.executeScript({ target, func: collectPageExtras }),
-    ]);
+    const articles = await chrome.scripting.executeScript({ target, func: readArticle });
+    const expansions = await chrome.scripting.executeScript({ target, func: expandHiddenComments }).catch(() => []);
+    const extras = await chrome.scripting.executeScript({ target, func: collectPageExtras });
     const extrasByFrame = new Map(extras.map((injection) => [injection.frameId, injection.result ?? null]));
+    const expandedByFrame = new Map(expansions.map((injection) => [injection.frameId, injection.result?.clicked ?? 0]));
 
     return articles
-      .map((injection) => ({ frameId: injection.frameId, article: injection.result ?? null, extras: extrasByFrame.get(injection.frameId) ?? null }))
+      .map((injection) => ({ frameId: injection.frameId, article: injection.result ?? null, extras: extrasByFrame.get(injection.frameId) ?? null, expanded: expandedByFrame.get(injection.frameId) ?? 0 }))
       .sort((left, right) => left.frameId - right.frameId);
   };
   try {
