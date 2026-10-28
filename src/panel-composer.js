@@ -265,9 +265,38 @@ export async function listMentionTargets () {
  */
 export function renderContext () {
   const pageChip = buildPageChip();
-  contextList.replaceChildren(...(pageChip ? [pageChip] : []), ...contextItems.map((item) => buildChip(item, { removable: true })));
+  const shown = new Map([...contextList.children].map((chip) => [chip.dataset.id, chip]));
+  const chips = [...(pageChip ? [pageChip] : []), ...contextItems.map((item) => buildChip(item, { removable: true }))]
+    .map((chip) => keepChip(shown.get(chip.dataset.id), chip));
+  if (chips.length !== contextList.childElementCount || chips.some((chip, index) => contextList.children[index] !== chip)) {
+    contextList.replaceChildren(...chips);
+  }
   contextList.hidden = contextList.childElementCount === 0;
   updateSendState();
+}
+
+/**
+ * Reuse the chip already on screen for the same item, so a title change does not replay its entrance or reload its icon.
+ * @param {HTMLElement | undefined} shownChip
+ * @param {HTMLElement} freshChip
+ * @returns {HTMLElement}
+ */
+function keepChip (shownChip, freshChip) {
+  if (!shownChip || !freshChip.dataset.id) {
+    return freshChip;
+  }
+  if (shownChip.dataset.signature !== freshChip.dataset.signature) {
+    const shownIcon = shownChip.querySelector('.context-favicon');
+    const freshIcon = freshChip.querySelector('.context-open > :first-child');
+    if (shownIcon && freshIcon && shownIcon.getAttribute('src') === freshChip.dataset.icon) {
+      freshIcon.replaceWith(shownIcon);
+    }
+    shownChip.className = freshChip.className;
+    shownChip.dataset.signature = freshChip.dataset.signature;
+    shownChip.replaceChildren(...freshChip.childNodes);
+  }
+
+  return shownChip;
 }
 
 /**

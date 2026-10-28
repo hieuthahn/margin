@@ -60,6 +60,7 @@ export function buildChip (entry, { removable = false } = {}) {
   if (entry.id) {
     chip.dataset.id = entry.id;
   }
+  chip.dataset.signature = JSON.stringify([entry.kind, entry.name, entry.url, entry.icon, entry.thumb, Boolean(entry.loading), entry.error, removable]);
   const previewable = entry.kind !== 'tab' && entry.kind !== 'page';
   const open = document.createElement(previewable ? 'button' : 'span');
   open.className = 'context-open';
@@ -86,7 +87,12 @@ export function buildChip (entry, { removable = false } = {}) {
     favicon.className = 'context-favicon';
     favicon.alt = '';
     favicon.src = entry.icon;
-    favicon.addEventListener('load', () => open.firstElementChild.replaceWith(favicon), { once: true });
+    chip.dataset.icon = entry.icon;
+    if (favicon.complete && favicon.naturalWidth) {
+      open.firstElementChild.replaceWith(favicon);
+    } else {
+      favicon.addEventListener('load', () => open.firstElementChild.replaceWith(favicon), { once: true });
+    }
   }
   if (previewable) {
     entries.set(open, entry);
