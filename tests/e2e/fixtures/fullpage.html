@@ -1,0 +1,35 @@
+<!doctype html><title>Ticket đầy đủ</title>
+<article><h1>Ticket MAR-7</h1>
+__PARAGRAPHS__
+<table><tr><th>Mã</th><th>Trạng thái</th></tr><tr><td>TBL-ALPHA</td><td>Đang làm</td></tr></table>
+<p><img src="/img/diagram-IMG-ALPHA.png" alt="Sơ đồ IMG-ALPHA"> <a href="/files/spec-FILE-ALPHA.pdf">Đặc tả FILE-ALPHA</a> <a href="/files/missing-FILE-GONE.pdf">Biên bản cũ</a> <a href="http://localhost:__PORT__/nocors/files/cross-FILE-BETA.pdf">Hợp đồng</a></p>
+<p><a href="/other" onclick="bump()">Xem thêm</a> <button onclick="bump()">Xem thêm sản phẩm</button></p>
+</article>
+<p>Số lần bấm nhầm: <output id="decoys">0</output></p>
+<section id="comments"><h2>Bình luận</h2>
+<div class="comment"><b>An</b><p>COMMENT-ONE: cần thêm bộ lọc theo ngày.</p><div class="comment"><b>Bình</b><p>REPLY-ONE: đồng ý, thêm vào sprint sau.</p></div></div>
+<div class="comment"><b>Chi</b><p>COMMENT-TWO: báo cáo bị lỗi font tiếng Việt.</p><button class="replies-toggle" onclick="showReplies(this)">Xem 2 phản hồi</button><div class="hidden-replies" hidden><div class="comment"><b>Dũng</b><p>HIDDEN-REPLY-A: lỗi do thiếu font Noto.</p></div><div class="comment"><b>Em</b><p>HIDDEN-REPLY-B: đã sửa trên bản thử.</p></div></div></div>
+<div class="comment"><b>Giang</b><p class="body">Báo cáo tháng này thiếu dữ liệu phòng kinh doanh vì… <button class="see-more" onclick="this.parentElement.textContent = 'Báo cáo tháng này thiếu dữ liệu phòng kinh doanh vì EXPANDED-TEXT-ALPHA: hệ thống CRM chưa đồng bộ kịp.'">Xem thêm</button></p></div>
+<form onsubmit="bump(); return false"><button type="submit" onclick="bump()">Xem thêm</button></form>
+<button aria-expanded="true" onclick="bump()">Xem thêm bình luận</button>
+<div id="loaded"></div>
+<button id="more-comments" onclick="loadMore(this)">Xem thêm bình luận</button>
+</section>
+<x-widget></x-widget>
+<script>
+let loads = 0;
+function bump () { const out = document.getElementById('decoys'); out.textContent = String(Number(out.textContent) + 1); }
+function showReplies (button) { button.nextElementSibling.hidden = false; button.remove(); }
+function loadMore (button) {
+  loads += 1;
+  for (let i = 1; i <= 3; i += 1) {
+    const item = document.createElement('div');
+    item.className = 'comment';
+    item.innerHTML = `<b>Khách ${loads}.${i}</b><p>LOADED-C${loads}-${i}: góp ý thêm về báo cáo tháng.</p>`;
+    document.getElementById('loaded').append(item);
+  }
+  if (loads === 3) { button.remove(); }
+}
+customElements.define('x-widget', class extends HTMLElement { constructor () { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<p>SHADOW-ALPHA: nội dung chỉ nằm trong web component này.</p>'; } });
+</script>
+<iframe src="http://localhost:__PORT__/comments-frame" style="width:100%;height:300px"></iframe>
