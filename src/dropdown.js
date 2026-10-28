@@ -107,14 +107,37 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     root.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
+  const moveGlide = (element) => {
+    const shown = Boolean(element?.offsetHeight);
+    const jump = shown && !pop.hasAttribute('data-glide');
+    pop.toggleAttribute('data-glide', shown);
+    if (!shown) {
+      return;
+    }
+    pop.classList.toggle('is-glide-instant', jump);
+    pop.style.setProperty('--glide-x', `${element.offsetLeft}px`);
+    pop.style.setProperty('--glide-y', `${element.offsetTop}px`);
+    pop.style.setProperty('--glide-w', `${element.offsetWidth}px`);
+    pop.style.setProperty('--glide-h', `${element.offsetHeight}px`);
+    if (jump) {
+      void pop.offsetWidth;
+      pop.classList.remove('is-glide-instant');
+    }
+  };
+
   const setActive = (index, { scroll = true } = {}) => {
     active = visible.length ? Math.max(0, Math.min(index, visible.length - 1)) : -1;
+    let activeElement = null;
     for (const [position, element] of [...pop.querySelectorAll('.dd-opt')].entries()) {
       element.classList.toggle('is-active', position === active);
-      if (position === active && scroll) {
-        element.scrollIntoView({ block: 'nearest' });
+      if (position === active) {
+        activeElement = element;
+        if (scroll) {
+          element.scrollIntoView({ block: 'nearest' });
+        }
       }
     }
+    moveGlide(activeElement);
     if (active >= 0) {
       focusTarget.setAttribute('aria-activedescendant', `${uid}-opt-${active}`);
     } else {
@@ -195,6 +218,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     renderList();
     pop.showPopover();
     place();
+    setActive(active);
     root.classList.add('is-open');
     focusTarget.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', onOutside, true);
