@@ -40,11 +40,46 @@ export function wireThreadAndComposer () {
   updateSendState();
   state.promptInput.focus();
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
+  const releaseBottom = () => {
+    state.stickToBottom = false;
+    jumpButton.classList.add('visible');
+  };
+  let lastScrollTop = thread.scrollTop;
+  let touchY = 0;
   thread.addEventListener('scroll', () => {
     const distance = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
-    state.stickToBottom = distance < STICKY_THRESHOLD_PX;
-    jumpButton.classList.toggle('visible', !state.stickToBottom);
+    if (distance >= STICKY_THRESHOLD_PX) {
+      releaseBottom();
+    } else if (thread.scrollTop > lastScrollTop) {
+      state.stickToBottom = true;
+      jumpButton.classList.remove('visible');
+    }
+    lastScrollTop = thread.scrollTop;
   }, { passive: true });
+  // Scroll events land a frame late, after streamed tokens already pulled the view back down.
+  thread.addEventListener('wheel', (event) => {
+    if (event.deltaY < 0) {
+      releaseBottom();
+    }
+  }, { passive: true });
+  thread.addEventListener('touchstart', (event) => {
+    touchY = event.touches[0].clientY;
+  }, { passive: true });
+  thread.addEventListener('touchmove', (event) => {
+    if (event.touches[0].clientY > touchY) {
+      releaseBottom();
+    }
+  }, { passive: true });
+  thread.addEventListener('pointerdown', (event) => {
+    if (event.target === thread && event.offsetX >= thread.clientWidth) {
+      releaseBottom();
+    }
+  });
+  thread.addEventListener('keydown', (event) => {
+    if (['ArrowUp', 'PageUp', 'Home'].includes(event.key) || (event.key === ' ' && event.shiftKey)) {
+      releaseBottom();
+    }
+  });
   new ResizeObserver(followBottom).observe(thread);
   new MutationObserver(followBottom).observe(thread, { childList: true, subtree: true, characterData: true });
   thread.addEventListener('click', (event) => {
