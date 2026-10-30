@@ -58,6 +58,7 @@ async function syncTabPanel (tab, { force = false, eager = true } = {}) {
 
     return;
   }
+  await modeLoaded;
   const wanted = force || (tabPanelSource(tab.url) === null && (pushMode || (tab.url !== undefined && !canHostOverlay(tab.url))));
   if (!wanted && !eager) {
     return;
