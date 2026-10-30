@@ -244,7 +244,8 @@ async function runClaude (request, step, account) {
 
   const resolved = Object.keys(resultEvent?.modelUsage ?? {}).find((name) => name.includes(step.model)) ?? Object.keys(resultEvent?.modelUsage ?? {})[0];
   if (resolved) {
-    send({ type: 'model-version', provider: 'claude', model: step.model, version: resolved });
+    // A gateway such as magpie names models with a routing prefix, as in claude/claude-haiku-5-5.
+    send({ type: 'model-version', provider: 'claude', model: step.model, version: resolved.split('/').at(-1) });
   }
   const tokens = resultEvent?.usage;
   if (tokens) {
