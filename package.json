@@ -10,6 +10,7 @@
     "package": "node package.mjs",
     "package:firefox": "node package-firefox.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
+    "test:native": "bash tests/native-wrapper.test.sh && bash tests/native-targets.test.sh",
     "test:firefox": "node tests/e2e/firefox/run.mjs",
     "test:firefox:ported": "node tests/e2e/firefox/ported.mjs",
     "store:shots": "node tests/e2e/store-shots.mjs",

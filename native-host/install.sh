@@ -38,11 +38,25 @@ fi
 [ -x "$CLAUDE_BIN" ] || CLAUDE_BIN=""
 
 TARGETS=()
+add_target () {
+  local target="$1/NativeMessagingHosts" existing
+  for existing in ${TARGETS[@]+"${TARGETS[@]}"}; do
+    [ "$existing" = "$target" ] && return 0
+  done
+  TARGETS+=("$target")
+}
 for dir in "${BROWSER_DIRS[@]}"; do
   if [ -d "$APP_SUPPORT/$dir" ]; then
-    TARGETS+=("$APP_SUPPORT/$dir/NativeMessagingHosts")
+    add_target "$APP_SUPPORT/$dir"
   fi
 done
+# Electron apps keep a Local State too, but only browser profiles hold Secure Preferences.
+while IFS= read -r local_state; do
+  data_dir="$(dirname "$local_state")"
+  if [ -n "$(find "$data_dir" -mindepth 2 -maxdepth 2 -name 'Secure Preferences' -print -quit 2>/dev/null)" ]; then
+    add_target "$data_dir"
+  fi
+done < <(find "$APP_SUPPORT" -mindepth 2 -maxdepth 4 -name 'Local State' -type f 2>/dev/null | sort)
 # Zen reads native hosts from its own folder instead of the Mozilla one Firefox shares.
 FIREFOX_TARGETS=()
 if [ -n "$FIREFOX_IDS" ]; then
