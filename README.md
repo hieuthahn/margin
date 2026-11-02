@@ -60,7 +60,7 @@ A fresh install opens on a setup screen with three ways in. None of the first tw
    bash native-host/install.sh
    ```
 
-The installer writes one manifest into each Chromium data folder it finds: Chrome (stable, Beta, Dev, Canary), Chromium, Edge (stable, Beta, Dev), Brave, Vivaldi, Arc, and Crest. Run it again after you install another browser.
+The installer writes one manifest into each Chromium data folder it finds: Chrome (stable, Beta, Dev, Canary), Chromium, Edge (stable, Beta, Dev), Brave, Vivaldi, Arc, Ardia, and Crest. Rerun it after you add a browser.
 
 When Claude Code or Codex lives somewhere unusual, set `MARGIN_CLAUDE_BIN` or `MARGIN_CODEX_BIN` before you run the installer. The native host accepts every extension ID listed in `native-host/extension-id.txt`, one per line.
 

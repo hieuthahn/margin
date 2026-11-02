@@ -27,6 +27,7 @@ BROWSER_DIRS=(
   "BraveSoftware/Brave-Browser"
   "Vivaldi"
   "Arc/User Data"
+  "com.ardia.browser/Chromium"
 )
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
