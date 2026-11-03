@@ -270,7 +270,7 @@ export function readArticle () {
   }
 
   try {
-    const article = window.__marginReadability(document.cloneNode(true));
+    const article = window.__marginReadability(document);
     if (!article?.textContent?.trim()) {
       return wholePage();
     }

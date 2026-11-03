@@ -1,3 +1,5 @@
+import { composedClone } from './shadow-clone.js';
+
 const BLOCKS = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'FOOTER', 'ASIDE', 'FIGURE', 'FIGCAPTION', 'DL', 'DT', 'DD', 'DETAILS', 'SUMMARY', 'ADDRESS', 'FORM', 'FIELDSET']);
 const SKIPPED = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'CANVAS', 'IFRAME', 'IMG', 'PICTURE', 'VIDEO', 'AUDIO', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'LINK', 'META']);
 const NOISE = 'script, style, link, meta, noscript, template, svg, canvas, iframe, nav, [aria-hidden="true"], [hidden]';
@@ -132,18 +134,13 @@ function toMarkdownText (text, maxBreak = '\n\n') {
 }
 
 /**
- * Deep-clone an element without the descendants the live page does not render.
- * Adapted from .MD this page (MIT): https://github.com/Ademking/MD-This-Page/blob/main/lib/extract-page-data.ts
- * @param {Element} root
- * @returns {Element}
+ * Tell whether the live page renders an element, the visibility rule .MD this page (MIT) uses.
+ * @param {Element} element
+ * @returns {boolean}
  */
-function cloneVisible (root) {
+function isRendered (element) {
   // A display:contents wrapper has no box, so checkVisibility() reports it hidden while its children show.
-  const hidden = [...root.querySelectorAll('*')].map((element) => !element.checkVisibility() && getComputedStyle(element).display !== 'contents');
-  const clone = root.cloneNode(true);
-  [...clone.querySelectorAll('*')].filter((_, index) => hidden[index]).forEach((element) => element.remove());
-
-  return clone;
+  return element.checkVisibility() || getComputedStyle(element).display === 'contents';
 }
 
 /**
@@ -156,7 +153,10 @@ export function pageMarkdown (doc) {
   if (!root) {
     return '';
   }
-  const clone = cloneVisible(root);
+  const clone = composedClone(root, isRendered);
+  if (!clone) {
+    return '';
+  }
   clone.querySelectorAll(NOISE).forEach((element) => element.remove());
 
   return htmlToMarkdown(clone);
