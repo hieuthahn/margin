@@ -1,0 +1,23 @@
+<!doctype html><title>Bảng chậm</title>
+<article><h1>Bảng tồn kho</h1>
+__PARAGRAPHS__
+<div id="box" style="height:240px;overflow:auto"><div id="inner" style="position:relative;height:1600px"></div></div>
+</article>
+<script>
+const box = document.getElementById('box');
+const inner = document.getElementById('inner');
+const render = () => {
+  const first = Math.max(0, Math.floor(box.scrollTop / 40) - 1);
+  const last = Math.min(39, Math.ceil((box.scrollTop + box.clientHeight) / 40));
+  inner.replaceChildren(...Array.from({ length: last - first + 1 }, (_, k) => {
+    const row = document.createElement('div');
+    row.dataset.index = first + k;
+    row.style.cssText = `position:absolute;left:0;right:0;top:${(first + k) * 40}px;height:40px`;
+    row.textContent = `SLOW-${first + k}: mặt hàng trong kho.`;
+    return row;
+  }));
+};
+let timer = 0;
+box.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(render, 300); });
+render();
+</script>

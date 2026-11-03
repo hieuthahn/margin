@@ -1,0 +1,24 @@
+<!doctype html><title>Danh sách vô tận</title>
+<article><h1>Nhật ký sự kiện</h1>
+__PARAGRAPHS__
+<div id="box" style="height:240px;overflow:auto"><div id="inner" style="position:relative;height:2000px"></div></div>
+</article>
+<script>
+const box = document.getElementById('box');
+const inner = document.getElementById('inner');
+let count = 50;
+const render = () => {
+  if (box.scrollTop + box.clientHeight >= count * 40 - 80) { count += 50; inner.style.height = `${count * 40}px`; }
+  const first = Math.max(0, Math.floor(box.scrollTop / 40) - 2);
+  const last = Math.min(count - 1, Math.ceil((box.scrollTop + box.clientHeight) / 40) + 2);
+  inner.replaceChildren(...Array.from({ length: last - first + 1 }, (_, k) => {
+    const row = document.createElement('div');
+    row.dataset.index = first + k;
+    row.style.cssText = `position:absolute;left:0;right:0;top:${(first + k) * 40}px;height:40px`;
+    row.textContent = `ENDLESS-${first + k}: sự kiện hệ thống.`;
+    return row;
+  }));
+};
+box.addEventListener('scroll', () => requestAnimationFrame(render));
+render();
+</script>

@@ -9,6 +9,8 @@ import {
   readYouTubeFromTranscriptPanel,
 } from './extractors.js';
 import { collectPageExtras } from './page-extras.js';
+import { fetchTextExport, googleExport } from './google-export.js';
+import { collectVirtualLists } from './page-lists.js';
 import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 import { formatPageExtras } from './page-sections.js';
 import { readYouTubeComments } from './youtube-comments.js';
@@ -100,6 +102,10 @@ async function readPage (tab) {
   if (article.selection.length > 40) {
     return { kind: 'selection', title: article.title, url: tab.url, source: 'selection', ...capBody(article.selection) };
   }
+  const exported = await readGoogleExport(tab);
+  if (exported) {
+    return { kind: 'article', title: article.title, url: tab.url, ...exported };
+  }
   const opened = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: expandTruncatedText })
     .then((results) => results.reduce((sum, injection) => sum + (injection.result ?? 0), 0))
     .catch(() => 0);
@@ -127,6 +133,22 @@ async function readPage (tab) {
 }
 
 /**
+ * Read a Google Docs, Sheets or Slides file through its text export, or return null when the page is not one or the export fails.
+ * @param {chrome.tabs.Tab} tab
+ * @returns {Promise<{ source: string, body: string, truncated: boolean } | null>}
+ */
+async function readGoogleExport (tab) {
+  const target = googleExport(tab.url);
+  if (!target) {
+    return null;
+  }
+  const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fetchTextExport, args: [target.url] }).catch(() => []);
+  const text = injection?.result?.text?.trim();
+
+  return text ? { source: `${target.kind} export`, ...capBody(text) } : null;
+}
+
+/**
  * Read every frame's article and extras, falling back to the top frame alone when frames refuse injection.
  * @param {number} tabId
  * @returns {Promise<Array<{ frameId: number, article: object | null, extras: object | null, expanded: number }>>}
@@ -138,7 +160,9 @@ async function readFrames (tabId) {
     const articles = await chrome.scripting.executeScript({ target, func: readArticle });
     const expansions = await chrome.scripting.executeScript({ target, func: expandHiddenComments }).catch(() => []);
     const extras = await chrome.scripting.executeScript({ target, func: collectPageExtras });
-    const extrasByFrame = new Map(extras.map((injection) => [injection.frameId, injection.result ?? null]));
+    const lists = await chrome.scripting.executeScript({ target, func: collectVirtualLists }).catch(() => []);
+    const listsByFrame = new Map(lists.map((injection) => [injection.frameId, injection.result ?? []]));
+    const extrasByFrame = new Map(extras.map((injection) => [injection.frameId, injection.result && { ...injection.result, lists: listsByFrame.get(injection.frameId) ?? [] }]));
     const expandedByFrame = new Map(expansions.map((injection) => [injection.frameId, injection.result?.clicked ?? 0]));
 
     return articles

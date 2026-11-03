@@ -1,5 +1,5 @@
 const MAX_COMMENT_CHARS = 4000;
-const SECTION_LIMITS = Object.freeze({ comments: 150000, tables: 60000, shadow: 60000, frames: 100000 });
+const SECTION_LIMITS = Object.freeze({ comments: 150000, tables: 60000, shadow: 60000, frames: 100000, lists: 200000 });
 
 /**
  * @typedef {ReturnType<typeof import('./page-extras.js').collectPageExtras>} FrameExtras
@@ -80,6 +80,11 @@ export function formatPageExtras (frames, { mainText, mainUrl }) {
   const otherFrames = frames.slice(1)
     .filter((frame) => frame.url !== mainUrl && frame.text.length >= 200 && !mainText.includes(frame.text.slice(0, 200)))
     .map((frame) => `### ${frame.url}\n${frame.text}\n`);
+  const listRows = frames.flatMap((frame) => frame.lists ?? []).flatMap((list, index) => [
+    `List ${index + 1}`,
+    ...list.rows.map((row) => `- ${row.replace(/\n/g, '\n  ')}`),
+    ...(list.complete ? [] : ['(Margin stopped here; the list goes on)']),
+  ]);
   const images = unique(frames.flatMap((frame) => frame.images), (image) => image.src)
     .map((image) => `- ${image.alt || '(no alt text)'}${image.width ? ` (${image.width}×${image.height})` : ' (not loaded yet)'}: ${image.src}`);
   const files = unique(frames.flatMap((frame) => frame.files), (file) => file.href)
@@ -90,6 +95,7 @@ export function formatPageExtras (frames, { mainText, mainUrl }) {
     section(`Tables (${tables.length})`, tables, SECTION_LIMITS.tables),
     section('Content inside web components', shadow, SECTION_LIMITS.shadow),
     section(`Other frames (${otherFrames.length})`, otherFrames, SECTION_LIMITS.frames),
+    section(`Rows of long lists the page unloads while scrolling (${listRows.filter((line) => line.startsWith('List ')).length})`, listRows, SECTION_LIMITS.lists),
     section(`Images on the page (${images.length})`, images),
     section(`Linked files (${files.length})`, files),
   ].filter(Boolean).join('\n\n');

@@ -17,6 +17,7 @@ export function servePageFixture (req, res) {
   if (req.url.startsWith('/comments-frame')) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(readFileSync(`${fixturesDir}/comments-frame.html`, 'utf8')); return true; }
   if (req.url.startsWith('/tiny.gif')) { res.writeHead(200, { 'Content-Type': 'image/gif' }); res.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')); return true; }
   if (req.url.startsWith('/shadow-page')) { const paragraphs = Array.from({ length: 6 }, (_, i) => `<p>Đoạn mô tả số ${i}: phương thức này kiểm tra phần tử có thể hiển thị với người dùng hay không.</p>`).join(''); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(readFileSync(`${fixturesDir}/shadow-page.html`, 'utf8').replace('__PARAGRAPHS__', paragraphs)); return true; }
+  if (req.url.startsWith('/virtual-')) { const name = ['virtual-endless', 'virtual-debounce'].find((page) => req.url.startsWith(`/${page}`)) ?? 'virtual-lists'; const paragraphs = Array.from({ length: 6 }, (_, i) => `<p>Đoạn giới thiệu số ${i}: trang này theo dõi đơn hàng và sự kiện của cửa hàng trong tuần.</p>`).join(''); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(readFileSync(`${fixturesDir}/${name}.html`, 'utf8').replace('__PARAGRAPHS__', paragraphs)); return true; }
 
   return false;
 }
