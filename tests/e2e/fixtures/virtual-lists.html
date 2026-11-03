@@ -1,0 +1,63 @@
+<!doctype html><title>Danh sách ảo hóa</title>
+<article><h1>Bảng theo dõi đơn hàng</h1>
+__PARAGRAPHS__
+<h2>Đơn trong hộp cuộn</h2>
+<div id="box" style="height:240px;overflow:auto;border:1px solid #ccc"><div id="box-inner" style="position:relative;height:4000px"></div></div>
+<h2>Nhật ký</h2>
+<div id="self" style="position:relative;height:200px;overflow-y:auto"><div style="height:1500px"></div></div>
+<h2>Bảng tin</h2>
+<div id="feed" style="position:relative;height:12000px"></div>
+<h2>Danh sách thường</h2>
+<ul id="plain"></ul>
+<p>LIST-FOOTER: hết danh sách.</p>
+</article>
+<script>
+const plain = document.getElementById('plain');
+for (let i = 0; i < 20; i += 1) { const li = document.createElement('li'); li.dataset.index = i; li.textContent = `PLAIN-${i}: mục hiển thị đầy đủ.`; plain.append(li); }
+const box = document.getElementById('box');
+const boxInner = document.getElementById('box-inner');
+const renderBox = () => {
+  const first = Math.max(0, Math.floor(box.scrollTop / 40) - 2);
+  const last = Math.min(99, Math.ceil((box.scrollTop + box.clientHeight) / 40) + 2);
+  boxInner.replaceChildren(...Array.from({ length: last - first + 1 }, (_, k) => {
+    const i = first + k;
+    const row = document.createElement('div');
+    row.style.cssText = `position:absolute;left:0;right:0;top:${i * 40}px;height:40px`;
+    row.textContent = `VROW-${i}: đơn hàng số ${i} đang giao.`;
+    return row;
+  }));
+};
+box.addEventListener('scroll', () => requestAnimationFrame(renderBox));
+renderBox();
+const self = document.getElementById('self');
+const renderSelf = () => {
+  self.querySelectorAll('.srow').forEach((row) => row.remove());
+  const first = Math.max(0, Math.floor(self.scrollTop / 25) - 2);
+  const last = Math.min(59, Math.ceil((self.scrollTop + self.clientHeight) / 25) + 2);
+  for (let i = first; i <= last; i += 1) {
+    const row = document.createElement('div');
+    row.className = 'srow';
+    row.style.cssText = `position:absolute;top:0;left:0px;transform:translateY(${i * 25}px);height:25px;width:100%`;
+    row.textContent = `SROW-${i}: dòng nhật ký.`;
+    self.append(row);
+  }
+};
+self.addEventListener('scroll', () => requestAnimationFrame(renderSelf));
+renderSelf();
+const feed = document.getElementById('feed');
+const renderFeed = () => {
+  const top = -feed.getBoundingClientRect().top;
+  const first = Math.max(0, Math.floor(top / 80) - 2);
+  const last = Math.min(149, Math.ceil((top + innerHeight) / 80) + 2);
+  feed.replaceChildren(...(last < first ? [] : Array.from({ length: last - first + 1 }, (_, k) => {
+    const i = first + k;
+    const row = document.createElement('div');
+    row.dataset.index = i;
+    row.style.cssText = `position:absolute;top:0;left:0;right:0;height:80px;transform:translateY(${i * 80}px)`;
+    row.textContent = `WROW-${i}: bài đăng số ${i} trên bảng tin.`;
+    return row;
+  })));
+};
+addEventListener('scroll', () => requestAnimationFrame(renderFeed));
+renderFeed();
+</script>
