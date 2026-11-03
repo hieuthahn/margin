@@ -249,54 +249,44 @@ export function collectDesignSignals () {
 }
 
 /**
- * Return the selected text and a Readability article from the page, falling back to body text.
+ * Return the selected text and the page's main content as Markdown, falling back to the whole visible page.
  * @returns {{ title: string, url: string, byline: string, selection: string, text: string, source: string, area: number }}
  */
 export function readArticle () {
   const selection = String(window.getSelection?.() ?? '').trim();
   const area = innerWidth * innerHeight;
   // An unrendered frame's innerText falls back to textContent, which includes the source of its scripts.
-  const fallback = {
-    title: document.title,
-    url: location.href,
-    byline: '',
-    selection,
-    text: area > 0 ? document.body?.innerText ?? '' : '',
-    source: 'body',
-    area,
+  const visible = area > 0 ? document.body?.innerText ?? '' : '';
+  const countWords = (text) => text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+  const base = { title: document.title, url: location.href, byline: '', selection, area };
+  const wholePage = () => {
+    const markdown = visible && typeof window.__marginPageMarkdown === 'function' ? window.__marginPageMarkdown(document) : '';
+
+    return { ...base, text: markdown || visible, source: markdown ? 'page' : 'body' };
   };
 
   if (typeof window.__marginReadability !== 'function') {
-    return fallback;
+    return wholePage();
   }
 
   try {
     const article = window.__marginReadability(document.cloneNode(true));
     if (!article?.textContent?.trim()) {
-      return fallback;
+      return wholePage();
     }
     const content = new DOMParser().parseFromString(article.content ?? '', 'text/html').body;
-    for (const block of content.querySelectorAll('p, div, section, article, h1, h2, h3, h4, h5, h6, li, tr, blockquote, pre, figure, figcaption, dt, dd, br, hr')) {
-      block.after('\n');
+    const text = window.__marginMarkdown(content) || article.textContent.trim();
+    const words = countWords(text);
+    // Readability keeps one teaser of a home or feed page; .MD this page uses the same 150-word, 3x rule.
+    if (words < 150 && countWords(visible) > words * 3) {
+      const page = wholePage();
+      if (countWords(page.text) > words) {
+        return page;
+      }
     }
-    for (const item of content.querySelectorAll('li')) {
-      item.prepend('- ');
-    }
-    for (const cell of content.querySelectorAll('td, th')) {
-      cell.after(' | ');
-    }
-    const text = content.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
-    return {
-      title: article.title || document.title,
-      url: location.href,
-      byline: article.byline ?? '',
-      selection,
-      text: text || article.textContent.trim(),
-      source: 'readability',
-      area,
-    };
+    return { ...base, title: article.title || document.title, byline: article.byline ?? '', text, source: 'readability' };
   } catch {
-    return fallback;
+    return wholePage();
   }
 }

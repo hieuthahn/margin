@@ -15,7 +15,7 @@ for (let wait = 0; chats().length === before && wait < 150; wait++) await panel.
 const sent = JSON.stringify(chats().at(-1)?.json.messages ?? []);
 
 ok('the main article still arrives', sent.includes('Mô tả yêu cầu số 7'), sent.slice(0, 300));
-ok('paragraphs of the article stay on their own lines', sent.includes('phòng ban.\\nMô tả yêu cầu số 1'));
+ok('paragraphs of the article stay on their own lines', sent.includes('phòng ban.\\n\\nMô tả yêu cầu số 1'));
 ok('top-level comments arrive as their own list', sent.includes('Comments and replies') && sent.includes('COMMENT-ONE') && sent.includes('COMMENT-TWO'));
 ok('a nested reply arrives once, inside its parent', sent.includes('REPLY-ONE') && sent.split('REPLY-ONE').length === 2);
 ok('comments inside a cross-origin iframe arrive', sent.includes('FRAME-COMMENT-A') && sent.includes('FRAME-COMMENT-B'));
