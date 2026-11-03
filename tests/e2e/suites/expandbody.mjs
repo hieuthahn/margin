@@ -14,8 +14,8 @@ await panel.press('#prompt', 'Enter');
 for (let wait = 0; chats().length === before && wait < 200; wait++) await panel.waitForTimeout(100);
 const sent = JSON.stringify(chats().at(-1)?.json.messages ?? []);
 const pageStart = sent.indexOf('<page_content');
-const sectionStart = sent.indexOf('\\n## ', pageStart);
-const main = sent.slice(pageStart, sectionStart === -1 ? sent.length : sectionStart);
+const sectionOffset = sent.slice(pageStart).search(/\\n## (Comments and replies|Tables|Content inside web components|Other frames|Images on the page|Linked files)/);
+const main = sent.slice(pageStart, sectionOffset === -1 ? sent.length : pageStart + sectionOffset);
 
 ok('a truncated article paragraph behind "Xem thêm" arrives in full in the main text', main.includes('BODY-FULL-ALPHA'), sent.slice(0, 400));
 ok('a post behind a "See more" role=button arrives in full', sent.includes('BODY-FULL-BETA'));
