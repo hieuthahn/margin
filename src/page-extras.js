@@ -1,5 +1,5 @@
 /**
- * Collect what Readability drops from one frame: comments, open shadow roots, tables, images and linked files. Runs in the page.
+ * Collect what Readability drops from one frame: comments, shadow roots, tables, images and linked files. Runs in the page.
  * @returns {{
  *   url: string,
  *   text: string,
@@ -16,13 +16,26 @@ export function collectPageExtras () {
   const COMMENT_WORD = /comment|reply|replies|review|discussion|bình[\s-]?luận|trả[\s-]?lời|đánh[\s-]?giá/i;
   const clean = (value) => String(value ?? '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*/g, '\n').trim();
 
+  const roots = new Map();
+  const shadowRootOf = (element) => {
+    try {
+      return element.openOrClosedShadowRoot ?? globalThis.chrome?.dom?.openOrClosedShadowRoot?.(element) ?? element.shadowRoot;
+    } catch {
+      return element.shadowRoot;
+    }
+  };
   const allElements = (root) => {
     const found = [];
     const visit = (node) => {
       for (const element of node.querySelectorAll('*')) {
+        if (element.tagName === 'MARGIN-SIDEBAR') {
+          continue;
+        }
         found.push(element);
-        if (element.shadowRoot) {
-          visit(element.shadowRoot);
+        const shadow = shadowRootOf(element);
+        if (shadow) {
+          roots.set(element, shadow);
+          visit(shadow);
         }
       }
     };
@@ -54,6 +67,8 @@ export function collectPageExtras () {
   const comments = [...new Set(commentItems.map(textOf).filter((text) => text.length >= 2))].slice(0, MAX_ITEMS * 4);
 
   const bodyText = document.body?.innerText ?? '';
+  const words = (text) => (text.match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+  const bodyWords = words(bodyText);
   const readShadow = (root) => [...root.childNodes].map((node) => {
     if (node.nodeType === Node.TEXT_NODE) {
       return node.textContent;
@@ -62,12 +77,12 @@ export function collectPageExtras () {
       return '';
     }
 
-    return `${node.shadowRoot ? readShadow(node.shadowRoot) : ''}\n${readShadow(node)}`;
+    return `${roots.has(node) ? readShadow(roots.get(node)) : ''}\n${readShadow(node)}`;
   }).join(' ');
   const shadowParts = [];
-  for (const host of elements.filter((element) => element.shadowRoot && element.getRootNode() === document)) {
-    const text = clean(readShadow(host.shadowRoot));
-    if (text.length >= 20 && !bodyText.includes(text.slice(0, 60))) {
+  for (const host of elements.filter((element) => roots.has(element) && element.getRootNode() === document)) {
+    const text = clean(readShadow(roots.get(host)));
+    if (text.length >= 20 && !bodyWords.includes(words(text))) {
       shadowParts.push(text);
     }
   }
@@ -82,11 +97,28 @@ export function collectPageExtras () {
 
   const seenImages = new Set();
   const images = [];
+  // Lazy loaders keep the real address in a data attribute behind a tiny placeholder, as Defuddle's images.ts notes.
+  const lazyAddress = (image) => {
+    const value = image.dataset.src || image.dataset.original || image.dataset.lazySrc || image.dataset.srcset?.trim().split(/\s+/)[0] || '';
+    try {
+      return value ? new URL(value, document.baseURI).href : '';
+    } catch {
+      return '';
+    }
+  };
   for (const image of elements.filter((element) => element.tagName === 'IMG')) {
-    const src = image.currentSrc || image.src;
-    const width = image.naturalWidth || image.width;
-    const height = image.naturalHeight || image.height;
-    if (!/^(https?:|data:image\/)/.test(src) || width < 64 || height < 64 || seenImages.has(src) || images.length >= MAX_ITEMS) {
+    const shown = image.currentSrc || image.src;
+    const address = lazyAddress(image);
+    const placeholder = !shown || (shown.startsWith('data:') && shown.length < 133) || !image.complete || image.naturalWidth < 64;
+    const lazy = address && address !== shown && placeholder ? address : '';
+    const src = lazy || shown;
+    const loaded = !lazy && image.complete && image.naturalWidth > 0;
+    const waiting = !loaded && (Boolean(lazy) || image.loading === 'lazy');
+    // An image still waiting to load lays out as its placeholder or alt text, so only its attributes give its size.
+    const width = loaded ? image.naturalWidth : Number(image.getAttribute('width')) || (waiting ? 0 : image.width);
+    const height = loaded ? image.naturalHeight : Number(image.getAttribute('height')) || (waiting ? 0 : image.height);
+    const sized = [width, height].every((side) => side >= 64 || (waiting && side === 0));
+    if (!/^(https?:|data:image\/)/.test(src) || !sized || seenImages.has(src) || images.length >= MAX_ITEMS) {
       continue;
     }
     seenImages.add(src);

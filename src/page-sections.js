@@ -73,12 +73,15 @@ export function formatPageExtras (frames, { mainText, mainUrl }) {
   const comments = unique(frames.flatMap((frame) => frame.comments), (text) => text)
     .map((text, index) => `[${index + 1}] ${text.length > MAX_COMMENT_CHARS ? `${text.slice(0, MAX_COMMENT_CHARS)}…` : text}`.replace(/\n/g, '\n    '));
   const tables = frames.flatMap((frame) => frame.tables).map((table, index) => `Table ${index + 1}\n${table}\n`);
-  const shadow = frames.map((frame) => frame.shadowText).filter(Boolean);
+  const words = (text) => (text.match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+  const mainWords = words(mainText);
+  const shadow = frames.flatMap((frame) => frame.shadowText.split('\n\n'))
+    .filter((text) => text && !mainWords.includes(words(text)));
   const otherFrames = frames.slice(1)
     .filter((frame) => frame.url !== mainUrl && frame.text.length >= 200 && !mainText.includes(frame.text.slice(0, 200)))
     .map((frame) => `### ${frame.url}\n${frame.text}\n`);
   const images = unique(frames.flatMap((frame) => frame.images), (image) => image.src)
-    .map((image) => `- ${image.alt || '(no alt text)'} (${image.width}×${image.height}): ${image.src}`);
+    .map((image) => `- ${image.alt || '(no alt text)'}${image.width ? ` (${image.width}×${image.height})` : ' (not loaded yet)'}: ${image.src}`);
   const files = unique(frames.flatMap((frame) => frame.files), (file) => file.href)
     .map((file) => `- ${file.text || '(no label)'}${file.ext ? ` [${file.ext}]` : ''}: ${file.href}`);
 

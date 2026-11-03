@@ -1,0 +1,22 @@
+<!doctype html><title>Tài liệu web component</title>
+<article><h1>Hướng dẫn API</h1>
+__PARAGRAPHS__
+<h2>Cú pháp</h2>
+<x-code></x-code>
+<p>SHADOW-AFTER: đoạn này nằm ngay sau khối code trong bài viết.</p>
+<x-card><span slot="title">SLOT-TITLE-ALPHA</span><span>UNSLOTTED-NOISE</span></x-card>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src="/img/lazy-IMG-LAZY.png" alt="Ảnh IMG-LAZY" width="300" height="200">
+<img data-srcset="/img/set-IMG-SET.png 1x, /img/set-IMG-SET-2x.png 2x" alt="Ảnh IMG-SET"></p>
+</article>
+<margin-sidebar></margin-sidebar>
+<aside><x-spec></x-spec></aside>
+<p><img src="/tiny.gif" data-src="/img/photo-IMG-PLACE.png" width="800" height="600" alt="Ảnh IMG-PLACE"></p>
+<div style="height:8000px"></div>
+<img loading="lazy" src="/img/native-IMG-NATIVE.png" alt="Ảnh IMG-NATIVE">
+<img loading="lazy" width="800" style="height:600px" src="/img/one-IMG-ONEDIM.png" alt="Ảnh IMG-ONEDIM">
+<script>
+customElements.define('x-code', class extends HTMLElement { constructor () { super(); this.attachShadow({ mode: 'closed' }).innerHTML = '<div class="code-example"><span>js</span><pre><code class="language-js">CLOSED-CODE-ALPHA(options)</code></pre></div>'; } });
+customElements.define('x-card', class extends HTMLElement { constructor () { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<h3><slot name="title"></slot></h3><p>CARD-BODY: nội dung thẻ nằm trong shadow root mở của web component.</p>'; } });
+customElements.define('x-spec', class extends HTMLElement { constructor () { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<p>Đoạn mô tả số 0: phương thức này kiểm tra phần tử có thể hiển thị với người dùng hay không. Đoạn mô tả số 1: phương thức này kiểm tra phần tử có thể hiển thị với người dùng hay không.</p><p>SHADOW-TAIL-ALPHA: thông số chỉ có trong component.</p>'; } });
+customElements.define('margin-sidebar', class extends HTMLElement { constructor () { super(); this.attachShadow({ mode: 'closed' }).innerHTML = '<p>MARGIN-OWN-UI: giao diện của chính Margin, không phải nội dung trang.</p>'; } });
+</script>
