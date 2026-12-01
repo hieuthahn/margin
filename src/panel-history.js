@@ -2,7 +2,7 @@ import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
 import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
 import { showMessageContext } from './panel-composer.js';
-import { beginRequest, endRequest, followBottom, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
+import { beginRequest, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
 import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
@@ -346,10 +346,15 @@ export function showView (view, pane = '', focusTarget = null) {
     historySearch.focus();
   } else if (view === 'settings') {
     openSettingsFrame(pane);
-  } else if (focusTarget) {
-    focusTarget.focus();
   } else {
-    state.promptInput.focus();
+    state.onboarding.refresh();
+    if (focusTarget) {
+      focusTarget.focus();
+    } else if (isOnboardingLocked()) {
+      onboardRoot.querySelector('input, button, a')?.focus({ preventScroll: true });
+    } else {
+      state.promptInput.focus();
+    }
   }
 }
 

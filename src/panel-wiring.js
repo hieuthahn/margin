@@ -247,7 +247,7 @@ export function wireBarAndTools () {
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
       renderToolTips();
     }
-    if (changes.providers || changes.providerChain) {
+    if (['providers', 'providerChain', 'providerMode', 'language', 'cliModels'].some((key) => changes[key])) {
       state.onboarding.refresh();
     }
     if (changes.role || changes.firstAnswerAt) {
