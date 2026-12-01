@@ -71,6 +71,39 @@
   transition: opacity 200ms ease;
 }
 
+@property --pins-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --pins-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes pins-fade-start {
+  to {
+    --pins-fade-start: 24px;
+  }
+}
+
+@keyframes pins-fade-end {
+  from {
+    --pins-fade-end: 24px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .chat-view:has(.thread > .message.user) .preset-pins {
+    mask-image: linear-gradient(to right, transparent, #000 var(--pins-fade-start), #000 calc(100% - var(--pins-fade-end)), transparent);
+    animation: pins-fade-start linear both, pins-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 24px, calc(100% - 24px) 100%;
+  }
+}
+
 .presets:has(.preset-tray:not(.is-leaving)) .preset-pins {
   opacity: 0;
   pointer-events: none;
