@@ -13,6 +13,14 @@ ok('panel starts and offers setup without the grant', true);
 await panel.click('.onboard-advanced summary');
 ok('CLI door offers the native grant', (await panel.$$eval('.onboard-advanced .onboard-secondary', (bs) => bs.map((b) => b.textContent))).includes('Cho phép kết nối Codex và Claude'));
 
+ok('setup without an AI keeps the composer inert', await panel.$eval('#composer', (composer) => composer.inert));
+const chain = (ds) => sw.evaluate((enabled) => chrome.storage.local.set({ providerChain: [{ id: 'ds', enabled }, { id: 'chatgpt', enabled: true }, { id: 'claude', enabled: true }] }), ds);
+await chain(true);
+await panel.waitForFunction(() => document.getElementById('onboard').hidden && !document.getElementById('composer').inert);
+await panel.fill('#prompt', 'xin chào'); await panel.press('#prompt', 'Enter');
+await panel.waitForSelector('.message.assistant .reply-actions', { timeout: 15000 });
+await chain(false);
+await panel.waitForFunction(() => !document.getElementById('onboard').hidden);
 await panel.evaluate(() => {
   globalThis.permissionCalls = [];
   chrome.permissions.request = async (request) => { globalThis.permissionCalls.push(request); return true; };
