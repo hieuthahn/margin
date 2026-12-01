@@ -18,7 +18,7 @@
   padding-block: 2px 6px;
 }
 
-.chat-view:has(.thread > .message.user) .presets:has(.preset-pins:not([hidden])) .preset-groups {
+.chat-view:has(.thread > .message.user) .presets:has(.preset-pins:not([hidden])):not(:has(.preset-tray)) .preset-groups {
   display: none;
 }
 
