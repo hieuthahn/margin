@@ -287,10 +287,10 @@ export function mountOnboarding ({ root, onChange, onReady }) {
       if (shown && !root.hidden && root.childElementCount) {
         return true;
       }
-      root.hidden = !shown;
-      onChange(shown);
       if (!shown) {
+        root.hidden = true;
         root.replaceChildren();
+        onChange(false);
 
         return false;
       }
@@ -304,6 +304,8 @@ export function mountOnboarding ({ root, onChange, onReady }) {
       const parts = [element('p', 'onboard-title', t('onboard.title')), element('p', 'onboard-body', t('onboard.body')), ...doors, cliCard()];
       parts.forEach((part, index) => part.style.setProperty('--enter', String(index)));
       root.replaceChildren(...parts);
+      root.hidden = false;
+      onChange(true);
 
       return true;
     },

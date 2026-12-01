@@ -2,7 +2,7 @@ import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
 import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
 import { showMessageContext } from './panel-composer.js';
-import { beginRequest, endRequest, followBottom, rememberConversation, setPageChip } from './panel-session.js';
+import { beginRequest, endRequest, followBottom, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
 import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
@@ -100,6 +100,7 @@ export function resetThread () {
   state.stickToBottom = true;
   thread.replaceChildren(emptyHint);
   emptyHint.hidden = false;
+  syncOnboardingLock();
   jumpButton.classList.remove('visible');
   setPageChip(t('app.newChat'), '');
   state.pageExcluded = false;

@@ -1,5 +1,5 @@
 import { emptyHint, errorFixes, errorRetries, thread } from './panel-dom.js';
-import { followBottom } from './panel-session.js';
+import { followBottom, syncOnboardingLock } from './panel-session.js';
 import { t } from './i18n.js';
 import { hostOf, requestNative, requestOrigin, setAllSites } from './permissions.js';
 import { state } from './panel-state.js';
@@ -35,6 +35,7 @@ export function showError (text, { retry, detail = '', action }) {
   }
   state.pendingRetry = null;
   emptyHint.hidden = true;
+  syncOnboardingLock();
   followBottom();
 
   return card;

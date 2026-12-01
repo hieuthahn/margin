@@ -1,7 +1,7 @@
 import { t } from './i18n.js';
 import { skillLabel } from './skills.js';
 import { suggestedSkill } from './page-suggestions.js';
-import { presetNav } from './panel-dom.js';
+import { emptyHint, onboardRoot, presetNav } from './panel-dom.js';
 import { state } from './panel-state.js';
 import { buildTray, fanOut, foldAway, placeTray, reducedMotion } from './panel-tray.js';
 
@@ -43,6 +43,10 @@ function groupOf (skill) {
   return skill.source === 'builtin' && skill.group ? skill.group : 'mine';
 }
 
+function onboardingLocked () {
+  return Boolean(state.onboardingShown && !emptyHint.hidden && !onboardRoot.hidden);
+}
+
 /**
  * Build a pinned skill button.
  * @param {import('./skills.js').Skill} skill
@@ -56,7 +60,7 @@ function buildPreset (skill, suggested) {
   button.dataset.preset = skill.id;
   button.title = suggested ? `/${skill.slash} · ${t('preset.suggested')}` : `/${skill.slash}`;
   button.textContent = skillLabel(skill);
-  button.disabled = Boolean(state.activeRequest);
+  button.disabled = Boolean(state.activeRequest) || onboardingLocked();
 
   return button;
 }
@@ -72,6 +76,7 @@ function buildGroupToggle (group, count) {
   button.type = 'button';
   button.className = 'preset-group';
   button.dataset.group = group;
+  button.disabled = onboardingLocked();
   button.setAttribute('aria-expanded', String(group === openGroup));
   button.setAttribute('aria-controls', TRAY_ID);
   const label = document.createElement('span');
@@ -220,7 +225,8 @@ export function renderPresets ({ animate = false } = {}) {
   const groups = GROUPS.filter((group) => shown.includes(group)).sort((a, b) => shown.indexOf(a) - shown.indexOf(b))
     .map((group) => ({ group, skills: enabled.filter((skill) => groupOf(skill) === group) }))
     .filter(({ skills }) => skills.length > 0);
-  if (!groups.some(({ group }) => group === openGroup)) {
+  const locked = onboardingLocked();
+  if (locked || !groups.some(({ group }) => group === openGroup)) {
     openGroup = '';
   }
 
@@ -229,6 +235,8 @@ export function renderPresets ({ animate = false } = {}) {
   pins.hidden = pinned.length === 0;
   navRow('preset-groups').replaceChildren(...groups.map(({ group, skills }) => buildGroupToggle(group, skills.length)));
   presetNav.hidden = enabled.length === 0;
+  presetNav.inert = locked;
+  presetNav.classList.toggle('is-inert', locked);
   if (focused) {
     presetNav.querySelector(focused)?.focus();
   }
@@ -279,6 +287,9 @@ async function togglePin (id) {
  */
 export function installPresets (run) {
   presetNav.addEventListener('click', (event) => {
+    if (onboardingLocked()) {
+      return;
+    }
     const runner = event.target.closest('.preset, .preset-run');
     const toggle = event.target.closest('.preset-group');
     const pin = event.target.closest('.preset-pin');

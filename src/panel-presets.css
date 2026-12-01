@@ -58,6 +58,16 @@
   position: relative;
 }
 
+.presets.is-inert {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.preset-group:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .preset-pins {
   transition: opacity 200ms ease;
 }
