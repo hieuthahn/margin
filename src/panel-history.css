@@ -273,7 +273,6 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .view,
   .message.enter,
   .history-list.stagger .history-row,
   .history-list.stagger .history-group {

@@ -3,7 +3,7 @@
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  animation: view-in 200ms var(--ease-out);
+  animation: block-in 150ms var(--ease-out);
 }
 
 @keyframes view-in {
