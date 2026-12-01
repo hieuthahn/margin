@@ -5,7 +5,7 @@ import { DEFAULT_ROLE, knownRoles } from './prompts.js';
 
 export const TASKS = Object.freeze({
   summary: 'task.summary',
-  requirements: 'task.requirements',
+  requirements: 'taskGroup.requirements',
   design: 'task.design',
   chat: 'task.chat',
 });

@@ -33,6 +33,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.typeBaseUrl': 'Enter your own base URL',
     'options.taskModels': 'Models per task',
     'options.taskModelsHint': 'Each skill runs on the models of the task it picks. The first provider runs first, the rest are fallbacks. An empty API model uses the provider default. Design system needs a model that reads images.',
+    'taskGroup.requirements': 'Analysis & code',
     'options.addTask': 'Add task',
     'options.newTask': 'New task',
     'options.taskName': 'Task name',
