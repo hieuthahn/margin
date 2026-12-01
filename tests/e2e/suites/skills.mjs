@@ -81,13 +81,13 @@ await panel.waitForFunction(() => document.querySelectorAll('.message.assistant 
 let sent = lastUser();
 ok('skill instruction in user turn only', sent.user.includes('LIST RISKS NOW') && sent.user.includes('page_content') && !sent.system.includes('LIST RISKS'));
 
-await panel.fill('#prompt', '/sec');
+await panel.fill('#prompt', '/so');
 await panel.locator('#prompt').dispatchEvent('input');
 await panel.waitForSelector('#slash-menu:not([hidden]) .dd-opt');
 const menu = await panel.$$eval('#slash-menu .dd-opt', (o) => o.map((x) => x.textContent));
-ok('slash menu filters', menu.join() === '/security-reviewSoát bảo mật', menu.join());
-await panel.press('#prompt', 'Enter');
-ok('enter fills command', (await panel.textContent('#prompt')) === '/security-review ');
+ok('slash menu finds skills by label', menu.includes('/ux-auditSoát UX') && menu.includes('/security-reviewSoát bảo mật'), menu.join());
+await panel.locator('#slash-menu .dd-opt', { hasText: '/security-review' }).click();
+ok('picking a command fills it', (await panel.textContent('#prompt')) === '/security-review ');
 await panel.type('#prompt', 'tập trung XSS');
 await panel.press('#prompt', 'Enter');
 await panel.waitForFunction(() => document.querySelectorAll('.message.assistant .reply-actions').length === 1 && document.querySelector('.message.user').textContent.includes('XSS'), null, { timeout: 15000 });
