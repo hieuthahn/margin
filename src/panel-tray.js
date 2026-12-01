@@ -1,6 +1,6 @@
 const OPEN_EASING = 'cubic-bezier(0.34, 1.32, 0.64, 1)';
 const BEAM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const CLOSE_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
+const CLOSE_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const SCREEN_EDGE_PX = 6;
 const LIFT_PX = 10;
 const ITEM_GAP_PX = 8;
