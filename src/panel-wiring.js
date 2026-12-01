@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { addFiles, closeMenu, pickMenu, renderContext, takeContext, toggleDictation, updateMenu } from './panel-composer.js';
 import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-bar.js';
 import { installPresets } from './panel-presets.js';
+import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
 import { saveConversation } from './history-store.js';
 import { selectionItem } from './context-items.js';
@@ -127,7 +128,7 @@ export function wireThreadAndComposer () {
   });
   jumpButton.addEventListener('click', () => {
     state.stickToBottom = true;
-    thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' });
+    thread.scrollTo({ top: thread.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' });
   });
   queueList.addEventListener('click', (event) => {
     const row = event.target.closest('.queued');

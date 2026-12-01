@@ -206,7 +206,7 @@ export function mountSkillManager ({ root, onChange, onStatus, getTasks }) {
       added += addDrafts(drafts, 'imported');
     }
     onStatus(t('options.imported', { n: added }));
-    list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
 
   list.addEventListener('click', (event) => {
