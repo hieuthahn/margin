@@ -107,9 +107,9 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     root.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
-  const moveGlide = (element) => {
+  const moveGlide = (element, glide) => {
     const shown = Boolean(element?.offsetHeight);
-    const jump = shown && !pop.hasAttribute('data-glide');
+    const jump = shown && (!glide || !pop.hasAttribute('data-glide'));
     pop.toggleAttribute('data-glide', shown);
     if (!shown) {
       return;
@@ -125,7 +125,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     }
   };
 
-  const setActive = (index, { scroll = true } = {}) => {
+  const setActive = (index, { scroll = true, glide = false } = {}) => {
     active = visible.length ? Math.max(0, Math.min(index, visible.length - 1)) : -1;
     let activeElement = null;
     for (const [position, element] of [...pop.querySelectorAll('.dd-opt')].entries()) {
@@ -137,7 +137,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
         }
       }
     }
-    moveGlide(activeElement);
+    moveGlide(activeElement, glide);
     if (active >= 0) {
       focusTarget.setAttribute('aria-activedescendant', `${uid}-opt-${active}`);
     } else {
@@ -347,7 +347,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
   pop.addEventListener('pointermove', (event) => {
     const option = event.target.closest('.dd-opt');
     if (option && Number(option.dataset.index) !== active) {
-      setActive(Number(option.dataset.index), { scroll: false });
+      setActive(Number(option.dataset.index), { scroll: false, glide: true });
     }
   });
   pop.addEventListener('click', (event) => {
