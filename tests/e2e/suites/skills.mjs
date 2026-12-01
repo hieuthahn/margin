@@ -27,7 +27,7 @@ await opt.goto(`chrome-extension://${ext}/options.html#skills`);
 await opt.waitForSelector('.skill');
 const names = () => opt.$$eval('.skill .provider-name strong', (s) => s.map((x) => x.textContent));
 const builtins = (await names()).length;
-ok('built-ins listed', (await names()).slice(0, 4).join() === 'Tóm tắt,Yêu cầu khách hàng,Design system,Chia việc' && builtins === 18, (await names()).join());
+ok('built-ins listed', (await names()).slice(0, 4).join() === 'Tóm tắt,Yêu cầu khách hàng,Hệ thống thiết kế,Chia việc' && builtins === 18, (await names()).join());
 
 await opt.click('#add-skill');
 const customId = await opt.locator('.skill').last().getAttribute('data-id');
@@ -74,14 +74,14 @@ await page.evaluate((src) => { const f = document.createElement('iframe'); f.src
 const panel = await (await (await page.waitForSelector('#crest')).contentFrame());
 await panel.waitForSelector('.preset');
 const buttons = () => panel.$$eval('.preset', (b) => b.map((x) => x.textContent));
-ok('panel buttons follow skills', (await buttons()).join() === 'Tóm tắt,Design system,Chia việc,Rủi ro,Soát bảo mật,fabric pattern', (await buttons()).join());
+ok('panel buttons follow skills', (await buttons()).join() === 'Tóm tắt,Hệ thống thiết kế,Chia việc,Rủi ro,Soát bảo mật,fabric pattern', (await buttons()).join());
 
 await panel.click('.preset:has-text("Rủi ro")');
 await panel.waitForFunction(() => document.querySelectorAll('.message.assistant .reply-actions').length === 1, null, { timeout: 15000 });
 let sent = lastUser();
 ok('skill instruction in user turn only', sent.user.includes('LIST RISKS NOW') && sent.user.includes('page_content') && !sent.system.includes('LIST RISKS'));
 
-await panel.fill('#prompt', '/so');
+await panel.fill('#prompt', '/sec');
 await panel.locator('#prompt').dispatchEvent('input');
 await panel.waitForSelector('#slash-menu:not([hidden]) .dd-opt');
 const menu = await panel.$$eval('#slash-menu .dd-opt', (o) => o.map((x) => x.textContent));
