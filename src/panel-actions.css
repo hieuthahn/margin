@@ -295,3 +295,21 @@
   color: var(--text-muted);
   font-size: 12.5px;
 }
+
+.done-icon {
+  animation: icon-done-in 160ms var(--ease-out);
+}
+
+@keyframes icon-done-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .done-icon {
+    animation-name: block-in;
+  }
+}
