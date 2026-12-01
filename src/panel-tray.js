@@ -207,9 +207,9 @@ export function fanOut (tray, toggle) {
   if (reducedMotion()) {
     return;
   }
-  tray.querySelector('.preset-beam').animate([{ opacity: 0, transform: 'scale(0.08, 0.3)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: BEAM_EASING });
+  tray.querySelector('.preset-beam').animate([{ opacity: 0, transform: 'scale(0.08, 0.3)' }, { opacity: 1, transform: 'none' }], { duration: 250, easing: BEAM_EASING });
   for (const [order, { item, ring, from }] of offsetsFrom(tray, toggle).entries()) {
-    item.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 50 + order * 40 + ring * 20, easing: OPEN_EASING, fill: 'backwards' });
+    item.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 250, delay: order * 30 + ring * 15, easing: OPEN_EASING, fill: 'backwards' });
   }
 }
 
