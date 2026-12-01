@@ -426,7 +426,6 @@
 .empty .onboard-note {
   display: flex;
   gap: 8px;
-  font-size: 11px;
 }
 
 .onboard-note svg {
@@ -465,8 +464,8 @@
   margin-block-start: 5px;
   border-radius: 50%;
   background: var(--surface-hover);
-  color: var(--text-muted);
-  font-size: 11px;
+  color: var(--text);
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -495,6 +494,11 @@
   font: inherit;
   font-size: 12px;
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.onboard-key::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 .onboard-key:focus-visible {

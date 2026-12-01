@@ -23,7 +23,7 @@ export const EN_SETTINGS = Object.freeze({
     'preset.ollamaHint': 'Start Ollama with OLLAMA_ORIGINS=chrome-extension://* (Firefox: moz-extension://*) so the extension can reach it.',
     'preset.lmstudioHint': 'Turn on "Enable CORS" in LM Studio under Developer > Server Settings.',
     'options.title': 'Margin Settings',
-    'options.tagline': 'ChatGPT and Claude through their CLIs, or any OpenAI-compatible provider with your own API key.',
+    'options.tagline': 'Turn briefs, tickets, and client pages into work with the AI you already use, or start with a free Gemini key.',
     'options.providers': 'Providers',
     'options.providersHint': 'Margin uses the first enabled provider. If it fails, runs out of quota or rejects the key, the next one takes over.',
     'options.addProvider': 'Add provider',

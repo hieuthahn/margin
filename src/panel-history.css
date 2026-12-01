@@ -2,7 +2,7 @@
   flex-shrink: 0;
   margin: 6px 14px 10px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -104,7 +104,7 @@ kbd {
 .history-group {
   margin: 14px 8px 4px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;

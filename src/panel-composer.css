@@ -266,7 +266,7 @@ body.busy.has-draft .send .stop-icon {
 .queued-label {
   flex: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .queued-text {

@@ -23,7 +23,7 @@ export const VI_SETTINGS = Object.freeze({
     'preset.ollamaHint': 'Chạy Ollama với OLLAMA_ORIGINS=chrome-extension://* (Firefox: moz-extension://*) để extension gọi được.',
     'preset.lmstudioHint': 'Bật "Enable CORS" trong Developer > Server Settings của LM Studio.',
     'options.title': 'Cài đặt Margin',
-    'options.tagline': 'ChatGPT và Claude qua CLI, hoặc bất kỳ provider OpenAI-compatible nào bằng API key của bạn.',
+    'options.tagline': 'Biến brief, ticket và trang của khách thành công việc ngay trên trình duyệt bằng AI bạn đang dùng, hoặc bắt đầu với Gemini miễn phí.',
     'options.providers': 'Provider',
     'options.providersHint': 'Margin dùng provider bật đầu tiên. Nếu nó lỗi, hết lượt hoặc sai key, Margin tự chuyển sang provider kế tiếp.',
     'options.addProvider': 'Thêm provider',
