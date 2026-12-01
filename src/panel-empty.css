@@ -14,7 +14,24 @@
 }
 
 .chat-view:has(.thread > .message.user) .presets {
+  gap: 4px;
+  padding-block: 2px 6px;
+}
+
+.chat-view:has(.thread > .message.user) .presets:has(.preset-pins:not([hidden])) .preset-groups {
   display: none;
+}
+
+.chat-view:has(.thread > .message.user) .preset-pins {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chat-view:has(.thread > .message.user) .preset {
+  flex: none;
+  padding: 3px 10px;
+  font-size: 12px;
 }
 
 .presets {
