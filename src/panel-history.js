@@ -296,7 +296,7 @@ function buildUndoRow (stored) {
  * Render the history list, filtered by the search box.
  * @returns {Promise<void>}
  */
-export async function renderHistory ({ stagger = false } = {}) {
+export async function renderHistory () {
   const query = historySearch.value.trim().toLowerCase();
   const conversations = (await listConversations()).filter((stored) => !query
     || stored.title.toLowerCase().includes(query)
@@ -325,8 +325,6 @@ export async function renderHistory ({ stagger = false } = {}) {
     }
     fragment.append(buildHistoryItem(stored));
   }
-  [...fragment.children].forEach((element, index) => element.style.setProperty('--index', String(index)));
-  historyList.classList.toggle('stagger', stagger);
   historyList.replaceChildren(fragment);
 }
 
@@ -344,7 +342,7 @@ export function showView (view, pane = '', focusTarget = null) {
   optionsButton.setAttribute('aria-pressed', String(view === 'settings'));
   if (view === 'history') {
     chatBack.hidden = true;
-    renderHistory({ stagger: true });
+    renderHistory();
     historySearch.focus();
   } else if (view === 'settings') {
     openSettingsFrame(pane);
