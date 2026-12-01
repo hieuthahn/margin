@@ -94,6 +94,15 @@ function step (number, content) {
  */
 export function mountOnboarding ({ root, onChange, onReady }) {
   let busy = false;
+  let stale = false;
+
+  const settle = () => {
+    busy = false;
+    if (stale) {
+      stale = false;
+      api.refresh();
+    }
+  };
 
   const builtinCard = (speaks, language) => {
     const card = element('div', 'onboard-door');
@@ -129,12 +138,13 @@ export function mountOnboarding ({ root, onChange, onReady }) {
         });
         await useFirst(BUILTIN_ID);
         busy = false;
+        stale = false;
         onReady();
       } catch (error) {
-        busy = false;
         button.disabled = false;
         progress.hidden = true;
         status.textContent = t('onboard.builtin.failed', { error: error.message });
+        settle();
       }
     });
     card.append(button, progress, status);
@@ -217,13 +227,14 @@ export function mountOnboarding ({ root, onChange, onReady }) {
         await new Promise((resolve) => setTimeout(resolve, SUCCESS_MS));
         await useFirst(id, { providers: [...settings.providers, provider] });
         busy = false;
+        stale = false;
         onReady();
       } catch (error) {
-        busy = false;
         connect.disabled = false;
         input.readOnly = false;
         field.classList.remove('is-busy');
         showError(t('onboard.gemini.failed', { error: error.message }));
+        settle();
       }
     };
     connect.addEventListener('click', run);
@@ -278,9 +289,11 @@ export function mountOnboarding ({ root, onChange, onReady }) {
     return card;
   };
 
-  return {
+  const api = {
     async refresh () {
       if (busy) {
+        stale = true;
+
         return true;
       }
       const shown = await needsOnboarding();
@@ -310,4 +323,6 @@ export function mountOnboarding ({ root, onChange, onReady }) {
       return true;
     },
   };
+
+  return api;
 }
