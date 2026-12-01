@@ -75,7 +75,9 @@ export function mountTaskTable ({ root, addButton, getState, getCliModels, getSk
    */
   function updateTaskUsage () {
     for (const used of root.querySelectorAll('.task-used')) {
-      used.textContent = taskUsage(used.closest('.task').dataset.task);
+      const text = taskUsage(used.closest('.task').dataset.task);
+      used.textContent = text;
+      used.title = text;
     }
   }
 
@@ -102,6 +104,7 @@ export function mountTaskTable ({ root, addButton, getState, getCliModels, getSk
     const used = document.createElement('span');
     used.className = 'task-used';
     used.textContent = taskUsage(task.id);
+    used.title = used.textContent;
     head.append(name, used);
     if (!task.builtin) {
       const remove = document.createElement('button');
