@@ -43,6 +43,22 @@ async function expireUndo (id) {
 }
 
 /**
+ * Drop the pending Undo of every chat that has just reappeared in storage, so an Undo never reverses a newer change.
+ * @param {{ oldValue?: Array<{ id: string }>, newValue?: Array<{ id: string }> }} change
+ */
+function dropReappearedUndos (change) {
+  const before = new Set((change.oldValue ?? []).map((conversation) => conversation.id));
+  const reappeared = (change.newValue ?? []).filter((conversation) => pendingUndo.has(conversation.id) && !before.has(conversation.id));
+  for (const { id } of reappeared) {
+    clearTimeout(pendingUndo.get(id).timer);
+    pendingUndo.delete(id);
+  }
+  if (reappeared.length > 0 && !historyView.hidden) {
+    renderHistory();
+  }
+}
+
+/**
  * Keep a deleted conversation as a pending Undo for a few seconds.
  * @param {import('./history-store.js').Conversation} stored
  */
@@ -278,6 +294,11 @@ export function wireHistoryList () {
     groupBy = button.dataset.view;
     await chrome.storage.local.set({ [VIEW_KEY]: groupBy });
     await renderHistory();
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.conversations) {
+      dropReappearedUndos(changes.conversations);
+    }
   });
   document.addEventListener('keydown', (event) => {
     const target = event.target;
