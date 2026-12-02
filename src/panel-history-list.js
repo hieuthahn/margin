@@ -271,16 +271,13 @@ export async function renderHistory () {
   for (const group of bySite ? siteGroups(conversations) : timeGroups(conversations)) {
     const collapsed = bySite && !query && collapsedSites.has(group.key);
     fragment.append(buildGroupHeading(group, bySite, collapsed));
-    if (collapsed) {
-      continue;
-    }
     const preview = bySite && !query && !expandedSites.has(group.key) && group.items.length > SITE_PREVIEW_ROWS + 1;
-    const shown = preview ? group.items.filter((conversation, index) => index < SITE_PREVIEW_ROWS || pendingUndo.has(conversation.id)) : group.items;
-    for (const conversation of shown) {
+    const visible = group.items.filter((conversation, index) => pendingUndo.has(conversation.id) || (!collapsed && (!preview || index < SITE_PREVIEW_ROWS)));
+    for (const conversation of visible) {
       fragment.append(pendingUndo.has(conversation.id) ? buildUndoRow(pendingUndo.get(conversation.id)) : buildRow(conversation, query, bySite));
     }
-    const hidden = group.items.filter((conversation) => !shown.includes(conversation));
-    if (hidden.length > 0) {
+    const hidden = group.items.filter((conversation) => !visible.includes(conversation));
+    if (!collapsed && hidden.length > 0) {
       fragment.append(buildMoreButton(group.key, hidden));
     }
   }
