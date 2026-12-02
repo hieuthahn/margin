@@ -7,6 +7,8 @@ export const EN_HISTORY = Object.freeze({
     'history.delete': 'Delete',
     'history.deleteNamed': 'Delete the chat “{title}”',
     'history.deleted': 'Deleted “{title}”.',
+    'history.full': 'History is full of pinned chats, so this chat was not saved. Unpin some and try again.',
+    'history.restoreFull': 'Could not restore “{title}” because history is full of pinned chats. Unpin some and try again.',
     'history.undo': 'Undo',
     'history.noMatch': 'No conversations found.',
     'history.empty': 'No chat history yet.',

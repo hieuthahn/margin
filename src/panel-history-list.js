@@ -85,7 +85,13 @@ function buildUndoRow (stored) {
   }, UNDO_DELETE_MS);
   undo.addEventListener('click', async () => {
     clearTimeout(expire);
-    await restoreConversation(stored);
+    const restored = await restoreConversation(stored);
+    if (restored.reason === 'full') {
+      text.textContent = t('history.restoreFull', { title: stored.title || t('history.untitled') });
+      undo.remove();
+
+      return;
+    }
     await renderHistory();
     historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-item`)?.focus();
   });

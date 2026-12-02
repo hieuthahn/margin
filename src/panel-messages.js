@@ -433,6 +433,19 @@ async function persistConversation (conversation) {
   return result.ok;
 }
 
+let saveRefused = false;
+
+/**
+ * Tell whether the last refused save was a full storage, which keeps the thread on screen with its error, and forget it.
+ * @returns {boolean}
+ */
+export function takeSaveRefusal () {
+  const refused = saveRefused;
+  saveRefused = false;
+
+  return refused;
+}
+
 /**
  * Record a message on the given conversation and persist it.
  * @param {'user' | 'assistant' | 'meta'} role
@@ -471,6 +484,9 @@ export async function recordMessage (role, text, extra = {}, conversation = stat
       rememberConversation(null);
     } else if (result.reason === 'stale') {
       noteConflict(conversation);
+    } else if (result.reason === 'full' && state.conversation === conversation) {
+      appendMessage('error', t('history.full'));
+      saveRefused = true;
     }
 
     return null;

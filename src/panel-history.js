@@ -1,6 +1,6 @@
 import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
-import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
+import { addReplyActions, appendMessage, attachUserActions, recordMessage, takeSaveRefusal } from './panel-messages.js';
 import { showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, makeItem, withAttachmentText } from './context-items.js';
@@ -57,7 +57,7 @@ export async function sendFollowUp (question, items = []) {
     if (hasSession && conversation?.messages.some((message) => message.role === 'assistant')) {
       const recorded = await recordMessage('user', question, extra, conversation);
       if (!recorded || controller.signal.aborted) {
-        if (!recorded && !state.readOnly && questionElement.isConnected) {
+        if (!recorded && !takeSaveRefusal() && !state.readOnly && questionElement.isConnected) {
           resetThread();
         }
 
@@ -118,7 +118,7 @@ export async function sendFollowUp (question, items = []) {
     }
     const recorded = await recordMessage('user', question, extra, conversation);
     if (!recorded || controller.signal.aborted) {
-      if (!recorded && !state.readOnly && questionElement.isConnected) {
+      if (!recorded && !takeSaveRefusal() && !state.readOnly && questionElement.isConnected) {
         resetThread();
       }
 

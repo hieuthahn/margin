@@ -6,14 +6,20 @@ const MAX_CONVERSATIONS = 300;
 const newConversations = new WeakSet();
 
 /**
- * Cut a newest-first list to the storage limit, keeping every pinned conversation.
+ * Cut a newest-first list to the storage limit, keeping every pinned conversation and the one being written.
  * @param {Array<Conversation>} conversations
- * @returns {Array<Conversation>}
+ * @param {string} keepId
+ * @param {boolean} adding whether the kept conversation is new to storage
+ * @returns {Array<Conversation> | null} null when the kept conversation does not fit beside the pinned ones
  */
-function capConversations (conversations) {
-  let room = MAX_CONVERSATIONS - conversations.filter((conversation) => conversation.pinned).length;
+function capConversations (conversations, keepId, adding) {
+  const kept = conversations.find((conversation) => conversation.id === keepId);
+  let room = MAX_CONVERSATIONS - conversations.filter((conversation) => conversation.pinned).length - (kept.pinned ? 0 : 1);
+  if (room < 0 && (!kept.pinned || adding)) {
+    return null;
+  }
 
-  return conversations.filter((conversation) => conversation.pinned || room-- > 0);
+  return conversations.filter((conversation) => conversation.pinned || conversation.id === keepId || room-- > 0);
 }
 const baseVersions = new WeakMap();
 
@@ -77,7 +83,7 @@ export async function listConversations () {
 /**
  * Persist a conversation, rejecting a save when this panel lost the claim or the conversation was deleted or changed in storage since this copy was loaded.
  * @param {Conversation} conversation
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' }>}
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
 export async function saveConversation (conversation) {
   return withStorageLock(STORAGE_KEY, async () => {
@@ -101,7 +107,10 @@ export async function saveConversation (conversation) {
       delete next.pinned;
     }
     const others = stored.filter((entry) => entry.id !== conversation.id);
-    const conversations = capConversations([next, ...others]);
+    const conversations = capConversations([next, ...others], next.id, !existing);
+    if (!conversations) {
+      return { ok: false, reason: 'full' };
+    }
     const written = versionTag(next);
     await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
     conversation.rev = nextRev;
@@ -113,19 +122,23 @@ export async function saveConversation (conversation) {
 }
 
 /**
- * Put a deleted conversation back unless the id exists again in storage.
+ * Put a deleted conversation back unless the id exists again in storage or the pinned chats leave no room.
  * @param {Conversation} conversation
- * @returns {Promise<boolean>} whether the conversation was restored
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'exists' | 'full' }>}
  */
 export async function restoreConversation (conversation) {
   return withStorageLock(STORAGE_KEY, async () => {
     const stored = await listConversations();
     if (stored.some((entry) => entry.id === conversation.id)) {
-      return false;
+      return { ok: false, reason: 'exists' };
     }
-    await chrome.storage.local.set({ [STORAGE_KEY]: capConversations([conversation, ...stored]) });
+    const conversations = capConversations([conversation, ...stored], conversation.id, true);
+    if (!conversations) {
+      return { ok: false, reason: 'full' };
+    }
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
 
-    return true;
+    return { ok: true };
   });
 }
 

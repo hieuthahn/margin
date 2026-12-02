@@ -7,6 +7,8 @@ export const VI_HISTORY = Object.freeze({
     'history.delete': 'Xóa',
     'history.deleteNamed': 'Xóa cuộc trò chuyện “{title}”',
     'history.deleted': 'Đã xóa “{title}”.',
+    'history.full': 'Lịch sử đã đầy cuộc trò chuyện đã ghim nên cuộc này chưa được lưu. Hãy bỏ ghim bớt rồi thử lại.',
+    'history.restoreFull': 'Không khôi phục được “{title}” vì lịch sử đã đầy cuộc trò chuyện đã ghim. Hãy bỏ ghim bớt rồi thử lại.',
     'history.undo': 'Hoàn tác',
     'history.noMatch': 'Không tìm thấy cuộc trò chuyện nào.',
     'history.empty': 'Chưa có lịch sử chat.',
