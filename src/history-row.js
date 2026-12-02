@@ -43,7 +43,8 @@ export function fillHighlighted (element, text, query) {
 
     return element;
   }
-  const pattern = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'giu');
+  const words = query.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(${words.join('\\s+')})`, 'giu');
   element.replaceChildren(...text.split(pattern).map((part, index) => {
     if (index % 2 === 0) {
       return part;

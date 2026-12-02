@@ -45,11 +45,11 @@ export function hostOfUrl (url) {
  * @returns {boolean}
  */
 export function matchesQuery (stored, query) {
-  const needle = query.toLowerCase();
+  const needle = oneLine(query).toLowerCase();
 
-  return stored.title.toLowerCase().includes(needle)
+  return oneLine(stored.title).toLowerCase().includes(needle)
     || stored.url.toLowerCase().includes(needle)
-    || stored.messages.some((message) => message.text.toLowerCase().includes(needle));
+    || stored.messages.some((message) => oneLine(message.text).toLowerCase().includes(needle));
 }
 
 /**
@@ -70,7 +70,7 @@ export function lastQuestion (stored) {
  * @returns {string | null} null when no message contains the query
  */
 export function snippetAround (stored, query) {
-  const needle = query.toLowerCase();
+  const needle = oneLine(query).toLowerCase();
   for (const message of stored.messages.toReversed()) {
     const text = oneLine(message.text);
     const at = text.toLowerCase().indexOf(needle);
