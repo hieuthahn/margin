@@ -72,7 +72,7 @@ export function fillHighlighted (element, text, query) {
 function buildAction (className, icon, tip, label, onClick) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = `history-action ${className}`;
+  button.className = `icon-button history-action ${className}`;
   button.dataset.tip = tip;
   button.setAttribute('aria-label', label);
   button.innerHTML = icon;

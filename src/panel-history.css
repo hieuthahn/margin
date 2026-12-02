@@ -211,7 +211,6 @@ kbd {
 }
 
 .history-chevron svg,
-.history-action svg,
 .history-lead svg {
   width: 14px;
   height: 14px;
@@ -257,7 +256,7 @@ kbd {
 
 .history-item {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 52px;
+  grid-template-columns: 20px minmax(0, 1fr) 62px;
   align-items: center;
   gap: 2px 9px;
   width: 100%;
@@ -316,13 +315,15 @@ kbd {
   color: var(--text-muted);
   font-size: 11px;
   white-space: nowrap;
+  transition: opacity 150ms ease;
 }
 
 .history-actions {
   position: absolute;
-  inset-block-end: 6px;
+  inset-block: 0;
   inset-inline-end: 8px;
   display: flex;
+  align-items: center;
   gap: 2px;
   opacity: 0;
   transition: opacity 150ms ease;
@@ -332,18 +333,8 @@ kbd {
   opacity: 1;
 }
 
-.history-action {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+.history-row:focus-within .history-time {
+  opacity: 0;
 }
 
 .history-pin[aria-pressed="true"] {
@@ -357,6 +348,10 @@ kbd {
 @media (hover: none) {
   .history-actions {
     opacity: 0.7;
+  }
+
+  .history-time {
+    opacity: 0;
   }
 }
 
@@ -455,6 +450,10 @@ kbd {
 
   .history-row:hover .history-actions {
     opacity: 1;
+  }
+
+  .history-row:hover .history-time {
+    opacity: 0;
   }
 
   .history-action:hover {
