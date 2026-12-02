@@ -10,7 +10,7 @@ import { readActiveTab, runTurn } from './panel-turn.js';
 import { currentLocale, t } from './i18n.js';
 import { gatherMaterial } from './page-context.js';
 import { hostOf } from './permissions.js';
-import { createConversation, listConversations, removeConversation, saveConversation } from './history-store.js';
+import { createConversation, listConversations, removeConversation, saveConversation, trackConversation } from './history-store.js';
 import { refreshPageTab, renderUsage } from './panel-bar.js';
 import { youTubeVideoId } from './timestamps.js';
 import { state } from './panel-state.js';
@@ -162,6 +162,7 @@ export async function openConversation (stored) {
   clearQueue();
   resetThread();
   state.conversation = structuredClone(stored);
+  trackConversation(state.conversation);
   rememberConversation(state.conversation.id);
   state.conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
   setPageChip(stored.title, stored.url);

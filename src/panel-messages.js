@@ -473,7 +473,7 @@ export async function rewindTo (element) {
   element.remove();
   if (state.conversation.messages.some((stored) => stored.role === 'assistant')) {
     state.conversation.updatedAt = Date.now();
-    await saveConversation(state.conversation);
+    await saveConversation(state.conversation, { replace: true });
   } else {
     await removeConversation(state.conversation.id);
     resetThread();
@@ -514,12 +514,17 @@ export async function recordMessage (role, text, extra = {}, conversation = stat
   if (!conversation) {
     return null;
   }
-  const message = { role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
+  const message = { id: crypto.randomUUID(), role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
   conversation.messages.push(message);
   conversation.updatedAt = Date.now();
-  if (!await saveConversation(conversation) && state.conversation === conversation) {
-    state.conversation = null;
-    rememberConversation(null);
+  try {
+    if (!await saveConversation(conversation) && state.conversation === conversation) {
+      state.conversation = null;
+      rememberConversation(null);
+    }
+  } catch (error) {
+    conversation.messages.pop();
+    throw error;
   }
 
   return message;

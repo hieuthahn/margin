@@ -64,7 +64,7 @@ export async function runSkill (skill, note = '', items = []) {
 
   state.conversation = createConversation({ title: material.title, url: material.url, preset: label });
   rememberConversation(state.conversation.id);
-  state.conversation.messages.push({ role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { role: 'meta', text: sourceLine });
+  state.conversation.messages.push({ id: crypto.randomUUID(), role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { id: crypto.randomUUID(), role: 'meta', text: sourceLine });
   itemsOfMessage.set(state.conversation.messages.at(-2), items);
   attachUserActions(questionElement, state.conversation.messages.at(-2));
 
