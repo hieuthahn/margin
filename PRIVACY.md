@@ -1,6 +1,6 @@
 # Margin privacy policy
 
-Updated on 18 October 2026. [Tiếng Việt](PRIVACY.vi.md)
+Updated on 2 December 2026. [Tiếng Việt](PRIVACY.vi.md)
 
 Margin has no server and no account. Its authors collect nothing: no analytics, no crash reports, no usage counts. Margin sends what you share only to the AI provider you choose.
 
@@ -34,9 +34,10 @@ Margin also contacts these, only when you act:
 
 - the browser's speech service, when you dictate with the microphone,
 - GitHub, when you import a skill from a GitHub link,
-- a site's icon server, to show the icon of a tab in the `@` list.
 - the URL of a webhook tool you added, each time you press **Allow** on the card that shows the exact request it will send.
 - an MCP server you added, when you press **Check tools**, and at each chat turn with an API provider while the server is on. Margin sends it the arguments of the tool calls the model makes: read-only tools you approved run without asking, and action tools wait for **Allow**.
+
+Tab icons in the page chip and `@` list come from the browser's local `/_favicon/` cache, not from each site's server.
 
 When you turn on page tools, the API provider you picked may ask to run a tool that the open page declared through WebMCP. Margin runs it in that page only after you press **Allow**, and sends the page's answer to that provider.
 
@@ -50,6 +51,7 @@ When you turn on page tools, the API provider you picked may ask to run a tool t
 | Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex, Claude Code, and your browser tools, only after you allow it. |
 | Sign-in window (optional) | `identity` | Opens the sign-in page of an MCP server that uses OAuth when you press **Check tools**. Margin keeps the tokens on your device, apart from the server list, and sends them only to that server. |
 | Storage and side panel | `storage`, `unlimitedStorage`, `sidePanel` | Stores the data above and shows the sidebar. |
+| Cached tab icons | `favicon` | Reads tab icons from the browser's local `/_favicon/` cache for the page chip and `@` list without contacting the site. |
 
 ## Children
 
