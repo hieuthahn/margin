@@ -39,8 +39,10 @@ for (const frame of [panel, panel2]) {
 await panel.waitForSelector('.task-check');
 await panel.evaluate(() => {
   const rawGet = chrome.storage.local.get.bind(chrome.storage.local);
+  window.tombstoneReadStarted = false;
   chrome.storage.local.get = async (keys) => {
     if (keys === 'conversationTombstones') {
+      window.tombstoneReadStarted = true;
       await new Promise((resolve) => setTimeout(resolve, 900));
     }
 
@@ -49,7 +51,7 @@ await panel.evaluate(() => {
 });
 
 await panel.evaluate(() => document.querySelector('.task-check').click());
-await panel.waitForTimeout(100);
+await panel.waitForFunction(() => window.tombstoneReadStarted === true);
 await panel2.click('#claim-here');
 await panel2.waitForFunction(() => !document.getElementById('composer').inert, null, { timeout: 10000 });
 await page.waitForTimeout(2500);
