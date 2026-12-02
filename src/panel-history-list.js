@@ -171,10 +171,13 @@ function buildRow (stored, query, bySite) {
 }
 
 /**
- * Collapse or expand a site group and keep focus on its heading.
+ * Collapse or expand a site group and keep focus on its heading, except while a search shows every match.
  * @param {string} key
  */
 async function toggleSite (key) {
+  if (historySearch.value.trim()) {
+    return;
+  }
   if (!collapsedSites.delete(key)) {
     collapsedSites.add(key);
   }
@@ -197,6 +200,9 @@ function buildGroupHeading (group, bySite, collapsed) {
     heading.type = 'button';
     heading.classList.add('history-site');
     heading.setAttribute('aria-expanded', String(!collapsed));
+    if (historySearch.value.trim()) {
+      heading.setAttribute('aria-disabled', 'true');
+    }
     heading.addEventListener('click', () => toggleSite(group.key));
     const chevron = document.createElement('span');
     chevron.className = 'history-chevron';

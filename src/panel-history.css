@@ -193,6 +193,10 @@ kbd {
   cursor: pointer;
 }
 
+.history-site[aria-disabled="true"] {
+  cursor: default;
+}
+
 .history-site .history-fav {
   width: 16px;
   height: 16px;
