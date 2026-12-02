@@ -114,7 +114,7 @@ export async function saveConversation (conversation) {
       return { ok: false, reason: 'full' };
     }
     const written = versionTag(next);
-    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations, ...(await expiredTombstonePatch()) });
     conversation.rev = nextRev;
     newConversations.delete(conversation);
     baseVersions.set(conversation, written);
@@ -140,6 +140,16 @@ async function readTombstones () {
   const now = Date.now();
 
   return { live: recorded.filter((tombstone) => now - tombstone.deletedAt < UNDO_WINDOW_MS), recorded };
+}
+
+/**
+ * Build the storage patch that drops expired tombstones, or an empty patch when none expired.
+ * @returns {Promise<Record<string, Array<Tombstone>>>}
+ */
+async function expiredTombstonePatch () {
+  const { live, recorded } = await readTombstones();
+
+  return live.length === recorded.length ? {} : { [TOMBSTONE_KEY]: live };
 }
 
 /**
@@ -194,7 +204,7 @@ export async function setPinned (id, pinned) {
     } else {
       delete target.pinned;
     }
-    await chrome.storage.local.set({ [STORAGE_KEY]: stored });
+    await chrome.storage.local.set({ [STORAGE_KEY]: stored, ...(await expiredTombstonePatch()) });
 
     return true;
   });
