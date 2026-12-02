@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { loadSiteIcon } from './history-favicon.js';
 import { hostOfUrl, lastQuestion, rowTime, snippetAround } from './history-groups.js';
 
 const SVG_OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true">';
@@ -17,17 +18,13 @@ export function buildFavicon (url) {
   favicon.className = 'history-fav';
   favicon.textContent = /[\p{L}\p{N}]/u.test(host.charAt(0)) ? host.charAt(0).toLocaleUpperCase() : '·';
   favicon.style.setProperty('--hue', String([...host].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) % 360, 7)));
-  if (/^https?:/.test(url) && chrome.runtime.getManifest().permissions?.includes('favicon')) {
-    const icon = document.createElement('img');
-    const source = new URL(chrome.runtime.getURL('/_favicon/'));
-    source.searchParams.set('pageUrl', url);
-    source.searchParams.set('size', '32');
-    icon.alt = '';
-    icon.addEventListener('load', () => {
-      favicon.classList.add('has-icon');
-      favicon.replaceChildren(icon);
-    }, { once: true });
-    icon.src = source.href;
+  if (chrome.runtime.getManifest().permissions?.includes('favicon')) {
+    loadSiteIcon(url).then((icon) => {
+      if (icon) {
+        favicon.classList.add('has-icon');
+        favicon.replaceChildren(icon);
+      }
+    });
   }
 
   return favicon;
