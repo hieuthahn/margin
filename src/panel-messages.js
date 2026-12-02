@@ -433,30 +433,17 @@ async function persistConversation (conversation) {
   return result.ok;
 }
 
-let saveRefused = false;
-
 /**
- * Tell whether the last refused save was a full storage, which keeps the thread on screen with its error, and forget it.
- * @returns {boolean}
- */
-export function takeSaveRefusal () {
-  const refused = saveRefused;
-  saveRefused = false;
-
-  return refused;
-}
-
-/**
- * Record a message on the given conversation and persist it.
+ * Record a message on the given conversation, persist it, and say whether a full storage refused it.
  * @param {'user' | 'assistant' | 'meta'} role
  * @param {string} text
  * @param {{ provider?: string, suggestions?: Array<string> }} extra
  * @param {import('./history-store.js').Conversation | null} [conversation]
- * @returns {Promise<{ role: string, text: string } | null>}
+ * @returns {Promise<{ message: { role: string, text: string } | null, keptOnScreen: boolean }>} keptOnScreen is true when the refusal shows its error and leaves the thread in place
  */
-export async function recordMessage (role, text, extra = {}, conversation = state.conversation, { session = null } = {}) {
+export async function saveMessage (role, text, extra = {}, conversation = state.conversation, { session = null } = {}) {
   if (!conversation) {
-    return null;
+    return { message: null, keptOnScreen: false };
   }
   const message = { id: crypto.randomUUID(), role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
   const previous = { sessions: conversation.sessions, updatedAt: conversation.updatedAt };
@@ -476,23 +463,35 @@ export async function recordMessage (role, text, extra = {}, conversation = stat
     rollBack();
     throw error;
   }
-  if (!result.ok) {
-    rollBack();
-    if (result.reason === 'deleted' && state.conversation === conversation) {
-      leaveConversation(conversation.id);
-      state.conversation = null;
-      rememberConversation(null);
-    } else if (result.reason === 'stale') {
-      noteConflict(conversation);
-    } else if (result.reason === 'full' && state.conversation === conversation) {
-      appendMessage('error', t('history.full'));
-      saveRefused = true;
-    }
-
-    return null;
+  if (result.ok) {
+    return { message, keptOnScreen: false };
+  }
+  rollBack();
+  let keptOnScreen = false;
+  if (result.reason === 'deleted' && state.conversation === conversation) {
+    leaveConversation(conversation.id);
+    state.conversation = null;
+    rememberConversation(null);
+  } else if (result.reason === 'stale') {
+    noteConflict(conversation);
+  } else if (result.reason === 'full' && state.conversation === conversation) {
+    appendMessage('error', t('history.full'));
+    keptOnScreen = true;
   }
 
-  return message;
+  return { message: null, keptOnScreen };
+}
+
+/**
+ * Record a message on the given conversation and persist it.
+ * @param {'user' | 'assistant' | 'meta'} role
+ * @param {string} text
+ * @param {{ provider?: string, suggestions?: Array<string> }} extra
+ * @param {import('./history-store.js').Conversation | null} [conversation]
+ * @returns {Promise<{ role: string, text: string } | null>}
+ */
+export async function recordMessage (role, text, extra = {}, conversation = state.conversation, options = {}) {
+  return (await saveMessage(role, text, extra, conversation, options)).message;
 }
 
 /**
