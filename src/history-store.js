@@ -155,14 +155,16 @@ async function expiredTombstonePatch () {
 
 /**
  * Drop expired delete tombstones so a deleted chat does not stay in storage until the next write.
- * @returns {Promise<void>}
+ * @returns {Promise<number | null>} milliseconds until the oldest remaining tombstone expires, or null when none remains
  */
 export async function pruneExpiredTombstones () {
   return withStorageLock(STORAGE_KEY, async () => {
-    const patch = await expiredTombstonePatch();
-    if (TOMBSTONE_KEY in patch) {
-      await chrome.storage.local.set(patch);
+    const { live, recorded } = await readTombstones();
+    if (live.length !== recorded.length) {
+      await chrome.storage.local.set({ [TOMBSTONE_KEY]: live });
     }
+
+    return live.length > 0 ? Math.min(...live.map((tombstone) => tombstone.deletedAt + UNDO_WINDOW_MS)) - Date.now() : null;
   });
 }
 

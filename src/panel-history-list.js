@@ -29,6 +29,16 @@ async function loadGroupBy () {
 }
 
 /**
+ * Prune expired delete tombstones now and again when the oldest one that remains expires.
+ */
+async function prunePendingTombstones () {
+  const wait = await pruneExpiredTombstones();
+  if (wait !== null) {
+    setTimeout(prunePendingTombstones, wait + 50);
+  }
+}
+
+/**
  * Drop a pending Undo when its time ends and redraw the list without it.
  * @param {string} id
  */
@@ -295,7 +305,7 @@ export async function renderHistory () {
  * Wire the search box, the grouping switch and the / shortcut that focuses the search.
  */
 export function wireHistoryList () {
-  pruneExpiredTombstones();
+  prunePendingTombstones();
   historySearch.addEventListener('input', () => renderHistory());
   historyView.querySelector('.history-view-switch').addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-view]');
