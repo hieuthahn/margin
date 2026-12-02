@@ -2,12 +2,11 @@ import { t } from './i18n.js';
 import { chatBack, historyList, historySearch, historyView } from './panel-dom.js';
 import { clearQueue } from './panel-session.js';
 import { openConversation, resetThread } from './panel-history.js';
-import { listConversations, removeConversation, restoreConversation, setPinned } from './history-store.js';
+import { listConversations, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
 import { matchesQuery, siteGroups, timeGroups } from './history-groups.js';
 import { buildFavicon, buildHistoryRow, CHEVRON_ICON } from './history-row.js';
 import { state } from './panel-state.js';
 
-const UNDO_DELETE_MS = 8000;
 const SITE_PREVIEW_ROWS = 3;
 const VIEW_KEY = 'historyGroupBy';
 const collapsedSites = new Set();
@@ -59,38 +58,42 @@ function dropReappearedUndos (change) {
 }
 
 /**
- * Keep a deleted conversation as a pending Undo for a few seconds.
- * @param {import('./history-store.js').Conversation} stored
+ * Show a deleted conversation as a pending Undo row until its tombstone expires.
+ * @param {import('./history-store.js').Conversation} stored the row as listed, for display only
+ * @param {string} token
  */
-function startUndo (stored) {
-  const entry = { stored, announced: false, failed: false, timer: 0 };
-  entry.timer = setTimeout(() => expireUndo(stored.id), UNDO_DELETE_MS);
+function startUndo (stored, token) {
+  clearTimeout(pendingUndo.get(stored.id)?.timer);
+  const entry = { stored, token, expiresAt: Date.now() + UNDO_WINDOW_MS, announced: false, failed: false, timer: 0 };
+  entry.timer = setTimeout(() => expireUndo(stored.id), UNDO_WINDOW_MS);
   pendingUndo.set(stored.id, entry);
 }
 
 /**
- * Bring a pending deleted conversation back, or say why it cannot be restored.
- * @param {{ stored: import('./history-store.js').Conversation, failed: boolean, timer: number }} entry
+ * Ask the store to bring a deleted conversation back, and show why when it refuses.
+ * @param {{ stored: import('./history-store.js').Conversation, token: string, expiresAt: number, failed: boolean, timer: number }} entry
  */
 async function undoDelete (entry) {
   clearTimeout(entry.timer);
-  const restored = await restoreConversation(entry.stored);
+  const restored = await restoreConversation(entry.token);
   if (restored.reason === 'full') {
     entry.failed = true;
-    entry.timer = setTimeout(() => expireUndo(entry.stored.id), UNDO_DELETE_MS);
+    entry.timer = setTimeout(() => expireUndo(entry.stored.id), Math.max(0, entry.expiresAt - Date.now()));
     await renderHistory();
     historyList.querySelector(`.history-undo[data-id="${CSS.escape(entry.stored.id)}"] button`)?.focus();
 
     return;
   }
-  pendingUndo.delete(entry.stored.id);
+  if (pendingUndo.get(entry.stored.id) === entry) {
+    pendingUndo.delete(entry.stored.id);
+  }
   await renderHistory();
   historyList.querySelector(`.history-row[data-id="${CSS.escape(entry.stored.id)}"] .history-item`)?.focus();
 }
 
 /**
  * Build the row that stands in for a deleted conversation for a few seconds and offers to bring it back.
- * @param {{ stored: import('./history-store.js').Conversation, announced: boolean, failed: boolean }} entry
+ * @param {{ stored: import('./history-store.js').Conversation, token: string, announced: boolean, failed: boolean }} entry
  * @returns {HTMLElement}
  */
 function buildUndoRow (entry) {
@@ -148,17 +151,17 @@ function buildRow (stored, query, bySite) {
       historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-pin`)?.focus();
     },
     onDelete: async () => {
-      const removed = await removeConversation(stored.id);
+      const token = await removeConversation(stored.id);
       if (stored.id === state.conversation?.id) {
         clearQueue();
         resetThread();
       }
-      if (!removed) {
+      if (!token) {
         await renderHistory();
 
         return;
       }
-      startUndo(removed);
+      startUndo(stored, token);
       await renderHistory();
       historyList.querySelector(`.history-undo[data-id="${CSS.escape(stored.id)}"] button`)?.focus();
     },

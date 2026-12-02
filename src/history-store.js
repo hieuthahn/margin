@@ -2,7 +2,9 @@ import { mayWrite } from './conversation-claim.js';
 import { withStorageLock } from './storage-lock.js';
 
 const STORAGE_KEY = 'conversations';
+const TOMBSTONE_KEY = 'conversationTombstones';
 const MAX_CONVERSATIONS = 300;
+export const UNDO_WINDOW_MS = 8000;
 const newConversations = new WeakSet();
 
 /**
@@ -122,21 +124,53 @@ export async function saveConversation (conversation) {
 }
 
 /**
- * Put a deleted conversation back unless the id exists again in storage or the pinned chats leave no room.
- * @param {Conversation} conversation
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'exists' | 'full' }>}
+ * @typedef {object} Tombstone
+ * @property {string} id
+ * @property {string} token
+ * @property {number} deletedAt
+ * @property {Conversation} conversation
  */
-export async function restoreConversation (conversation) {
+
+/**
+ * Read every recorded tombstone, split into those still inside the Undo window and the expired rest.
+ * @returns {Promise<{ live: Array<Tombstone>, recorded: Array<Tombstone> }>}
+ */
+async function readTombstones () {
+  const { [TOMBSTONE_KEY]: recorded = [] } = await chrome.storage.local.get(TOMBSTONE_KEY);
+  const now = Date.now();
+
+  return { live: recorded.filter((tombstone) => now - tombstone.deletedAt < UNDO_WINDOW_MS), recorded };
+}
+
+/**
+ * Put a deleted conversation back when its tombstone is the latest for the id, still inside the Undo window and the id is absent from storage.
+ * A refusal because the pinned chats leave no room keeps the tombstone and its original delete time.
+ * @param {string} token the token removeConversation returned
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'unknown' | 'expired' | 'exists' | 'full' }>}
+ */
+export async function restoreConversation (token) {
   return withStorageLock(STORAGE_KEY, async () => {
+    const { live, recorded } = await readTombstones();
+    const tombstone = live.find((entry) => entry.token === token);
+    if (!tombstone) {
+      if (live.length !== recorded.length) {
+        await chrome.storage.local.set({ [TOMBSTONE_KEY]: live });
+      }
+
+      return { ok: false, reason: recorded.some((entry) => entry.token === token) ? 'expired' : 'unknown' };
+    }
+    const remaining = live.filter((entry) => entry !== tombstone);
     const stored = await listConversations();
-    if (stored.some((entry) => entry.id === conversation.id)) {
+    if (stored.some((entry) => entry.id === tombstone.id)) {
+      await chrome.storage.local.set({ [TOMBSTONE_KEY]: remaining });
+
       return { ok: false, reason: 'exists' };
     }
-    const conversations = capConversations([conversation, ...stored], conversation.id, true);
+    const conversations = capConversations([tombstone.conversation, ...stored], tombstone.id, true);
     if (!conversations) {
       return { ok: false, reason: 'full' };
     }
-    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations, [TOMBSTONE_KEY]: remaining });
 
     return { ok: true };
   });
@@ -167,17 +201,23 @@ export async function setPinned (id, pinned) {
 }
 
 /**
- * Delete one conversation by id.
+ * Delete one conversation by id and record a tombstone that lets restoreConversation bring it back for a few seconds.
  * @param {string} id
- * @returns {Promise<Conversation | null>} the conversation as stored at the moment of deletion, or null when it was already gone
+ * @returns {Promise<string | null>} the tombstone token, or null when the conversation was already gone
  */
 export async function removeConversation (id) {
   return withStorageLock(STORAGE_KEY, async () => {
     const all = await listConversations();
-    const removed = all.find((stored) => stored.id === id) ?? null;
-    await chrome.storage.local.set({ [STORAGE_KEY]: all.filter((stored) => stored.id !== id) });
+    const removed = all.find((stored) => stored.id === id);
+    if (!removed) {
+      return null;
+    }
+    const token = crypto.randomUUID();
+    const kept = (await readTombstones()).live.filter((tombstone) => tombstone.id !== id);
+    const tombstones = [...kept, { id, token, deletedAt: Date.now(), conversation: removed }];
+    await chrome.storage.local.set({ [STORAGE_KEY]: all.filter((stored) => stored.id !== id), [TOMBSTONE_KEY]: tombstones });
 
-    return removed;
+    return token;
   });
 }
 
