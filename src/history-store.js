@@ -81,10 +81,11 @@ export async function saveConversation (conversation) {
     const next = { ...conversation, rev: nextRev };
     const others = stored.filter((entry) => entry.id !== conversation.id);
     const conversations = [next, ...others].slice(0, MAX_CONVERSATIONS);
+    const written = versionTag(next);
     await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
     conversation.rev = nextRev;
     newConversations.delete(conversation);
-    trackConversation(conversation);
+    baseVersions.set(conversation, written);
 
     return { ok: true };
   });
