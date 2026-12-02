@@ -12,6 +12,7 @@ const SITE_PREVIEW_ROWS = 3;
 const VIEW_KEY = 'historyGroupBy';
 const collapsedSites = new Set();
 const expandedSites = new Set();
+const pendingUndo = new Map();
 let groupBy = null;
 let latestRender = 0;
 
@@ -29,72 +30,77 @@ async function loadGroupBy () {
 }
 
 /**
- * Remove a row from the list, lowering its group's count and removing the group when it is empty.
- * @param {HTMLElement} row
+ * Drop a pending Undo when its time ends and redraw the list without it.
+ * @param {string} id
  */
-function dropFromGroup (row) {
-  let heading = row.previousElementSibling;
-  while (heading && !heading.classList.contains('history-group')) {
-    heading = heading.previousElementSibling;
-  }
-  row.remove();
-  if (!heading) {
-    return;
-  }
-  const members = [];
-  for (let next = heading.nextElementSibling; next && !next.classList.contains('history-group'); next = next.nextElementSibling) {
-    members.push(next);
-  }
-  if (members.some((member) => member.matches('.history-row, .history-undo'))) {
-    const count = heading.querySelector('.history-count');
-    count.textContent = String(Number(count.textContent) - 1);
-  } else {
-    members.forEach((member) => member.remove());
-    heading.remove();
+async function expireUndo (id) {
+  const hadFocus = historyList.querySelector(`.history-undo[data-id="${CSS.escape(id)}"]`)?.contains(document.activeElement);
+  pendingUndo.delete(id);
+  await renderHistory();
+  if (hadFocus) {
+    historySearch.focus();
   }
 }
 
 /**
- * Build the row that stands in for a deleted conversation for a few seconds and offers to bring it back.
+ * Keep a deleted conversation as a pending Undo for a few seconds.
  * @param {import('./history-store.js').Conversation} stored
+ */
+function startUndo (stored) {
+  const entry = { stored, announced: false, failed: false, timer: 0 };
+  entry.timer = setTimeout(() => expireUndo(stored.id), UNDO_DELETE_MS);
+  pendingUndo.set(stored.id, entry);
+}
+
+/**
+ * Bring a pending deleted conversation back, or say why it cannot be restored.
+ * @param {{ stored: import('./history-store.js').Conversation, failed: boolean, timer: number }} entry
+ */
+async function undoDelete (entry) {
+  clearTimeout(entry.timer);
+  const restored = await restoreConversation(entry.stored);
+  if (restored.reason === 'full') {
+    entry.failed = true;
+    entry.timer = setTimeout(() => expireUndo(entry.stored.id), UNDO_DELETE_MS);
+    await renderHistory();
+
+    return;
+  }
+  pendingUndo.delete(entry.stored.id);
+  await renderHistory();
+  historyList.querySelector(`.history-row[data-id="${CSS.escape(entry.stored.id)}"] .history-item`)?.focus();
+}
+
+/**
+ * Build the row that stands in for a deleted conversation for a few seconds and offers to bring it back.
+ * @param {{ stored: import('./history-store.js').Conversation, announced: boolean, failed: boolean }} entry
  * @returns {HTMLElement}
  */
-function buildUndoRow (stored) {
+function buildUndoRow (entry) {
+  const title = entry.stored.title || t('history.untitled');
   const row = document.createElement('div');
   row.className = 'history-undo';
+  row.dataset.id = entry.stored.id;
   row.setAttribute('role', 'status');
   const text = document.createElement('span');
   text.className = 'history-undo-text';
-  const undo = document.createElement('button');
-  undo.type = 'button';
-  undo.className = 'history-undo-button';
-  undo.textContent = t('history.undo');
-  row.append(text, undo);
-  // A live region announces text that changes after it is in the page, not text it was born with.
-  setTimeout(() => { text.textContent = t('history.deleted', { title: stored.title || t('history.untitled') }); }, 50);
-
-  const expire = setTimeout(() => {
-    const hadFocus = row.contains(document.activeElement);
-    dropFromGroup(row);
-    if (!historyList.querySelector('.history-row, .history-undo')) {
-      renderHistory();
-    }
-    if (hadFocus) {
-      historySearch.focus();
-    }
-  }, UNDO_DELETE_MS);
-  undo.addEventListener('click', async () => {
-    clearTimeout(expire);
-    const restored = await restoreConversation(stored);
-    if (restored.reason === 'full') {
-      text.textContent = t('history.restoreFull', { title: stored.title || t('history.untitled') });
-      undo.remove();
-
-      return;
-    }
-    await renderHistory();
-    historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-item`)?.focus();
-  });
+  row.append(text);
+  const message = entry.failed ? t('history.restoreFull', { title }) : t('history.deleted', { title });
+  if (entry.announced || entry.failed) {
+    text.textContent = message;
+  } else {
+    // A live region announces text that changes after it is in the page, not text it was born with.
+    setTimeout(() => { text.textContent = message; }, 50);
+    entry.announced = true;
+  }
+  if (!entry.failed) {
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'history-undo-button';
+    undo.textContent = t('history.undo');
+    undo.addEventListener('click', () => undoDelete(entry));
+    row.append(undo);
+  }
 
   return row;
 }
@@ -132,9 +138,9 @@ function buildRow (stored, query, bySite) {
         clearQueue();
         resetThread();
       }
-      const undoRow = buildUndoRow(stored);
-      row.replaceWith(undoRow);
-      undoRow.querySelector('button').focus();
+      startUndo(stored);
+      await renderHistory();
+      historyList.querySelector(`.history-undo[data-id="${CSS.escape(stored.id)}"] button`)?.focus();
     },
   });
 
@@ -215,7 +221,14 @@ export async function renderHistory () {
   if (thisRender !== latestRender) {
     return;
   }
-  const conversations = query ? stored.filter((conversation) => matchesQuery(conversation, query)) : stored;
+  for (const id of pendingUndo.keys()) {
+    if (stored.some((conversation) => conversation.id === id)) {
+      clearTimeout(pendingUndo.get(id).timer);
+      pendingUndo.delete(id);
+    }
+  }
+  const shown = [...stored, ...[...pendingUndo.values()].map((entry) => entry.stored)].sort((left, right) => right.updatedAt - left.updatedAt);
+  const conversations = query ? shown.filter((conversation) => matchesQuery(conversation, query)) : shown;
   for (const button of historyView.querySelectorAll('.history-view-switch button')) {
     button.setAttribute('aria-pressed', String(button.dataset.view === mode));
   }
@@ -239,7 +252,7 @@ export async function renderHistory () {
     }
     const preview = bySite && !query && !expandedSites.has(group.key) && group.items.length > SITE_PREVIEW_ROWS + 1;
     for (const conversation of preview ? group.items.slice(0, SITE_PREVIEW_ROWS) : group.items) {
-      fragment.append(buildRow(conversation, query, bySite));
+      fragment.append(pendingUndo.has(conversation.id) ? buildUndoRow(pendingUndo.get(conversation.id)) : buildRow(conversation, query, bySite));
     }
     if (preview) {
       fragment.append(buildMoreButton(group));
