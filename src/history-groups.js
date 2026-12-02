@@ -1,9 +1,20 @@
 import { currentLocale, t } from './i18n.js';
 
-const DAY_MS = 86400000;
 const SNIPPET_BEFORE = 30;
 const SNIPPET_AFTER = 70;
 const EXCERPT_LIMIT = 200;
+
+/**
+ * Find midnight that starts the calendar day a number of days before the day of a moment, so a DST change never shifts it.
+ * @param {number} now
+ * @param {number} daysAgo
+ * @returns {number}
+ */
+function startOfDay (now, daysAgo) {
+  const date = new Date(now);
+
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysAgo).getTime();
+}
 
 /**
  * Collapse every run of whitespace to one space.
@@ -84,11 +95,10 @@ export function snippetAround (stored, query) {
 export function rowTime (timestamp, now = Date.now()) {
   const locale = currentLocale();
   const date = new Date(timestamp);
-  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
-  if (timestamp >= startOfToday) {
+  if (timestamp >= startOfDay(now, 0)) {
     return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
   }
-  if (timestamp >= startOfToday - 6 * DAY_MS) {
+  if (timestamp >= startOfDay(now, 6)) {
     return date.toLocaleDateString(locale, { weekday: 'short' });
   }
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
@@ -115,7 +125,6 @@ function monthLabel (timestamp) {
  * @returns {Array<{ key: string, label: string, items: Array<import('./history-store.js').Conversation> }>}
  */
 export function timeGroups (conversations, now = Date.now()) {
-  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
   const groups = new Map();
   const place = (key, label, stored) => {
     if (!groups.has(key)) {
@@ -129,13 +138,13 @@ export function timeGroups (conversations, now = Date.now()) {
   }
   for (const stored of conversations.filter((candidate) => !candidate.pinned)) {
     const at = stored.updatedAt;
-    if (at >= startOfToday) {
+    if (at >= startOfDay(now, 0)) {
       place('today', t('group.today'), stored);
-    } else if (at >= startOfToday - DAY_MS) {
+    } else if (at >= startOfDay(now, 1)) {
       place('yesterday', t('group.yesterday'), stored);
-    } else if (at >= startOfToday - 7 * DAY_MS) {
+    } else if (at >= startOfDay(now, 7)) {
       place('week', t('group.week'), stored);
-    } else if (at >= startOfToday - 30 * DAY_MS) {
+    } else if (at >= startOfDay(now, 30)) {
       place('last30', t('group.last30'), stored);
     } else {
       const date = new Date(at);
