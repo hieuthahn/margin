@@ -41,19 +41,21 @@ export async function listConversations () {
  * Insert or replace a conversation, skipping updates to one already deleted unless creation is allowed.
  * @param {Conversation} conversation
  * @param {{ allowCreate?: boolean }} [options]
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} false when skipped because the conversation was already deleted
  */
 export async function saveConversation (conversation, { allowCreate = false } = {}) {
-  await withStorageLock(STORAGE_KEY, async () => {
+  return withStorageLock(STORAGE_KEY, async () => {
     const stored = await listConversations();
     const exists = stored.some((entry) => entry.id === conversation.id);
     if (!exists && !allowCreate && !newConversations.has(conversation)) {
-      return;
+      return false;
     }
     newConversations.delete(conversation);
     const others = stored.filter((entry) => entry.id !== conversation.id);
     const conversations = [conversation, ...others].slice(0, MAX_CONVERSATIONS);
     await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+
+    return true;
   });
 }
 

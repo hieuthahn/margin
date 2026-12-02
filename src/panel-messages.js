@@ -1,5 +1,5 @@
 import { CHECK_ICON, COPY_ICON, EDIT_ICON, emptyHint, IMAGE_ICON, itemsOfMessage, loadMarkdown, MARKDOWN_HINT, messageOfElement, presetNav, replyRecords, REWIND_ICON, SHARE_ICON, SPARKLE_ICON, STOP_ICON, TABLE_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
-import { followBottom, isOnboardingLocked, stopAll, submitText, syncOnboardingLock, updateSendState } from './panel-session.js';
+import { followBottom, isOnboardingLocked, rememberConversation, stopAll, submitText, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
@@ -517,17 +517,21 @@ export async function recordMessage (role, text, extra = {}, conversation = stat
   const message = { role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
   conversation.messages.push(message);
   conversation.updatedAt = Date.now();
-  await saveConversation(conversation);
+  if (!await saveConversation(conversation) && state.conversation === conversation) {
+    state.conversation = null;
+    rememberConversation(null);
+  }
 
   return message;
 }
 
 /**
  * Return the stored user and assistant turns, minus the turn being sent now.
+ * @param {import('./history-store.js').Conversation | null} [conversation]
  * @returns {Array<{ role: string, text: string }>}
  */
-export function priorTranscript () {
-  const turns = (state.conversation?.messages ?? [])
+export function priorTranscript (conversation = state.conversation) {
+  const turns = (conversation?.messages ?? [])
     .filter((message) => message.role === 'user' || message.role === 'assistant')
     .map((message) => (message.contextText ? { ...message, text: `${message.contextText}\n\n${message.text}` } : message));
 

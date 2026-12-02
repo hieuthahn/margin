@@ -1,4 +1,5 @@
-import { boundTab, composer, contextItems, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
+import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
+import { hasUnclaimedContext } from './panel-composer.js';
 import { listConversations } from './history-store.js';
 import { openConversation, resetThread, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -134,7 +135,7 @@ export function syncOnboardingLock () {
  */
 export function updateSendState () {
   const locked = isOnboardingLocked();
-  const hasDraft = !state.promptInput.isEmpty || contextItems.some((item) => !item.error);
+  const hasDraft = !state.promptInput.isEmpty || hasUnclaimedContext();
   document.body.classList.toggle('has-draft', hasDraft);
   if (hasDraft && document.body.classList.contains('busy')) {
     document.getElementById('prompt')?.setAttribute('aria-describedby', 'steer-hint');

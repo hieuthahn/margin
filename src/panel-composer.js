@@ -409,6 +409,14 @@ export function addTabItem (tab) {
 }
 
 /**
+ * Tell whether the composer holds any unclaimed, non-error context item.
+ * @returns {boolean}
+ */
+export function hasUnclaimedContext () {
+  return contextItems.some((item) => !item.error && !claimedItems.has(item));
+}
+
+/**
  * Claim current composer context chips so one submit waits for their reads without dropping later files.
  * @returns {{ hasUsable: boolean, take: () => Promise<Array<import('./context-items.js').ContextItem>> }}
  */
@@ -424,26 +432,33 @@ export function claimContext () {
   return {
     hasUsable: true,
     take: async () => {
-      await Promise.all(batch.map((item) => pendingReads.get(item)).filter(Boolean));
-      const ready = [];
-      const taken = new Set();
-      for (const item of batch) {
-        const current = resolvedItems.get(item) ?? item;
-        if (contextItems.includes(current) && !current.loading && !current.error) {
-          ready.push(current);
-          taken.add(current);
-        }
-      }
-      if (taken.size) {
-        for (let index = contextItems.length - 1; index >= 0; index -= 1) {
-          if (taken.has(contextItems[index])) {
-            contextItems.splice(index, 1);
+      try {
+        await Promise.all(batch.map((item) => pendingReads.get(item)).filter(Boolean));
+        const ready = [];
+        const taken = new Set();
+        for (const item of batch) {
+          const current = resolvedItems.get(item) ?? item;
+          if (contextItems.includes(current) && !current.loading && !current.error) {
+            ready.push(current);
+            taken.add(current);
           }
         }
-        renderContext();
-      }
+        if (taken.size) {
+          for (let index = contextItems.length - 1; index >= 0; index -= 1) {
+            if (taken.has(contextItems[index])) {
+              contextItems.splice(index, 1);
+            }
+          }
+          renderContext();
+        }
 
-      return ready;
+        return ready;
+      } finally {
+        for (const item of batch) {
+          claimedItems.delete(item);
+          claimedItems.delete(resolvedItems.get(item));
+        }
+      }
     },
   };
 }

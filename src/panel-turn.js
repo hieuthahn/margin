@@ -163,7 +163,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     }
     if (!renderer) {
       replyElement.append(body);
-      renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(state.conversation?.url ?? '')) });
+      renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(conversation?.url ?? '')) });
     }
   };
 
@@ -175,10 +175,10 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       providerKeys,
       system: [buildSystemPrompt(settings.language, settings.roles), lessonsPrompt(lessons, task)].filter(Boolean).join('\n\n'),
       content: withLanguage(content, settings.language),
-      sessions: state.conversation.sessions ?? {},
+      sessions: conversation?.sessions ?? {},
       accountOrder: settings.accountOrder,
       accountsOff: settings.accountsOff,
-      transcript: priorTranscript(),
+      transcript: priorTranscript(conversation),
       allowActions: settings.allowActions,
       browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],
       webhookTools: useBrowserTools ? webhookTools : [],
@@ -265,7 +265,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       conversation.sessions = { ...conversation.sessions, [reply.provider]: reply.sessionId };
     }
     const recorded = await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }, conversation);
-    if (state.conversation === conversation) {
+    if (replyElement.isConnected) {
       addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
       followBottom();
       replyRecords.set(replyElement, recorded);
@@ -279,12 +279,12 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       replyElement.remove();
     } else {
       const recorded = await recordMessage('assistant', partial, { task }, conversation);
-      if (state.conversation === conversation) {
+      if (replyElement.isConnected) {
         replyRecords.set(replyElement, recorded);
       }
     }
     ok = false;
-    if (state.conversation !== conversation) {
+    if (!replyElement.isConnected) {
       // noop
     } else if (switchTo) {
       appendMessage('meta', t('wait.switched', { model: switchTo.model.replace(/^models\//, '') }));
