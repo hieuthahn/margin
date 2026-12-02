@@ -274,17 +274,18 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       renderUsage();
     }
   } catch (error) {
+    const onThread = replyElement.isConnected;
     const partial = renderer?.finish().markdown ?? '';
     if (!partial) {
       replyElement.remove();
     } else {
       const recorded = await recordMessage('assistant', partial, { task }, conversation);
-      if (replyElement.isConnected) {
+      if (onThread) {
         replyRecords.set(replyElement, recorded);
       }
     }
     ok = false;
-    if (!replyElement.isConnected) {
+    if (!onThread) {
       // noop
     } else if (switchTo) {
       appendMessage('meta', t('wait.switched', { model: switchTo.model.replace(/^models\//, '') }));
