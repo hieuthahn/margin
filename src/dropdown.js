@@ -8,7 +8,7 @@ const GAP = 4;
 let nextId = 0;
 
 /**
- * @typedef {{ value: string, label?: string, hint?: string, action?: boolean, divided?: boolean }} DropdownOption an `action` option fires an `action` event instead of becoming the value, `divided` draws a rule above it
+ * @typedef {{ value: string, label?: string, hint?: string, icon?: string, action?: boolean, divided?: boolean }} DropdownOption an `action` option fires an `action` event instead of becoming the value, `divided` draws a rule above it, `icon` is trusted SVG markup
  */
 
 /**
@@ -159,7 +159,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
       element.setAttribute('aria-selected', String(item.value === current));
       element.dataset.index = String(index);
       element.classList.toggle('is-divided', Boolean(item.divided));
-      element.innerHTML = `<span class="dd-opt-text"><span class="dd-opt-label"></span></span>${CHECK_ICON}`;
+      element.innerHTML = `${item.icon ?? ''}<span class="dd-opt-text"><span class="dd-opt-label"></span></span>${CHECK_ICON}`;
       element.querySelector('.dd-opt-label').textContent = item.label;
       if (item.hint) {
         const hintElement = document.createElement('span');

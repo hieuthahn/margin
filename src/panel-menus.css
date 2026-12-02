@@ -276,6 +276,26 @@
   order: -1;
 }
 
+.dd-opt-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--text-muted);
+}
+
+.dd-opt[aria-selected="true"] .dd-opt-icon {
+  color: var(--text);
+}
+
+.dd-menu .dd-opt:has(.dd-opt-icon) .dd-check {
+  order: 1;
+}
+
 .dd-opt.is-divided {
   position: relative;
   margin-block-start: 7px;

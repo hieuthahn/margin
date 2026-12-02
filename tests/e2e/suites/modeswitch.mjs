@@ -48,6 +48,12 @@ const first = await menu();
 ok('menu lists Sidebar, Floating, Open in New Tab', JSON.stringify(first.map((o) => o.text)) === JSON.stringify(['Thanh bên', 'Nổi', 'Mở trong tab mới']), JSON.stringify(first));
 ok('Floating carries the only checkmark', JSON.stringify(first.map((o) => o.checked)) === '[false,true,false]', JSON.stringify(first));
 ok('menu draws a divider above Open in New Tab', await sidebar.$eval('#mode-switch .dd-opt:last-child', (e) => e.classList.contains('is-divided')));
+ok('each mode option shows a 16px icon before its label and the check after it', await sidebar.$$eval('#mode-switch .dd-opt', (all) => all.length === 3 && all.every((option) => {
+  const icon = option.querySelector('.dd-opt-icon')?.getBoundingClientRect();
+  const label = option.querySelector('.dd-opt-label').getBoundingClientRect();
+  const check = option.querySelector('.dd-check').getBoundingClientRect();
+  return icon && Math.round(icon.width) === 16 && icon.right <= label.left && check.left >= label.right;
+})));
 await page.keyboard.press('Escape'); await page.waitForTimeout(250);
 
 const native = !process.env.MARGIN_FIREFOX;
