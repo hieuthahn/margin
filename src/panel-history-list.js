@@ -63,6 +63,7 @@ async function undoDelete (entry) {
     entry.failed = true;
     entry.timer = setTimeout(() => expireUndo(entry.stored.id), UNDO_DELETE_MS);
     await renderHistory();
+    historyList.querySelector(`.history-undo[data-id="${CSS.escape(entry.stored.id)}"] button`)?.focus();
 
     return;
   }
@@ -93,14 +94,12 @@ function buildUndoRow (entry) {
     setTimeout(() => { text.textContent = message; }, 50);
     entry.announced = true;
   }
-  if (!entry.failed) {
-    const undo = document.createElement('button');
-    undo.type = 'button';
-    undo.className = 'history-undo-button';
-    undo.textContent = t('history.undo');
-    undo.addEventListener('click', () => undoDelete(entry));
-    row.append(undo);
-  }
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'history-undo-button';
+  undo.textContent = t('history.undo');
+  undo.addEventListener('click', () => undoDelete(entry));
+  row.append(undo);
 
   return row;
 }
