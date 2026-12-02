@@ -68,6 +68,12 @@
     </div>
 
     <div class="queue" id="queue" aria-live="polite" hidden></div>
+    <div class="queue" id="readonly-bar" role="status" hidden>
+      <div class="claim-row">
+        <span class="queued-text" data-i18n="claim.readOnly"></span>
+        <button class="queued-now" id="claim-here" type="button" data-i18n="claim.continue"></button>
+      </div>
+    </div>
     <p class="steer-hint" id="steer-hint"></p>
     <nav class="presets" id="presets" data-i18n-aria="presets.aria"></nav>
     <form class="composer" id="composer">

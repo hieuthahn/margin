@@ -1,15 +1,18 @@
-import { CHECK_ICON, COPY_ICON, EDIT_ICON, emptyHint, IMAGE_ICON, itemsOfMessage, loadMarkdown, MARKDOWN_HINT, messageOfElement, presetNav, replyRecords, REWIND_ICON, SHARE_ICON, SPARKLE_ICON, STOP_ICON, TABLE_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
-import { followBottom, isOnboardingLocked, stopAll, submitText, syncOnboardingLock, updateSendState } from './panel-session.js';
+import { CHECK_ICON, COPY_ICON, EDIT_ICON, emptyHint, itemsOfMessage, loadMarkdown, MARKDOWN_HINT, messageOfElement, presetNav, replyRecords, REWIND_ICON, SHARE_ICON, SPARKLE_ICON, STOP_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
+import { followBottom, isOnboardingLocked, rememberConversation, stopAll, submitText, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { createComposer } from './composer-editor.js';
 import { removeConversation, saveConversation } from './history-store.js';
+import { applyReadOnly, flushClaims, leaveConversation, noteConflict } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
-import { replyToPng } from './reply-image.js';
+import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
 import { closeFeedbackForm, openFeedbackForm } from './panel-feedback.js';
+
+export { downloadBlob, saveMarkdown, shareReply };
 
 /**
  * Append a message element to the thread and return it.
@@ -86,98 +89,6 @@ export function buildActionButton (className, html, data = {}) {
 }
 
 /**
- * Open the system share sheet for a reply, or save it as a Markdown file where sharing is unavailable.
- * @param {HTMLButtonElement} button
- * @param {string} markdown
- * @returns {Promise<void>}
- */
-export async function shareReply (button, markdown) {
-  const title = state.conversation?.title || 'Margin';
-  // macOS lists a separate title as a second shared item, so the text goes alone.
-  const payload = { text: markdown };
-  if (navigator.canShare?.(payload)) {
-    try {
-      await navigator.share(payload);
-
-      return;
-    } catch (error) {
-      if (error.name === 'AbortError') {
-        return;
-      }
-    }
-  }
-  saveMarkdown(title, markdown);
-  button.innerHTML = CHECK_ICON;
-  button.title = t('action.saved');
-  setTimeout(() => {
-    button.innerHTML = SHARE_ICON;
-    button.title = t('action.share');
-  }, 1500);
-}
-
-/**
- * Download text as a Markdown file named after the conversation.
- * @param {string} title
- * @param {string} markdown
- */
-export function saveMarkdown (title, markdown) {
-  downloadBlob(title, 'md', new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
-}
-
-/**
- * Download a blob as a file named after a title.
- * @param {string} title
- * @param {string} extension
- * @param {Blob} blob
- */
-export function downloadBlob (title, extension, blob) {
-  const name = title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'margin';
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${name}.${extension}`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/**
- * Build the button that copies a reply's tables as tab-separated rows, which paste into a spreadsheet as cells.
- * @param {() => string} replyText
- * @returns {HTMLButtonElement}
- */
-export function buildTableCopyButton (replyText) {
-  const button = buildActionButton('reply-action reply-icon reply-table', TABLE_ICON);
-  button.title = t('action.copyTable');
-  button.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(tablesToTsv(replyText()));
-    button.innerHTML = CHECK_ICON;
-    button.title = t('action.copiedTable');
-    setTimeout(() => {
-      button.innerHTML = TABLE_ICON;
-      button.title = t('action.copyTable');
-    }, 1500);
-  });
-
-  return button;
-}
-
-/**
- * Show a done state on a reply button for a moment, then put its icon and name back.
- * @param {HTMLButtonElement} button
- * @param {string} icon
- * @param {string} labelKey
- * @param {string} doneKey
- */
-function flashDone (button, icon, labelKey, doneKey) {
-  button.innerHTML = CHECK_ICON;
-  button.title = t(doneKey);
-  setTimeout(() => {
-    button.innerHTML = icon;
-    button.title = t(labelKey);
-  }, 1500);
-}
-
-/**
  * Build the like or dislike button of a reply; pressing the pressed one clears the rating.
  * @param {HTMLElement} element
  * @param {'up' | 'down'} rating
@@ -205,51 +116,34 @@ async function rateReply (element, rating) {
     button.setAttribute('aria-pressed', String(button.dataset.rating === rating));
   }
   const record = replyRecords.get(element);
-  if (!record || !state.conversation) {
+  const conversation = state.conversation;
+  if (!record || !conversation || state.readOnly) {
     return;
   }
+  const updateRecord = async (mutate) => {
+    if (!conversation.messages.includes(record)) {
+      return;
+    }
+    mutate(record);
+    conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+    await persistConversation(conversation);
+  };
   if (rating) {
-    record.feedback = rating;
     openFeedbackForm(element, rating, {
       task: record.task ?? 'chat',
       reply: record.text,
-      onNote: (note) => {
-        record.feedbackNote = note;
-        saveConversation(state.conversation);
-      },
+      onNote: (note) => updateRecord((entry) => { entry.feedbackNote = note; }),
     });
   } else {
-    delete record.feedback;
     closeFeedbackForm(element);
   }
-  await saveConversation(state.conversation);
-}
-
-/**
- * Build the button that copies a reply as a PNG, saving the file where the clipboard refuses images.
- * @param {HTMLElement} element
- * @returns {HTMLButtonElement}
- */
-function buildImageCopyButton (element) {
-  const button = buildActionButton('reply-action reply-icon reply-image', IMAGE_ICON);
-  button.title = t('action.copyImage');
-  button.addEventListener('click', async () => {
-    const png = replyToPng(element);
-    png.catch(() => {});
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-      flashDone(button, IMAGE_ICON, 'action.copyImage', 'action.copiedImage');
-    } catch {
-      try {
-        downloadBlob(state.conversation?.title || 'margin', 'png', await png);
-        flashDone(button, IMAGE_ICON, 'action.copyImage', 'action.savedImage');
-      } catch {
-        button.title = t('action.imageFailed');
-      }
+  await updateRecord((entry) => {
+    if (rating) {
+      entry.feedback = rating;
+    } else {
+      delete entry.feedback;
     }
   });
-
-  return button;
 }
 
 /**
@@ -276,8 +170,8 @@ export function addReplyActions (element, markdown, { providerLabel = '', sugges
   const shareButton = buildActionButton('reply-action reply-icon reply-share', SHARE_ICON);
   shareButton.title = t('action.share');
   shareButton.addEventListener('click', () => shareReply(shareButton, replyText()));
-  const tableButtons = tablesToTsv(markdown) ? [buildTableCopyButton(replyText)] : [];
-  actions.append(buildRatingButton(element, 'up'), buildRatingButton(element, 'down'), copyButton, buildImageCopyButton(element), ...tableButtons, shareButton, ...state.QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
+  const tableButtons = tablesToTsv(markdown) ? [buildTableCopyButton(buildActionButton, replyText)] : [];
+  actions.append(buildRatingButton(element, 'up'), buildRatingButton(element, 'down'), copyButton, buildImageCopyButton(buildActionButton, element), ...tableButtons, shareButton, ...state.QUICK_ACTIONS.map((action) => buildActionButton('reply-action quick-action', t(`action.${action}`), { prompt: t(`action.${action}Prompt`) })));
   if (providerLabel) {
     const badge = document.createElement('span');
     badge.className = 'reply-provider';
@@ -310,6 +204,7 @@ export function addReplyActions (element, markdown, { providerLabel = '', sugges
     }));
     element.append(list);
   }
+  applyReadOnly();
 }
 
 /**
@@ -366,7 +261,7 @@ export async function runUserAction (button) {
   const element = button.closest('.message');
   const message = messageOfElement.get(element);
   const action = button.dataset.userAction;
-  if (!message) {
+  if (!message || (state.readOnly && ['edit', 'retry'].includes(action))) {
     return;
   }
   if (action === 'stop') {
@@ -453,29 +348,48 @@ export function editInPlace (element, message) {
  */
 export async function rewindTo (element) {
   const message = messageOfElement.get(element);
-  if (!message || !state.conversation) {
+  if (!message || !state.conversation || state.readOnly) {
     return false;
   }
   if (state.activeRequest) {
     state.activeRequest.abort();
     await state.pendingTurn;
   }
-  const index = state.conversation.messages.indexOf(message);
-  if (index === -1) {
+  const conversation = state.conversation;
+  const index = conversation.messages.indexOf(message);
+  if (index === -1 || state.readOnly) {
     return false;
   }
 
-  state.conversation.messages = state.conversation.messages.slice(0, index);
-  state.conversation.sessions = {};
+  const previous = { messages: conversation.messages, sessions: conversation.sessions, updatedAt: conversation.updatedAt };
+  const kept = conversation.messages.slice(0, index);
+  const keepsReply = kept.some((stored) => stored.role === 'assistant');
+  const detached = [element];
   while (element.nextSibling) {
+    detached.push(element.nextSibling);
     element.nextSibling.remove();
   }
   element.remove();
-  if (state.conversation.messages.some((stored) => stored.role === 'assistant')) {
-    state.conversation.updatedAt = Date.now();
-    await saveConversation(state.conversation);
-  } else {
-    await removeConversation(state.conversation.id);
+  const restore = () => {
+    Object.assign(conversation, previous);
+    thread.append(...detached);
+  };
+  conversation.messages = kept;
+  conversation.sessions = {};
+  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+  let saved;
+  try {
+    saved = keepsReply ? await persistConversation(conversation) : await removeConversation(conversation.id).then(() => true);
+  } catch (error) {
+    restore();
+    throw error;
+  }
+  if (!saved) {
+    restore();
+
+    return false;
+  }
+  if (!keepsReply) {
     resetThread();
   }
 
@@ -500,33 +414,78 @@ export function setBusy (busy) {
     button.disabled = busy || locked;
   }
   updateSendState();
+  if (!busy) {
+    flushClaims();
+  }
 }
 
 /**
- * Record a message on the current conversation and persist it.
+ * Save a conversation, turning this panel read-only when storage holds a newer version.
+ * @param {import('./history-store.js').Conversation} conversation
+ * @returns {Promise<boolean>} whether the conversation was saved
+ */
+async function persistConversation (conversation) {
+  const result = await saveConversation(conversation);
+  if (!result.ok && result.reason === 'stale') {
+    noteConflict(conversation);
+  }
+
+  return result.ok;
+}
+
+/**
+ * Record a message on the given conversation and persist it.
  * @param {'user' | 'assistant' | 'meta'} role
  * @param {string} text
  * @param {{ provider?: string, suggestions?: Array<string> }} extra
+ * @param {import('./history-store.js').Conversation | null} [conversation]
  * @returns {Promise<{ role: string, text: string } | null>}
  */
-export async function recordMessage (role, text, extra = {}) {
-  if (!state.conversation) {
+export async function recordMessage (role, text, extra = {}, conversation = state.conversation, { session = null } = {}) {
+  if (!conversation) {
     return null;
   }
-  const message = { role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
-  state.conversation.messages.push(message);
-  state.conversation.updatedAt = Date.now();
-  await saveConversation(state.conversation);
+  const message = { id: crypto.randomUUID(), role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
+  const previous = { sessions: conversation.sessions, updatedAt: conversation.updatedAt };
+  conversation.messages.push(message);
+  if (session) {
+    conversation.sessions = { ...conversation.sessions, ...session };
+  }
+  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+  const rollBack = () => {
+    conversation.messages.splice(conversation.messages.lastIndexOf(message), 1);
+    Object.assign(conversation, previous);
+  };
+  let result;
+  try {
+    result = await saveConversation(conversation);
+  } catch (error) {
+    rollBack();
+    throw error;
+  }
+  if (!result.ok) {
+    rollBack();
+    if (result.reason === 'deleted' && state.conversation === conversation) {
+      leaveConversation(conversation.id);
+      state.conversation = null;
+      rememberConversation(null);
+    } else if (result.reason === 'stale') {
+      noteConflict(conversation);
+    }
+
+    return null;
+  }
 
   return message;
 }
 
 /**
  * Return the stored user and assistant turns, minus the turn being sent now.
+ * @param {import('./history-store.js').Conversation | null} [conversation]
  * @returns {Array<{ role: string, text: string }>}
  */
-export function priorTranscript () {
-  const turns = (state.conversation?.messages ?? [])
+export function priorTranscript (conversation = state.conversation) {
+  const turns = (conversation?.messages ?? [])
     .filter((message) => message.role === 'user' || message.role === 'assistant')
     .map((message) => (message.contextText ? { ...message, text: `${message.contextText}\n\n${message.text}` } : message));
 

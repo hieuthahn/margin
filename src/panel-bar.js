@@ -1,9 +1,10 @@
 import { loadSkills, skillLabel } from './skills.js';
 import { resetThread } from './panel-history.js';
+import { acquireConversation } from './panel-claim.js';
 import { appendMessage, appendStatus, attachUserActions } from './panel-messages.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { currentLocale, t } from './i18n.js';
-import { beginRequest, endRequest, rememberConversation, runExclusive, setPageChip } from './panel-session.js';
+import { beginRequest, cancelPendingSubmits, endRequest, rememberConversation, runExclusive, setPageChip } from './panel-session.js';
 import { gatherMaterial } from './page-context.js';
 import { queryPageTab } from './source-tab.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
@@ -13,7 +14,7 @@ import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { loadPins, renderPresets } from './panel-presets.js';
-import { composer, faviconFor, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
+import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
 import { buildChip } from './attachments.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
@@ -32,6 +33,7 @@ import { state } from './panel-state.js';
 export async function runSkill (skill, note = '', items = []) {
   const label = skillLabel(skill);
   const shownText = note ? `${label}\n${note}` : label;
+  cancelPendingSubmits();
   resetThread();
   const questionElement = appendMessage('user', shownText);
   showMessageContext(questionElement, items);
@@ -43,14 +45,18 @@ export async function runSkill (skill, note = '', items = []) {
     material = await gatherMaterial(skill.needs);
   } catch (error) {
     status.remove();
-    showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
+    if (!controller.signal.aborted && questionElement.isConnected) {
+      showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
+    }
     endRequest(controller);
 
     return;
   }
   if (controller.signal.aborted) {
     status.remove();
-    appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+    if (questionElement.isConnected) {
+      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+    }
     endRequest(controller);
 
     return;
@@ -62,7 +68,9 @@ export async function runSkill (skill, note = '', items = []) {
 
   state.conversation = createConversation({ title: material.title, url: material.url, preset: label });
   rememberConversation(state.conversation.id);
-  state.conversation.messages.push({ role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { role: 'meta', text: sourceLine });
+  await acquireConversation(state.conversation);
+  state.conversation.messages.push({ id: crypto.randomUUID(), role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { id: crypto.randomUUID(), role: 'meta', text: sourceLine });
+  itemsOfMessage.set(state.conversation.messages.at(-2), items);
   attachUserActions(questionElement, state.conversation.messages.at(-2));
 
   const tabLine = describeActiveTab({ title: material.title, url: material.url });

@@ -415,5 +415,5 @@ export async function controlOverlay (action, tabId, token) {
  * @returns {boolean}
  */
 export function canHostOverlay (url) {
-  return /^https?:\/\//.test(url ?? '') && !/^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/.test(url);
+  return /^https?:\/\//.test(url ?? '') && !/^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|addons\.mozilla\.org)(?:[/?#]|$)/.test(url);
 }

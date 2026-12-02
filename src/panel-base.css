@@ -73,6 +73,7 @@ html {
 .error-setup:active,
 .wait-switch:active,
 .queued button:active,
+.claim-row button:active,
 .tips-hide:active,
 .context-remove:active,
 .tools-row:active {
@@ -86,12 +87,14 @@ html {
 }
 
 .context-remove,
-.queued button {
+.queued button,
+.claim-row button {
   position: relative;
 }
 
 .context-remove::after,
-.queued button::after {
+.queued button::after,
+.claim-row button::after {
   content: "";
   position: absolute;
   inset: min(0px, (100% - 32px) / 2);

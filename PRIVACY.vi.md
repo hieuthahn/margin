@@ -1,6 +1,6 @@
 # Chính sách quyền riêng tư của Margin
 
-Cập nhật ngày 18 tháng 10 năm 2026. [English](PRIVACY.md)
+Cập nhật ngày 2 tháng 12 năm 2026. [English](PRIVACY.md)
 
 Margin không có server và không cần tài khoản. Nhóm tác giả không thu thập gì cả, kể cả số liệu phân tích, báo cáo lỗi hay số lần dùng. Margin chỉ gửi những gì bạn chia sẻ tới provider AI bạn chọn.
 
@@ -34,9 +34,10 @@ Margin chỉ liên lạc với các bên dưới đây, và chỉ khi bạn thao
 
 - dịch vụ nhận giọng nói của trình duyệt, khi bạn đọc bằng micro,
 - GitHub, khi bạn nhập skill từ link GitHub,
-- server icon của từng site, để hiện icon của tab trong danh sách `@`.
 - URL của tool webhook bạn đã thêm, mỗi lần bạn bấm **Cho phép** trên thẻ hiện đúng yêu cầu sẽ gửi.
 - MCP server bạn đã thêm, khi bạn bấm **Kiểm tra tool**, và ở mỗi lượt chat với provider API khi server đang bật. Margin gửi cho server tham số của các lần model gọi tool. Tool chỉ đọc bạn đã duyệt chạy không cần hỏi, còn tool thao tác chờ bạn bấm **Cho phép**.
+
+Icon của tab trong thẻ trang và danh sách `@` lấy từ bộ nhớ đệm `/_favicon/` cục bộ của trình duyệt, không gọi tới server của từng site.
 
 Khi bạn bật tool của trang, provider API bạn chọn có thể xin chạy một tool mà trang đang mở đã khai báo qua WebMCP. Margin chỉ chạy tool đó trong trang sau khi bạn bấm **Cho phép**, rồi gửi kết quả của trang cho provider đó.
 
@@ -50,6 +51,7 @@ Khi bạn bật tool của trang, provider API bạn chọn có thể xin chạy
 | Native messaging (tùy chọn) | `nativeMessaging` | Giao tiếp với native host chạy Codex, Claude Code và công cụ trình duyệt của bạn, chỉ sau khi bạn cho phép. |
 | Cửa sổ đăng nhập (tùy chọn) | `identity` | Mở trang đăng nhập của MCP server dùng OAuth khi bạn bấm **Kiểm tra tool**. Margin giữ token trên máy bạn, tách khỏi danh sách server, và chỉ gửi token cho đúng server đó. |
 | Lưu trữ và side panel | `storage`, `unlimitedStorage`, `sidePanel` | Lưu dữ liệu nêu trên và hiện sidebar. |
+| Icon tab đã lưu đệm | `favicon` | Đọc icon của tab từ bộ nhớ đệm `/_favicon/` cục bộ của trình duyệt cho thẻ trang và danh sách `@`, không gọi tới site. |
 
 ## Trẻ em
 

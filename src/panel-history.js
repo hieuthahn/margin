@@ -2,15 +2,16 @@ import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
 import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
 import { showMessageContext } from './panel-composer.js';
-import { beginRequest, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
-import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
+import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
+import { contextText, imageBlocks, itemSummary, makeItem, withAttachmentText } from './context-items.js';
 import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { currentLocale, t } from './i18n.js';
 import { gatherMaterial } from './page-context.js';
 import { hostOf } from './permissions.js';
-import { createConversation, listConversations, removeConversation, saveConversation } from './history-store.js';
+import { createConversation, listConversations, removeConversation, restoreConversation, trackConversation } from './history-store.js';
+import { acquireConversation, applyReadOnly, leaveConversation } from './panel-claim.js';
 import { refreshPageTab, renderUsage } from './panel-bar.js';
 import { youTubeVideoId } from './timestamps.js';
 import { state } from './panel-state.js';
@@ -36,57 +37,100 @@ export async function sendFollowUp (question, items = []) {
   state.stickToBottom = true;
   const questionElement = appendMessage('user', question);
   showMessageContext(questionElement, items);
+  let conversation = state.conversation;
   const controller = beginRequest();
-  const hasSession = await primaryKeepsSession();
-  const extra = { context: items.map(itemSummary), contextText: contextText(items) };
-  const withItems = (text) => {
-    const images = imageBlocks(items);
+  try {
+    const hasSession = await primaryKeepsSession();
+    if (controller.signal.aborted) {
+      if (questionElement.isConnected) {
+        appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+      }
 
-    return images.length ? [...images, { type: 'text', text }] : text;
-  };
+      return;
+    }
+    const extra = { context: items.map(itemSummary), contextText: contextText(items) };
+    const withItems = (text) => {
+      const images = imageBlocks(items);
 
-  if (hasSession && state.conversation.messages.some((message) => message.role === 'assistant')) {
-    await recordMessage('user', question, extra);
-    itemsOfMessage.set(state.conversation.messages.at(-1), items);
-    attachUserActions(questionElement, state.conversation.messages.at(-1));
-    const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
-    await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
+      return images.length ? [...images, { type: 'text', text }] : text;
+    };
 
-    return;
-  }
+    if (hasSession && conversation?.messages.some((message) => message.role === 'assistant')) {
+      const recorded = await recordMessage('user', question, extra, conversation);
+      if (!recorded || controller.signal.aborted) {
+        if (!recorded && !state.readOnly && questionElement.isConnected) {
+          resetThread();
+        }
 
-  let content = [extra.contextText, question].filter(Boolean).join('\n\n');
-  let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
-  if (state.pageExcluded) {
-    appendMessage('meta', t('chat.pageExcluded'));
-  } else {
-    try {
-      const material = await gatherMaterial('page');
-      setPageChip(material.title, material.url);
-      content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
-      origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
-    } catch (error) {
-      if (error.siteAccess) {
-        appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
-      } else if (error.allSites) {
-        appendMessage('meta', t('chat.tabHidden'));
+        return;
+      }
+      itemsOfMessage.set(recorded, items);
+      if (questionElement.isConnected) {
+        attachUserActions(questionElement, recorded);
+      }
+      const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
+      if (controller.signal.aborted) {
+        if (questionElement.isConnected) {
+          appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+        }
+
+        return;
+      }
+      await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
+
+      return;
+    }
+
+    let content = [extra.contextText, question].filter(Boolean).join('\n\n');
+    let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
+    const active = () => !controller.signal.aborted && state.conversation === conversation;
+    if (state.pageExcluded) {
+      appendMessage('meta', t('chat.pageExcluded'));
+    } else {
+      try {
+        const material = await gatherMaterial('page');
+        if (active()) {
+          setPageChip(material.title, material.url);
+          content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
+          origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
+        }
+      } catch (error) {
+        if (!active()) {
+          // noop
+        } else if (error.siteAccess) {
+          appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
+        } else if (error.allSites) {
+          appendMessage('meta', t('chat.tabHidden'));
+        }
       }
     }
-  }
-  if (controller.signal.aborted) {
-    appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
-    endRequest(controller);
+    if (!active()) {
+      if (controller.signal.aborted && questionElement.isConnected) {
+        appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+      }
 
-    return;
+      return;
+    }
+    if (!conversation) {
+      conversation = createConversation(origin);
+      state.conversation = conversation;
+      rememberConversation(conversation.id);
+      await acquireConversation(conversation);
+    }
+    const recorded = await recordMessage('user', question, extra, conversation);
+    if (!recorded || controller.signal.aborted) {
+      if (!recorded && !state.readOnly && questionElement.isConnected) {
+        resetThread();
+      }
+
+      return;
+    }
+    itemsOfMessage.set(recorded, items);
+    attachUserActions(questionElement, recorded);
+    await runTurn(withItems(content), { profile: 'chat', useBrowserTools: true });
+  } finally {
+    endRequest(controller);
   }
-  if (!state.conversation) {
-    state.conversation = createConversation(origin);
-    rememberConversation(state.conversation.id);
-  }
-  await recordMessage('user', question, extra);
-  itemsOfMessage.set(state.conversation.messages.at(-1), items);
-  attachUserActions(questionElement, state.conversation.messages.at(-1));
-  await runTurn(withItems(content), { profile: 'chat', useBrowserTools: true });
 }
 
 /**
@@ -95,6 +139,7 @@ export async function sendFollowUp (question, items = []) {
 export function resetThread () {
   chatBack.hidden = true;
   state.activeRequest?.abort();
+  leaveConversation(state.conversation?.id);
   state.conversation = null;
   rememberConversation(null);
   state.stickToBottom = true;
@@ -118,6 +163,7 @@ export function offerSetup (errorElement) {
   button.className = 'error-setup';
   button.textContent = t('onboard.offer');
   button.addEventListener('click', () => {
+    clearQueue();
     resetThread();
     onboardRoot.querySelector('button, input')?.focus();
   });
@@ -125,25 +171,30 @@ export function offerSetup (errorElement) {
 }
 
 /**
- * Show a stored conversation in the chat view so it can be continued.
- * @param {import('./history-store.js').Conversation} stored
+ * Paint every message of a conversation into the thread without clearing the queue or aborting an active request.
+ * @param {import('./history-store.js').Conversation} conversation
  */
-export async function openConversation (stored) {
+export async function renderConversationThread (conversation) {
   const { markdownToFragment, renderDiagrams } = await loadMarkdown();
-  resetThread();
-  state.conversation = structuredClone(stored);
-  rememberConversation(state.conversation.id);
-  state.conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
-  setPageChip(stored.title, stored.url);
-  const lastAssistant = state.conversation.messages.findLast((message) => message.role === 'assistant');
-  for (const message of state.conversation.messages) {
+  if (state.conversation !== conversation) {
+    return;
+  }
+  thread.replaceChildren(emptyHint);
+  emptyHint.hidden = conversation.messages.length > 0;
+  setPageChip(conversation.title, conversation.url);
+  const lastAssistant = conversation.messages.findLast((message) => message.role === 'assistant');
+  for (const message of conversation.messages) {
     const element = appendMessage(message.role, message.role === 'assistant' ? '' : message.text, { animate: false });
     if (message.role === 'user') {
-      showMessageContext(element, withAttachmentText(message.context ?? [], message.contextText));
+      const restored = itemsOfMessage.get(message) ?? withAttachmentText(message.context ?? [], message.contextText).map(makeItem);
+      if (restored.length) {
+        itemsOfMessage.set(message, restored);
+      }
+      showMessageContext(element, restored);
       attachUserActions(element, message);
     } else if (message.role === 'assistant') {
       const body = document.createElement('div');
-      body.append(markdownToFragment(message.text, { timestamps: Boolean(youTubeVideoId(stored.url ?? '')) }));
+      body.append(markdownToFragment(message.text, { timestamps: Boolean(youTubeVideoId(conversation.url ?? '')) }));
       element.append(body);
       replyRecords.set(element, message);
       addReplyActions(element, message.text, {
@@ -154,10 +205,38 @@ export async function openConversation (stored) {
     }
   }
   renderDiagrams(thread).catch(() => {});
+  applyReadOnly();
+  followBottom();
+  renderUsage();
+}
+
+/**
+ * Show a conversation read from storage in place of the one in memory, keeping the queue and the active request.
+ * @param {import('./history-store.js').Conversation} stored
+ * @returns {Promise<void>}
+ */
+export async function adoptStored (stored) {
+  const conversation = structuredClone(stored);
+  conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
+  state.conversation = conversation;
+  trackConversation(conversation);
+  await renderConversationThread(conversation);
+}
+
+/**
+ * Show a stored conversation in the chat view so it can be continued.
+ * @param {import('./history-store.js').Conversation} stored
+ */
+export async function openConversation (stored) {
+  clearQueue();
+  resetThread();
+  rememberConversation(stored.id);
+  const rendered = adoptStored(stored);
+  await acquireConversation(stored);
+  await rendered;
   showView('chat');
   state.stickToBottom = true;
   followBottom();
-  renderUsage();
 }
 
 /**
@@ -231,6 +310,7 @@ export function buildHistoryItem (stored) {
   remove.addEventListener('click', async () => {
     await removeConversation(stored.id);
     if (stored.id === state.conversation?.id) {
+      clearQueue();
       resetThread();
     }
     const undoRow = buildUndoRow(stored);
@@ -240,7 +320,13 @@ export function buildHistoryItem (stored) {
 
   item.append(title, meta);
   item.addEventListener('click', async () => {
-    await openConversation(stored);
+    const fresh = (await listConversations()).find((candidate) => candidate.id === stored.id);
+    if (!fresh) {
+      await renderHistory();
+
+      return;
+    }
+    await openConversation(fresh);
     chatBack.hidden = false;
   });
   row.append(item, remove);
@@ -284,7 +370,7 @@ function buildUndoRow (stored) {
   }, UNDO_DELETE_MS);
   undo.addEventListener('click', async () => {
     clearTimeout(expire);
-    await saveConversation(stored);
+    await restoreConversation(stored);
     await renderHistory();
     historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-item`)?.focus();
   });

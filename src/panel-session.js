@@ -1,10 +1,12 @@
-import { boundTab, composer, contextItems, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
+import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
+import { cancelClaimedContext, hasPendingClaims, hasUnclaimedContext } from './panel-composer.js';
 import { listConversations } from './history-store.js';
-import { openConversation, sendFollowUp } from './panel-history.js';
+import { adoptStored, openConversation, resetThread, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
 import { matchSlash } from './skills.js';
 import { runSkill } from './panel-bar.js';
 import { setBusy } from './panel-messages.js';
+import { flushClaims } from './panel-claim.js';
 import { state } from './panel-state.js';
 
 /**
@@ -89,9 +91,17 @@ export async function syncConversation (change) {
 
     return;
   }
-  const stored = change?.newValue?.find((candidate) => candidate.id === state.conversation.id);
-  if (stored && stored.updatedAt > state.conversation.updatedAt) {
-    await openConversation(stored);
+  if (!change) {
+    return;
+  }
+  const stored = change.newValue?.find((candidate) => candidate.id === state.conversation.id);
+  if (stored) {
+    if (stored.updatedAt > state.conversation.updatedAt) {
+      await adoptStored(stored);
+    }
+  } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id)) {
+    clearQueue();
+    resetThread();
   }
 }
 
@@ -108,7 +118,7 @@ export function isOnboardingLocked () {
  */
 export function syncOnboardingLock () {
   const locked = isOnboardingLocked();
-  composer.inert = locked;
+  composer.inert = locked || Boolean(state.readOnly);
   presetNav.inert = locked;
   presetNav.classList.toggle('is-inert', locked);
   state.promptInput?.editor.setEditable(!locked, false);
@@ -126,15 +136,17 @@ export function syncOnboardingLock () {
  */
 export function updateSendState () {
   const locked = isOnboardingLocked();
-  const hasDraft = !state.promptInput.isEmpty || contextItems.some((item) => !item.loading && !item.error);
+  const hasDraft = !state.promptInput.isEmpty || hasUnclaimedContext();
+  const pending = Boolean(state.activeRequest) || hasPendingClaims();
   document.body.classList.toggle('has-draft', hasDraft);
+  document.body.classList.toggle('pending-submit', hasPendingClaims());
   if (hasDraft && document.body.classList.contains('busy')) {
     document.getElementById('prompt')?.setAttribute('aria-describedby', 'steer-hint');
   } else {
     document.getElementById('prompt')?.removeAttribute('aria-describedby');
   }
-  sendButton.disabled = locked || (!state.activeRequest && !hasDraft);
-  sendButton.setAttribute('aria-label', t(!state.activeRequest ? 'composer.send' : hasDraft ? 'composer.queue' : 'composer.stop'));
+  sendButton.disabled = locked || (!pending && !hasDraft);
+  sendButton.setAttribute('aria-label', t(!pending ? 'composer.send' : hasDraft ? 'composer.queue' : 'composer.stop'));
 }
 
 /**
@@ -160,11 +172,28 @@ export function renderQueue () {
 }
 
 /**
+ * Cancel pending submits waiting on file reads without touching already-queued messages.
+ */
+export function cancelPendingSubmits () {
+  state.submitEpoch = (state.submitEpoch ?? 0) + 1;
+  cancelClaimedContext();
+  updateSendState();
+}
+
+/**
+ * Drop every queued message and hide the queue list.
+ */
+export function clearQueue () {
+  cancelPendingSubmits();
+  queue.length = 0;
+  renderQueue();
+}
+
+/**
  * Stop the reply in flight and drop everything waiting behind it.
  */
 export function stopAll () {
-  queue.length = 0;
-  renderQueue();
+  clearQueue();
   state.activeRequest?.abort();
 }
 
@@ -178,8 +207,6 @@ export function steerNow (entry) {
   state.activeRequest?.abort(Object.assign(new DOMException('Steered', 'AbortError'), { steer: true }));
   runExclusive(async () => {});
 }
-
-let draining = false;
 
 /**
  * Run a typed message as a slash skill when it names one, or as a follow-up question.
@@ -198,10 +225,10 @@ function runEntry ({ text, items }) {
  * @returns {Promise<boolean>} false when the panel was busy and the task did not run.
  */
 export async function runExclusive (task) {
-  if (state.activeRequest || draining) {
+  if (state.activeRequest || state.draining) {
     return false;
   }
-  draining = true;
+  state.draining = true;
   try {
     await task();
     for (let next = queue.shift(); next; next = queue.shift()) {
@@ -209,8 +236,9 @@ export async function runExclusive (task) {
       await runEntry(next);
     }
   } finally {
-    draining = false;
+    state.draining = false;
   }
+  await flushClaims();
 
   return true;
 }
@@ -221,6 +249,9 @@ export async function runExclusive (task) {
  * @returns {Promise<void>}
  */
 export async function submitText (text, items = []) {
+  if (state.readOnly) {
+    return;
+  }
   if (!await runExclusive(() => runEntry({ text, items }))) {
     queue.push({ text, items });
     renderQueue();

@@ -217,35 +217,35 @@
   transform: scale(0.6);
 }
 
-body.busy .send {
+:is(body.busy, body.pending-submit) .send {
   background: var(--text);
   color: var(--surface);
 }
 
-body.busy .send .send-icon {
+:is(body.busy, body.pending-submit) .send .send-icon {
   opacity: 0;
   filter: blur(2px);
   transform: scale(0.6);
 }
 
-body.busy .send .stop-icon {
+:is(body.busy, body.pending-submit) .send .stop-icon {
   opacity: 1;
   filter: none;
   transform: none;
 }
 
-body.busy.has-draft .send {
+:is(body.busy, body.pending-submit).has-draft .send {
   background: var(--accent);
   color: var(--accent-text);
 }
 
-body.busy.has-draft .send .send-icon {
+:is(body.busy, body.pending-submit).has-draft .send .send-icon {
   opacity: 1;
   filter: none;
   transform: none;
 }
 
-body.busy.has-draft .send .stop-icon {
+:is(body.busy, body.pending-submit).has-draft .send .stop-icon {
   opacity: 0;
   filter: blur(2px);
   transform: scale(0.6);
@@ -263,7 +263,8 @@ body.busy.has-draft .send .stop-icon {
   display: none;
 }
 
-.queued {
+.queued,
+.claim-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -273,6 +274,13 @@ body.busy.has-draft .send .stop-icon {
   background: var(--surface-raised);
   font-size: 12.5px;
   animation: view-in 150ms var(--ease-out);
+}
+
+.read-only .user-action:disabled,
+.read-only .reply-action:disabled,
+.read-only .suggestion:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .queued-label {
@@ -289,7 +297,8 @@ body.busy.has-draft .send .stop-icon {
   white-space: nowrap;
 }
 
-.queued button {
+.queued button,
+.claim-row button {
   flex: none;
   padding: 2px 8px;
   border: 0;
@@ -302,13 +311,15 @@ body.busy.has-draft .send .stop-icon {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .queued button:hover {
+  .queued button:hover,
+  .claim-row button:hover {
     background: var(--surface-hover);
     color: var(--text);
   }
 }
 
-.queued .queued-now {
+.queued .queued-now,
+.claim-row .queued-now {
   color: var(--accent);
   font-weight: 500;
 }

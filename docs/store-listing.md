@@ -77,6 +77,7 @@ Run `npm run store:shots` to retake them, or name one, as in `npm run store:shot
 | `sidePanel` | Shows Margin in the browser's side panel in Sidebar mode and on pages that cannot host the overlay. |
 | `storage` | Keeps settings, skills, API keys, and chat history on the device. |
 | `unlimitedStorage` | Chat history keeps image thumbnails and extracted document text, which can pass the default quota. |
+| `favicon` | Reads cached tab icons from the browser's local `/_favicon/` endpoint for the page chip and `@` tab list without contacting the site. |
 | Optional host access | Reads another site, calls an AI provider's API, calls the URL of a webhook tool the user added, or connects to an MCP server the user added, only after the user allows that site or turns on Read every site. |
 | Optional `nativeMessaging` | Talks to the optional native host that runs Codex and Claude Code, after the user allows it. |
 | Optional `identity` | Opens the sign-in page of an MCP server that uses OAuth when the user presses Check tools, and receives the code it sends back. |
@@ -84,9 +85,9 @@ Run `npm run store:shots` to retake them, or name one, as in `npm run store:shot
 
 **Remote code.** No. Every script ships inside the package.
 
-**Data usage.** Margin handles website content and the user's messages and files, and sends them only to the AI provider the user picks, to answer the user's request, to the URL of a webhook tool the user added, each time the user approves the exact request, and to an MCP server the user added and whose tools the user approved. The developer collects, stores, and receives none of it. Check these certifications:
+**Data usage.** Margin handles website content and the user's messages and files, and sends them only to the AI provider the user picks, to answer the user's request, to the URL of a webhook tool the user added, each time the user approves the exact request, and to an MCP server the user added and whose tools the user approved. When the user dictates with the microphone, the browser sends that audio to its own speech recognition service. The developer collects, stores, and receives none of it. Check these certifications:
 
-- Margin does not sell or transfer user data to third parties, apart from the AI provider the user chose for the request and the webhook URLs and MCP servers the user added and approved.
+- Margin does not sell or transfer user data to third parties, apart from the AI provider the user chose for the request, the webhook URLs and MCP servers the user added and approved, and the browser's speech recognition service when the user dictates with the microphone.
 - Margin does not use or transfer user data for purposes unrelated to its single purpose.
 - Margin does not use or transfer user data to determine creditworthiness or for lending.
 

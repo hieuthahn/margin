@@ -50,7 +50,7 @@ ok('a file that fails to download is marked failed in the trail', goneSteps.leng
 ok('a download that fails tells the model to ask the user for the file', toolResult(gone).includes('could not download') && toolResult(gone).includes('drop it into the chat'), toolResult(gone).slice(0, 300));
 
 const cross = await ask('attachcross');
-ok('a file on another origin falls back to Margin\'s own fetch when the site is allowed', toolResult(cross).includes('PDF-DELTA'), toolResult(cross).slice(0, 300));
+ok('a file on another origin is refused instead of using an extension fallback', !toolResult(cross).includes('PDF-DELTA') && toolResult(cross).includes('another origin'), toolResult(cross).slice(0, 300));
 
 
 await sw.evaluate(() => chrome.storage.local.get('providers').then(({ providers }) => chrome.storage.local.set({ providers: providers.map((provider) => ({ ...provider, defaultModel: 'attachpdf', models: ['attachpdf'] })) })));

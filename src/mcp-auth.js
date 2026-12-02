@@ -1,3 +1,5 @@
+import { withStorageLock } from './storage-lock.js';
+
 const AUTH_KEY = 'mcpAuth';
 
 /**
@@ -26,10 +28,12 @@ async function loadAuth () {
  * @returns {Promise<void>}
  */
 async function updateAuth (server, change) {
-  const all = await loadAuth();
-  const current = all[server.id]?.url === server.url ? all[server.id] : { url: server.url };
-  all[server.id] = change(current);
-  await chrome.storage.local.set({ [AUTH_KEY]: all });
+  await withStorageLock(AUTH_KEY, async () => {
+    const all = await loadAuth();
+    const current = all[server.id]?.url === server.url ? all[server.id] : { url: server.url };
+    all[server.id] = change(current);
+    await chrome.storage.local.set({ [AUTH_KEY]: all });
+  });
 }
 
 /**
@@ -58,9 +62,11 @@ export async function hasMcpSignIn (server) {
  * @returns {Promise<void>}
  */
 export async function signOutMcp (server) {
-  const all = await loadAuth();
-  delete all[server.id];
-  await chrome.storage.local.set({ [AUTH_KEY]: all });
+  await withStorageLock(AUTH_KEY, async () => {
+    const all = await loadAuth();
+    delete all[server.id];
+    await chrome.storage.local.set({ [AUTH_KEY]: all });
+  });
 }
 
 /**
@@ -69,8 +75,10 @@ export async function signOutMcp (server) {
  * @returns {Promise<void>}
  */
 export async function pruneMcpAuth (serverIds) {
-  const all = await loadAuth();
-  await chrome.storage.local.set({ [AUTH_KEY]: Object.fromEntries(Object.entries(all).filter(([id]) => serverIds.includes(id))) });
+  await withStorageLock(AUTH_KEY, async () => {
+    const all = await loadAuth();
+    await chrome.storage.local.set({ [AUTH_KEY]: Object.fromEntries(Object.entries(all).filter(([id]) => serverIds.includes(id))) });
+  });
 }
 
 /**

@@ -4,12 +4,13 @@ import { runUserAction } from './panel-messages.js';
 import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
 import { t } from './i18n.js';
-import { addFiles, closeMenu, pickMenu, renderContext, takeContext, toggleDictation, updateMenu } from './panel-composer.js';
+import { addFiles, claimContext, closeMenu, pickMenu, renderContext, toggleDictation, updateMenu } from './panel-composer.js';
 import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-bar.js';
 import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
 import { saveConversation } from './history-store.js';
+import { noteConflict, reclaimOnShow } from './panel-claim.js';
 import { selectionItem } from './context-items.js';
 import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
@@ -28,6 +29,9 @@ export function wireThreadAndComposer () {
   if (embedded) {
     document.documentElement.classList.add('embedded');
     window.addEventListener('message', (event) => {
+      if (event.source === window.parent && event.data?.type === 'margin:opened') {
+        reclaimOnShow();
+      }
       if (event.source === window.parent && event.data?.type === 'margin:opened' && historyView.hidden) {
         if (isOnboardingLocked()) {
           onboardRoot.querySelector('input, button, a')?.focus({ preventScroll: true });
@@ -202,15 +206,35 @@ export function wireThreadAndComposer () {
     const box = event.target.closest('.task-check');
     const reply = box?.closest('.message.assistant');
     const record = reply && replyRecords.get(reply);
-    if (!record || !state.conversation) {
+    const conversation = state.conversation;
+    if (!record || !conversation || state.readOnly || !conversation.messages.includes(record)) {
       return;
     }
     const index = [...reply.querySelectorAll('.task-check')].indexOf(box);
     const { toggleTask } = await loadMarkdown();
     const text = toggleTask(record.text, index, box.checked, reply.querySelectorAll('.task-check').length);
     if (text !== null) {
+      const previous = { text: record.text, updatedAt: conversation.updatedAt };
       record.text = text;
-      await saveConversation(state.conversation);
+      conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+      const rollBack = () => {
+        record.text = previous.text;
+        conversation.updatedAt = previous.updatedAt;
+        box.checked = !box.checked;
+      };
+      let result;
+      try {
+        result = await saveConversation(conversation);
+      } catch (error) {
+        rollBack();
+        throw error;
+      }
+      if (!result.ok) {
+        rollBack();
+        if (result.reason === 'stale') {
+          noteConflict(conversation);
+        }
+      }
     }
   });
 }
@@ -369,6 +393,7 @@ export function wireBarAndTools () {
     });
   }, { capture: true });
   document.getElementById('steer-hint').textContent = t('composer.steerHint', { key: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↵' : 'Ctrl+↵' });
+  let pendingSubmit = Promise.resolve();
   composer.addEventListener('submit', (event) => {
     event.preventDefault();
     if (isOnboardingLocked()) {
@@ -377,20 +402,33 @@ export function wireBarAndTools () {
     const now = submitNow;
     submitNow = false;
     const question = state.promptInput.value.trim();
-    const hasContext = contextItems.some((item) => !item.loading && !item.error);
-    if (!question && !hasContext) {
+    const claim = claimContext();
+    if (!question && !claim.hasUsable) {
       stopAll();
 
       return;
     }
+    const epoch = state.submitEpoch ?? 0;
     state.promptInput.setText('');
     closeMenu();
-    const entry = { text: question || t('context.defaultQuestion'), items: takeContext() };
-    if (now && state.activeRequest) {
-      steerNow(entry);
+    updateSendState();
+    pendingSubmit = pendingSubmit.catch(() => {}).then(async () => {
+      if ((state.submitEpoch ?? 0) !== epoch) {
+        claim.cancel();
 
-      return;
-    }
-    submitText(entry.text, entry.items);
+        return;
+      }
+      const items = await claim.take();
+      if ((state.submitEpoch ?? 0) !== epoch || (!question && items.length === 0)) {
+        return;
+      }
+      const entry = { text: question || t('context.defaultQuestion'), items };
+      if (now && state.activeRequest) {
+        steerNow(entry);
+
+        return;
+      }
+      submitText(entry.text, entry.items);
+    });
   });
 }

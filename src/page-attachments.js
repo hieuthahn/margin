@@ -9,7 +9,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_RESULT_CHARS = 100000;
 
 /**
- * @typedef {{ url: string, name: string, kind: 'file' | 'image' }} PageAttachment
+ * @typedef {{ url: string, name: string, kind: 'file' | 'image', frameId: number, frameOrigin: string }} PageAttachment
  * @typedef {{ text: string, images?: Array<object>, failed?: boolean }} AttachmentResult
  */
 
@@ -26,43 +26,73 @@ function attachmentName (label, url) {
 }
 
 /**
- * List the files and images every frame of the tab shows, which is all the tool may fetch.
+ * Tell whether an attachment URL shares the non-opaque origin of the frame that listed it.
+ * @param {PageAttachment} entry
+ * @returns {boolean}
+ */
+function matchesFrameOrigin (entry) {
+  if (!entry.frameOrigin || entry.frameOrigin === 'null') {
+    return false;
+  }
+  try {
+    return new URL(entry.url).origin === entry.frameOrigin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * List the files and images every frame of the tab shows, preferring a frame whose origin matches each URL.
  * @param {number} tabId
  * @returns {Promise<Array<PageAttachment>>}
  */
 async function listAttachments (tabId) {
   const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: collectPageExtras }).catch(() => []);
-  const seen = new Set();
+  const ordered = [...results].sort((left, right) => (left.frameId ?? 0) - (right.frameId ?? 0));
+  const byUrl = new Map();
 
-  return results.flatMap((injection) => [
-    ...(injection.result?.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file' })),
-    ...(injection.result?.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image' })),
-  ]).filter((entry) => !seen.has(entry.url) && seen.add(entry.url));
+  for (const injection of ordered) {
+    const frameId = injection.frameId ?? 0;
+    const frameOrigin = injection.result?.origin ?? 'null';
+    const entries = [
+      ...(injection.result?.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file', frameId, frameOrigin })),
+      ...(injection.result?.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image', frameId, frameOrigin })),
+    ];
+    for (const entry of entries) {
+      const existing = byUrl.get(entry.url);
+      if (!existing || (!matchesFrameOrigin(existing) && matchesFrameOrigin(entry))) {
+        byUrl.set(entry.url, entry);
+      }
+    }
+  }
+
+  return [...byUrl.values()];
 }
 
 /**
- * Download a resource through the tab first, since the page's cookies and origin open most attachments, then from Margin itself.
+ * Download a same-origin resource through the exact frame that listed it, with no extension-context fallback.
  * @param {number} tabId
- * @param {string} url
+ * @param {PageAttachment} entry
  * @returns {Promise<{ blob?: Blob, error?: string }>}
  */
-async function download (tabId, url) {
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: fetchPageResource, args: [url, MAX_BYTES] }).catch((error) => [{ result: { error: error.message } }]);
+async function download (tabId, entry) {
+  if (!entry.frameOrigin || entry.frameOrigin === 'null') {
+    return { error: 'the page origin is sandboxed' };
+  }
+  try {
+    if (new URL(entry.url).origin !== entry.frameOrigin) {
+      return { error: 'the file is on another origin' };
+    }
+  } catch {
+    return { error: 'invalid URL' };
+  }
+  const [injection] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [entry.frameId] }, func: fetchPageResource, args: [entry.url, MAX_BYTES, entry.frameOrigin] }).catch((error) => [{ result: { error: error.message } }]);
   const fromTab = injection?.result ?? { error: 'the page did not answer' };
   if (fromTab.dataUrl) {
     return { blob: await (await fetch(fromTab.dataUrl)).blob() };
   }
-  try {
-    const response = await fetch(url, { credentials: 'include' });
-    if (!response.ok) {
-      return { error: fromTab.error };
-    }
-    const blob = await response.blob();
 
-    return blob.size > MAX_BYTES ? { error: `the file is larger than ${MAX_BYTES / 1048576} MB` } : { blob };
-  } catch {
-    return { error: fromTab.error };
-  }
+  return { error: fromTab.error };
 }
 
 /**
@@ -122,7 +152,7 @@ export async function openPageAttachments () {
       if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
         return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.`, failed: true };
       }
-      const { blob, error } = await download(tab.id, entry.url);
+      const { blob, error } = await download(tab.id, entry);
       if (!blob) {
         return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.`, failed: true };
       }

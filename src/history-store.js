@@ -1,8 +1,31 @@
+import { mayWrite } from './conversation-claim.js';
+import { withStorageLock } from './storage-lock.js';
+
 const STORAGE_KEY = 'conversations';
 const MAX_CONVERSATIONS = 300;
+const newConversations = new WeakSet();
+const baseVersions = new WeakMap();
+
+/**
+ * Build a version tag from a conversation's stored revision, timestamp and message count.
+ * @param {Conversation} conversation
+ * @returns {string}
+ */
+function versionTag (conversation) {
+  return `${conversation.rev ?? 0}|${conversation.updatedAt}|${conversation.messages.length}`;
+}
+
+/**
+ * Remember the stored version a conversation instance was last loaded or saved at.
+ * @param {Conversation} conversation
+ */
+export function trackConversation (conversation) {
+  baseVersions.set(conversation, versionTag(conversation));
+}
 
 /**
  * @typedef {object} StoredMessage
+ * @property {string} [id]
  * @property {'user' | 'assistant' | 'meta'} role
  * @property {string} text
  * @property {string} [provider]
@@ -21,6 +44,7 @@ const MAX_CONVERSATIONS = 300;
  * @property {Record<string, string>} sessions
  * @property {number} createdAt
  * @property {number} updatedAt
+ * @property {number} [rev]
  * @property {Array<StoredMessage>} messages
  */
 
@@ -30,19 +54,62 @@ const MAX_CONVERSATIONS = 300;
  */
 export async function listConversations () {
   const { [STORAGE_KEY]: conversations = [] } = await chrome.storage.local.get(STORAGE_KEY);
+  const sorted = [...conversations].sort((left, right) => right.updatedAt - left.updatedAt);
+  for (const conversation of sorted) {
+    trackConversation(conversation);
+  }
 
-  return [...conversations].sort((left, right) => right.updatedAt - left.updatedAt);
+  return sorted;
 }
 
 /**
- * Insert or replace a conversation, keeping the newest ones within the cap.
+ * Persist a conversation, rejecting a save when this panel lost the claim or the conversation was deleted or changed in storage since this copy was loaded.
  * @param {Conversation} conversation
- * @returns {Promise<void>}
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' }>}
  */
 export async function saveConversation (conversation) {
-  const others = (await listConversations()).filter((stored) => stored.id !== conversation.id);
-  const conversations = [conversation, ...others].slice(0, MAX_CONVERSATIONS);
-  await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  return withStorageLock(STORAGE_KEY, async () => {
+    const stored = await listConversations();
+    const existing = stored.find((entry) => entry.id === conversation.id);
+    if (!existing && !newConversations.has(conversation)) {
+      return { ok: false, reason: 'deleted' };
+    }
+    const expected = baseVersions.get(conversation);
+    if (existing && expected !== undefined && expected !== versionTag(existing)) {
+      return { ok: false, reason: 'stale' };
+    }
+    if (!mayWrite(conversation.id)) {
+      return { ok: false, reason: 'unclaimed' };
+    }
+    const nextRev = (existing?.rev ?? 0) + 1;
+    const next = { ...conversation, rev: nextRev };
+    const others = stored.filter((entry) => entry.id !== conversation.id);
+    const conversations = [next, ...others].slice(0, MAX_CONVERSATIONS);
+    const written = versionTag(next);
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+    conversation.rev = nextRev;
+    newConversations.delete(conversation);
+    baseVersions.set(conversation, written);
+
+    return { ok: true };
+  });
+}
+
+/**
+ * Put a deleted conversation back unless the id exists again in storage.
+ * @param {Conversation} conversation
+ * @returns {Promise<boolean>} whether the conversation was restored
+ */
+export async function restoreConversation (conversation) {
+  return withStorageLock(STORAGE_KEY, async () => {
+    const stored = await listConversations();
+    if (stored.some((entry) => entry.id === conversation.id)) {
+      return false;
+    }
+    await chrome.storage.local.set({ [STORAGE_KEY]: [conversation, ...stored].slice(0, MAX_CONVERSATIONS) });
+
+    return true;
+  });
 }
 
 /**
@@ -51,8 +118,10 @@ export async function saveConversation (conversation) {
  * @returns {Promise<void>}
  */
 export async function removeConversation (id) {
-  const conversations = (await listConversations()).filter((stored) => stored.id !== id);
-  await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  await withStorageLock(STORAGE_KEY, async () => {
+    const conversations = (await listConversations()).filter((stored) => stored.id !== id);
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  });
 }
 
 /**
@@ -62,8 +131,7 @@ export async function removeConversation (id) {
  */
 export function createConversation ({ title, url, preset }) {
   const now = Date.now();
-
-  return {
+  const conversation = {
     id: crypto.randomUUID(),
     title,
     url,
@@ -73,4 +141,7 @@ export function createConversation ({ title, url, preset }) {
     updatedAt: now,
     messages: [],
   };
+  newConversations.add(conversation);
+
+  return conversation;
 }

@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 import { describeError, hostInstalled, isMissingHost, streamReply } from './llm.js';
 import { hasNative } from './permissions.js';
+import { mayWrite } from './conversation-claim.js';
 import { followBottom, runExclusive } from './panel-session.js';
 import { buildChain, cliModelName, loadCliModels, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride } from './settings.js';
 import { hostBrowserTools, loadBrowserTools } from './browser-tools.js';
@@ -127,12 +128,36 @@ function announceReply (message) {
  * @returns {Promise<boolean>} false when the turn ended in an error or was stopped
  */
 export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
+  const conversation = state.conversation;
+  const controller = state.activeRequest ?? new AbortController();
+  state.activeRequest = controller;
+  setBusy(true);
   let ok = true;
   let settleTurn;
   state.pendingTurn = new Promise((resolve) => {
     settleTurn = resolve;
   });
-  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }, lessons] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown(), loadLessons()]);
+  let setup;
+  try {
+    setup = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown(), loadLessons()]);
+  } catch (error) {
+    if (state.activeRequest === controller) {
+      state.activeRequest = null;
+      setBusy(false);
+    }
+    settleTurn();
+    throw error;
+  }
+  if (controller.signal.aborted || state.conversation !== conversation) {
+    if (state.activeRequest === controller) {
+      state.activeRequest = null;
+      setBusy(false);
+    }
+    settleTurn();
+
+    return false;
+  }
+  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }, lessons] = setup;
   const mcpNotices = new Set();
   for (const list of thread.querySelectorAll('.suggestions')) {
     list.remove();
@@ -143,9 +168,6 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   let renderer = null;
   let turnUsage = null;
   let modelVersion = '';
-  const controller = state.activeRequest ?? new AbortController();
-  state.activeRequest = controller;
-  setBusy(true);
   let waitingProvider = '';
   let switchTo = null;
   const wait = watchWait(thinking, (model) => {
@@ -162,7 +184,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     }
     if (!renderer) {
       replyElement.append(body);
-      renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(state.conversation?.url ?? '')) });
+      renderer = createStreamRenderer(body, { timestamps: Boolean(youTubeVideoId(conversation?.url ?? '')) });
     }
   };
 
@@ -174,10 +196,10 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       providerKeys,
       system: [buildSystemPrompt(settings.language, settings.roles), lessonsPrompt(lessons, task)].filter(Boolean).join('\n\n'),
       content: withLanguage(content, settings.language),
-      sessions: state.conversation.sessions ?? {},
+      sessions: conversation?.sessions ?? {},
       accountOrder: settings.accountOrder,
       accountsOff: settings.accountsOff,
-      transcript: priorTranscript(),
+      transcript: priorTranscript(conversation),
       allowActions: settings.allowActions,
       browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],
       webhookTools: useBrowserTools ? webhookTools : [],
@@ -189,10 +211,16 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {
+        if (!replyElement.isConnected) {
+          return;
+        }
         ensureRenderer();
         renderer.push(text);
       },
       onEvent: (event) => {
+        if (!replyElement.isConnected) {
+          return;
+        }
         if (event.type === 'provider') {
           modelVersion = '';
           thinking.setLabel(`${providerLabel(settings, event.provider)} · ${event.model}`);
@@ -260,24 +288,33 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       : reply.model;
     const replyLabel = isBuiltinProvider(reply.provider) ? providerLabel(settings, reply.provider) : `${providerLabel(settings, reply.provider)} · ${modelLabel}`;
     const costNote = t(isBuiltinProvider(reply.provider) ? 'usage.free' : isNativeProvider(reply.provider) ? 'usage.inPlan' : 'usage.api');
-    addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
-    followBottom();
-    if (reply.sessionId) {
-      state.conversation.sessions = { ...state.conversation.sessions, [reply.provider]: reply.sessionId };
+    const session = reply.sessionId ? { [reply.provider]: reply.sessionId } : null;
+    const recorded = await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }, conversation, { session });
+    if (replyElement.isConnected) {
+      addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
+      replyRecords.set(replyElement, recorded);
     }
-    replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }));
-    renderContext();
-    markFirstAnswer();
-    renderUsage();
+    if (recorded && (replyElement.isConnected || state.conversation === conversation)) {
+      followBottom();
+      renderContext();
+      markFirstAnswer();
+      renderUsage();
+    }
   } catch (error) {
+    const onThread = replyElement.isConnected;
     const partial = renderer?.finish().markdown ?? '';
     if (!partial) {
       replyElement.remove();
     } else {
-      replyRecords.set(replyElement, await recordMessage('assistant', partial, { task }));
+      const recorded = await recordMessage('assistant', partial, { task }, conversation);
+      if (onThread && replyElement.isConnected) {
+        replyRecords.set(replyElement, recorded);
+      }
     }
     ok = false;
-    if (switchTo) {
+    if (!onThread) {
+      // noop
+    } else if (switchTo) {
       appendMessage('meta', t('wait.switched', { model: switchTo.model.replace(/^models\//, '') }));
     } else if (controller.signal.aborted) {
       appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
@@ -299,12 +336,14 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   } finally {
     wait.stop();
     thinking.done();
-    state.activeRequest = null;
-    setBusy(false);
+    if (state.activeRequest === controller) {
+      state.activeRequest = null;
+      setBusy(false);
+    }
     settleTurn();
-    announceReply(ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
+    announceReply(state.conversation !== conversation ? '' : ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
   }
-  if (switchTo) {
+  if (switchTo && state.conversation === conversation && mayWrite(conversation.id)) {
     return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });
   }
 
