@@ -128,6 +128,7 @@ function announceReply (message) {
  */
 export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
   const conversation = state.conversation;
+  const turnUser = conversation?.messages.findLast((message) => message.role === 'user') ?? null;
   const controller = state.activeRequest ?? new AbortController();
   state.activeRequest = controller;
   setBusy(true);
@@ -287,14 +288,14 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       : reply.model;
     const replyLabel = isBuiltinProvider(reply.provider) ? providerLabel(settings, reply.provider) : `${providerLabel(settings, reply.provider)} · ${modelLabel}`;
     const costNote = t(isBuiltinProvider(reply.provider) ? 'usage.free' : isNativeProvider(reply.provider) ? 'usage.inPlan' : 'usage.api');
-    if (reply.sessionId && conversation) {
-      conversation.sessions = { ...conversation.sessions, [reply.provider]: reply.sessionId };
-    }
-    const recorded = await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }, conversation);
+    const session = reply.sessionId ? { [reply.provider]: reply.sessionId } : null;
+    const recorded = await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }, conversation, { session, turnUser });
     if (replyElement.isConnected) {
       addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
-      followBottom();
       replyRecords.set(replyElement, recorded);
+    }
+    if (recorded && (replyElement.isConnected || state.conversation === conversation)) {
+      followBottom();
       renderContext();
       markFirstAnswer();
       renderUsage();
@@ -305,8 +306,8 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     if (!partial) {
       replyElement.remove();
     } else {
-      const recorded = await recordMessage('assistant', partial, { task }, conversation);
-      if (onThread) {
+      const recorded = await recordMessage('assistant', partial, { task }, conversation, { turnUser });
+      if (onThread && replyElement.isConnected) {
         replyRecords.set(replyElement, recorded);
       }
     }

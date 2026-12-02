@@ -9,7 +9,7 @@ import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-ba
 import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
-import { saveConversation } from './history-store.js';
+import { commitConversation } from './history-store.js';
 import { selectionItem } from './context-items.js';
 import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
@@ -18,7 +18,7 @@ import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { recommendedTool } from './tool-recommendations.js';
 import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
 import { loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
-import { showView } from './panel-history.js';
+import { renderConversationThread, showView } from './panel-history.js';
 import { state } from './panel-state.js';
 
 /**
@@ -209,8 +209,19 @@ export function wireThreadAndComposer () {
     const { toggleTask } = await loadMarkdown();
     const text = toggleTask(record.text, index, box.checked, reply.querySelectorAll('.task-check').length);
     if (text !== null) {
-      record.text = text;
-      await saveConversation(state.conversation);
+      const conversation = state.conversation;
+      const msgIndex = conversation.messages.indexOf(record);
+      const result = await commitConversation(conversation, (target, reloaded) => {
+        const entry = reloaded ? (record.id ? target.messages.find((item) => item.id === record.id) : target.messages[msgIndex]) : record;
+        if (!entry) {
+          return false;
+        }
+        entry.text = text;
+        target.updatedAt = Math.max(Date.now(), (target.updatedAt ?? 0) + 1);
+      });
+      if (result.ok && result.reloaded && state.conversation === conversation) {
+        await renderConversationThread(conversation);
+      }
     }
   });
 }

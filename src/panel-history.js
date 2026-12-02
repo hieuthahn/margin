@@ -64,7 +64,9 @@ export async function sendFollowUp (question, items = []) {
         return;
       }
       itemsOfMessage.set(recorded, items);
-      attachUserActions(questionElement, recorded);
+      if (questionElement.isConnected) {
+        attachUserActions(questionElement, recorded);
+      }
       const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
       if (controller.signal.aborted) {
         if (questionElement.isConnected) {
@@ -166,23 +168,22 @@ export function offerSetup (errorElement) {
 }
 
 /**
- * Show a stored conversation in the chat view so it can be continued.
- * @param {import('./history-store.js').Conversation} stored
+ * Paint every message of a conversation into the thread without clearing the queue or aborting an active request.
+ * @param {import('./history-store.js').Conversation} conversation
  */
-export async function openConversation (stored) {
+export async function renderConversationThread (conversation) {
   const { markdownToFragment, renderDiagrams } = await loadMarkdown();
-  clearQueue();
-  resetThread();
-  state.conversation = structuredClone(stored);
-  trackConversation(state.conversation);
-  rememberConversation(state.conversation.id);
-  state.conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
-  setPageChip(stored.title, stored.url);
-  const lastAssistant = state.conversation.messages.findLast((message) => message.role === 'assistant');
-  for (const message of state.conversation.messages) {
+  if (state.conversation !== conversation) {
+    return;
+  }
+  thread.replaceChildren(emptyHint);
+  emptyHint.hidden = conversation.messages.length > 0;
+  setPageChip(conversation.title, conversation.url);
+  const lastAssistant = conversation.messages.findLast((message) => message.role === 'assistant');
+  for (const message of conversation.messages) {
     const element = appendMessage(message.role, message.role === 'assistant' ? '' : message.text, { animate: false });
     if (message.role === 'user') {
-      const restored = withAttachmentText(message.context ?? [], message.contextText).map(makeItem);
+      const restored = itemsOfMessage.get(message) ?? withAttachmentText(message.context ?? [], message.contextText).map(makeItem);
       if (restored.length) {
         itemsOfMessage.set(message, restored);
       }
@@ -190,7 +191,7 @@ export async function openConversation (stored) {
       attachUserActions(element, message);
     } else if (message.role === 'assistant') {
       const body = document.createElement('div');
-      body.append(markdownToFragment(message.text, { timestamps: Boolean(youTubeVideoId(stored.url ?? '')) }));
+      body.append(markdownToFragment(message.text, { timestamps: Boolean(youTubeVideoId(conversation.url ?? '')) }));
       element.append(body);
       replyRecords.set(element, message);
       addReplyActions(element, message.text, {
@@ -201,10 +202,25 @@ export async function openConversation (stored) {
     }
   }
   renderDiagrams(thread).catch(() => {});
+  followBottom();
+  renderUsage();
+}
+
+/**
+ * Show a stored conversation in the chat view so it can be continued.
+ * @param {import('./history-store.js').Conversation} stored
+ */
+export async function openConversation (stored) {
+  clearQueue();
+  resetThread();
+  state.conversation = structuredClone(stored);
+  trackConversation(state.conversation);
+  rememberConversation(state.conversation.id);
+  state.conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
+  await renderConversationThread(state.conversation);
   showView('chat');
   state.stickToBottom = true;
   followBottom();
-  renderUsage();
 }
 
 /**
