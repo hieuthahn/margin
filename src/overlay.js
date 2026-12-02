@@ -43,18 +43,15 @@ export async function controlOverlay (action, tabId, token) {
         height: max(min(360px, 100vh - 2 * var(--gap)), calc(100vh - 2 * var(--gap) - ${FLOAT_SLACK}px)) !important;
         border-radius: var(--round) !important;
         opacity: 0 !important;
-        transform: scale(0.97) !important;
-        transform-origin: top center !important;
         visibility: hidden !important;
-        transition: opacity ${CLOSE_MS}ms ease, transform ${CLOSE_MS}ms ease, visibility 0s linear ${CLOSE_MS}ms !important;
+        transition: opacity ${CLOSE_MS}ms ease, visibility 0s linear ${CLOSE_MS}ms !important;
       }
       :host([data-side="left"]) { inset-inline: var(--gap) auto !important; }
       :host([data-moved]) { inset: var(--fy) auto auto var(--fx) !important; }
       :host([data-open]) {
         opacity: 1 !important;
-        transform: none !important;
         visibility: visible !important;
-        transition: opacity ${OPEN_MS}ms ease-out, transform ${OPEN_MS}ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s !important;
+        transition: opacity ${OPEN_MS}ms ease-out, visibility 0s !important;
       }
       :host([data-instant]), :host([data-capture]) { transition: none !important; }
       :host([data-resizing]) .frame { pointer-events: none; }
@@ -81,7 +78,7 @@ export async function controlOverlay (action, tabId, token) {
       :host([data-capture]) { visibility: hidden !important; }
       .shield { position: fixed; inset: 0; cursor: grabbing; }
       @media (prefers-reduced-motion: reduce) {
-        :host, :host([data-open]) { transform: none !important; transition: none !important; }
+        :host, :host([data-open]) { transition: none !important; }
       }
       .frame {
         display: block;

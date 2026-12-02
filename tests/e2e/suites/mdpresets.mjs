@@ -4,7 +4,7 @@ await panel.click('.shortcut-dismiss').catch(() => {});
 ok('quick prompts show on a new chat', await panel.locator('#presets').isVisible());
 await panel.click('.preset >> nth=0');
 await panel.waitForSelector('.reply-actions');
-ok('quick prompts hide after one runs', !(await panel.locator('#presets').isVisible()));
+ok('pinned quick prompts stay visible after one runs', await panel.locator('#presets').isVisible());
 await panel.fill('#prompt', 'đậm');
 await panel.focus('#prompt'); await page.keyboard.press('Meta+A');
 await page.keyboard.press('Meta+B');

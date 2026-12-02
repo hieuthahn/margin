@@ -587,7 +587,7 @@ body.busy .quick-action {
   margin-inline-start: auto;
   padding: 3px 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .reply-action svg {
@@ -629,18 +629,19 @@ body.busy .quick-action {
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 6px);
+  translate: -50% 0;
+  transform: translateY(6px);
   transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
 .jump.visible {
   opacity: 1;
   pointer-events: auto;
-  transform: translate(-50%, 0);
+  transform: none;
 }
 
 .jump.visible:active {
-  transform: translate(-50%, 0) scale(0.97);
+  transform: scale(0.97);
 }
 
 .wait-switch {

@@ -4,8 +4,8 @@
  * @param {string} selector
  * @returns {Promise<Array<{ text: string, ratio: number }>>}
  */
-export function textContrast (frame, selector) {
-  return frame.evaluate((query) => {
+export function textContrast (frame, selector, pseudo = null) {
+  return frame.evaluate(([query, pseudoElement]) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const paint = canvas.getContext('2d', { willReadFrequently: true });
@@ -38,13 +38,15 @@ export function textContrast (frame, selector) {
         paint.fillRect(0, 0, 1, 1);
       }
       const ground = read();
-      paint.globalAlpha = ancestors.reduce((alpha, node) => alpha * Number(getComputedStyle(node).opacity), 1);
-      paint.fillStyle = getComputedStyle(element).color;
+      const style = getComputedStyle(element, pseudoElement);
+      paint.globalAlpha = ancestors.reduce((alpha, node) => alpha * Number(getComputedStyle(node).opacity), 1) * (pseudoElement ? Number(style.opacity) : 1);
+      paint.fillStyle = style.color;
       paint.fillRect(0, 0, 1, 1);
       const ink = read();
       const [light, dark] = [luminance(ink), luminance(ground)].sort((left, right) => right - left);
+      const label = pseudoElement === '::placeholder' ? element.getAttribute('placeholder') ?? '' : element.textContent;
 
-      return { text: element.textContent.trim().slice(0, 40), ratio: Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100 };
+      return { text: label.trim().slice(0, 40), ratio: Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100 };
     });
-  }, selector);
+  }, [selector, pseudo]);
 }

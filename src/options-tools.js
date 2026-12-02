@@ -74,7 +74,8 @@ export function mountToolManager ({ root, onChange }) {
       row.append(toggle, name);
       const buttons = [
         ['edit', openEditors.has(tool.id) ? t('options.collapse') : t('options.edit')],
-        tool.preset ? ['restore', t('options.skillRestore')] : ['remove', t('options.remove')],
+        ...tool.preset ? [['restore', t('options.skillRestore')]] : [],
+        ['remove', t('options.remove')],
       ];
       for (const [action, text] of buttons) {
         const button = document.createElement('button');

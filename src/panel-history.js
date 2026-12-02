@@ -2,7 +2,7 @@ import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
 import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
 import { showMessageContext } from './panel-composer.js';
-import { beginRequest, endRequest, followBottom, rememberConversation, setPageChip } from './panel-session.js';
+import { beginRequest, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
 import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
@@ -100,6 +100,7 @@ export function resetThread () {
   state.stickToBottom = true;
   thread.replaceChildren(emptyHint);
   emptyHint.hidden = false;
+  syncOnboardingLock();
   jumpButton.classList.remove('visible');
   setPageChip(t('app.newChat'), '');
   state.pageExcluded = false;
@@ -295,7 +296,7 @@ function buildUndoRow (stored) {
  * Render the history list, filtered by the search box.
  * @returns {Promise<void>}
  */
-export async function renderHistory ({ stagger = false } = {}) {
+export async function renderHistory () {
   const query = historySearch.value.trim().toLowerCase();
   const conversations = (await listConversations()).filter((stored) => !query
     || stored.title.toLowerCase().includes(query)
@@ -324,8 +325,6 @@ export async function renderHistory ({ stagger = false } = {}) {
     }
     fragment.append(buildHistoryItem(stored));
   }
-  [...fragment.children].forEach((element, index) => element.style.setProperty('--index', String(index)));
-  historyList.classList.toggle('stagger', stagger);
   historyList.replaceChildren(fragment);
 }
 
@@ -343,14 +342,19 @@ export function showView (view, pane = '', focusTarget = null) {
   optionsButton.setAttribute('aria-pressed', String(view === 'settings'));
   if (view === 'history') {
     chatBack.hidden = true;
-    renderHistory({ stagger: true });
+    renderHistory();
     historySearch.focus();
   } else if (view === 'settings') {
     openSettingsFrame(pane);
-  } else if (focusTarget) {
-    focusTarget.focus();
   } else {
-    state.promptInput.focus();
+    state.onboarding.refresh();
+    if (focusTarget) {
+      focusTarget.focus();
+    } else if (isOnboardingLocked()) {
+      onboardRoot.querySelector('input, button, a')?.focus({ preventScroll: true });
+    } else {
+      state.promptInput.focus();
+    }
   }
 }
 

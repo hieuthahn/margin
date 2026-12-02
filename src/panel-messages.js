@@ -1,5 +1,5 @@
 import { CHECK_ICON, COPY_ICON, EDIT_ICON, emptyHint, IMAGE_ICON, itemsOfMessage, loadMarkdown, MARKDOWN_HINT, messageOfElement, presetNav, replyRecords, REWIND_ICON, SHARE_ICON, SPARKLE_ICON, STOP_ICON, TABLE_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
-import { followBottom, stopAll, submitText, updateSendState } from './panel-session.js';
+import { followBottom, isOnboardingLocked, stopAll, submitText, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
@@ -20,6 +20,7 @@ import { closeFeedbackForm, openFeedbackForm } from './panel-feedback.js';
  */
 export function appendMessage (role, text = '', { animate = true } = {}) {
   emptyHint.hidden = true;
+  syncOnboardingLock();
   const element = document.createElement('div');
   element.className = animate ? `message ${role} enter` : `message ${role}`;
   element.textContent = text;
@@ -494,8 +495,9 @@ export function setBusy (busy) {
   if (busy) {
     [...thread.querySelectorAll('.message.user')].at(-1)?.classList.add('is-pending');
   }
+  const locked = isOnboardingLocked();
   for (const button of presetNav.querySelectorAll('.preset, .preset-run')) {
-    button.disabled = busy;
+    button.disabled = busy || locked;
   }
   updateSendState();
 }

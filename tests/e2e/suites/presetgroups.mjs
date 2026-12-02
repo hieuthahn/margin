@@ -6,14 +6,22 @@ ok('the first four built-ins start pinned', (await panel.$$eval('.preset', (b) =
 ok('a developer sees only the development set', (await panel.$$eval('.preset-group', (b) => b.map((x) => x.dataset.group))).join() === 'dev');
 await panel.click('.preset-group[data-group="dev"]');
 await panel.waitForTimeout(700);
-ok('a lone set at the edge still opens a fan balanced over its toggle', await panel.evaluate(() => {
+ok('a set opens as a popover above its toggle, aligned to its left edge', await panel.evaluate(() => {
   const toggle = document.querySelector('.preset-group[data-group="dev"]').getBoundingClientRect();
-  const items = [...document.querySelectorAll('.preset-tray .preset-item')].map((item) => item.getBoundingClientRect());
-  const toggleLeft = toggle.left < 40;
-  const left = Math.min(...items.map((box) => box.left));
-  const right = Math.max(...items.map((box) => box.right));
-  return toggleLeft && left < toggle.right && right > toggle.right + 100;
+  const tray = document.querySelector('.preset-tray').getBoundingClientRect();
+  return Math.abs(tray.left - toggle.left) <= 1 && tray.bottom <= toggle.top && toggle.top - tray.bottom <= 8 && tray.width >= 200;
 }));
+ok('every skill row shows an icon tile before its label', await panel.$$eval('.preset-tray .preset-run', (runs) => runs.length === 4 && runs.every((run) => {
+  const icon = run.querySelector('.preset-icon')?.getBoundingClientRect();
+  const label = run.querySelector('.preset-label').getBoundingClientRect();
+  return icon && Math.round(icon.width) === 24 && icon.right <= label.left && run.querySelector('.preset-icon svg');
+})));
+ok('the rows stack in one column with the pin at the right end', await panel.$$eval('.preset-tray .preset-item', (items) => items.every((item, index) => {
+  const box = item.getBoundingClientRect();
+  const pin = item.querySelector('.preset-pin').getBoundingClientRect();
+  const prev = items[index - 1]?.getBoundingClientRect();
+  return (!prev || Math.abs(prev.left - box.left) < 1 && prev.bottom <= box.top + 1) && box.right - pin.right < 6;
+})));
 await page.locator('#crest').screenshot({ path: 'preset-groups-lone.png' });
 await panel.press('.preset-group[data-group="dev"]', 'Escape');
 await panel.waitForTimeout(400);
@@ -24,21 +32,17 @@ ok('picked roles show their sets in their order', groups.join() === 'dev,freelan
 ok('each set shows how many skills it holds', (await panel.textContent('.preset-group[data-group="dev"] .preset-count')) === '4');
 
 await panel.click('.preset-group[data-group="dev"]');
-const moving = await panel.$$eval('.preset-item', (items) => items.filter((item) => item.getAnimations().length > 0).length);
-ok('opening a set fans its skills out', moving === 4, String(moving));
+const moving = await panel.$eval('.preset-tray', (tray) => tray.getAnimations().map((animation) => animation.effect.getKeyframes()[0].transform));
+ok('opening a set scales the popover in from its toggle', moving.length === 1 && moving[0].includes('scale(0.96)'), JSON.stringify(moving));
 ok('the set marks itself open', (await panel.getAttribute('.preset-group[data-group="dev"]', 'aria-expanded')) === 'true');
 await panel.waitForTimeout(700);
-const fan = await panel.evaluate(() => {
-  const boxes = [...document.querySelectorAll('.preset-tray .preset-item')].map((item) => ({ box: item.getBoundingClientRect(), ring: item.dataset.ring }));
-  const toggles = document.querySelector('.preset-groups').getBoundingClientRect();
-  const apart = boxes.every((a, i) => boxes.every((b, j) => j <= i || a.box.right <= b.box.left || b.box.right <= a.box.left || a.box.bottom <= b.box.top || b.box.bottom <= a.box.top));
-  const inner = boxes.filter((b) => b.ring === '0').length;
-  return { count: boxes.length, inner, above: boxes.every((b) => b.box.bottom <= toggles.top), apart };
-});
-ok('the set opens upward as a fan with no overlaps', fan.above && fan.apart, JSON.stringify(fan));
-ok('the fan splits its items evenly between two rings', fan.count === 4 && fan.inner === 2, JSON.stringify(fan));
-ok('the light fades out before every edge of its box', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).maskImage.startsWith('radial-gradient(closest-side')));
-ok('the light is a soft glow with a narrow ray from the toggle', await panel.$eval('.preset-beam', (beam) => getComputedStyle(beam).backgroundImage.startsWith('radial-gradient') && getComputedStyle(beam, '::before').backgroundImage.includes('conic-gradient') && parseFloat(beam.parentElement.style.getPropertyValue('--beam-span')) <= 80));
+ok('the popover grows from the middle of its toggle', await panel.evaluate(() => {
+  const toggle = document.querySelector('.preset-group[data-group="dev"]').getBoundingClientRect();
+  const tray = document.querySelector('.preset-tray');
+  const [x, y] = getComputedStyle(tray).transformOrigin.split(' ').map(parseFloat);
+  const box = tray.getBoundingClientRect();
+  return Math.abs(box.left + x - (toggle.left + toggle.width / 2)) <= 2 && Math.abs(y - box.height) <= 2;
+}));
 const controls = await panel.evaluate(() => {
   const pin = document.querySelector('.preset-pin');
   const run = pin.previousElementSibling;
@@ -54,7 +58,7 @@ await page.locator('#crest').screenshot({ path: 'preset-groups.png' });
 await panel.click('.preset-group[data-group="freelance"]');
 await panel.waitForTimeout(700);
 ok('switching sets leaves one tray', (await panel.$$('.preset-tray')).length === 1 && (await panel.getAttribute('.preset-tray', 'data-group')) === 'freelance');
-ok('a three-item set keeps its items apart', await panel.evaluate(() => { const boxes = [...document.querySelectorAll('.preset-tray .preset-item')].map((item) => item.getBoundingClientRect()); return boxes.every((a, i) => boxes.every((b, j) => j <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }));
+ok('a set in the middle keeps its popover inside the window', await panel.evaluate(() => { const box = document.querySelector('.preset-tray').getBoundingClientRect(); return box.left >= 0 && box.right <= document.documentElement.clientWidth && box.top >= 0; }));
 await page.locator('#crest').screenshot({ path: 'preset-groups-middle.png' });
 await panel.click('.preset-group[data-group="design"]');
 await panel.waitForTimeout(700);
@@ -84,13 +88,13 @@ ok('Escape folds the set and returns focus to its toggle', await panel.$('.prese
 const reversal = await panel.evaluate(async () => {
   document.querySelector('.preset-group[data-group="freelance"]').click();
   await new Promise((resolve) => setTimeout(resolve, 140));
-  const before = [...document.querySelectorAll('.preset-tray:not(.is-leaving) .preset-item')].map((item) => Number(getComputedStyle(item).opacity));
+  const before = Number(getComputedStyle(document.querySelector('.preset-tray:not(.is-leaving)')).opacity);
   document.querySelector('.preset-group[data-group="freelance"]').click();
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const after = [...document.querySelectorAll('.preset-tray.is-leaving .preset-item')].map((item) => Number(getComputedStyle(item).opacity));
+  const after = Number(getComputedStyle(document.querySelector('.preset-tray.is-leaving')).opacity);
   return { before, after };
 });
-ok('closing a set mid-open turns back from where it is, without a flash', reversal.after.length === 3 && reversal.after.every((value, index) => value <= reversal.before[index] + 0.02), JSON.stringify(reversal));
+ok('closing a set mid-open turns back from where it is, without a flash', reversal.after <= reversal.before + 0.02, JSON.stringify(reversal));
 await panel.waitForTimeout(400);
 await panel.click('.preset-group[data-group="freelance"]');
 await panel.click('.preset-run[data-preset="redflags"]');
@@ -104,5 +108,16 @@ await panel.waitForFunction(() => !document.querySelector('.preset-tray'), null,
 ok('a click outside folds the set', await panel.$('.preset-tray') === null);
 await page.emulateMedia({ reducedMotion: 'reduce' });
 await panel.click('.preset-group[data-group="design"]');
-ok('reduced motion opens a set without animation', (await panel.$$eval('.preset-item', (items) => items.filter((item) => item.getAnimations().length > 0).length)) === 0);
+const calm = await panel.$eval('.preset-tray', (tray) => tray.getAnimations().flatMap((animation) => animation.effect.getKeyframes()).filter((frame) => frame.transform).length);
+ok('reduced motion opens a set with a fade only', calm === 0, String(calm));
+await panel.press('.preset-group[data-group="design"]', 'Escape');
+await panel.waitForFunction(() => !document.querySelector('.preset-tray'), null, { timeout: 3000 }).catch(() => {});
+await panel.focus('.preset-group[data-group="dev"]');
+await page.keyboard.press('Enter');
+ok('opening a set from the keyboard moves focus to its first skill', await panel.evaluate(() => document.activeElement === document.querySelector('.preset-tray .preset-run')));
+await page.keyboard.press('ArrowDown');
+ok('ArrowDown moves to the next skill', await panel.evaluate(() => document.activeElement === document.querySelectorAll('.preset-tray .preset-run')[1]));
+await page.keyboard.press('ArrowUp');
+await page.keyboard.press('ArrowUp');
+ok('ArrowUp from the first skill wraps to the last', await panel.evaluate(() => { const runs = document.querySelectorAll('.preset-tray .preset-run'); return document.activeElement === runs[runs.length - 1]; }));
 await context.close(); server.close();

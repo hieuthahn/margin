@@ -1,5 +1,5 @@
-import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
-import { connectToBackground, followBottom, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, updateSendState } from './panel-session.js';
+import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, updateSendState } from './panel-session.js';
 import { runUserAction } from './panel-messages.js';
 import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { addFiles, closeMenu, pickMenu, renderContext, takeContext, toggleDictation, updateMenu } from './panel-composer.js';
 import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-bar.js';
 import { installPresets } from './panel-presets.js';
+import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
 import { saveConversation } from './history-store.js';
 import { selectionItem } from './context-items.js';
@@ -28,7 +29,11 @@ export function wireThreadAndComposer () {
     document.documentElement.classList.add('embedded');
     window.addEventListener('message', (event) => {
       if (event.source === window.parent && event.data?.type === 'margin:opened' && historyView.hidden) {
-        state.promptInput.focus();
+        if (isOnboardingLocked()) {
+          onboardRoot.querySelector('input, button, a')?.focus({ preventScroll: true });
+        } else {
+          state.promptInput.focus();
+        }
       }
     });
   }
@@ -123,7 +128,7 @@ export function wireThreadAndComposer () {
   });
   jumpButton.addEventListener('click', () => {
     state.stickToBottom = true;
-    thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' });
+    thread.scrollTo({ top: thread.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' });
   });
   queueList.addEventListener('click', (event) => {
     const row = event.target.closest('.queued');
@@ -169,7 +174,7 @@ export function wireThreadAndComposer () {
   });
   document.getElementById('attach').addEventListener('click', () => fileInput.click());
   composer.addEventListener('pointerdown', (event) => {
-    if (state.promptInput.element.contains(event.target) || event.target.closest('button, input, a, .dd, .context-chip, .slash-menu, [popover]')) {
+    if (isOnboardingLocked() || state.promptInput.element.contains(event.target) || event.target.closest('button, input, a, .dd, .context-chip, .slash-menu, [popover]')) {
       return;
     }
     event.preventDefault();
@@ -242,7 +247,7 @@ export function wireBarAndTools () {
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
       renderToolTips();
     }
-    if (changes.providers || changes.providerChain) {
+    if (['providers', 'providerChain', 'providerMode', 'language', 'cliModels'].some((key) => changes[key])) {
       state.onboarding.refresh();
     }
     if (changes.role || changes.firstAnswerAt) {
@@ -366,6 +371,9 @@ export function wireBarAndTools () {
   document.getElementById('steer-hint').textContent = t('composer.steerHint', { key: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↵' : 'Ctrl+↵' });
   composer.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (isOnboardingLocked()) {
+      return;
+    }
     const now = submitNow;
     submitNow = false;
     const question = state.promptInput.value.trim();

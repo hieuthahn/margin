@@ -13,7 +13,7 @@ export const VI_PANEL = Object.freeze({
     'presets.aria': 'Tác vụ nhanh',
     'task.summary': 'Tóm tắt',
     'task.requirements': 'Yêu cầu khách hàng',
-    'task.design': 'Design system',
+    'task.design': 'Hệ thống thiết kế',
     'task.tasks': 'Chia việc',
     'task.chat': 'Hỏi đáp',
     'empty.title': 'Hỏi về trang đang mở',

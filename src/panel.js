@@ -4,7 +4,7 @@ import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
 import { chatBack, composer, embedded, postToHost, sidePanel, rearmFrameToken, emptyHint, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
 import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-composer.js';
-import { closePanel, updateSendState } from './panel-session.js';
+import { closePanel, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
 import { EFFORT_OPTIONS, effortOptions, saveSettings } from './settings.js';
 import { openShortcutSettings } from './shortcut.js';
@@ -110,10 +110,15 @@ state.onboarding = mountOnboarding({
   onChange (shown) {
     state.onboardingShown = shown;
     emptyHint.classList.toggle('onboarding', shown);
+    syncOnboardingLock();
     renderToolTips();
     renderShortcutNotice();
   },
   onReady () {
+    state.onboardingShown = false;
+    onboardRoot.hidden = true;
+    emptyHint.classList.remove('onboarding');
+    syncOnboardingLock();
     state.onboarding.refresh();
     appendMessage('meta', t('onboard.ready'));
     state.promptInput.focus();

@@ -10,9 +10,9 @@
   align-items: center;
   gap: 5px;
   padding: 5px 9px 5px 12px;
-  border: 1px dashed var(--border);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: transparent;
+  background: var(--surface-muted);
   color: var(--text-muted);
   font-size: 13px;
   user-select: none;
@@ -32,7 +32,6 @@
 }
 
 .preset-group[aria-expanded="true"] {
-  border-style: solid;
   border-color: color-mix(in oklch, var(--accent) 35%, transparent);
   background: var(--accent-soft);
   color: color-mix(in oklch, var(--accent) 75%, var(--text));
@@ -47,7 +46,7 @@
   min-width: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--surface-muted);
+  background: var(--surface-hover);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 16px;
@@ -58,82 +57,137 @@
   position: relative;
 }
 
+.presets.is-inert {
+  pointer-events: none;
+}
+
+.preset-group:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .preset-pins {
   transition: opacity 200ms ease;
 }
 
-.presets:has(.preset-tray:not(.is-leaving)) .preset-pins {
-  opacity: 0;
-  pointer-events: none;
+@property --pins-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --pins-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes pins-fade-start {
+  to {
+    --pins-fade-start: 24px;
+  }
+}
+
+@keyframes pins-fade-end {
+  from {
+    --pins-fade-end: 24px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .chat-view:has(.thread > .message.user) .preset-pins {
+    mask-image: linear-gradient(to right, transparent, #000 var(--pins-fade-start), #000 calc(100% - var(--pins-fade-end)), transparent);
+    animation: pins-fade-start linear both, pins-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 24px, calc(100% - 24px) 100%;
+  }
 }
 
 .preset-tray {
   position: absolute;
   z-index: 5;
-  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: min(264px, calc(100vw - 12px));
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+}
+
+.preset-tray.is-leaving {
   pointer-events: none;
 }
 
-.preset-tray .preset-item {
-  position: absolute;
-  white-space: nowrap;
-  pointer-events: auto;
-}
-
-.preset-tray.is-leaving .preset-item {
-  pointer-events: none;
-}
-
-.preset-beam {
-  --glow: color-mix(in oklch, var(--accent) 24%, transparent);
-  --ray: color-mix(in oklch, var(--accent) 22%, transparent);
-  position: absolute;
-  z-index: -1;
-  inset: calc(-1 * var(--glow-lift, 90px)) 0 calc(-1 * var(--drop, 10px));
-  background:
-    radial-gradient(var(--glow-w, 160px) var(--glow-h, 90px) at var(--glow-x, 50%) var(--glow-y, 50%), var(--glow), color-mix(in oklch, var(--accent) 10%, transparent) 50%, transparent 100%);
-  -webkit-mask-image: radial-gradient(closest-side, black 55%, transparent);
-  mask-image: radial-gradient(closest-side, black 55%, transparent);
-  transform-origin: var(--apex, 50%) 100%;
-  pointer-events: none;
-}
-
-.preset-beam::before {
-  position: absolute;
-  inset: 0;
-  background: conic-gradient(from var(--beam-from, -40deg) at var(--apex, 50%) 100%, transparent 0deg, var(--ray) var(--feather, 20deg), var(--ray) calc(var(--beam-span, 80deg) - var(--feather, 20deg)), transparent var(--beam-span, 80deg), transparent 360deg);
-  -webkit-mask-image: radial-gradient(circle at var(--apex, 50%) 100%, black 0, rgb(0 0 0 / 0.5) calc(var(--beam-reach, 200px) * 0.55), transparent var(--beam-reach, 200px));
-  mask-image: radial-gradient(circle at var(--apex, 50%) 100%, black 0, rgb(0 0 0 / 0.5) calc(var(--beam-reach, 200px) * 0.55), transparent var(--beam-reach, 200px));
-  filter: blur(10px);
-  content: "";
-}
-
-.preset-group[aria-expanded="true"] {
-  box-shadow: 0 -4px 14px -4px color-mix(in oklch, var(--accent) 45%, transparent);
+.preset-tray-title {
+  padding: 4px 8px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .preset-item {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-raised);
-  box-shadow: 0 6px 16px -8px oklch(0% 0 0 / 0.3);
-  transition: border-color 150ms ease, background-color 150ms ease;
+  min-height: 36px;
+  border-radius: 8px;
+  transition: background-color 150ms ease;
 }
 
 .preset-item.is-suggested {
-  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
   background: var(--accent-soft);
 }
 
 .preset-run {
-  padding: 5px 2px 5px 12px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 8px;
   border: 0;
+  border-radius: 8px;
   background: none;
   color: var(--text);
   font-size: 13px;
+  text-align: start;
   cursor: pointer;
+}
+
+.preset-run:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.preset-label {
+  overflow: clip;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-icon {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  place-items: center;
+}
+
+.preset-icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .preset-run:disabled {
@@ -185,8 +239,7 @@
   transform: scale(0.97);
 }
 
-.preset.is-suggested::before,
-.preset-item.is-suggested .preset-run::before {
+.preset.is-suggested::before {
   margin-inline-end: 4px;
   content: "✦";
   font-size: 11px;
@@ -194,13 +247,12 @@
 
 @media (hover: hover) and (pointer: fine) {
   .preset-group:hover {
-    border-color: color-mix(in oklch, var(--accent) 45%, var(--border));
+    background: var(--surface-hover);
     color: var(--text);
   }
 
   .preset-item:hover {
-    border-color: color-mix(in oklch, var(--accent) 45%, var(--border));
-    background: var(--surface-muted);
+    background: var(--surface-hover);
   }
 
   .preset-pin:hover {

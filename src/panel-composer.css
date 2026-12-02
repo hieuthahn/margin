@@ -20,6 +20,18 @@
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.composer[inert] {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.composer[inert]:focus-within {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
 .composer .ProseMirror {
   min-block-size: 44px;
   max-block-size: 180px;
@@ -266,7 +278,7 @@ body.busy.has-draft .send .stop-icon {
 .queued-label {
   flex: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .queued-text {

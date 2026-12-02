@@ -7,6 +7,11 @@ import { hostsOverlay } from './platform.js';
 import { readShortcut } from './shortcut.js';
 
 const LAYOUT_ICON = '<svg class="dd-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path class="glyph-sidebar" d="M15 4v16"/><rect class="glyph-floating" x="12" y="12" width="6" height="4" rx="1" fill="currentColor"/></svg>';
+const MODE_ICONS = Object.freeze({
+  push: '<svg class="dd-opt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>',
+  overlay: '<svg class="dd-opt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor"/></svg>',
+  newTab: '<svg class="dd-opt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+});
 const firefoxSidebar = Boolean(chrome.runtime.getManifest().sidebar_action);
 const modeOf = (stored) => (stored === 'push' ? 'push' : 'overlay');
 let storedMode = 'overlay';
@@ -58,9 +63,9 @@ export async function mountModeSwitcher () {
   const { shortcut } = firefoxSidebar && embedded ? await readShortcut().catch(() => ({ shortcut: '' })) : { shortcut: '' };
   const switcher = createDropdown({
     options: [
-      { value: 'push', label: t('mode.sidebar'), hint: shortcut && t('mode.pressKey', { key: shortcut }) },
-      { value: 'overlay', label: t('mode.floating') },
-      { value: 'new-tab', label: t('mode.newTab'), action: true, divided: true },
+      { value: 'push', label: t('mode.sidebar'), icon: MODE_ICONS.push, hint: shortcut && t('mode.pressKey', { key: shortcut }) },
+      { value: 'overlay', label: t('mode.floating'), icon: MODE_ICONS.overlay },
+      { value: 'new-tab', label: t('mode.newTab'), icon: MODE_ICONS.newTab, action: true, divided: true },
     ],
     value: modeOf(sidebarMode),
     label: t('mode.label'),

@@ -2,8 +2,10 @@ import { t } from './i18n.js';
 import { skillLabel } from './skills.js';
 import { suggestedSkill } from './page-suggestions.js';
 import { presetNav } from './panel-dom.js';
+import { isOnboardingLocked } from './panel-session.js';
 import { state } from './panel-state.js';
-import { buildTray, fanOut, foldAway, placeTray, reducedMotion } from './panel-tray.js';
+import { buildTray, foldAway, placeTray, popIn, reducedMotion } from './panel-tray.js';
+import { skillIcon } from './skill-icons.js';
 
 const GROUPS = Object.freeze(['read', 'dev', 'analyst', 'design', 'freelance', 'mine']);
 const ROLE_GROUPS = Object.freeze({ general: 'read', developer: 'dev', analyst: 'analyst', designer: 'design', freelancer: 'freelance' });
@@ -56,7 +58,7 @@ function buildPreset (skill, suggested) {
   button.dataset.preset = skill.id;
   button.title = suggested ? `/${skill.slash} · ${t('preset.suggested')}` : `/${skill.slash}`;
   button.textContent = skillLabel(skill);
-  button.disabled = Boolean(state.activeRequest);
+  button.disabled = Boolean(state.activeRequest) || isOnboardingLocked();
 
   return button;
 }
@@ -72,6 +74,7 @@ function buildGroupToggle (group, count) {
   button.type = 'button';
   button.className = 'preset-group';
   button.dataset.group = group;
+  button.disabled = isOnboardingLocked();
   button.setAttribute('aria-expanded', String(group === openGroup));
   button.setAttribute('aria-controls', TRAY_ID);
   const label = document.createElement('span');
@@ -102,8 +105,9 @@ function buildItem (skill, suggested) {
   run.type = 'button';
   run.className = 'preset-run';
   run.dataset.preset = skill.id;
-  run.title = `/${skill.slash}`;
-  run.textContent = label;
+  run.title = `${label} · /${skill.slash}`;
+  run.innerHTML = `<span class="preset-icon">${skillIcon(skill)}</span><span class="preset-label"></span>`;
+  run.lastElementChild.textContent = label;
   run.disabled = Boolean(state.activeRequest);
   const pin = document.createElement('button');
   pin.type = 'button';
@@ -203,7 +207,7 @@ function renderTray (open, suggested, animate) {
   }
   placeTray(tray, toggle, presetNav);
   if (animate && !same) {
-    fanOut(tray, toggle);
+    popIn(tray);
   }
 }
 
@@ -220,7 +224,8 @@ export function renderPresets ({ animate = false } = {}) {
   const groups = GROUPS.filter((group) => shown.includes(group)).sort((a, b) => shown.indexOf(a) - shown.indexOf(b))
     .map((group) => ({ group, skills: enabled.filter((skill) => groupOf(skill) === group) }))
     .filter(({ skills }) => skills.length > 0);
-  if (!groups.some(({ group }) => group === openGroup)) {
+  const locked = isOnboardingLocked();
+  if (locked || !groups.some(({ group }) => group === openGroup)) {
     openGroup = '';
   }
 
@@ -229,6 +234,8 @@ export function renderPresets ({ animate = false } = {}) {
   pins.hidden = pinned.length === 0;
   navRow('preset-groups').replaceChildren(...groups.map(({ group, skills }) => buildGroupToggle(group, skills.length)));
   presetNav.hidden = enabled.length === 0;
+  presetNav.inert = locked;
+  presetNav.classList.toggle('is-inert', locked);
   if (focused) {
     presetNav.querySelector(focused)?.focus();
   }
@@ -236,19 +243,26 @@ export function renderPresets ({ animate = false } = {}) {
 }
 
 /**
- * Open a group, fold it away when it is already open, or swap one open group for another in one motion.
+ * Open a group, fold it away when it is already open, or swap one open group for another at once.
  * @param {string} group
+ * @param {boolean} [fromKeyboard] moves focus into the opened set
  * @returns {Promise<void>}
  */
-async function toggleGroup (group) {
+async function toggleGroup (group, fromKeyboard = false) {
   const leaving = liveTray();
-  const closing = leaving ? foldAway(leaving, presetNav.querySelector(`.preset-group[data-group="${leaving.dataset.group}"]`)) : Promise.resolve();
   openGroup = openGroup === group ? '' : group;
+  if (leaving && openGroup) {
+    leaving.remove();
+  }
+  const closing = leaving && !openGroup ? foldAway(leaving) : Promise.resolve();
   for (const toggle of presetNav.querySelectorAll('.preset-group')) {
     toggle.setAttribute('aria-expanded', String(toggle.dataset.group === openGroup));
   }
   if (openGroup) {
     renderPresets({ animate: true });
+    if (fromKeyboard) {
+      liveTray()?.querySelector('.preset-run')?.focus();
+    }
   }
   await closing;
 }
@@ -279,6 +293,9 @@ async function togglePin (id) {
  */
 export function installPresets (run) {
   presetNav.addEventListener('click', (event) => {
+    if (isOnboardingLocked()) {
+      return;
+    }
     const runner = event.target.closest('.preset, .preset-run');
     const toggle = event.target.closest('.preset-group');
     const pin = event.target.closest('.preset-pin');
@@ -288,7 +305,7 @@ export function installPresets (run) {
       renderPresets();
       run(skill);
     } else if (toggle) {
-      toggleGroup(toggle.dataset.group);
+      toggleGroup(toggle.dataset.group, event.detail === 0);
     } else if (pin) {
       togglePin(pin.dataset.pin);
     }
@@ -299,7 +316,13 @@ export function installPresets (run) {
     }
   });
   presetNav.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && openGroup) {
+    const tray = event.target.closest('.preset-tray');
+    if (tray && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      const runs = [...tray.querySelectorAll('.preset-run')];
+      const at = runs.indexOf(event.target.closest('.preset-item')?.querySelector('.preset-run'));
+      runs[(at + (event.key === 'ArrowDown' ? 1 : -1) + runs.length) % runs.length]?.focus();
+    } else if (event.key === 'Escape' && openGroup) {
       event.preventDefault();
       const group = openGroup;
       presetNav.querySelector(`.preset-group[data-group="${group}"]`)?.focus();

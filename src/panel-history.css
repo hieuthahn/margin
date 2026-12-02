@@ -2,7 +2,7 @@
   flex-shrink: 0;
   margin: 6px 14px 10px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -104,7 +104,7 @@ kbd {
 .history-group {
   margin: 14px 8px 4px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -125,12 +125,6 @@ kbd {
   text-align: start;
   cursor: pointer;
   transition: background-color 150ms ease, transform 160ms var(--ease-out);
-}
-
-.history-list.stagger .history-row,
-.history-list.stagger .history-group {
-  animation: message-in 220ms var(--ease-out) backwards;
-  animation-delay: calc(min(var(--index), 10) * 30ms);
 }
 
 .history-item.current {
@@ -273,10 +267,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .view,
-  .message.enter,
-  .history-list.stagger .history-row,
-  .history-list.stagger .history-group {
+  .message.enter {
     animation-name: block-in;
   }
 

@@ -444,6 +444,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tools-pop {
+    transform: none;
+    transition: opacity 150ms var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete;
+  }
+
   .tools-switch,
   .tools-switch::after {
     transition: none;

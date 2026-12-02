@@ -1,4 +1,4 @@
-import { boundTab, contextItems, embedded, pageChip, postToHost, pageChipLabel, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
+import { boundTab, composer, contextItems, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
 import { listConversations } from './history-store.js';
 import { openConversation, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -96,9 +96,36 @@ export async function syncConversation (change) {
 }
 
 /**
+ * Tell whether the setup card is on screen and blocking the chat controls.
+ * @returns {boolean}
+ */
+export function isOnboardingLocked () {
+  return Boolean(state.onboardingShown && !emptyHint.hidden && !onboardRoot.hidden);
+}
+
+/**
+ * Lock presets and composer while the setup card is on screen, and hand focus to the card.
+ */
+export function syncOnboardingLock () {
+  const locked = isOnboardingLocked();
+  composer.inert = locked;
+  presetNav.inert = locked;
+  presetNav.classList.toggle('is-inert', locked);
+  state.promptInput?.editor.setEditable(!locked, false);
+  for (const button of presetNav.querySelectorAll('.preset, .preset-run, .preset-group')) {
+    button.disabled = locked || (Boolean(state.activeRequest) && !button.classList.contains('preset-group'));
+  }
+  updateSendState();
+  if (locked && (!document.activeElement || document.activeElement === document.body || composer.contains(document.activeElement) || presetNav.contains(document.activeElement))) {
+    onboardRoot.querySelector('input, button, a')?.focus({ preventScroll: true });
+  }
+}
+
+/**
  * Enable the send button only when there is text to send or a reply to stop.
  */
 export function updateSendState () {
+  const locked = isOnboardingLocked();
   const hasDraft = !state.promptInput.isEmpty || contextItems.some((item) => !item.loading && !item.error);
   document.body.classList.toggle('has-draft', hasDraft);
   if (hasDraft && document.body.classList.contains('busy')) {
@@ -106,7 +133,7 @@ export function updateSendState () {
   } else {
     document.getElementById('prompt')?.removeAttribute('aria-describedby');
   }
-  sendButton.disabled = !state.activeRequest && !hasDraft;
+  sendButton.disabled = locked || (!state.activeRequest && !hasDraft);
   sendButton.setAttribute('aria-label', t(!state.activeRequest ? 'composer.send' : hasDraft ? 'composer.queue' : 'composer.stop'));
 }
 

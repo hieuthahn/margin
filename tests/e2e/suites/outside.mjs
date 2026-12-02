@@ -10,6 +10,7 @@ const context = await chromium.launchPersistentContext('', {
 });
 let [sw] = context.serviceWorkers();
 sw ??= await context.waitForEvent('serviceworker');
+await sw.evaluate((base) => chrome.storage.local.set({ providers: [{ id: 'ds', preset: 'deepseek', label: 'DeepSeek', baseUrl: base, defaultModel: 'm-a', models: ['m-a'] }], providerChain: [{ id: 'ds', enabled: true }, { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }], providerKeys: { ds: 'k' } }), `http://127.0.0.1:${port}/v1`);
 const ok = (label, cond, extra = '') => console.log(cond ? 'PASS' : 'FAIL', label, extra);
 const run = (action) => sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page')); const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [${JSON.stringify(action)}, tab.id, await mintPanelToken(tab.id)] }); return r.result; })()`);
 const page = await context.newPage();
