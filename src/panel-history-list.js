@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { chatBack, historyList, historySearch, historyView } from './panel-dom.js';
 import { clearQueue } from './panel-session.js';
 import { openConversation, resetThread } from './panel-history.js';
-import { listConversations, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
+import { deletedConversation, listConversations, pruneExpiredTombstones, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
 import { matchesQuery, siteGroups, timeGroups } from './history-groups.js';
 import { buildFavicon, buildHistoryRow, CHEVRON_ICON } from './history-row.js';
 import { state } from './panel-state.js';
@@ -29,6 +29,16 @@ async function loadGroupBy () {
 }
 
 /**
+ * Prune expired delete tombstones now and again when the oldest one that remains expires.
+ */
+async function prunePendingTombstones () {
+  const wait = await pruneExpiredTombstones();
+  if (wait !== null) {
+    setTimeout(prunePendingTombstones, wait + 50);
+  }
+}
+
+/**
  * Drop a pending Undo when its time ends and redraw the list without it.
  * @param {string} id
  */
@@ -39,6 +49,7 @@ async function expireUndo (id) {
   if (hadFocus) {
     historySearch.focus();
   }
+  await pruneExpiredTombstones();
 }
 
 /**
@@ -161,7 +172,7 @@ function buildRow (stored, query, bySite) {
 
         return;
       }
-      startUndo(stored, token);
+      startUndo((await deletedConversation(token)) ?? stored, token);
       await renderHistory();
       historyList.querySelector(`.history-undo[data-id="${CSS.escape(stored.id)}"] button`)?.focus();
     },
@@ -171,10 +182,13 @@ function buildRow (stored, query, bySite) {
 }
 
 /**
- * Collapse or expand a site group and keep focus on its heading.
+ * Collapse or expand a site group and keep focus on its heading, except while a search shows every match.
  * @param {string} key
  */
 async function toggleSite (key) {
+  if (historySearch.value.trim()) {
+    return;
+  }
   if (!collapsedSites.delete(key)) {
     collapsedSites.add(key);
   }
@@ -197,6 +211,9 @@ function buildGroupHeading (group, bySite, collapsed) {
     heading.type = 'button';
     heading.classList.add('history-site');
     heading.setAttribute('aria-expanded', String(!collapsed));
+    if (historySearch.value.trim()) {
+      heading.setAttribute('aria-disabled', 'true');
+    }
     heading.addEventListener('click', () => toggleSite(group.key));
     const chevron = document.createElement('span');
     chevron.className = 'history-chevron';
@@ -271,16 +288,13 @@ export async function renderHistory () {
   for (const group of bySite ? siteGroups(conversations) : timeGroups(conversations)) {
     const collapsed = bySite && !query && collapsedSites.has(group.key);
     fragment.append(buildGroupHeading(group, bySite, collapsed));
-    if (collapsed) {
-      continue;
-    }
     const preview = bySite && !query && !expandedSites.has(group.key) && group.items.length > SITE_PREVIEW_ROWS + 1;
-    const shown = preview ? group.items.filter((conversation, index) => index < SITE_PREVIEW_ROWS || pendingUndo.has(conversation.id)) : group.items;
-    for (const conversation of shown) {
+    const visible = group.items.filter((conversation, index) => pendingUndo.has(conversation.id) || (!collapsed && (!preview || index < SITE_PREVIEW_ROWS)));
+    for (const conversation of visible) {
       fragment.append(pendingUndo.has(conversation.id) ? buildUndoRow(pendingUndo.get(conversation.id)) : buildRow(conversation, query, bySite));
     }
-    const hidden = group.items.filter((conversation) => !shown.includes(conversation));
-    if (hidden.length > 0) {
+    const hidden = group.items.filter((conversation) => !visible.includes(conversation));
+    if (!collapsed && hidden.length > 0) {
       fragment.append(buildMoreButton(group.key, hidden));
     }
   }
@@ -291,6 +305,7 @@ export async function renderHistory () {
  * Wire the search box, the grouping switch and the / shortcut that focuses the search.
  */
 export function wireHistoryList () {
+  prunePendingTombstones();
   historySearch.addEventListener('input', () => renderHistory());
   historyView.querySelector('.history-view-switch').addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-view]');

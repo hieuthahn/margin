@@ -154,6 +154,21 @@ async function expiredTombstonePatch () {
 }
 
 /**
+ * Drop expired delete tombstones so a deleted chat does not stay in storage until the next write.
+ * @returns {Promise<number | null>} milliseconds until the oldest remaining tombstone expires, or null when none remains
+ */
+export async function pruneExpiredTombstones () {
+  return withStorageLock(STORAGE_KEY, async () => {
+    const { live, recorded } = await readTombstones();
+    if (live.length !== recorded.length) {
+      await chrome.storage.local.set({ [TOMBSTONE_KEY]: live });
+    }
+
+    return live.length > 0 ? Math.min(...live.map((tombstone) => tombstone.deletedAt + UNDO_WINDOW_MS)) - Date.now() : null;
+  });
+}
+
+/**
  * Put a deleted conversation back when its tombstone is the latest for the id, still inside the Undo window and the id is absent from storage.
  * A refusal because the pinned chats leave no room keeps the tombstone and its original delete time.
  * @param {string} token the token removeConversation returned
@@ -230,6 +245,17 @@ export async function removeConversation (id) {
 
     return token;
   });
+}
+
+/**
+ * Read the conversation a live delete tombstone holds.
+ * @param {string} token the token removeConversation returned
+ * @returns {Promise<Conversation | null>} null when the tombstone is gone
+ */
+export async function deletedConversation (token) {
+  const { live } = await readTombstones();
+
+  return live.find((tombstone) => tombstone.token === token)?.conversation ?? null;
 }
 
 /**

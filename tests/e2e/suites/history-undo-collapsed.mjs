@@ -1,0 +1,21 @@
+import { setup, ok } from '../harness.mjs';
+import { conv, openHistory, seed } from '../history-seed.mjs';
+
+const { context, sw, panel, server } = await setup();
+const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations ?? []);
+const rows = ['One', 'Two'].map((title, index) => conv({ title, url: 'https://example.com/page', at: Date.now() - (index + 1) * 1000 }));
+await seed(sw, rows);
+await openHistory(panel);
+await panel.click('.history-view-switch button[data-view="site"]');
+await panel.waitForSelector('.history-site');
+await panel.hover(`.history-row[data-id="${rows[0].id}"]`);
+await panel.click(`.history-row[data-id="${rows[0].id}"] .history-delete`);
+await panel.waitForSelector('.history-undo');
+await panel.click('.history-site');
+await panel.waitForFunction(() => document.querySelector('.history-site')?.getAttribute('aria-expanded') === 'false');
+ok('collapsing a site group keeps its pending Undo row', (await panel.$$('.history-undo')).length === 1);
+ok('collapsing a site group still hides its other rows', (await panel.$$('.history-row')).length === 0);
+await panel.click('.history-undo-button').catch(() => null);
+await panel.waitForFunction(() => !document.querySelector('.history-undo'), null, { timeout: 4000 }).catch(() => null);
+ok('the Undo row of a collapsed group restores the chat', (await stored()).some((entry) => entry.id === rows[0].id));
+await context.close(); server.close();
