@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { chatBack, historyList, historySearch, historyView } from './panel-dom.js';
 import { clearQueue } from './panel-session.js';
 import { openConversation, resetThread } from './panel-history.js';
-import { deletedConversation, listConversations, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
+import { deletedConversation, listConversations, pruneExpiredTombstones, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
 import { matchesQuery, siteGroups, timeGroups } from './history-groups.js';
 import { buildFavicon, buildHistoryRow, CHEVRON_ICON } from './history-row.js';
 import { state } from './panel-state.js';
@@ -39,6 +39,7 @@ async function expireUndo (id) {
   if (hadFocus) {
     historySearch.focus();
   }
+  await pruneExpiredTombstones();
 }
 
 /**
@@ -294,6 +295,7 @@ export async function renderHistory () {
  * Wire the search box, the grouping switch and the / shortcut that focuses the search.
  */
 export function wireHistoryList () {
+  pruneExpiredTombstones();
   historySearch.addEventListener('input', () => renderHistory());
   historyView.querySelector('.history-view-switch').addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-view]');
