@@ -24,6 +24,15 @@ export function holdsClaim (id) {
 }
 
 /**
+ * Tell whether this panel may save the conversation, which holds when it owns the claim or the browser has no locks.
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function mayWrite (id) {
+  return releasers.has(id) || !globalThis.navigator?.locks?.request;
+}
+
+/**
  * Hold the lock of a conversation until it is released or this panel closes.
  * @param {string} id
  * @param {LockOptions} options

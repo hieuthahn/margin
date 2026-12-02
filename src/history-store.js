@@ -1,3 +1,4 @@
+import { mayWrite } from './conversation-claim.js';
 import { withStorageLock } from './storage-lock.js';
 
 const STORAGE_KEY = 'conversations';
@@ -62,9 +63,9 @@ export async function listConversations () {
 }
 
 /**
- * Persist a conversation, rejecting a save when the conversation was deleted or changed in storage since this copy was loaded.
+ * Persist a conversation, rejecting a save when this panel lost the claim or the conversation was deleted or changed in storage since this copy was loaded.
  * @param {Conversation} conversation
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' }>}
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' }>}
  */
 export async function saveConversation (conversation) {
   return withStorageLock(STORAGE_KEY, async () => {
@@ -76,6 +77,9 @@ export async function saveConversation (conversation) {
     const expected = baseVersions.get(conversation);
     if (existing && expected !== undefined && expected !== versionTag(existing)) {
       return { ok: false, reason: 'stale' };
+    }
+    if (!mayWrite(conversation.id)) {
+      return { ok: false, reason: 'unclaimed' };
     }
     const nextRev = (existing?.rev ?? 0) + 1;
     const next = { ...conversation, rev: nextRev };

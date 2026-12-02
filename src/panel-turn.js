@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 import { describeError, hostInstalled, isMissingHost, streamReply } from './llm.js';
 import { hasNative } from './permissions.js';
+import { mayWrite } from './conversation-claim.js';
 import { followBottom, runExclusive } from './panel-session.js';
 import { buildChain, cliModelName, loadCliModels, loadProviderKeys, loadSettings, providerLabel, rememberModelVersion, saveModelOverride } from './settings.js';
 import { hostBrowserTools, loadBrowserTools } from './browser-tools.js';
@@ -342,7 +343,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     settleTurn();
     announceReply(state.conversation !== conversation ? '' : ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
   }
-  if (switchTo && state.conversation === conversation) {
+  if (switchTo && state.conversation === conversation && mayWrite(conversation.id)) {
     return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });
   }
 
