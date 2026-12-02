@@ -2,6 +2,7 @@
  * Collect what Readability drops from one frame: comments, shadow roots, tables, images and linked files. Runs in the page.
  * @returns {{
  *   url: string,
+ *   origin: string,
  *   text: string,
  *   comments: Array<string>,
  *   shadowText: string,
@@ -139,6 +140,7 @@ export function collectPageExtras () {
 
   return {
     url: location.href,
+    origin: self.origin,
     text: clean(bodyText),
     comments,
     shadowText: shadowParts.join('\n\n'),
@@ -149,14 +151,15 @@ export function collectPageExtras () {
 }
 
 /**
- * Download a page resource with the page's own cookies and return it as a data URL. Runs in the page.
+ * Download a page resource from the frame that listed it without sending credentials cross-origin. Runs in the page.
  * @param {string} url
  * @param {number} maxBytes
  * @returns {Promise<{ dataUrl?: string, type?: string, error?: string }>}
  */
 export async function fetchPageResource (url, maxBytes) {
   try {
-    const response = await fetch(url, { credentials: 'include' });
+    const sameOrigin = self.origin !== 'null' && new URL(url, location.href).origin === self.origin;
+    const response = await fetch(url, { credentials: sameOrigin ? 'same-origin' : 'omit' });
     if (!response.ok) {
       return { error: `HTTP ${response.status}` };
     }

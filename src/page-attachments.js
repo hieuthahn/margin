@@ -9,9 +9,110 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_RESULT_CHARS = 100000;
 
 /**
- * @typedef {{ url: string, name: string, kind: 'file' | 'image' }} PageAttachment
+ * @typedef {{ url: string, name: string, kind: 'file' | 'image', frameId: number, frameOrigin: string }} PageAttachment
  * @typedef {{ text: string, images?: Array<object>, failed?: boolean }} AttachmentResult
  */
+
+/**
+ * Classify a dotted IPv4 address by its network reachability tier.
+ * @param {number} first
+ * @param {number} second
+ * @returns {'forbidden' | 'loopback' | 'private' | 'public'}
+ */
+function ipv4Space (first, second) {
+  if (first === 0 || (first === 169 && second === 254)) {
+    return 'forbidden';
+  }
+  if (first === 127) {
+    return 'loopback';
+  }
+  if (first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168) || (first === 100 && second >= 64 && second <= 127)) {
+    return 'private';
+  }
+
+  return 'public';
+}
+
+/**
+ * Classify a URL hostname into forbidden (link-local/unspecified/metadata), loopback, private or public space.
+ * @param {string} hostname
+ * @returns {'forbidden' | 'loopback' | 'private' | 'public'}
+ */
+function hostSpace (hostname) {
+  const host = String(hostname ?? '').toLowerCase().replace(/\.+$/, '');
+  if (!host) {
+    return 'forbidden';
+  }
+  if (host.startsWith('[') && host.endsWith(']')) {
+    const ip = host.slice(1, -1);
+    if (ip === '::1') {
+      return 'loopback';
+    }
+    if (ip === '::' || /^fe[89ab][0-9a-f]?:/.test(ip)) {
+      return 'forbidden';
+    }
+    const mappedHex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mappedHex) {
+      const high = Number.parseInt(mappedHex[1], 16);
+
+      return ipv4Space(high >> 8, high & 255);
+    }
+    const mappedDot = ip.match(/^::ffff:(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+    if (mappedDot) {
+      return ipv4Space(Number(mappedDot[1]), Number(mappedDot[2]));
+    }
+
+    return /^f[cd][0-9a-f]{2}:/.test(ip) ? 'private' : 'public';
+  }
+  const ipv4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (ipv4) {
+    return ipv4Space(Number(ipv4[1]), Number(ipv4[2]));
+  }
+  if (host === 'localhost' || host.endsWith('.localhost')) {
+    return 'loopback';
+  }
+  if (host === 'metadata.google.internal' || host === 'metadata') {
+    return 'forbidden';
+  }
+
+  return !host.includes('.') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home.arpa') ? 'private' : 'public';
+}
+
+/**
+ * Decide whether Margin's extension-context fallback may fetch a URL for the frame that listed it.
+ * @param {string} url
+ * @param {string} frameOrigin
+ * @returns {{ credentials: 'include' | 'omit' } | null}
+ */
+function fallbackPolicy (url, frameOrigin) {
+  if (!frameOrigin || frameOrigin === 'null') {
+    return null;
+  }
+  let target;
+  let frame;
+  try {
+    target = new URL(url);
+    frame = new URL(frameOrigin);
+  } catch {
+    return null;
+  }
+  const targetSpace = hostSpace(target.hostname);
+  if (targetSpace === 'forbidden') {
+    return null;
+  }
+  if (target.origin === frame.origin) {
+    return { credentials: 'include' };
+  }
+  const frameSpace = hostSpace(frame.hostname);
+  if (targetSpace === 'loopback' && frameSpace !== 'loopback') {
+    return null;
+  }
+  if (targetSpace === 'private' && frameSpace !== 'private') {
+    return null;
+  }
+
+  return { credentials: 'omit' };
+}
 
 /**
  * Name an attachment from its label, else from the last part of its address.
@@ -32,30 +133,38 @@ function attachmentName (label, url) {
  */
 async function listAttachments (tabId) {
   const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: collectPageExtras }).catch(() => []);
+  const ordered = [...results].sort((left, right) => (left.frameId ?? 0) - (right.frameId ?? 0));
   const seen = new Set();
 
-  return results.flatMap((injection) => [
-    ...(injection.result?.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file' })),
-    ...(injection.result?.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image' })),
-  ]).filter((entry) => !seen.has(entry.url) && seen.add(entry.url));
+  return ordered.flatMap((injection) => {
+    const frameId = injection.frameId ?? 0;
+    const frameOrigin = injection.result?.origin ?? 'null';
+
+    return [
+      ...(injection.result?.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file', frameId, frameOrigin })),
+      ...(injection.result?.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image', frameId, frameOrigin })),
+    ];
+  }).filter((entry) => !seen.has(entry.url) && seen.add(entry.url));
 }
 
 /**
- * Download a resource through the tab first, then from Margin without cross-origin credentials.
+ * Download a resource through the listing frame first, then from Margin under the frame's security origin without following redirects.
  * @param {number} tabId
- * @param {string} url
- * @param {string} tabUrl
+ * @param {PageAttachment} entry
  * @returns {Promise<{ blob?: Blob, error?: string }>}
  */
-async function download (tabId, url, tabUrl) {
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: fetchPageResource, args: [url, MAX_BYTES] }).catch((error) => [{ result: { error: error.message } }]);
+async function download (tabId, entry) {
+  const [injection] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [entry.frameId] }, func: fetchPageResource, args: [entry.url, MAX_BYTES] }).catch((error) => [{ result: { error: error.message } }]);
   const fromTab = injection?.result ?? { error: 'the page did not answer' };
   if (fromTab.dataUrl) {
     return { blob: await (await fetch(fromTab.dataUrl)).blob() };
   }
+  const policy = fallbackPolicy(entry.url, entry.frameOrigin);
+  if (!policy) {
+    return { error: fromTab.error };
+  }
   try {
-    const sameOrigin = new URL(url).origin === new URL(tabUrl).origin;
-    const response = await fetch(url, sameOrigin ? { credentials: 'include', redirect: 'manual' } : { credentials: 'omit' });
+    const response = await fetch(entry.url, { credentials: policy.credentials, redirect: 'manual' });
     if (!response.ok) {
       return { error: fromTab.error };
     }
@@ -124,7 +233,7 @@ export async function openPageAttachments () {
       if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
         return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.`, failed: true };
       }
-      const { blob, error } = await download(tab.id, entry.url, tab.url);
+      const { blob, error } = await download(tab.id, entry);
       if (!blob) {
         return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.`, failed: true };
       }
