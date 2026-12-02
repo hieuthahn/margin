@@ -150,7 +150,7 @@ async function continueHere () {
   }
   await refreshFromStorage();
   if (state.conversation?.id === conversation.id) {
-    setReadOnly(false);
+    setReadOnly(!holdsClaim(conversation.id));
   }
 }
 
