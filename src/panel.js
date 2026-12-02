@@ -2,7 +2,7 @@ import './frame-shim.js';
 import { applyI18n, initI18n, t } from './i18n.js';
 import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
-import { chatBack, composer, embedded, postToHost, sidePanel, rearmFrameToken, emptyHint, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
+import { chatBack, composer, embedded, postToHost, sidePanel, rearmFrameToken, emptyHint, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
 import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-composer.js';
 import { clearQueue, closePanel, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
@@ -14,7 +14,8 @@ import { refreshBar, refreshPageTab, refreshSkills } from './panel-bar.js';
 import { mountOnboarding } from './onboarding.js';
 import { appendMessage } from './panel-messages.js';
 import { wireBarAndTools, wireThreadAndComposer } from './panel-wiring.js';
-import { renderHistory, resetThread, showView } from './panel-history.js';
+import { resetThread, showView } from './panel-history.js';
+import { wireHistoryList } from './panel-history-list.js';
 import { installTooltips } from './tooltip.js';
 import { syncCliModels } from './llm.js';
 import { state } from './panel-state.js';
@@ -152,7 +153,7 @@ historyView.addEventListener('keydown', (event) => {
     showView('chat');
   }
 });
-historySearch.addEventListener('input', () => renderHistory());
+wireHistoryList();
 document.getElementById('new-chat').addEventListener('click', () => {
   clearQueue();
   resetThread();
