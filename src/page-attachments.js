@@ -14,107 +14,6 @@ const MAX_RESULT_CHARS = 100000;
  */
 
 /**
- * Classify a dotted IPv4 address by its network reachability tier.
- * @param {number} first
- * @param {number} second
- * @returns {'forbidden' | 'loopback' | 'private' | 'public'}
- */
-function ipv4Space (first, second) {
-  if (first === 0 || (first === 169 && second === 254)) {
-    return 'forbidden';
-  }
-  if (first === 127) {
-    return 'loopback';
-  }
-  if (first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168) || (first === 100 && second >= 64 && second <= 127)) {
-    return 'private';
-  }
-
-  return 'public';
-}
-
-/**
- * Classify a URL hostname into forbidden (link-local/unspecified/metadata), loopback, private or public space.
- * @param {string} hostname
- * @returns {'forbidden' | 'loopback' | 'private' | 'public'}
- */
-function hostSpace (hostname) {
-  const host = String(hostname ?? '').toLowerCase().replace(/\.+$/, '');
-  if (!host) {
-    return 'forbidden';
-  }
-  if (host.startsWith('[') && host.endsWith(']')) {
-    const ip = host.slice(1, -1);
-    if (ip === '::1') {
-      return 'loopback';
-    }
-    if (ip === '::' || /^fe[89ab][0-9a-f]?:/.test(ip)) {
-      return 'forbidden';
-    }
-    const mappedHex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (mappedHex) {
-      const high = Number.parseInt(mappedHex[1], 16);
-
-      return ipv4Space(high >> 8, high & 255);
-    }
-    const mappedDot = ip.match(/^::ffff:(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-    if (mappedDot) {
-      return ipv4Space(Number(mappedDot[1]), Number(mappedDot[2]));
-    }
-
-    return /^f[cd][0-9a-f]{2}:/.test(ip) ? 'private' : 'public';
-  }
-  const ipv4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-  if (ipv4) {
-    return ipv4Space(Number(ipv4[1]), Number(ipv4[2]));
-  }
-  if (host === 'localhost' || host.endsWith('.localhost')) {
-    return 'loopback';
-  }
-  if (host === 'metadata.google.internal' || host === 'metadata') {
-    return 'forbidden';
-  }
-
-  return !host.includes('.') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home.arpa') ? 'private' : 'public';
-}
-
-/**
- * Decide whether Margin's extension-context fallback may fetch a URL for the frame that listed it.
- * @param {string} url
- * @param {string} frameOrigin
- * @returns {{ credentials: 'include' | 'omit' } | null}
- */
-function fallbackPolicy (url, frameOrigin) {
-  if (!frameOrigin || frameOrigin === 'null') {
-    return null;
-  }
-  let target;
-  let frame;
-  try {
-    target = new URL(url);
-    frame = new URL(frameOrigin);
-  } catch {
-    return null;
-  }
-  const targetSpace = hostSpace(target.hostname);
-  if (targetSpace === 'forbidden') {
-    return null;
-  }
-  if (target.origin === frame.origin) {
-    return { credentials: 'include' };
-  }
-  const frameSpace = hostSpace(frame.hostname);
-  if (targetSpace === 'loopback' && frameSpace !== 'loopback') {
-    return null;
-  }
-  if (targetSpace === 'private' && frameSpace !== 'private') {
-    return null;
-  }
-
-  return { credentials: 'omit' };
-}
-
-/**
  * Name an attachment from its label, else from the last part of its address.
  * @param {string} label
  * @param {string} url
@@ -148,32 +47,29 @@ async function listAttachments (tabId) {
 }
 
 /**
- * Download a resource through the listing frame first, then from Margin under the frame's security origin without following redirects.
+ * Download a same-origin resource through the exact frame that listed it, with no extension-context fallback.
  * @param {number} tabId
  * @param {PageAttachment} entry
  * @returns {Promise<{ blob?: Blob, error?: string }>}
  */
 async function download (tabId, entry) {
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [entry.frameId] }, func: fetchPageResource, args: [entry.url, MAX_BYTES] }).catch((error) => [{ result: { error: error.message } }]);
+  if (!entry.frameOrigin || entry.frameOrigin === 'null') {
+    return { error: 'the page origin is sandboxed' };
+  }
+  try {
+    if (new URL(entry.url).origin !== entry.frameOrigin) {
+      return { error: 'the file is on another origin' };
+    }
+  } catch {
+    return { error: 'invalid URL' };
+  }
+  const [injection] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [entry.frameId] }, func: fetchPageResource, args: [entry.url, MAX_BYTES, entry.frameOrigin] }).catch((error) => [{ result: { error: error.message } }]);
   const fromTab = injection?.result ?? { error: 'the page did not answer' };
   if (fromTab.dataUrl) {
     return { blob: await (await fetch(fromTab.dataUrl)).blob() };
   }
-  const policy = fallbackPolicy(entry.url, entry.frameOrigin);
-  if (!policy) {
-    return { error: fromTab.error };
-  }
-  try {
-    const response = await fetch(entry.url, { credentials: policy.credentials, redirect: 'manual' });
-    if (!response.ok) {
-      return { error: fromTab.error };
-    }
-    const blob = await response.blob();
 
-    return blob.size > MAX_BYTES ? { error: `the file is larger than ${MAX_BYTES / 1048576} MB` } : { blob };
-  } catch {
-    return { error: fromTab.error };
-  }
+  return { error: fromTab.error };
 }
 
 /**

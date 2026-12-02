@@ -151,15 +151,25 @@ export function collectPageExtras () {
 }
 
 /**
- * Download a page resource from the frame that listed it without sending credentials cross-origin. Runs in the page.
+ * Download a same-origin resource from the frame that listed it without following redirects. Runs in the page.
  * @param {string} url
  * @param {number} maxBytes
+ * @param {string} expectedOrigin
  * @returns {Promise<{ dataUrl?: string, type?: string, error?: string }>}
  */
-export async function fetchPageResource (url, maxBytes) {
+export async function fetchPageResource (url, maxBytes, expectedOrigin) {
   try {
-    const sameOrigin = self.origin !== 'null' && new URL(url, location.href).origin === self.origin;
-    const response = await fetch(url, { credentials: sameOrigin ? 'same-origin' : 'omit' });
+    if (!expectedOrigin || expectedOrigin === 'null' || self.origin !== expectedOrigin) {
+      return { error: 'the frame origin changed' };
+    }
+    const target = new URL(url, location.href);
+    if (target.origin !== expectedOrigin) {
+      return { error: 'the file is on another origin' };
+    }
+    const response = await fetch(target.href, { credentials: 'same-origin', redirect: 'manual' });
+    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+      return { error: 'the file redirected to another address' };
+    }
     if (!response.ok) {
       return { error: `HTTP ${response.status}` };
     }

@@ -149,14 +149,14 @@ ok('same-origin redirect to another origin does not leak cookies in fallback', !
 
 cookieHits.length = 0;
 const publicResult = await ask(panel, 'pub');
-ok('cross-origin public attachment still downloads without cookies', publicResult.includes('PUBLIC-CROSS-DATA') && cookieHits.every((hit) => !hit.cookie.includes('topsecret')), JSON.stringify({ publicResult: publicResult.slice(0, 200), cookieHits }));
+ok('cross-origin attachment is refused without sending requests or cookies', !publicResult.includes('PUBLIC-CROSS-DATA') && cookieHits.length === 0, JSON.stringify({ publicResult: publicResult.slice(0, 200), cookieHits }));
 
 await page.close();
 
 const { page: cspPage, panel: cspPanel } = await mountPage('/csp-page');
 cookieHits.length = 0;
 const ownResult = await ask(cspPanel, 'own');
-ok('same-origin fallback still sends cookies when page CSP blocks fetch', ownResult.includes('OWN-COOKIE-DATA'), ownResult.slice(0, 200));
+ok('same-origin in-tab fetch still sends cookies on a page with connect-src none', ownResult.includes('OWN-COOKIE-DATA'), ownResult.slice(0, 200));
 
 await cspPage.close();
 await context.close();
