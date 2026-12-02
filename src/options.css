@@ -112,7 +112,7 @@ button { white-space: nowrap; flex-shrink: 0; }
 .hint, #status, .result, .provider-name strong { overflow-wrap: anywhere; }
 .provider-add { display: flex; gap: 8px; }
 .provider-add-pick { flex: 1; min-width: 0; }
-input[type="password"], input[type="url"] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); font: inherit; font-size: 13px; }
+input[type="password"], input[type="url"], input[type="number"] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); font: inherit; font-size: 13px; }
 .language-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; padding-block-start: 10px; }
 .language-row > div { display: grid; align-content: start; gap: 6px; }
 .language-row strong { font-weight: 500; }
