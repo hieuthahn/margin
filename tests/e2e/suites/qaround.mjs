@@ -45,7 +45,7 @@ const errorPanel = async (model) => {
 const busy = await errorPanel('busy');
 ok('a 503 reads as an overload, not JSON', busy.startsWith('Provider đang quá tải (HTTP 503)') && !busy.includes('{'), busy);
 const gone = await errorPanel('gone');
-ok('an error body wrapped in an array shows its message', gone === 'HTTP 404: This model is no longer available.', gone);
+ok('an error body wrapped in an array shows its message', gone.startsWith('Không tìm thấy (HTTP 404).') && gone.endsWith(' This model is no longer available.') && !gone.includes('['), gone);
 await sw.evaluate((base) => chrome.storage.local.get('providerKeys').then(({ providerKeys }) => chrome.storage.local.set({ devWaitMs: { notice: 1000, offer: 2000 }, providers: [{ id: 'gm', preset: 'gemini', label: 'Gemini', baseUrl: base, defaultModel: 'models/gemini-3.8-flash-queued', models: ['models/gemini-3.8-flash-queued', 'models/gemini-3.1-flash-lite'] }], providerKeys: { ...providerKeys, gm: 'k' }, providerChain: [{ id: 'gm', enabled: true }], taskModels: {} })), `http://127.0.0.1:${server.address().port}/v1`);
 await errorPage.goto(`chrome-extension://${ext}/panel.html`);
 await errorPage.waitForSelector('.preset');

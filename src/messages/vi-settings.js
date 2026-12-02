@@ -90,6 +90,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.modelsEmpty': 'Bấm Kiểm tra kết nối để tải model, hoặc tự gõ tên model',
     'options.test': 'Kiểm tra kết nối',
     'options.testing': 'Đang kết nối…',
+    'options.testNoAccess': 'Margin chưa được cấp quyền truy cập {host}. Bấm Kiểm tra kết nối lần nữa và chọn Cho phép.',
     'options.testOk': 'Kết nối được, {n} model.',
     'options.testingSpeed': 'Đang thử model nào trả lời nhanh…',
     'options.testOkFast': 'Kết nối được, {n} model. Chọn {model} vì đang trả lời nhanh.',

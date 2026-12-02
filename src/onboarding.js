@@ -4,7 +4,7 @@ import { hostInstalled } from './llm.js';
 import { isNativeProvider, listModels, PROVIDER_PRESETS } from './providers.js';
 import { pickFastGeminiModel } from './gemini-probe.js';
 import { hasNative, requestNative, requestOrigin } from './permissions.js';
-import { loadProviderKeys, loadSettings, saveModelOverride, saveProviderKeys, saveSettings } from './settings.js';
+import { cleanKey, loadProviderKeys, loadSettings, saveModelOverride, saveProviderKeys, saveSettings } from './settings.js';
 
 const GEMINI_KEY_URL = 'https://aistudio.google.com/apikey';
 const GEMINI_KEY = /^AIza[\w-]{30,}$/;
@@ -59,15 +59,6 @@ function element (tag, className, text = '') {
   node.textContent = text;
 
   return node;
-}
-
-/**
- * Strip what people paste around a key: spaces, quotes and a shell assignment such as export GEMINI_API_KEY=.
- * @param {string} value
- * @returns {string}
- */
-export function cleanKey (value) {
-  return value.trim().replace(/^(?:export\s+)?[A-Z_][A-Z0-9_]*\s*=\s*/, '').replace(/^(['"])(.*)\1$/, '$2').trim();
 }
 
 /**

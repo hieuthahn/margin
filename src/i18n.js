@@ -8,10 +8,12 @@ import { EN_HISTORY } from './messages/en-history.js';
 import { VI_HISTORY } from './messages/vi-history.js';
 import { EN_NOTICES } from './messages/en-notices.js';
 import { VI_NOTICES } from './messages/vi-notices.js';
+import { EN_ERRORS } from './messages/en-errors.js';
+import { VI_ERRORS } from './messages/vi-errors.js';
 
 const MESSAGES = Object.freeze({
-  vi: { ...VI_PANEL, ...VI_NOTICES, ...VI_HISTORY, ...VI_SETTINGS, ...VI_PRESETS },
-  en: { ...EN_PANEL, ...EN_NOTICES, ...EN_HISTORY, ...EN_SETTINGS, ...EN_PRESETS },
+  vi: { ...VI_PANEL, ...VI_ERRORS, ...VI_NOTICES, ...VI_HISTORY, ...VI_SETTINGS, ...VI_PRESETS },
+  en: { ...EN_PANEL, ...EN_ERRORS, ...EN_NOTICES, ...EN_HISTORY, ...EN_SETTINGS, ...EN_PRESETS },
 });
 
 export const UI_LANGUAGES = Object.freeze([
