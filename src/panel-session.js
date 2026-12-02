@@ -1,5 +1,5 @@
 import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
-import { hasUnclaimedContext } from './panel-composer.js';
+import { cancelClaimedContext, hasUnclaimedContext } from './panel-composer.js';
 import { listConversations } from './history-store.js';
 import { openConversation, resetThread, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -172,6 +172,8 @@ export function renderQueue () {
  * Drop every queued message and hide the queue list.
  */
 export function clearQueue () {
+  state.submitEpoch = (state.submitEpoch ?? 0) + 1;
+  cancelClaimedContext();
   queue.length = 0;
   renderQueue();
 }

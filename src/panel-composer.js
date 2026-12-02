@@ -14,6 +14,7 @@ import { state } from './panel-state.js';
 const pendingReads = new WeakMap();
 const resolvedItems = new WeakMap();
 const claimedItems = new WeakSet();
+const activeClaims = new Set();
 
 /**
  * Pick the speech recognition language from the interface language.
@@ -322,6 +323,9 @@ export function addContext (name, kind, read, fields = {}) {
       if (index !== -1) {
         contextItems.splice(index, 1, item);
         resolvedItems.set(placeholder, item);
+        if (claimedItems.has(placeholder)) {
+          claimedItems.add(item);
+        }
       }
     } catch (error) {
       placeholder.loading = false;
@@ -417,23 +421,62 @@ export function hasUnclaimedContext () {
 }
 
 /**
+ * Cancel every claimed context batch belonging to pending submits and drop its chips.
+ */
+export function cancelClaimedContext () {
+  if (activeClaims.size === 0) {
+    return;
+  }
+  for (const cancel of [...activeClaims]) {
+    cancel();
+  }
+  renderContext();
+}
+
+/**
  * Claim current composer context chips so one submit waits for their reads without dropping later files.
- * @returns {{ hasUsable: boolean, take: () => Promise<Array<import('./context-items.js').ContextItem>> }}
+ * @returns {{ hasUsable: boolean, cancel: () => void, take: () => Promise<Array<import('./context-items.js').ContextItem>> }}
  */
 export function claimContext () {
   const batch = contextItems.filter((item) => !item.error && !claimedItems.has(item));
   if (batch.length === 0) {
-    return { hasUsable: false, take: async () => [] };
+    return { hasUsable: false, cancel () {}, take: async () => [] };
   }
+  let cancelled = false;
   for (const item of batch) {
     claimedItems.add(item);
   }
+  const release = () => {
+    activeClaims.delete(cancel);
+    for (const item of batch) {
+      claimedItems.delete(item);
+      claimedItems.delete(resolvedItems.get(item));
+    }
+  };
+  const cancel = () => {
+    if (cancelled) {
+      return;
+    }
+    cancelled = true;
+    const drop = new Set(batch.flatMap((item) => [item, resolvedItems.get(item)].filter(Boolean)));
+    for (let index = contextItems.length - 1; index >= 0; index -= 1) {
+      if (drop.has(contextItems[index])) {
+        contextItems.splice(index, 1);
+      }
+    }
+    release();
+  };
+  activeClaims.add(cancel);
 
   return {
     hasUsable: true,
+    cancel,
     take: async () => {
       try {
         await Promise.all(batch.map((item) => pendingReads.get(item)).filter(Boolean));
+        if (cancelled) {
+          return [];
+        }
         const ready = [];
         const taken = new Set();
         for (const item of batch) {
@@ -454,10 +497,7 @@ export function claimContext () {
 
         return ready;
       } finally {
-        for (const item of batch) {
-          claimedItems.delete(item);
-          claimedItems.delete(resolvedItems.get(item));
-        }
+        release();
       }
     },
   };

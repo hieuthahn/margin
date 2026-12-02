@@ -384,12 +384,18 @@ export function wireBarAndTools () {
 
       return;
     }
+    const epoch = state.submitEpoch ?? 0;
     state.promptInput.setText('');
     closeMenu();
     updateSendState();
     pendingSubmit = pendingSubmit.catch(() => {}).then(async () => {
+      if ((state.submitEpoch ?? 0) !== epoch) {
+        claim.cancel();
+
+        return;
+      }
       const items = await claim.take();
-      if (!question && items.length === 0) {
+      if ((state.submitEpoch ?? 0) !== epoch || (!question && items.length === 0)) {
         return;
       }
       const entry = { text: question || t('context.defaultQuestion'), items };
