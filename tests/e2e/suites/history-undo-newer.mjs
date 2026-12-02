@@ -26,8 +26,13 @@ await sw.evaluate(async (seedConversation) => {
   const newer = { ...seedConversation, rev: 7, updatedAt: Date.now(), messages: [...seedConversation.messages, { id: 'un-u1', role: 'user', text: 'Newer question' }, { id: 'un-a1', role: 'assistant', text: 'Newer reply' }] };
   await chrome.storage.local.set({ conversations: [newer] });
 }, seed);
-await panel.click('.history-undo button', { timeout: 1500 }).catch(() => null);
 await panel.waitForTimeout(500);
+const undoButtons = await panel.$$('.history-undo button');
+ok('the Undo button is gone once its chat reappears in storage', undoButtons.length === 0, `buttons=${undoButtons.length}`);
+if (undoButtons.length > 0) {
+  await undoButtons[0].click();
+  await panel.waitForTimeout(500);
+}
 const after = (await stored()).find((entry) => entry.id === 'conv-undo');
 ok('undoing a delete does not overwrite a newer conversation with the same id', after?.messages.length === 4 && after.rev === 7, JSON.stringify(after?.messages.map((message) => message.id)));
 
