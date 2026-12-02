@@ -43,6 +43,13 @@ export function setReadOnly (readOnly) {
 export async function acquireConversation (conversation) {
   leaving.delete(conversation.id);
   const owned = await tryClaim(conversation.id);
+  if (state.conversation?.id !== conversation.id) {
+    if (owned) {
+      releaseClaim(conversation.id);
+    }
+
+    return false;
+  }
   setReadOnly(!owned);
 
   return owned;
