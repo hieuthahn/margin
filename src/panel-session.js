@@ -1,6 +1,6 @@
 import { boundTab, composer, contextItems, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
 import { listConversations } from './history-store.js';
-import { openConversation, sendFollowUp } from './panel-history.js';
+import { openConversation, resetThread, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
 import { matchSlash } from './skills.js';
 import { runSkill } from './panel-bar.js';
@@ -89,9 +89,16 @@ export async function syncConversation (change) {
 
     return;
   }
-  const stored = change?.newValue?.find((candidate) => candidate.id === state.conversation.id);
-  if (stored && stored.updatedAt > state.conversation.updatedAt) {
-    await openConversation(stored);
+  if (!change) {
+    return;
+  }
+  const stored = change.newValue?.find((candidate) => candidate.id === state.conversation.id);
+  if (stored) {
+    if (stored.updatedAt > state.conversation.updatedAt) {
+      await openConversation(stored);
+    }
+  } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id)) {
+    resetThread();
   }
 }
 

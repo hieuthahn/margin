@@ -284,7 +284,7 @@ function buildUndoRow (stored) {
   }, UNDO_DELETE_MS);
   undo.addEventListener('click', async () => {
     clearTimeout(expire);
-    await saveConversation(stored);
+    await saveConversation(stored, { allowCreate: true });
     await renderHistory();
     historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-item`)?.focus();
   });

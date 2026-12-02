@@ -2,6 +2,7 @@ import { withStorageLock } from './storage-lock.js';
 
 const STORAGE_KEY = 'conversations';
 const MAX_CONVERSATIONS = 300;
+const newConversations = new WeakSet();
 
 /**
  * @typedef {object} StoredMessage
@@ -37,13 +38,20 @@ export async function listConversations () {
 }
 
 /**
- * Insert or replace a conversation, keeping the newest ones within the cap.
+ * Insert or replace a conversation, skipping updates to one already deleted unless creation is allowed.
  * @param {Conversation} conversation
+ * @param {{ allowCreate?: boolean }} [options]
  * @returns {Promise<void>}
  */
-export async function saveConversation (conversation) {
+export async function saveConversation (conversation, { allowCreate = false } = {}) {
   await withStorageLock(STORAGE_KEY, async () => {
-    const others = (await listConversations()).filter((stored) => stored.id !== conversation.id);
+    const stored = await listConversations();
+    const exists = stored.some((entry) => entry.id === conversation.id);
+    if (!exists && !allowCreate && !newConversations.has(conversation)) {
+      return;
+    }
+    newConversations.delete(conversation);
+    const others = stored.filter((entry) => entry.id !== conversation.id);
     const conversations = [conversation, ...others].slice(0, MAX_CONVERSATIONS);
     await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
   });
@@ -68,8 +76,7 @@ export async function removeConversation (id) {
  */
 export function createConversation ({ title, url, preset }) {
   const now = Date.now();
-
-  return {
+  const conversation = {
     id: crypto.randomUUID(),
     title,
     url,
@@ -79,4 +86,7 @@ export function createConversation ({ title, url, preset }) {
     updatedAt: now,
     messages: [],
   };
+  newConversations.add(conversation);
+
+  return conversation;
 }
