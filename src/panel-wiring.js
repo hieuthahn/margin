@@ -211,11 +211,26 @@ export function wireThreadAndComposer () {
     const { toggleTask } = await loadMarkdown();
     const text = toggleTask(record.text, index, box.checked, reply.querySelectorAll('.task-check').length);
     if (text !== null) {
+      const previous = { text: record.text, updatedAt: conversation.updatedAt };
       record.text = text;
       conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
-      const result = await saveConversation(conversation);
-      if (!result.ok && result.reason === 'stale') {
-        noteConflict(conversation);
+      const rollBack = () => {
+        record.text = previous.text;
+        conversation.updatedAt = previous.updatedAt;
+        box.checked = !box.checked;
+      };
+      let result;
+      try {
+        result = await saveConversation(conversation);
+      } catch (error) {
+        rollBack();
+        throw error;
+      }
+      if (!result.ok) {
+        rollBack();
+        if (result.reason === 'stale') {
+          noteConflict(conversation);
+        }
       }
     }
   });
