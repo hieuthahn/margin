@@ -90,6 +90,7 @@ export async function listConversations () {
 export async function saveConversation (conversation) {
   return withStorageLock(STORAGE_KEY, async () => {
     const stored = await listConversations();
+    const tombstonePatch = await expiredTombstonePatch();
     const existing = stored.find((entry) => entry.id === conversation.id);
     if (!existing && !newConversations.has(conversation)) {
       return { ok: false, reason: 'deleted' };
@@ -114,7 +115,7 @@ export async function saveConversation (conversation) {
       return { ok: false, reason: 'full' };
     }
     const written = versionTag(next);
-    await chrome.storage.local.set({ [STORAGE_KEY]: conversations, ...(await expiredTombstonePatch()) });
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations, ...tombstonePatch });
     conversation.rev = nextRev;
     newConversations.delete(conversation);
     baseVersions.set(conversation, written);
