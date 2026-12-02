@@ -6,5 +6,9 @@ export const EN_ERRORS = Object.freeze({
     'error.noProvider': 'No enabled provider has a model for this task. Open Settings to add or enable one.',
     'error.noAnswer': 'No provider answered.',
     'error.hostMissing': 'The native host is not installed. Run bash native-host/install.sh in the extension folder and reload the extension, or add an API provider in Settings.',
+    'claim.readOnly': 'Another panel is writing this chat.',
+    'claim.continue': 'Continue here',
+    'claim.waiting': 'Waiting for the other panel to finish…',
+    'claim.conflict': 'This chat changed elsewhere, so the last change here was not saved. Showing the saved version.',
     'error.providerBusy': 'The provider is overloaded (HTTP {status}). Try again in a few minutes, or pick another model.',
 });

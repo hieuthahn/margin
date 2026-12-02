@@ -10,7 +10,8 @@ import { readActiveTab, runTurn } from './panel-turn.js';
 import { currentLocale, t } from './i18n.js';
 import { gatherMaterial } from './page-context.js';
 import { hostOf } from './permissions.js';
-import { createConversation, listConversations, removeConversation, saveConversation, trackConversation } from './history-store.js';
+import { createConversation, listConversations, removeConversation, restoreConversation, trackConversation } from './history-store.js';
+import { acquireConversation, applyReadOnly, leaveConversation } from './panel-claim.js';
 import { refreshPageTab, renderUsage } from './panel-bar.js';
 import { youTubeVideoId } from './timestamps.js';
 import { state } from './panel-state.js';
@@ -57,7 +58,7 @@ export async function sendFollowUp (question, items = []) {
     if (hasSession && conversation?.messages.some((message) => message.role === 'assistant')) {
       const recorded = await recordMessage('user', question, extra, conversation);
       if (!recorded || controller.signal.aborted) {
-        if (!recorded && questionElement.isConnected) {
+        if (!recorded && !state.readOnly && questionElement.isConnected) {
           resetThread();
         }
 
@@ -114,10 +115,11 @@ export async function sendFollowUp (question, items = []) {
       conversation = createConversation(origin);
       state.conversation = conversation;
       rememberConversation(conversation.id);
+      await acquireConversation(conversation);
     }
     const recorded = await recordMessage('user', question, extra, conversation);
     if (!recorded || controller.signal.aborted) {
-      if (!recorded && questionElement.isConnected) {
+      if (!recorded && !state.readOnly && questionElement.isConnected) {
         resetThread();
       }
 
@@ -137,6 +139,7 @@ export async function sendFollowUp (question, items = []) {
 export function resetThread () {
   chatBack.hidden = true;
   state.activeRequest?.abort();
+  leaveConversation(state.conversation?.id);
   state.conversation = null;
   rememberConversation(null);
   state.stickToBottom = true;
@@ -202,8 +205,22 @@ export async function renderConversationThread (conversation) {
     }
   }
   renderDiagrams(thread).catch(() => {});
+  applyReadOnly();
   followBottom();
   renderUsage();
+}
+
+/**
+ * Show a conversation read from storage in place of the one in memory, keeping the queue and the active request.
+ * @param {import('./history-store.js').Conversation} stored
+ * @returns {Promise<void>}
+ */
+export async function adoptStored (stored) {
+  const conversation = structuredClone(stored);
+  conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
+  state.conversation = conversation;
+  trackConversation(conversation);
+  await renderConversationThread(conversation);
 }
 
 /**
@@ -213,11 +230,10 @@ export async function renderConversationThread (conversation) {
 export async function openConversation (stored) {
   clearQueue();
   resetThread();
-  state.conversation = structuredClone(stored);
-  trackConversation(state.conversation);
-  rememberConversation(state.conversation.id);
-  state.conversation.sessions ??= stored.sessionId ? { claude: stored.sessionId } : {};
-  await renderConversationThread(state.conversation);
+  rememberConversation(stored.id);
+  const rendered = adoptStored(stored);
+  await acquireConversation(stored);
+  await rendered;
   showView('chat');
   state.stickToBottom = true;
   followBottom();
@@ -354,7 +370,7 @@ function buildUndoRow (stored) {
   }, UNDO_DELETE_MS);
   undo.addEventListener('click', async () => {
     clearTimeout(expire);
-    await saveConversation(stored, { allowCreate: true });
+    await restoreConversation(stored);
     await renderHistory();
     historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-item`)?.focus();
   });

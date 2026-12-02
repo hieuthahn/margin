@@ -128,7 +128,6 @@ function announceReply (message) {
  */
 export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
   const conversation = state.conversation;
-  const turnUser = conversation?.messages.findLast((message) => message.role === 'user') ?? null;
   const controller = state.activeRequest ?? new AbortController();
   state.activeRequest = controller;
   setBusy(true);
@@ -289,7 +288,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     const replyLabel = isBuiltinProvider(reply.provider) ? providerLabel(settings, reply.provider) : `${providerLabel(settings, reply.provider)} · ${modelLabel}`;
     const costNote = t(isBuiltinProvider(reply.provider) ? 'usage.free' : isNativeProvider(reply.provider) ? 'usage.inPlan' : 'usage.api');
     const session = reply.sessionId ? { [reply.provider]: reply.sessionId } : null;
-    const recorded = await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }, conversation, { session, turnUser });
+    const recorded = await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }, conversation, { session });
     if (replyElement.isConnected) {
       addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
       replyRecords.set(replyElement, recorded);
@@ -306,7 +305,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     if (!partial) {
       replyElement.remove();
     } else {
-      const recorded = await recordMessage('assistant', partial, { task }, conversation, { turnUser });
+      const recorded = await recordMessage('assistant', partial, { task }, conversation);
       if (onThread && replyElement.isConnected) {
         replyRecords.set(replyElement, recorded);
       }

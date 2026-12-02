@@ -1,0 +1,109 @@
+const releasers = new Map();
+const ended = new Map();
+const inflight = new Map();
+const wantedHandlers = new Set();
+const GRACE_MS = 500;
+const channel = globalThis.BroadcastChannel ? new BroadcastChannel('margin:claims') : null;
+
+channel?.addEventListener('message', ({ data }) => {
+  if (data?.type === 'claim-wanted') {
+    for (const handler of wantedHandlers) {
+      handler(data.id);
+    }
+  }
+});
+
+/**
+ * Tell whether this panel holds the write claim of a conversation.
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function holdsClaim (id) {
+  return releasers.has(id);
+}
+
+/**
+ * Hold the lock of a conversation until it is released or this panel closes.
+ * @param {string} id
+ * @param {LockOptions} options
+ * @returns {Promise<boolean>} whether the lock was granted
+ */
+function holdLock (id, options) {
+  if (!globalThis.navigator?.locks?.request) {
+    return Promise.resolve(true);
+  }
+
+  return new Promise((resolve) => {
+    const done = navigator.locks.request(`margin:claim:${id}`, options, async (lock) => {
+      if (!lock) {
+        resolve(false);
+
+        return;
+      }
+      ended.set(id, done.then(() => {}, () => {}));
+      await new Promise((release) => {
+        releasers.set(id, release);
+        resolve(true);
+      });
+    });
+    done.catch(() => resolve(false));
+  });
+}
+
+/**
+ * Wait until this panel's own lock on a conversation is really gone, since releasing is asynchronous.
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+async function lockGone (id) {
+  await ended.get(id);
+}
+
+/**
+ * Claim a conversation when no other panel holds it, waiting briefly for a panel that is closing.
+ * @param {string} id
+ * @returns {Promise<boolean>}
+ */
+export async function tryClaim (id) {
+  if (releasers.has(id)) {
+    return true;
+  }
+  if (!inflight.has(id)) {
+    inflight.set(id, lockGone(id).then(() => holdLock(id, { signal: AbortSignal.timeout(GRACE_MS) })).finally(() => inflight.delete(id)));
+  }
+
+  return inflight.get(id);
+}
+
+/**
+ * Ask the holder to let go, then wait until the claim is this panel's.
+ * @param {string} id
+ * @returns {Promise<boolean>}
+ */
+export async function takeClaim (id) {
+  if (releasers.has(id)) {
+    return true;
+  }
+  channel?.postMessage({ type: 'claim-wanted', id });
+  await lockGone(id);
+
+  return holdLock(id, {});
+}
+
+/**
+ * Give up the claim of a conversation.
+ * @param {string} id
+ */
+export function releaseClaim (id) {
+  const release = releasers.get(id);
+  releasers.delete(id);
+  release?.();
+}
+
+/**
+ * Call a handler when another panel asks for a conversation.
+ * @param {(id: string) => void} handler
+ */
+export function onClaimWanted (handler) {
+  wantedHandlers.add(handler);
+}

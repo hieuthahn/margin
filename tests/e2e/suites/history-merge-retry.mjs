@@ -31,7 +31,7 @@ await page2.evaluate((src) => {
 const panel2 = await (await page2.waitForSelector('#crest')).contentFrame();
 await panel2.waitForSelector('.preset');
 
-// Goal 5: Both panels open the same conversation and send concurrently
+// Goal 5: Both panels open the same conversation and take turns writing it
 await panel.click('#toggle-history');
 await panel.click('.history-row[data-id="conv-shared"] .history-item');
 await panel.waitForSelector('.message.user');
@@ -40,13 +40,18 @@ await panel2.click('#toggle-history');
 await panel2.click('.history-row[data-id="conv-shared"] .history-item');
 await panel2.waitForSelector('.message.user');
 
+const secondPanelLocked = await panel2.evaluate(() => document.getElementById('composer').inert);
+ok('the second panel cannot send while another panel writes the conversation', secondPanelLocked);
 await panel.fill('#prompt', 'Turn from panel one');
+await panel.press('#prompt', 'Enter');
+await panel.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 10000 });
+await panel2.click('#claim-here');
+await waitIdle(panel);
+await panel2.waitForFunction(() => !document.getElementById('composer').inert, null, { timeout: 15000 });
 await panel2.fill('#prompt', 'Turn from panel two');
-await Promise.all([
-  panel.press('#prompt', 'Enter'),
-  panel2.press('#prompt', 'Enter'),
-]);
-await Promise.all([waitIdle(panel), waitIdle(panel2)]);
+await panel2.press('#prompt', 'Enter');
+await panel2.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 10000 });
+await waitIdle(panel2);
 await panel.waitForTimeout(300);
 
 const shared = (await stored()).find((c) => c.id === 'conv-shared');

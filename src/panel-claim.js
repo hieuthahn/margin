@@ -1,0 +1,156 @@
+import { claimButton, readOnlyBar, thread } from './panel-dom.js';
+import { holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './conversation-claim.js';
+import { listConversations } from './history-store.js';
+import { appendMessage } from './panel-messages.js';
+import { adoptStored, resetThread } from './panel-history.js';
+import { clearQueue, syncOnboardingLock } from './panel-session.js';
+import { t } from './i18n.js';
+import { state } from './panel-state.js';
+
+const WRITE_CONTROLS = '.reply-rate, .quick-action, .suggestion, .user-retry, .user-edit, .task-check';
+const leaving = new Set();
+let yieldWanted = null;
+let conflictWanted = false;
+
+/**
+ * Disable or enable every control of the thread that would change the conversation.
+ */
+export function applyReadOnly () {
+  for (const control of thread.querySelectorAll(WRITE_CONTROLS)) {
+    control.disabled = Boolean(state.readOnly);
+  }
+}
+
+/**
+ * Show this panel's conversation read-only with a Continue here control, or as writable.
+ * @param {boolean} readOnly
+ */
+export function setReadOnly (readOnly) {
+  state.readOnly = readOnly;
+  document.body.classList.toggle('read-only', readOnly);
+  readOnlyBar.hidden = !readOnly;
+  claimButton.disabled = false;
+  claimButton.textContent = t('claim.continue');
+  syncOnboardingLock();
+  applyReadOnly();
+}
+
+/**
+ * Claim the conversation this panel just opened or created, turning read-only when another panel writes it.
+ * @param {{ id: string }} conversation
+ * @returns {Promise<boolean>} whether this panel may write it
+ */
+export async function acquireConversation (conversation) {
+  leaving.delete(conversation.id);
+  const owned = await tryClaim(conversation.id);
+  setReadOnly(!owned);
+
+  return owned;
+}
+
+/**
+ * Let go of a conversation once its reply, if any, has been saved.
+ * @param {string | undefined} id
+ */
+export function leaveConversation (id) {
+  if (!id) {
+    return;
+  }
+  if (yieldWanted === id) {
+    yieldWanted = null;
+  }
+  if (state.activeRequest) {
+    leaving.add(id);
+  } else {
+    releaseClaim(id);
+  }
+  setReadOnly(false);
+}
+
+/**
+ * Re-read the conversation from storage, or leave it when another panel deleted it.
+ * @returns {Promise<void>}
+ */
+async function refreshFromStorage () {
+  const id = state.conversation?.id;
+  const fresh = id && (await listConversations()).find((candidate) => candidate.id === id);
+  if (fresh) {
+    await adoptStored(fresh);
+  } else {
+    resetThread();
+  }
+}
+
+/**
+ * Act on releases, handoffs and conflicts that waited for the running reply to finish.
+ * @returns {Promise<void>}
+ */
+export async function flushClaims () {
+  if (state.activeRequest) {
+    return;
+  }
+  for (const id of leaving) {
+    releaseClaim(id);
+  }
+  leaving.clear();
+  const handoff = yieldWanted;
+  yieldWanted = null;
+  if (handoff && state.conversation?.id === handoff && holdsClaim(handoff)) {
+    releaseClaim(handoff);
+    clearQueue();
+    setReadOnly(true);
+    await refreshFromStorage();
+  }
+  if (conflictWanted) {
+    conflictWanted = false;
+    await refreshFromStorage();
+    if (state.conversation) {
+      appendMessage('error', t('claim.conflict'));
+    }
+  }
+}
+
+/**
+ * Turn read-only after storage refused a save, then show what storage holds once the reply is done.
+ * @param {{ id: string }} conversation
+ */
+export function noteConflict (conversation) {
+  if (state.conversation?.id !== conversation.id) {
+    return;
+  }
+  releaseClaim(conversation.id);
+  setReadOnly(true);
+  conflictWanted = true;
+  flushClaims();
+}
+
+/**
+ * Wait for the other panel to finish, take the claim and show the stored conversation as writable.
+ * @returns {Promise<void>}
+ */
+async function continueHere () {
+  const conversation = state.conversation;
+  if (!conversation || claimButton.disabled) {
+    return;
+  }
+  claimButton.disabled = true;
+  claimButton.textContent = t('claim.waiting');
+  await takeClaim(conversation.id);
+  if (state.conversation?.id !== conversation.id) {
+    releaseClaim(conversation.id);
+
+    return;
+  }
+  await refreshFromStorage();
+  if (state.conversation?.id === conversation.id) {
+    setReadOnly(false);
+  }
+}
+
+onClaimWanted((id) => {
+  if (state.conversation?.id === id && holdsClaim(id)) {
+    yieldWanted = id;
+    flushClaims();
+  }
+});
+claimButton.addEventListener('click', continueHere);

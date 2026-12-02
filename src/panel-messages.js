@@ -5,8 +5,9 @@ import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { createComposer } from './composer-editor.js';
-import { commitConversation, removeConversation } from './history-store.js';
-import { renderConversationThread, resetThread } from './panel-history.js';
+import { removeConversation, saveConversation } from './history-store.js';
+import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
+import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
 import { closeFeedbackForm, openFeedbackForm } from './panel-feedback.js';
@@ -115,23 +116,17 @@ async function rateReply (element, rating) {
     button.setAttribute('aria-pressed', String(button.dataset.rating === rating));
   }
   const record = replyRecords.get(element);
-  if (!record || !state.conversation) {
+  const conversation = state.conversation;
+  if (!record || !conversation || state.readOnly) {
     return;
   }
   const updateRecord = async (mutate) => {
-    const conversation = state.conversation;
-    const index = conversation.messages.indexOf(record);
-    const result = await commitConversation(conversation, (target, reloaded) => {
-      const entry = reloaded ? (record.id ? target.messages.find((item) => item.id === record.id) : target.messages[index]) : record;
-      if (!entry) {
-        return false;
-      }
-      mutate(entry);
-      target.updatedAt = Math.max(Date.now(), (target.updatedAt ?? 0) + 1);
-    });
-    if (result.ok && result.reloaded && state.conversation === conversation) {
-      await renderConversationThread(conversation);
+    if (!conversation.messages.includes(record)) {
+      return;
     }
+    mutate(record);
+    conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+    await persistConversation(conversation);
   };
   if (rating) {
     openFeedbackForm(element, rating, {
@@ -209,6 +204,7 @@ export function addReplyActions (element, markdown, { providerLabel = '', sugges
     }));
     element.append(list);
   }
+  applyReadOnly();
 }
 
 /**
@@ -265,7 +261,7 @@ export async function runUserAction (button) {
   const element = button.closest('.message');
   const message = messageOfElement.get(element);
   const action = button.dataset.userAction;
-  if (!message) {
+  if (!message || (state.readOnly && ['edit', 'retry'].includes(action))) {
     return;
   }
   if (action === 'stop') {
@@ -352,41 +348,48 @@ export function editInPlace (element, message) {
  */
 export async function rewindTo (element) {
   const message = messageOfElement.get(element);
-  if (!message || !state.conversation) {
+  if (!message || !state.conversation || state.readOnly) {
     return false;
   }
   if (state.activeRequest) {
     state.activeRequest.abort();
     await state.pendingTurn;
   }
-  const index = state.conversation.messages.indexOf(message);
-  if (index === -1) {
+  const conversation = state.conversation;
+  const index = conversation.messages.indexOf(message);
+  if (index === -1 || state.readOnly) {
     return false;
   }
 
-  const conversation = state.conversation;
+  const previous = { messages: conversation.messages, sessions: conversation.sessions, updatedAt: conversation.updatedAt };
   const kept = conversation.messages.slice(0, index);
+  const keepsReply = kept.some((stored) => stored.role === 'assistant');
+  const detached = [element];
   while (element.nextSibling) {
+    detached.push(element.nextSibling);
     element.nextSibling.remove();
   }
   element.remove();
-  if (kept.some((stored) => stored.role === 'assistant')) {
-    const result = await commitConversation(conversation, (target, reloaded) => {
-      const cut = reloaded && message.id ? target.messages.findIndex((item) => item.id === message.id) : index;
-      if (cut === -1) {
-        return false;
-      }
-      target.messages = target.messages.slice(0, cut);
-      target.sessions = {};
-      target.updatedAt = Math.max(Date.now(), (target.updatedAt ?? 0) + 1);
-    });
-    if (result.ok && result.reloaded && state.conversation === conversation) {
-      await renderConversationThread(conversation);
-    }
-  } else {
-    conversation.messages = kept;
-    conversation.sessions = {};
-    await removeConversation(conversation.id);
+  const restore = () => {
+    Object.assign(conversation, previous);
+    thread.append(...detached);
+  };
+  conversation.messages = kept;
+  conversation.sessions = {};
+  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+  let saved;
+  try {
+    saved = keepsReply ? await persistConversation(conversation) : await removeConversation(conversation.id).then(() => true);
+  } catch (error) {
+    restore();
+    throw error;
+  }
+  if (!saved) {
+    restore();
+
+    return false;
+  }
+  if (!keepsReply) {
     resetThread();
   }
 
@@ -411,6 +414,23 @@ export function setBusy (busy) {
     button.disabled = busy || locked;
   }
   updateSendState();
+  if (!busy) {
+    flushClaims();
+  }
+}
+
+/**
+ * Save a conversation, turning this panel read-only when storage holds a newer version.
+ * @param {import('./history-store.js').Conversation} conversation
+ * @returns {Promise<boolean>} whether the conversation was saved
+ */
+async function persistConversation (conversation) {
+  const result = await saveConversation(conversation);
+  if (!result.ok && result.reason === 'stale') {
+    noteConflict(conversation);
+  }
+
+  return result.ok;
 }
 
 /**
@@ -421,31 +441,38 @@ export function setBusy (busy) {
  * @param {import('./history-store.js').Conversation | null} [conversation]
  * @returns {Promise<{ role: string, text: string } | null>}
  */
-export async function recordMessage (role, text, extra = {}, conversation = state.conversation, { session = null, turnUser = null } = {}) {
+export async function recordMessage (role, text, extra = {}, conversation = state.conversation, { session = null } = {}) {
   if (!conversation) {
     return null;
   }
   const message = { id: crypto.randomUUID(), role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
-  const result = await commitConversation(conversation, (target, reloaded) => {
-    if (reloaded && turnUser && !target.messages.some((entry) => entry.id && entry.id === turnUser.id)) {
-      target.messages.push(turnUser);
-    }
-    target.messages.push(message);
-    if (session) {
-      target.sessions = { ...target.sessions, ...session };
-    }
-    target.updatedAt = Math.max(Date.now(), (target.updatedAt ?? 0) + 1);
-  });
+  const previous = { sessions: conversation.sessions, updatedAt: conversation.updatedAt };
+  conversation.messages.push(message);
+  if (session) {
+    conversation.sessions = { ...conversation.sessions, ...session };
+  }
+  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+  const rollBack = () => {
+    conversation.messages.splice(conversation.messages.lastIndexOf(message), 1);
+    Object.assign(conversation, previous);
+  };
+  let result;
+  try {
+    result = await saveConversation(conversation);
+  } catch (error) {
+    rollBack();
+    throw error;
+  }
   if (!result.ok) {
+    rollBack();
     if (result.reason === 'deleted' && state.conversation === conversation) {
       state.conversation = null;
       rememberConversation(null);
+    } else if (result.reason === 'stale') {
+      noteConflict(conversation);
     }
 
     return null;
-  }
-  if (result.reloaded && state.conversation === conversation) {
-    await renderConversationThread(conversation);
   }
 
   return message;

@@ -45,6 +45,7 @@ document.getElementById('model-slot').append(state.modelPicker);
 document.getElementById('effort-slot').append(state.effortPicker);
 Object.assign(state.effortPicker.querySelector('.dd-trigger'), { title: t('bar.effortHint') }).dataset.tipText = '';
 state.conversation = null;
+state.readOnly = false;
 state.activeRequest = null;
 state.pendingTurn = Promise.resolve();
 state.stickToBottom = true;

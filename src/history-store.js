@@ -2,7 +2,6 @@ import { withStorageLock } from './storage-lock.js';
 
 const STORAGE_KEY = 'conversations';
 const MAX_CONVERSATIONS = 300;
-const MAX_COMMIT_RETRIES = 6;
 const newConversations = new WeakSet();
 const baseVersions = new WeakMap();
 
@@ -21,24 +20,6 @@ function versionTag (conversation) {
  */
 export function trackConversation (conversation) {
   baseVersions.set(conversation, versionTag(conversation));
-}
-
-/**
- * Overwrite a conversation object in place with the latest version from storage and track its base.
- * @param {Conversation} conversation
- * @param {Conversation} latest
- */
-function applyLatest (conversation, latest) {
-  const fresh = structuredClone(latest);
-  conversation.title = fresh.title;
-  conversation.url = fresh.url;
-  conversation.preset = fresh.preset;
-  conversation.sessions = fresh.sessions ?? {};
-  conversation.createdAt = fresh.createdAt;
-  conversation.updatedAt = fresh.updatedAt;
-  conversation.rev = fresh.rev;
-  conversation.messages = fresh.messages;
-  trackConversation(conversation);
 }
 
 /**
@@ -81,24 +62,20 @@ export async function listConversations () {
 }
 
 /**
- * Persist a conversation using optimistic concurrency, rejecting deleted or stale-base saves unless creation is allowed.
+ * Persist a conversation, rejecting a save when the conversation was deleted or changed in storage since this copy was loaded.
  * @param {Conversation} conversation
- * @param {{ allowCreate?: boolean }} [options]
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' } | { ok: false, reason: 'stale', latest: Conversation }>}
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' }>}
  */
-export async function saveConversation (conversation, { allowCreate = false } = {}) {
+export async function saveConversation (conversation) {
   return withStorageLock(STORAGE_KEY, async () => {
     const stored = await listConversations();
     const existing = stored.find((entry) => entry.id === conversation.id);
-    if (!existing) {
-      if (!allowCreate && !newConversations.has(conversation)) {
-        return { ok: false, reason: 'deleted' };
-      }
-    } else if (!allowCreate) {
-      const expected = baseVersions.get(conversation);
-      if (expected !== undefined && expected !== versionTag(existing)) {
-        return { ok: false, reason: 'stale', latest: existing };
-      }
+    if (!existing && !newConversations.has(conversation)) {
+      return { ok: false, reason: 'deleted' };
+    }
+    const expected = baseVersions.get(conversation);
+    if (existing && expected !== undefined && expected !== versionTag(existing)) {
+      return { ok: false, reason: 'stale' };
     }
     const nextRev = (existing?.rev ?? 0) + 1;
     const next = { ...conversation, rev: nextRev };
@@ -114,49 +91,20 @@ export async function saveConversation (conversation, { allowCreate = false } = 
 }
 
 /**
- * Apply a mutation and save it, reloading from storage and re-applying when another panel wrote first.
+ * Put a deleted conversation back unless the id exists again in storage.
  * @param {Conversation} conversation
- * @param {(target: Conversation, reloaded: boolean) => boolean | void} apply return false to abort after reload
- * @returns {Promise<{ ok: true, reloaded: boolean } | { ok: false, reason: 'deleted' | 'aborted' }>}
+ * @returns {Promise<boolean>} whether the conversation was restored
  */
-export async function commitConversation (conversation, apply) {
-  let reloaded = false;
-  for (let attempt = 0; attempt < MAX_COMMIT_RETRIES; attempt += 1) {
-    const snapshot = structuredClone(conversation);
-    const beforeTag = baseVersions.get(conversation);
-    const wasNew = newConversations.has(conversation);
-    if (apply(conversation, reloaded) === false) {
-      return { ok: false, reason: 'aborted' };
+export async function restoreConversation (conversation) {
+  return withStorageLock(STORAGE_KEY, async () => {
+    const stored = await listConversations();
+    if (stored.some((entry) => entry.id === conversation.id)) {
+      return false;
     }
-    try {
-      const result = await saveConversation(conversation);
-      if (result.ok) {
-        return { ok: true, reloaded };
-      }
-      if (result.reason === 'stale') {
-        applyLatest(conversation, result.latest);
-        reloaded = true;
-        continue;
-      }
-      applyLatest(conversation, snapshot);
-      if (beforeTag !== undefined) {
-        baseVersions.set(conversation, beforeTag);
-      }
+    await chrome.storage.local.set({ [STORAGE_KEY]: [conversation, ...stored].slice(0, MAX_CONVERSATIONS) });
 
-      return { ok: false, reason: 'deleted' };
-    } catch (error) {
-      applyLatest(conversation, snapshot);
-      if (beforeTag !== undefined) {
-        baseVersions.set(conversation, beforeTag);
-      }
-      if (wasNew) {
-        newConversations.add(conversation);
-      }
-      throw error;
-    }
-  }
-
-  return { ok: false, reason: 'aborted' };
+    return true;
+  });
 }
 
 /**

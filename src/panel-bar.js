@@ -1,5 +1,6 @@
 import { loadSkills, skillLabel } from './skills.js';
 import { resetThread } from './panel-history.js';
+import { acquireConversation } from './panel-claim.js';
 import { appendMessage, appendStatus, attachUserActions } from './panel-messages.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { currentLocale, t } from './i18n.js';
@@ -67,6 +68,7 @@ export async function runSkill (skill, note = '', items = []) {
 
   state.conversation = createConversation({ title: material.title, url: material.url, preset: label });
   rememberConversation(state.conversation.id);
+  await acquireConversation(state.conversation);
   state.conversation.messages.push({ id: crypto.randomUUID(), role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { id: crypto.randomUUID(), role: 'meta', text: sourceLine });
   itemsOfMessage.set(state.conversation.messages.at(-2), items);
   attachUserActions(questionElement, state.conversation.messages.at(-2));

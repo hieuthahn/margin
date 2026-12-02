@@ -50,6 +50,8 @@ ok('second conversation saved', Boolean(conv2?.id), JSON.stringify(conv2?.id));
 await panel2.click('#toggle-history');
 await panel2.click(`.history-row[data-id="${conv2.id}"] .history-item`);
 await panel2.waitForSelector('.message.user');
+await panel2.click('#claim-here');
+await panel2.waitForFunction(() => !document.getElementById('composer').inert);
 
 await panel2.fill('#prompt', 'Mid-stream follow-up');
 await panel2.press('#prompt', 'Enter');

@@ -57,11 +57,11 @@ await panel2.waitForTimeout(400);
 const occ = (await stored()).find((c) => c.id === 'conv-occ');
 const texts = (occ?.messages ?? []).map((m) => m.text);
 ok('stale save does not resurrect rewound messages', !texts.includes('Rewound away question') && !texts.includes('Rewound away reply'), JSON.stringify(texts));
-ok('stale save preserves Panel 2 pending turn on top of reloaded storage', texts.includes('First question') && texts.includes('Panel two pending turn') && (occ?.messages ?? []).filter((m) => m.role === 'assistant').length >= 2, JSON.stringify(texts));
+ok('a rejected stale save leaves the newer stored version untouched', texts.length === 2 && texts[0] === 'First question' && texts[1] === 'First reply', JSON.stringify(texts));
 ok('stale save never reverts sessions to an older value', occ?.sessions?.claude === 'newer-session', JSON.stringify(occ?.sessions));
 
 const domTexts = await panel2.$$eval('.message', (nodes) => nodes.map((n) => n.textContent.trim()));
-ok('Panel 2 re-renders its thread from reloaded storage without rewound messages', !domTexts.some((t) => t.includes('Rewound away')) && domTexts.some((t) => t.includes('Panel two pending turn')), JSON.stringify(domTexts));
+ok('Panel 2 turns read-only and shows the stored version with a notice instead of the rewound messages', !domTexts.some((t) => t.includes('Rewound away')) && domTexts.some((t) => t.includes('First reply')) && await panel2.evaluate(() => document.getElementById('composer').inert && !document.getElementById('readonly-bar').hidden && Boolean(document.querySelector('.message.error'))), JSON.stringify(domTexts));
 
 await page2.close();
 await page.close();

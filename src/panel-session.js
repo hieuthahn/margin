@@ -1,7 +1,7 @@
 import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
 import { cancelClaimedContext, hasPendingClaims, hasUnclaimedContext } from './panel-composer.js';
 import { listConversations } from './history-store.js';
-import { openConversation, resetThread, sendFollowUp } from './panel-history.js';
+import { adoptStored, openConversation, resetThread, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
 import { matchSlash } from './skills.js';
 import { runSkill } from './panel-bar.js';
@@ -96,7 +96,7 @@ export async function syncConversation (change) {
   const stored = change.newValue?.find((candidate) => candidate.id === state.conversation.id);
   if (stored) {
     if (stored.updatedAt > state.conversation.updatedAt) {
-      await openConversation(stored);
+      await adoptStored(stored);
     }
   } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id)) {
     clearQueue();
@@ -117,7 +117,7 @@ export function isOnboardingLocked () {
  */
 export function syncOnboardingLock () {
   const locked = isOnboardingLocked();
-  composer.inert = locked;
+  composer.inert = locked || Boolean(state.readOnly);
   presetNav.inert = locked;
   presetNav.classList.toggle('is-inert', locked);
   state.promptInput?.editor.setEditable(!locked, false);
@@ -249,6 +249,9 @@ export async function runExclusive (task) {
  * @returns {Promise<void>}
  */
 export async function submitText (text, items = []) {
+  if (state.readOnly) {
+    return;
+  }
   if (!await runExclusive(() => runEntry({ text, items }))) {
     queue.push({ text, items });
     renderQueue();

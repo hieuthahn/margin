@@ -6,5 +6,9 @@ export const VI_ERRORS = Object.freeze({
     'error.noProvider': 'Chưa bật dịch vụ AI nào có model cho tác vụ này. Mở Cài đặt để thêm hoặc bật một dịch vụ.',
     'error.noAnswer': 'Không dịch vụ AI nào trả lời.',
     'error.hostMissing': 'Chưa cài native host. Chạy bash native-host/install.sh trong thư mục extension rồi tải lại extension, hoặc thêm một dịch vụ AI qua API trong Cài đặt.',
+    'claim.readOnly': 'Panel khác đang ghi cuộc trò chuyện này.',
+    'claim.continue': 'Tiếp tục tại đây',
+    'claim.waiting': 'Đang chờ panel kia xong…',
+    'claim.conflict': 'Cuộc trò chuyện này đã đổi ở nơi khác nên bản ở đây chưa được lưu. Đang hiện bản đã lưu.',
     'error.providerBusy': 'Dịch vụ AI đang quá tải (HTTP {status}). Thử lại sau ít phút, hoặc chọn model khác.',
 });
