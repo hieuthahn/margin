@@ -4,19 +4,18 @@ import { addReplyActions, appendMessage, attachUserActions, recordMessage } from
 import { showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, makeItem, withAttachmentText } from './context-items.js';
-import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
+import { chatBack, chatView, emptyHint, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
-import { currentLocale, t } from './i18n.js';
+import { t } from './i18n.js';
 import { gatherMaterial } from './page-context.js';
 import { hostOf } from './permissions.js';
-import { createConversation, listConversations, removeConversation, restoreConversation, trackConversation } from './history-store.js';
+import { createConversation, trackConversation } from './history-store.js';
+import { renderHistory } from './panel-history-list.js';
 import { acquireConversation, applyReadOnly, leaveConversation } from './panel-claim.js';
 import { refreshPageTab, renderUsage } from './panel-bar.js';
 import { youTubeVideoId } from './timestamps.js';
 import { state } from './panel-state.js';
-
-const UNDO_DELETE_MS = 8000;
 
 /**
  * Tell whether the first provider for chat is a CLI that can resume this conversation, so page text need not be re-sent.
@@ -237,181 +236,6 @@ export async function openConversation (stored) {
   showView('chat');
   state.stickToBottom = true;
   followBottom();
-}
-
-/**
- * Format a timestamp as a short Vietnamese relative time.
- * @param {number} timestamp
- * @returns {string}
- */
-export function formatRelativeTime (timestamp) {
-  const minutes = Math.round((Date.now() - timestamp) / 60000);
-  if (minutes < 1) {
-    return t('time.justNow');
-  }
-  if (minutes < 60) {
-    return t('time.minutesAgo', { n: minutes });
-  }
-  if (minutes < 24 * 60) {
-    return t('time.hoursAgo', { n: Math.round(minutes / 60) });
-  }
-
-  return new Date(timestamp).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short' });
-}
-
-/**
- * Name the day group a timestamp belongs to.
- * @param {number} timestamp
- * @returns {string}
- */
-export function dayGroup (timestamp) {
-  const startOfToday = new Date().setHours(0, 0, 0, 0);
-  if (timestamp >= startOfToday) {
-    return t('group.today');
-  }
-  if (timestamp >= startOfToday - 86400000) {
-    return t('group.yesterday');
-  }
-  if (timestamp >= startOfToday - 7 * 86400000) {
-    return t('group.week');
-  }
-
-  return t('group.older');
-}
-
-/**
- * Build one history row.
- * @param {import('./history-store.js').Conversation} stored
- * @returns {HTMLElement}
- */
-export function buildHistoryItem (stored) {
-  const row = document.createElement('div');
-  row.className = 'history-row';
-  row.dataset.id = stored.id;
-  const item = document.createElement('button');
-  item.type = 'button';
-  item.className = stored.id === state.conversation?.id ? 'history-item current' : 'history-item';
-
-  const title = document.createElement('span');
-  title.className = 'history-title';
-  title.textContent = stored.title || t('history.untitled');
-
-  const host = stored.url ? new URL(stored.url).hostname.replace(/^www\./, '') : '';
-  const meta = document.createElement('span');
-  meta.className = 'history-meta';
-  meta.textContent = [stored.preset, host, formatRelativeTime(stored.updatedAt)].filter(Boolean).join(' · ');
-
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'history-delete';
-  remove.dataset.tip = t('history.delete');
-  remove.setAttribute('aria-label', t('history.deleteNamed', { title: title.textContent }));
-  remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-  remove.addEventListener('click', async () => {
-    await removeConversation(stored.id);
-    if (stored.id === state.conversation?.id) {
-      clearQueue();
-      resetThread();
-    }
-    const undoRow = buildUndoRow(stored);
-    row.replaceWith(undoRow);
-    undoRow.querySelector('button').focus();
-  });
-
-  item.append(title, meta);
-  item.addEventListener('click', async () => {
-    const fresh = (await listConversations()).find((candidate) => candidate.id === stored.id);
-    if (!fresh) {
-      await renderHistory();
-
-      return;
-    }
-    await openConversation(fresh);
-    chatBack.hidden = false;
-  });
-  row.append(item, remove);
-
-  return row;
-}
-
-/**
- * Build the row that stands in for a deleted conversation for a few seconds and offers to bring it back.
- * @param {import('./history-store.js').Conversation} stored
- * @returns {HTMLElement}
- */
-function buildUndoRow (stored) {
-  const row = document.createElement('div');
-  row.className = 'history-undo';
-  row.setAttribute('role', 'status');
-  const text = document.createElement('span');
-  text.className = 'history-undo-text';
-  const undo = document.createElement('button');
-  undo.type = 'button';
-  undo.className = 'history-undo-button';
-  undo.textContent = t('history.undo');
-  row.append(text, undo);
-  // A live region announces text that changes after it is in the page, not text it was born with.
-  setTimeout(() => { text.textContent = t('history.deleted', { title: stored.title || t('history.untitled') }); }, 50);
-
-  const expire = setTimeout(() => {
-    const hadFocus = row.contains(document.activeElement);
-    const heading = row.previousElementSibling;
-    row.remove();
-    const next = heading?.nextElementSibling;
-    if (heading?.classList.contains('history-group') && (!next || next.classList.contains('history-group'))) {
-      heading.remove();
-    }
-    if (!historyList.querySelector('.history-row, .history-undo')) {
-      renderHistory();
-    }
-    if (hadFocus) {
-      historySearch.focus();
-    }
-  }, UNDO_DELETE_MS);
-  undo.addEventListener('click', async () => {
-    clearTimeout(expire);
-    await restoreConversation(stored);
-    await renderHistory();
-    historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-item`)?.focus();
-  });
-
-  return row;
-}
-
-/**
- * Render the history list, filtered by the search box.
- * @returns {Promise<void>}
- */
-export async function renderHistory () {
-  const query = historySearch.value.trim().toLowerCase();
-  const conversations = (await listConversations()).filter((stored) => !query
-    || stored.title.toLowerCase().includes(query)
-    || stored.url.toLowerCase().includes(query)
-    || stored.messages.some((message) => message.text.toLowerCase().includes(query)));
-
-  if (conversations.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'history-empty';
-    empty.textContent = t(query ? 'history.noMatch' : 'history.empty');
-    historyList.replaceChildren(empty);
-
-    return;
-  }
-
-  const fragment = document.createDocumentFragment();
-  let currentGroup = '';
-  for (const stored of conversations) {
-    const group = dayGroup(stored.updatedAt);
-    if (group !== currentGroup) {
-      currentGroup = group;
-      const heading = document.createElement('div');
-      heading.className = 'history-group';
-      heading.textContent = group;
-      fragment.append(heading);
-    }
-    fragment.append(buildHistoryItem(stored));
-  }
-  historyList.replaceChildren(fragment);
 }
 
 /**
