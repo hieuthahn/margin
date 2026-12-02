@@ -350,8 +350,17 @@ kbd {
     opacity: 0.7;
   }
 
-  .history-time {
-    opacity: 0;
+  .history-item {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    padding-inline-end: 76px;
+  }
+
+  .history-excerpt {
+    grid-column: 2 / 4;
+  }
+
+  .history-row:focus-within .history-time {
+    opacity: 1;
   }
 }
 
