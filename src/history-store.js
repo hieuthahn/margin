@@ -4,6 +4,17 @@ import { withStorageLock } from './storage-lock.js';
 const STORAGE_KEY = 'conversations';
 const MAX_CONVERSATIONS = 300;
 const newConversations = new WeakSet();
+
+/**
+ * Cut a newest-first list to the storage limit, keeping every pinned conversation.
+ * @param {Array<Conversation>} conversations
+ * @returns {Array<Conversation>}
+ */
+function capConversations (conversations) {
+  let room = MAX_CONVERSATIONS - conversations.filter((conversation) => conversation.pinned).length;
+
+  return conversations.filter((conversation) => conversation.pinned || room-- > 0);
+}
 const baseVersions = new WeakMap();
 
 /**
@@ -45,6 +56,7 @@ export function trackConversation (conversation) {
  * @property {number} createdAt
  * @property {number} updatedAt
  * @property {number} [rev]
+ * @property {boolean} [pinned]
  * @property {Array<StoredMessage>} messages
  */
 
@@ -83,8 +95,13 @@ export async function saveConversation (conversation) {
     }
     const nextRev = (existing?.rev ?? 0) + 1;
     const next = { ...conversation, rev: nextRev };
+    if (existing?.pinned) {
+      next.pinned = true;
+    } else {
+      delete next.pinned;
+    }
     const others = stored.filter((entry) => entry.id !== conversation.id);
-    const conversations = [next, ...others].slice(0, MAX_CONVERSATIONS);
+    const conversations = capConversations([next, ...others]);
     const written = versionTag(next);
     await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
     conversation.rev = nextRev;
@@ -106,7 +123,31 @@ export async function restoreConversation (conversation) {
     if (stored.some((entry) => entry.id === conversation.id)) {
       return false;
     }
-    await chrome.storage.local.set({ [STORAGE_KEY]: [conversation, ...stored].slice(0, MAX_CONVERSATIONS) });
+    await chrome.storage.local.set({ [STORAGE_KEY]: capConversations([conversation, ...stored]) });
+
+    return true;
+  });
+}
+
+/**
+ * Pin or unpin a stored conversation without touching its revision, so a panel that is writing it keeps its claim and its place in the list.
+ * @param {string} id
+ * @param {boolean} pinned
+ * @returns {Promise<boolean>} whether the conversation still existed
+ */
+export async function setPinned (id, pinned) {
+  return withStorageLock(STORAGE_KEY, async () => {
+    const stored = await listConversations();
+    const target = stored.find((entry) => entry.id === id);
+    if (!target) {
+      return false;
+    }
+    if (pinned) {
+      target.pinned = true;
+    } else {
+      delete target.pinned;
+    }
+    await chrome.storage.local.set({ [STORAGE_KEY]: stored });
 
     return true;
   });
