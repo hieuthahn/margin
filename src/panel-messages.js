@@ -518,9 +518,14 @@ export async function recordMessage (role, text, extra = {}, conversation = stat
   conversation.messages.push(message);
   conversation.updatedAt = Date.now();
   try {
-    if (!await saveConversation(conversation) && state.conversation === conversation) {
-      state.conversation = null;
-      rememberConversation(null);
+    if (!await saveConversation(conversation)) {
+      conversation.messages.pop();
+      if (state.conversation === conversation) {
+        state.conversation = null;
+        rememberConversation(null);
+      }
+
+      return null;
     }
   } catch (error) {
     conversation.messages.pop();

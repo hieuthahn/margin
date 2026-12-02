@@ -56,10 +56,15 @@ export async function sendFollowUp (question, items = []) {
 
     if (hasSession && conversation?.messages.some((message) => message.role === 'assistant')) {
       const recorded = await recordMessage('user', question, extra, conversation);
-      if (recorded) {
-        itemsOfMessage.set(recorded, items);
-        attachUserActions(questionElement, recorded);
+      if (!recorded || controller.signal.aborted) {
+        if (!recorded && questionElement.isConnected) {
+          resetThread();
+        }
+
+        return;
       }
+      itemsOfMessage.set(recorded, items);
+      attachUserActions(questionElement, recorded);
       const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
       if (controller.signal.aborted) {
         if (questionElement.isConnected) {
@@ -104,13 +109,15 @@ export async function sendFollowUp (question, items = []) {
       rememberConversation(conversation.id);
     }
     const recorded = await recordMessage('user', question, extra, conversation);
-    if (controller.signal.aborted) {
+    if (!recorded || controller.signal.aborted) {
+      if (!recorded && questionElement.isConnected) {
+        resetThread();
+      }
+
       return;
     }
-    if (recorded) {
-      itemsOfMessage.set(recorded, items);
-      attachUserActions(questionElement, recorded);
-    }
+    itemsOfMessage.set(recorded, items);
+    attachUserActions(questionElement, recorded);
     await runTurn(withItems(content), { profile: 'chat', useBrowserTools: true });
   } finally {
     endRequest(controller);
