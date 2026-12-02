@@ -133,12 +133,17 @@ function buildRow (stored, query, bySite) {
       historyList.querySelector(`.history-row[data-id="${CSS.escape(stored.id)}"] .history-pin`)?.focus();
     },
     onDelete: async () => {
-      await removeConversation(stored.id);
+      const removed = await removeConversation(stored.id);
       if (stored.id === state.conversation?.id) {
         clearQueue();
         resetThread();
       }
-      startUndo(stored);
+      if (!removed) {
+        await renderHistory();
+
+        return;
+      }
+      startUndo(removed);
       await renderHistory();
       historyList.querySelector(`.history-undo[data-id="${CSS.escape(stored.id)}"] button`)?.focus();
     },

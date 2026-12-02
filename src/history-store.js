@@ -169,12 +169,15 @@ export async function setPinned (id, pinned) {
 /**
  * Delete one conversation by id.
  * @param {string} id
- * @returns {Promise<void>}
+ * @returns {Promise<Conversation | null>} the conversation as stored at the moment of deletion, or null when it was already gone
  */
 export async function removeConversation (id) {
-  await withStorageLock(STORAGE_KEY, async () => {
-    const conversations = (await listConversations()).filter((stored) => stored.id !== id);
-    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  return withStorageLock(STORAGE_KEY, async () => {
+    const all = await listConversations();
+    const removed = all.find((stored) => stored.id === id) ?? null;
+    await chrome.storage.local.set({ [STORAGE_KEY]: all.filter((stored) => stored.id !== id) });
+
+    return removed;
   });
 }
 
