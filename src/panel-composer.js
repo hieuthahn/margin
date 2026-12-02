@@ -421,6 +421,14 @@ export function hasUnclaimedContext () {
 }
 
 /**
+ * Tell whether any submit is currently waiting on claimed context reads.
+ * @returns {boolean}
+ */
+export function hasPendingClaims () {
+  return activeClaims.size > 0;
+}
+
+/**
  * Cancel every claimed context batch belonging to pending submits and drop its chips.
  */
 export function cancelClaimedContext () {
@@ -443,6 +451,10 @@ export function claimContext () {
     return { hasUsable: false, cancel () {}, take: async () => [] };
   }
   let cancelled = false;
+  let stopWaiting;
+  const onCancel = new Promise((resolve) => {
+    stopWaiting = resolve;
+  });
   for (const item of batch) {
     claimedItems.add(item);
   }
@@ -452,6 +464,7 @@ export function claimContext () {
       claimedItems.delete(item);
       claimedItems.delete(resolvedItems.get(item));
     }
+    updateSendState();
   };
   const cancel = () => {
     if (cancelled) {
@@ -465,6 +478,7 @@ export function claimContext () {
       }
     }
     release();
+    stopWaiting();
   };
   activeClaims.add(cancel);
 
@@ -473,7 +487,7 @@ export function claimContext () {
     cancel,
     take: async () => {
       try {
-        await Promise.all(batch.map((item) => pendingReads.get(item)).filter(Boolean));
+        await Promise.race([Promise.all(batch.map((item) => pendingReads.get(item)).filter(Boolean)), onCancel]);
         if (cancelled) {
           return [];
         }

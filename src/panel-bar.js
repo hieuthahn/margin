@@ -3,7 +3,7 @@ import { resetThread } from './panel-history.js';
 import { appendMessage, appendStatus, attachUserActions } from './panel-messages.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { currentLocale, t } from './i18n.js';
-import { beginRequest, endRequest, rememberConversation, runExclusive, setPageChip } from './panel-session.js';
+import { beginRequest, cancelPendingSubmits, endRequest, rememberConversation, runExclusive, setPageChip } from './panel-session.js';
 import { gatherMaterial } from './page-context.js';
 import { queryPageTab } from './source-tab.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
@@ -32,6 +32,7 @@ import { state } from './panel-state.js';
 export async function runSkill (skill, note = '', items = []) {
   const label = skillLabel(skill);
   const shownText = note ? `${label}\n${note}` : label;
+  cancelPendingSubmits();
   resetThread();
   const questionElement = appendMessage('user', shownText);
   showMessageContext(questionElement, items);

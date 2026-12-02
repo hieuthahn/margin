@@ -1,5 +1,5 @@
 import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
-import { cancelClaimedContext, hasUnclaimedContext } from './panel-composer.js';
+import { cancelClaimedContext, hasPendingClaims, hasUnclaimedContext } from './panel-composer.js';
 import { listConversations } from './history-store.js';
 import { openConversation, resetThread, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -136,14 +136,15 @@ export function syncOnboardingLock () {
 export function updateSendState () {
   const locked = isOnboardingLocked();
   const hasDraft = !state.promptInput.isEmpty || hasUnclaimedContext();
+  const pending = Boolean(state.activeRequest) || hasPendingClaims();
   document.body.classList.toggle('has-draft', hasDraft);
   if (hasDraft && document.body.classList.contains('busy')) {
     document.getElementById('prompt')?.setAttribute('aria-describedby', 'steer-hint');
   } else {
     document.getElementById('prompt')?.removeAttribute('aria-describedby');
   }
-  sendButton.disabled = locked || (!state.activeRequest && !hasDraft);
-  sendButton.setAttribute('aria-label', t(!state.activeRequest ? 'composer.send' : hasDraft ? 'composer.queue' : 'composer.stop'));
+  sendButton.disabled = locked || (!pending && !hasDraft);
+  sendButton.setAttribute('aria-label', t(!pending ? 'composer.send' : hasDraft ? 'composer.queue' : 'composer.stop'));
 }
 
 /**
@@ -169,11 +170,19 @@ export function renderQueue () {
 }
 
 /**
+ * Cancel pending submits waiting on file reads without touching already-queued messages.
+ */
+export function cancelPendingSubmits () {
+  state.submitEpoch = (state.submitEpoch ?? 0) + 1;
+  cancelClaimedContext();
+  updateSendState();
+}
+
+/**
  * Drop every queued message and hide the queue list.
  */
 export function clearQueue () {
-  state.submitEpoch = (state.submitEpoch ?? 0) + 1;
-  cancelClaimedContext();
+  cancelPendingSubmits();
   queue.length = 0;
   renderQueue();
 }
