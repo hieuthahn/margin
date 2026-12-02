@@ -21,7 +21,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 > Margin is a browser sidebar for developers, business analysts, designers, and freelancers who turn client material into work.
 >
-> Open it on a brief, a ticket, a spec, or a client's website, and press one button. Margin has 18 skills in five sets by field: Reading, Development, Analysis, Design, and Freelance. Click a set to fan its skills out, and pin the ones you use most to the top.
+> Open it on a brief, a ticket, a spec, or a client's website, and press one button. Margin has 18 skills in five sets by field: Reading, Development, Analysis, Design, and Freelance. Click a set to open its skills in a list, and pin the ones you use most to the top.
 >
 > - Requirements turns a brief into a list a developer can estimate from, with priorities, open questions, and a quoted source line for each requirement.
 > - Summary leads with the main point, groups ideas by theme, and keeps the numbers exact, with timestamps for videos.

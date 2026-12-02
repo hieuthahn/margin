@@ -110,6 +110,8 @@ for (const scheme of ['light', 'dark']) {
   await panel.waitForTimeout(150);
   const counts = await textContrast(panel, '.preset-count');
   ok(`${scheme}: preset count badges reach 4.5:1`, counts.length > 0 && counts.every((item) => item.ratio >= 4.5), JSON.stringify(counts));
+  const setLabels = await textContrast(panel, '.preset-group:not([aria-expanded="true"]) > span:first-child');
+  ok(`${scheme}: closed set labels on their filled chip reach 4.5:1`, setLabels.length > 0 && setLabels.every((item) => item.ratio >= 4.5), JSON.stringify(setLabels));
   if (shotsDir) {
     await page.locator('#crest').screenshot({ path: `${shotsDir}/${scheme}-empty.png` });
   }

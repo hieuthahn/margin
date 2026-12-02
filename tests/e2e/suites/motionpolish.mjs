@@ -8,17 +8,17 @@ await panel.evaluate(() => {
 await page.emulateMedia({ reducedMotion: 'no-preference' });
 
 const trayAnimations = () => panel.evaluate(() => document.getAnimations()
-  .filter((animation) => animation.effect?.target?.classList?.contains('preset-item'))
-  .map((animation) => ({ duration: animation.effect.getComputedTiming().duration, delay: animation.effect.getComputedTiming().delay, easing: animation.effect.getTiming().easing })));
+  .filter((animation) => animation.effect?.target?.classList?.contains('preset-tray'))
+  .map((animation) => ({ duration: animation.effect.getComputedTiming().duration, easing: animation.effect.getTiming().easing })));
 
 await panel.waitForSelector('.preset-group[data-group="dev"]');
 await panel.evaluate(() => document.querySelector('.preset-group[data-group="dev"]').click());
 const opening = await trayAnimations();
-ok('fan-out items take 250ms and start from 0 delay', opening.length > 1 && opening.every((item) => item.duration === 250) && Math.min(...opening.map((item) => item.delay)) === 0, JSON.stringify(opening));
-await panel.waitForTimeout(600);
+ok('the set popover opens in 180ms with an ease-out', opening.length === 1 && opening[0].duration === 180 && opening[0].easing === 'cubic-bezier(0.23, 1, 0.32, 1)', JSON.stringify(opening));
+await panel.waitForTimeout(400);
 await panel.evaluate(() => document.querySelector('.preset-group[data-group="dev"]').click());
 const closing = await trayAnimations();
-ok('fan-out exit eases out', closing.length > 1 && closing.every((item) => item.easing === 'cubic-bezier(0.23, 1, 0.32, 1)'), JSON.stringify(closing[0]));
+ok('the set popover closes faster than it opens and eases out', closing.length === 1 && closing[0].duration === 120 && closing[0].easing === 'cubic-bezier(0.23, 1, 0.32, 1)', JSON.stringify(closing));
 await panel.waitForTimeout(500);
 
 const viewFade = await panel.$eval('#chat-view', (view) => ({ name: getComputedStyle(view).animationName, duration: getComputedStyle(view).animationDuration }));
