@@ -1,3 +1,5 @@
+import { withStorageLock } from './storage-lock.js';
+
 const STORAGE_KEY = 'conversations';
 const MAX_CONVERSATIONS = 300;
 
@@ -40,9 +42,11 @@ export async function listConversations () {
  * @returns {Promise<void>}
  */
 export async function saveConversation (conversation) {
-  const others = (await listConversations()).filter((stored) => stored.id !== conversation.id);
-  const conversations = [conversation, ...others].slice(0, MAX_CONVERSATIONS);
-  await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  await withStorageLock(STORAGE_KEY, async () => {
+    const others = (await listConversations()).filter((stored) => stored.id !== conversation.id);
+    const conversations = [conversation, ...others].slice(0, MAX_CONVERSATIONS);
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  });
 }
 
 /**
@@ -51,8 +55,10 @@ export async function saveConversation (conversation) {
  * @returns {Promise<void>}
  */
 export async function removeConversation (id) {
-  const conversations = (await listConversations()).filter((stored) => stored.id !== id);
-  await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  await withStorageLock(STORAGE_KEY, async () => {
+    const conversations = (await listConversations()).filter((stored) => stored.id !== id);
+    await chrome.storage.local.set({ [STORAGE_KEY]: conversations });
+  });
 }
 
 /**
