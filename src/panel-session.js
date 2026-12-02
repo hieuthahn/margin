@@ -138,6 +138,7 @@ export function updateSendState () {
   const hasDraft = !state.promptInput.isEmpty || hasUnclaimedContext();
   const pending = Boolean(state.activeRequest) || hasPendingClaims();
   document.body.classList.toggle('has-draft', hasDraft);
+  document.body.classList.toggle('pending-submit', hasPendingClaims());
   if (hasDraft && document.body.classList.contains('busy')) {
     document.getElementById('prompt')?.setAttribute('aria-describedby', 'steer-hint');
   } else {

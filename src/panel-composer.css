@@ -217,35 +217,35 @@
   transform: scale(0.6);
 }
 
-body.busy .send {
+:is(body.busy, body.pending-submit) .send {
   background: var(--text);
   color: var(--surface);
 }
 
-body.busy .send .send-icon {
+:is(body.busy, body.pending-submit) .send .send-icon {
   opacity: 0;
   filter: blur(2px);
   transform: scale(0.6);
 }
 
-body.busy .send .stop-icon {
+:is(body.busy, body.pending-submit) .send .stop-icon {
   opacity: 1;
   filter: none;
   transform: none;
 }
 
-body.busy.has-draft .send {
+:is(body.busy, body.pending-submit).has-draft .send {
   background: var(--accent);
   color: var(--accent-text);
 }
 
-body.busy.has-draft .send .send-icon {
+:is(body.busy, body.pending-submit).has-draft .send .send-icon {
   opacity: 1;
   filter: none;
   transform: none;
 }
 
-body.busy.has-draft .send .stop-icon {
+:is(body.busy, body.pending-submit).has-draft .send .stop-icon {
   opacity: 0;
   filter: blur(2px);
   transform: scale(0.6);
