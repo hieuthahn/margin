@@ -347,6 +347,7 @@ form.addEventListener('submit', async (event) => {
   if (modelless) {
     showProblem(t('options.needModel', { name: modelless.label }));
     showPaneOf(providerRoot);
+    providerList.showField(modelless.id, 'defaultModel');
 
     return;
   }

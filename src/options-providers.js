@@ -4,6 +4,7 @@ import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
 import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './providers.js';
 import { pickFastGeminiModel } from './gemini-probe.js';
+import { cleanKey } from './settings.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
 const PRIVATE_HOST = /^(?:localhost|.+\.localhost|.+\.local|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|\[::1\])$/i;
@@ -210,12 +211,17 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
    */
   async function testProvider (id, item) {
     const provider = findProvider(id);
-    const access = requestOrigin(provider.baseUrl).catch(() => false);
+    const access = requestOrigin(provider.baseUrl).catch(() => undefined);
     const result = item.querySelector('.result');
     result.className = 'result';
     result.textContent = t('options.testing');
     try {
-      await access;
+      if (await access === false && URL.canParse(provider.baseUrl)) {
+        result.classList.add('fail');
+        result.textContent = t('options.testNoAccess', { host: new URL(provider.baseUrl).host });
+
+        return;
+      }
       const { ids: models, details } = await fetchModels({ baseUrl: provider.baseUrl, apiKey: getState().keys[id] ?? '', kind: providerKind(provider) });
       provider.models = models;
       if (Object.keys(details).length) {
@@ -293,7 +299,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       getState().chain.find((step) => step.id === id).enabled = event.target.checked;
       tasks.render();
     } else if (field === 'key') {
-      getState().keys[id] = event.target.value;
+      getState().keys[id] = cleanKey(event.target.value);
     } else {
       const provider = findProvider(id);
       provider[field] = event.target.value.trim();
@@ -307,6 +313,12 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       }
     }
     onChange();
+  });
+
+  root.addEventListener('change', (event) => {
+    if (event.target.dataset.field === 'key' && event.target.closest('.provider')) {
+      event.target.value = cleanKey(event.target.value);
+    }
   });
 
   makeSortable(root, {
@@ -334,7 +346,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     setDisclosure(item.querySelector('[data-action="edit"]'), item.querySelector('.provider-body'), true);
     const input = item.querySelector(`[data-field="${field}"]`);
     input.setAttribute('aria-invalid', 'true');
-    input.focus();
+    (input.matches('input, textarea') ? input : input.querySelector('input') ?? input).focus();
   }
 
   return { render: renderProviders, add: addProvider, showField };

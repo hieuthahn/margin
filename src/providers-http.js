@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 
 const ANTHROPIC_VERSION = '2023-06-01';
+const STATUS_HINTS = Object.freeze({ 401: 'error.badKey', 404: 'error.notFound', 429: 'error.rateLimited' });
 
 /**
  * Join a base URL and an endpoint path without doubling slashes.
@@ -66,7 +67,9 @@ export async function responseError (response, baseUrl) {
   } catch {
     // noop
   }
-  const error = new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ''}`);
+  const hint = STATUS_HINTS[response.status];
+  const lead = hint ? t(hint) : `HTTP ${response.status}${detail ? ':' : ''}`;
+  const error = new Error([lead, detail].filter(Boolean).join(' '));
   error.status = response.status;
 
   return error;

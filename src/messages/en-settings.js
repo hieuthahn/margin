@@ -90,6 +90,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.modelsEmpty': 'Press Test connection to load models, or type a model name',
     'options.test': 'Test connection',
     'options.testing': 'Connecting…',
+    'options.testNoAccess': 'Margin has no access to {host} yet. Click Test connection again and choose Allow.',
     'options.testOk': 'Connected, {n} models.',
     'options.testingSpeed': 'Checking which model answers quickly…',
     'options.testOkFast': 'Connected, {n} models. Picked {model} because it answers quickly right now.',
