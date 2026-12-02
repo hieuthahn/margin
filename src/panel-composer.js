@@ -11,6 +11,10 @@ import { readTabMaterial } from './page-context.js';
 import { queryWindowTabs } from './source-tab.js';
 import { state } from './panel-state.js';
 
+const pendingReads = new WeakMap();
+const resolvedItems = new WeakMap();
+const claimedItems = new WeakSet();
+
 /**
  * Pick the speech recognition language from the interface language.
  * @returns {string}
@@ -307,32 +311,38 @@ function keepChip (shownChip, freshChip) {
  * @param {{ key?: string, url?: string, icon?: string }} [fields] shown on the placeholder, key spots the same file twice
  * @returns {Promise<void>}
  */
-export async function addContext (name, kind, read, fields = {}) {
+export function addContext (name, kind, read, fields = {}) {
   const placeholder = makeItem({ kind, name, loading: true, ...fields });
   contextItems.push(placeholder);
   renderContext();
-  try {
-    const item = await read();
-    const index = contextItems.indexOf(placeholder);
-    if (index !== -1) {
-      contextItems.splice(index, 1, item);
+  const task = (async () => {
+    try {
+      const item = await read();
+      const index = contextItems.indexOf(placeholder);
+      if (index !== -1) {
+        contextItems.splice(index, 1, item);
+        resolvedItems.set(placeholder, item);
+      }
+    } catch (error) {
+      placeholder.loading = false;
+      placeholder.error = error.message;
+      if (error.siteAccess) {
+        showError(error.message, {
+          detail: t('permission.otherRoutes'),
+          action: permissionAction(error),
+          retry: (card) => {
+            card.remove();
+            removeContextWhere((item) => item === placeholder);
+            addContext(name, kind, read, fields);
+          },
+        });
+      }
     }
-  } catch (error) {
-    placeholder.loading = false;
-    placeholder.error = error.message;
-    if (error.siteAccess) {
-      showError(error.message, {
-        detail: t('permission.otherRoutes'),
-        action: permissionAction(error),
-        retry: (card) => {
-          card.remove();
-          removeContextWhere((item) => item === placeholder);
-          addContext(name, kind, read, fields);
-        },
-      });
-    }
-  }
-  renderContext();
+    renderContext();
+  })();
+  pendingReads.set(placeholder, task);
+
+  return task;
 }
 
 /**
@@ -399,15 +409,43 @@ export function addTabItem (tab) {
 }
 
 /**
- * Take the ready context items for one message and clear the chips.
- * @returns {Array<import('./context-items.js').ContextItem>}
+ * Claim current composer context chips so one submit waits for their reads without dropping later files.
+ * @returns {{ hasUsable: boolean, take: () => Promise<Array<import('./context-items.js').ContextItem>> }}
  */
-export function takeContext () {
-  const ready = contextItems.filter((item) => !item.loading && !item.error);
-  contextItems.length = 0;
-  renderContext();
+export function claimContext () {
+  const batch = contextItems.filter((item) => !item.error && !claimedItems.has(item));
+  if (batch.length === 0) {
+    return { hasUsable: false, take: async () => [] };
+  }
+  for (const item of batch) {
+    claimedItems.add(item);
+  }
 
-  return ready;
+  return {
+    hasUsable: true,
+    take: async () => {
+      await Promise.all(batch.map((item) => pendingReads.get(item)).filter(Boolean));
+      const ready = [];
+      const taken = new Set();
+      for (const item of batch) {
+        const current = resolvedItems.get(item) ?? item;
+        if (contextItems.includes(current) && !current.loading && !current.error) {
+          ready.push(current);
+          taken.add(current);
+        }
+      }
+      if (taken.size) {
+        for (let index = contextItems.length - 1; index >= 0; index -= 1) {
+          if (taken.has(contextItems[index])) {
+            contextItems.splice(index, 1);
+          }
+        }
+        renderContext();
+      }
+
+      return ready;
+    },
+  };
 }
 
 /**

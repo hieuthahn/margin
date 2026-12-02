@@ -4,7 +4,7 @@ import { runUserAction } from './panel-messages.js';
 import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
 import { t } from './i18n.js';
-import { addFiles, closeMenu, pickMenu, renderContext, takeContext, toggleDictation, updateMenu } from './panel-composer.js';
+import { addFiles, claimContext, closeMenu, pickMenu, renderContext, toggleDictation, updateMenu } from './panel-composer.js';
 import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-bar.js';
 import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
@@ -369,6 +369,7 @@ export function wireBarAndTools () {
     });
   }, { capture: true });
   document.getElementById('steer-hint').textContent = t('composer.steerHint', { key: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↵' : 'Ctrl+↵' });
+  let pendingSubmit = Promise.resolve();
   composer.addEventListener('submit', (event) => {
     event.preventDefault();
     if (isOnboardingLocked()) {
@@ -377,20 +378,27 @@ export function wireBarAndTools () {
     const now = submitNow;
     submitNow = false;
     const question = state.promptInput.value.trim();
-    const hasContext = contextItems.some((item) => !item.loading && !item.error);
-    if (!question && !hasContext) {
+    const claim = claimContext();
+    if (!question && !claim.hasUsable) {
       stopAll();
 
       return;
     }
     state.promptInput.setText('');
     closeMenu();
-    const entry = { text: question || t('context.defaultQuestion'), items: takeContext() };
-    if (now && state.activeRequest) {
-      steerNow(entry);
+    updateSendState();
+    pendingSubmit = pendingSubmit.catch(() => {}).then(async () => {
+      const items = await claim.take();
+      if (!question && items.length === 0) {
+        return;
+      }
+      const entry = { text: question || t('context.defaultQuestion'), items };
+      if (now && state.activeRequest) {
+        steerNow(entry);
 
-      return;
-    }
-    submitText(entry.text, entry.items);
+        return;
+      }
+      submitText(entry.text, entry.items);
+    });
   });
 }

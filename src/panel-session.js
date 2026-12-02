@@ -134,7 +134,7 @@ export function syncOnboardingLock () {
  */
 export function updateSendState () {
   const locked = isOnboardingLocked();
-  const hasDraft = !state.promptInput.isEmpty || contextItems.some((item) => !item.loading && !item.error);
+  const hasDraft = !state.promptInput.isEmpty || contextItems.some((item) => !item.error);
   document.body.classList.toggle('has-draft', hasDraft);
   if (hasDraft && document.body.classList.contains('busy')) {
     document.getElementById('prompt')?.setAttribute('aria-describedby', 'steer-hint');
