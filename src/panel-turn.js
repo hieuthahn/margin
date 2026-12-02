@@ -128,12 +128,35 @@ function announceReply (message) {
  */
 export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
   const conversation = state.conversation;
+  const controller = state.activeRequest ?? new AbortController();
+  state.activeRequest = controller;
+  setBusy(true);
   let ok = true;
   let settleTurn;
   state.pendingTurn = new Promise((resolve) => {
     settleTurn = resolve;
   });
-  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }, lessons] = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown(), loadLessons()]);
+  let setup;
+  try {
+    setup = await Promise.all([loadSettings(), loadProviderKeys(), loadBrowserTools(), loadWebhookTools(), loadWebhookHeaders(), loadMcpServers(), loadMcpHeaders(), loadMarkdown(), loadLessons()]);
+  } catch (error) {
+    if (state.activeRequest === controller) {
+      state.activeRequest = null;
+      setBusy(false);
+    }
+    settleTurn();
+    throw error;
+  }
+  if (controller.signal.aborted || state.conversation !== conversation) {
+    if (state.activeRequest === controller) {
+      state.activeRequest = null;
+      setBusy(false);
+    }
+    settleTurn();
+
+    return false;
+  }
+  const [settings, providerKeys, browserTools, webhookTools, webhookHeaders, mcpServers, mcpHeaders, { createStreamRenderer }, lessons] = setup;
   const mcpNotices = new Set();
   for (const list of thread.querySelectorAll('.suggestions')) {
     list.remove();
@@ -144,9 +167,6 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   let renderer = null;
   let turnUsage = null;
   let modelVersion = '';
-  const controller = state.activeRequest ?? new AbortController();
-  state.activeRequest = controller;
-  setBusy(true);
   let waitingProvider = '';
   let switchTo = null;
   const wait = watchWait(thinking, (model) => {
@@ -190,10 +210,16 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {
+        if (!replyElement.isConnected) {
+          return;
+        }
         ensureRenderer();
         renderer.push(text);
       },
       onEvent: (event) => {
+        if (!replyElement.isConnected) {
+          return;
+        }
         if (event.type === 'provider') {
           modelVersion = '';
           thinking.setLabel(`${providerLabel(settings, event.provider)} · ${event.model}`);
