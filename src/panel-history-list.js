@@ -213,18 +213,19 @@ function buildGroupHeading (group, bySite, collapsed) {
 
 /**
  * Build the button that shows the rest of a site group.
- * @param {{ key: string, items: Array<{ id: string }> }} group
+ * @param {string} key
+ * @param {Array<{ id: string }>} hidden
  * @returns {HTMLButtonElement}
  */
-function buildMoreButton (group) {
+function buildMoreButton (key, hidden) {
   const more = document.createElement('button');
   more.type = 'button';
   more.className = 'history-more';
-  more.textContent = t('history.more', { n: group.items.length - SITE_PREVIEW_ROWS });
+  more.textContent = t('history.more', { n: hidden.length });
   more.addEventListener('click', async () => {
-    expandedSites.add(group.key);
+    expandedSites.add(key);
     await renderHistory();
-    historyList.querySelector(`.history-row[data-id="${CSS.escape(group.items[SITE_PREVIEW_ROWS].id)}"] .history-item`)?.focus();
+    historyList.querySelector(`.history-row[data-id="${CSS.escape(hidden[0].id)}"] .history-item`)?.focus();
   });
 
   return more;
@@ -271,11 +272,13 @@ export async function renderHistory () {
       continue;
     }
     const preview = bySite && !query && !expandedSites.has(group.key) && group.items.length > SITE_PREVIEW_ROWS + 1;
-    for (const conversation of preview ? group.items.slice(0, SITE_PREVIEW_ROWS) : group.items) {
+    const shown = preview ? group.items.filter((conversation, index) => index < SITE_PREVIEW_ROWS || pendingUndo.has(conversation.id)) : group.items;
+    for (const conversation of shown) {
       fragment.append(pendingUndo.has(conversation.id) ? buildUndoRow(pendingUndo.get(conversation.id)) : buildRow(conversation, query, bySite));
     }
-    if (preview) {
-      fragment.append(buildMoreButton(group));
+    const hidden = group.items.filter((conversation) => !shown.includes(conversation));
+    if (hidden.length > 0) {
+      fragment.append(buildMoreButton(group.key, hidden));
     }
   }
   historyList.replaceChildren(fragment);

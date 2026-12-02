@@ -43,4 +43,16 @@ for (const row of siteRows.slice(0, 3)) {
 await panel.waitForSelector('.history-undo', { state: 'detached', timeout: 14000 }).catch(() => null);
 const heading = await panel.$eval('.history-site', (element) => element.textContent).catch(() => '');
 ok('deleting the previewed rows of a site group keeps the group while it has chats', /example\.com/.test(heading) && (await panel.$$('.history-row')).length === 3 && /2$/.test(heading), heading);
+const farRows = Array.from({ length: 6 }, (_, index) => conv({ title: `Far ${index}`, url: 'https://far.test/page', at: Date.now() - (index + 1) * 1000 }));
+await seed(sw, farRows);
+await panel.click('#toggle-history');
+await openHistory(panel);
+await panel.click('.history-view-switch button[data-view="time"]');
+await panel.waitForSelector('.history-group:not(.history-site)');
+await removeRow(farRows[4].id);
+await panel.click('.history-view-switch button[data-view="site"]');
+await panel.waitForSelector('.history-site');
+ok('a pending Undo row outside the first 3 rows of a site group stays visible after switching views', await undoCount() === 1);
+const moreLabel = await panel.$eval('.history-more', (button) => button.textContent).catch(() => '');
+ok('the show-more count leaves out the Undo row already shown', /2/.test(moreLabel), moreLabel);
 await context.close(); server.close();
