@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { chatBack, historyList, historySearch, historyView } from './panel-dom.js';
 import { clearQueue } from './panel-session.js';
 import { openConversation, resetThread } from './panel-history.js';
-import { listConversations, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
+import { deletedConversation, listConversations, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
 import { matchesQuery, siteGroups, timeGroups } from './history-groups.js';
 import { buildFavicon, buildHistoryRow, CHEVRON_ICON } from './history-row.js';
 import { state } from './panel-state.js';
@@ -161,7 +161,7 @@ function buildRow (stored, query, bySite) {
 
         return;
       }
-      startUndo(stored, token);
+      startUndo((await deletedConversation(token)) ?? stored, token);
       await renderHistory();
       historyList.querySelector(`.history-undo[data-id="${CSS.escape(stored.id)}"] button`)?.focus();
     },

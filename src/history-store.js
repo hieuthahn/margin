@@ -233,6 +233,17 @@ export async function removeConversation (id) {
 }
 
 /**
+ * Read the conversation a live delete tombstone holds.
+ * @param {string} token the token removeConversation returned
+ * @returns {Promise<Conversation | null>} null when the tombstone is gone
+ */
+export async function deletedConversation (token) {
+  const { live } = await readTombstones();
+
+  return live.find((tombstone) => tombstone.token === token)?.conversation ?? null;
+}
+
+/**
  * Create an empty conversation record.
  * @param {{ title: string, url: string, preset: string }} origin
  * @returns {Conversation}
