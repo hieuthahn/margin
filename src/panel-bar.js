@@ -43,7 +43,9 @@ export async function runSkill (skill, note = '', items = []) {
     material = await gatherMaterial(skill.needs);
   } catch (error) {
     status.remove();
-    showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
+    if (!controller.signal.aborted && questionElement.isConnected) {
+      showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
+    }
     endRequest(controller);
 
     return;

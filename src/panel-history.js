@@ -80,24 +80,29 @@ export async function sendFollowUp (question, items = []) {
 
     let content = [extra.contextText, question].filter(Boolean).join('\n\n');
     let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
+    const active = () => !controller.signal.aborted && state.conversation === conversation;
     if (state.pageExcluded) {
       appendMessage('meta', t('chat.pageExcluded'));
     } else {
       try {
         const material = await gatherMaterial('page');
-        setPageChip(material.title, material.url);
-        content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
-        origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
+        if (active()) {
+          setPageChip(material.title, material.url);
+          content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
+          origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
+        }
       } catch (error) {
-        if (error.siteAccess) {
+        if (!active()) {
+          // noop
+        } else if (error.siteAccess) {
           appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
         } else if (error.allSites) {
           appendMessage('meta', t('chat.tabHidden'));
         }
       }
     }
-    if (controller.signal.aborted) {
-      if (questionElement.isConnected) {
+    if (!active()) {
+      if (controller.signal.aborted && questionElement.isConnected) {
         appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
       }
 
