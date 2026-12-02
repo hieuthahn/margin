@@ -13,7 +13,7 @@ import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { loadPins, renderPresets } from './panel-presets.js';
-import { composer, faviconFor, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
+import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
 import { buildChip } from './attachments.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
@@ -65,6 +65,7 @@ export async function runSkill (skill, note = '', items = []) {
   state.conversation = createConversation({ title: material.title, url: material.url, preset: label });
   rememberConversation(state.conversation.id);
   state.conversation.messages.push({ role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { role: 'meta', text: sourceLine });
+  itemsOfMessage.set(state.conversation.messages.at(-2), items);
   attachUserActions(questionElement, state.conversation.messages.at(-2));
 
   const tabLine = describeActiveTab({ title: material.title, url: material.url });

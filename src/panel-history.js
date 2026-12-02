@@ -3,7 +3,7 @@ import { isNativeProvider } from './providers.js';
 import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
 import { showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
-import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
+import { contextText, imageBlocks, itemSummary, makeItem, withAttachmentText } from './context-items.js';
 import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
@@ -143,7 +143,11 @@ export async function openConversation (stored) {
   for (const message of state.conversation.messages) {
     const element = appendMessage(message.role, message.role === 'assistant' ? '' : message.text, { animate: false });
     if (message.role === 'user') {
-      showMessageContext(element, withAttachmentText(message.context ?? [], message.contextText));
+      const restored = withAttachmentText(message.context ?? [], message.contextText).map(makeItem);
+      if (restored.length) {
+        itemsOfMessage.set(message, restored);
+      }
+      showMessageContext(element, restored);
       attachUserActions(element, message);
     } else if (message.role === 'assistant') {
       const body = document.createElement('div');
