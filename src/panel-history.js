@@ -36,59 +36,85 @@ export async function sendFollowUp (question, items = []) {
   state.stickToBottom = true;
   const questionElement = appendMessage('user', question);
   showMessageContext(questionElement, items);
+  let conversation = state.conversation;
   const controller = beginRequest();
-  const hasSession = await primaryKeepsSession();
-  const extra = { context: items.map(itemSummary), contextText: contextText(items) };
-  const withItems = (text) => {
-    const images = imageBlocks(items);
+  try {
+    const hasSession = await primaryKeepsSession();
+    if (controller.signal.aborted) {
+      if (questionElement.isConnected) {
+        appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+      }
 
-    return images.length ? [...images, { type: 'text', text }] : text;
-  };
+      return;
+    }
+    const extra = { context: items.map(itemSummary), contextText: contextText(items) };
+    const withItems = (text) => {
+      const images = imageBlocks(items);
 
-  if (hasSession && state.conversation.messages.some((message) => message.role === 'assistant')) {
-    await recordMessage('user', question, extra);
-    itemsOfMessage.set(state.conversation.messages.at(-1), items);
-    attachUserActions(questionElement, state.conversation.messages.at(-1));
-    const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
-    await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
+      return images.length ? [...images, { type: 'text', text }] : text;
+    };
 
-    return;
-  }
+    if (hasSession && conversation?.messages.some((message) => message.role === 'assistant')) {
+      const recorded = await recordMessage('user', question, extra, conversation);
+      if (recorded) {
+        itemsOfMessage.set(recorded, items);
+        attachUserActions(questionElement, recorded);
+      }
+      const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
+      if (controller.signal.aborted) {
+        if (questionElement.isConnected) {
+          appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+        }
 
-  let content = [extra.contextText, question].filter(Boolean).join('\n\n');
-  let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
-  if (state.pageExcluded) {
-    appendMessage('meta', t('chat.pageExcluded'));
-  } else {
-    try {
-      const material = await gatherMaterial('page');
-      setPageChip(material.title, material.url);
-      content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
-      origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
-    } catch (error) {
-      if (error.siteAccess) {
-        appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
-      } else if (error.allSites) {
-        appendMessage('meta', t('chat.tabHidden'));
+        return;
+      }
+      await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
+
+      return;
+    }
+
+    let content = [extra.contextText, question].filter(Boolean).join('\n\n');
+    let origin = { title: question.slice(0, 80), url: '', preset: taskLabel('chat') };
+    if (state.pageExcluded) {
+      appendMessage('meta', t('chat.pageExcluded'));
+    } else {
+      try {
+        const material = await gatherMaterial('page');
+        setPageChip(material.title, material.url);
+        content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
+        origin = { title: material.title, url: material.url, preset: taskLabel('chat') };
+      } catch (error) {
+        if (error.siteAccess) {
+          appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
+        } else if (error.allSites) {
+          appendMessage('meta', t('chat.tabHidden'));
+        }
       }
     }
-  }
-  if (controller.signal.aborted) {
-    if (questionElement.isConnected) {
-      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
-    }
-    endRequest(controller);
+    if (controller.signal.aborted) {
+      if (questionElement.isConnected) {
+        appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+      }
 
-    return;
+      return;
+    }
+    if (!conversation) {
+      conversation = createConversation(origin);
+      state.conversation = conversation;
+      rememberConversation(conversation.id);
+    }
+    const recorded = await recordMessage('user', question, extra, conversation);
+    if (controller.signal.aborted) {
+      return;
+    }
+    if (recorded) {
+      itemsOfMessage.set(recorded, items);
+      attachUserActions(questionElement, recorded);
+    }
+    await runTurn(withItems(content), { profile: 'chat', useBrowserTools: true });
+  } finally {
+    endRequest(controller);
   }
-  if (!state.conversation) {
-    state.conversation = createConversation(origin);
-    rememberConversation(state.conversation.id);
-  }
-  await recordMessage('user', question, extra);
-  itemsOfMessage.set(state.conversation.messages.at(-1), items);
-  attachUserActions(questionElement, state.conversation.messages.at(-1));
-  await runTurn(withItems(content), { profile: 'chat', useBrowserTools: true });
 }
 
 /**
@@ -249,7 +275,13 @@ export function buildHistoryItem (stored) {
 
   item.append(title, meta);
   item.addEventListener('click', async () => {
-    await openConversation(stored);
+    const fresh = (await listConversations()).find((candidate) => candidate.id === stored.id);
+    if (!fresh) {
+      await renderHistory();
+
+      return;
+    }
+    await openConversation(fresh);
     chatBack.hidden = false;
   });
   row.append(item, remove);
