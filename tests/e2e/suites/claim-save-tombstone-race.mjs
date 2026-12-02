@@ -40,10 +40,13 @@ await panel.waitForSelector('.task-check');
 await panel.evaluate(() => {
   const rawGet = chrome.storage.local.get.bind(chrome.storage.local);
   window.tombstoneReadStarted = false;
+  const released = new Promise((resolve) => {
+    window.releaseTombstoneRead = resolve;
+  });
   chrome.storage.local.get = async (keys) => {
-    if (keys === 'conversationTombstones') {
+    if (keys === 'conversationTombstones' && !window.tombstoneReadStarted) {
       window.tombstoneReadStarted = true;
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      await released;
     }
 
     return rawGet(keys);
@@ -54,6 +57,7 @@ await panel.evaluate(() => document.querySelector('.task-check').click());
 await panel.waitForFunction(() => window.tombstoneReadStarted === true);
 await panel2.click('#claim-here');
 await panel2.waitForFunction(() => !document.getElementById('composer').inert, null, { timeout: 10000 });
+await panel.evaluate(() => window.releaseTombstoneRead());
 await page.waitForTimeout(2500);
 
 ok('a tick whose save was reading tombstones when the panel yielded is not written', (await reply()).text.includes('- [ ] alpha'), (await reply()).text);

@@ -32,6 +32,7 @@ await panel.evaluate(() => { globalThis.failProbe = false; });
 await panel.click('#history-back');
 await openHistory(panel);
 await settle();
+ok('a failed globe sample is requested again on the next render', await panel.evaluate(() => globalThis.requested.filter((href) => href.includes('globe-probe')).length) >= 2);
 ok('a failed globe sample is retried and the letter stays for a site the browser has no icon for', JSON.stringify(await favs()) === JSON.stringify([{ title: 'Flaky site', text: 'F', hasIcon: false }]), JSON.stringify(await favs()));
 
 await seed(sw, [
