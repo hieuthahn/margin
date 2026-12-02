@@ -205,6 +205,9 @@ const checkOverflow = async (label) => {
 };
 
 await opt.goto(`chrome-extension://${ext}/options.html#tasks`);
+await opt.waitForSelector('.settings-nav a span:not(:empty)');
+const navLabels = await opt.$$eval('.settings-nav a span', (spans) => spans.map((span) => span.textContent.trim()));
+ok('vi Settings tabs are all Vietnamese', navLabels.join('|') === 'Chung|Dịch vụ AI|Mô hình|Kỹ năng|Công cụ', navLabels.join('|'));
 await opt.waitForSelector('.task[data-task="requirements"]');
 for (const scheme of ['light', 'dark']) {
   await opt.emulateMedia({ colorScheme: scheme });
