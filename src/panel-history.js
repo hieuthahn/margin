@@ -2,7 +2,7 @@ import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
 import { addReplyActions, appendMessage, attachUserActions, recordMessage } from './panel-messages.js';
 import { showMessageContext } from './panel-composer.js';
-import { beginRequest, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
+import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, withAttachmentText } from './context-items.js';
 import { chatBack, chatView, emptyHint, historyList, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
@@ -120,6 +120,7 @@ export function offerSetup (errorElement) {
   button.className = 'error-setup';
   button.textContent = t('onboard.offer');
   button.addEventListener('click', () => {
+    clearQueue();
     resetThread();
     onboardRoot.querySelector('button, input')?.focus();
   });
@@ -132,6 +133,7 @@ export function offerSetup (errorElement) {
  */
 export async function openConversation (stored) {
   const { markdownToFragment, renderDiagrams } = await loadMarkdown();
+  clearQueue();
   resetThread();
   state.conversation = structuredClone(stored);
   rememberConversation(state.conversation.id);
@@ -233,6 +235,7 @@ export function buildHistoryItem (stored) {
   remove.addEventListener('click', async () => {
     await removeConversation(stored.id);
     if (stored.id === state.conversation?.id) {
+      clearQueue();
       resetThread();
     }
     const undoRow = buildUndoRow(stored);

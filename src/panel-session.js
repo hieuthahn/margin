@@ -98,6 +98,7 @@ export async function syncConversation (change) {
       await openConversation(stored);
     }
   } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id)) {
+    clearQueue();
     resetThread();
   }
 }
@@ -167,11 +168,18 @@ export function renderQueue () {
 }
 
 /**
+ * Drop every queued message and hide the queue list.
+ */
+export function clearQueue () {
+  queue.length = 0;
+  renderQueue();
+}
+
+/**
  * Stop the reply in flight and drop everything waiting behind it.
  */
 export function stopAll () {
-  queue.length = 0;
-  renderQueue();
+  clearQueue();
   state.activeRequest?.abort();
 }
 

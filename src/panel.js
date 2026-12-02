@@ -4,7 +4,7 @@ import { TOOL_NEEDS } from './tool-recommendations.js';
 import { createComposer } from './composer-editor.js';
 import { chatBack, composer, embedded, postToHost, sidePanel, rearmFrameToken, emptyHint, historySearch, historyToggle, historyView, onboardRoot, optionsButton, roleAsk, settingsFrame, settingsView, shortcutNotice } from './panel-dom.js';
 import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-composer.js';
-import { closePanel, syncOnboardingLock, updateSendState } from './panel-session.js';
+import { clearQueue, closePanel, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
 import { EFFORT_OPTIONS, effortOptions, saveSettings } from './settings.js';
 import { openShortcutSettings } from './shortcut.js';
@@ -153,6 +153,7 @@ historyView.addEventListener('keydown', (event) => {
 });
 historySearch.addEventListener('input', () => renderHistory());
 document.getElementById('new-chat').addEventListener('click', () => {
+  clearQueue();
   resetThread();
   showView('chat');
 });
