@@ -6,7 +6,7 @@ import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { createComposer } from './composer-editor.js';
 import { removeConversation, saveConversation } from './history-store.js';
-import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
+import { applyReadOnly, flushClaims, leaveConversation, noteConflict } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
@@ -466,6 +466,7 @@ export async function recordMessage (role, text, extra = {}, conversation = stat
   if (!result.ok) {
     rollBack();
     if (result.reason === 'deleted' && state.conversation === conversation) {
+      leaveConversation(conversation.id);
       state.conversation = null;
       rememberConversation(null);
     } else if (result.reason === 'stale') {
