@@ -3,6 +3,7 @@ const ended = new Map();
 const inflight = new Map();
 const wantedHandlers = new Set();
 const GRACE_MS = 500;
+const ASK_AGAIN_MS = 500;
 const channel = globalThis.BroadcastChannel ? new BroadcastChannel('margin:claims') : null;
 
 channel?.addEventListener('message', ({ data }) => {
@@ -76,7 +77,7 @@ export async function tryClaim (id) {
 }
 
 /**
- * Ask the holder to let go, then wait until the claim is this panel's.
+ * Ask the holder to let go, repeating the ask for a panel that took the lock meanwhile, until the claim is this panel's.
  * @param {string} id
  * @returns {Promise<boolean>}
  */
@@ -84,10 +85,16 @@ export async function takeClaim (id) {
   if (releasers.has(id)) {
     return true;
   }
-  channel?.postMessage({ type: 'claim-wanted', id });
-  await lockGone(id);
+  const ask = () => channel?.postMessage({ type: 'claim-wanted', id });
+  ask();
+  const timer = setInterval(ask, ASK_AGAIN_MS);
+  try {
+    await lockGone(id);
 
-  return holdLock(id, {});
+    return await holdLock(id, {});
+  } finally {
+    clearInterval(timer);
+  }
 }
 
 /**
