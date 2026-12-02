@@ -1,80 +1,65 @@
-import { setup, ok, panelUrl } from '../harness.mjs';
+import { setup, ok } from '../harness.mjs';
 
 const { context, sw, page, panel, server, port } = await setup({ model: 'm-a' });
 const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations ?? []);
 
-const page2 = await context.newPage();
-await page2.goto(`http://localhost:${port}/page`);
-await page2.evaluate((src) => {
-  const frame = document.createElement('iframe');
-  frame.src = src;
-  frame.id = 'crest';
-  frame.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0';
-  document.body.append(frame);
-}, await panelUrl(sw, 2));
-const panel2 = await (await page2.waitForSelector('#crest')).contentFrame();
-await panel2.waitForSelector('.preset');
+const now = Date.now();
+const makeConv = (id, title, updatedAt) => ({
+  id,
+  title,
+  url: `http://127.0.0.1:${port}/page`,
+  preset: 'Chat',
+  sessions: {},
+  createdAt: updatedAt - 1000,
+  updatedAt,
+  messages: [
+    { role: 'user', text: `Question ${title}`, sentAt: updatedAt - 500 },
+    { role: 'assistant', text: `Answer ${title}` },
+  ],
+});
 
-// Test 1: Fallback when navigator.locks is unavailable across two panels
-const disableLocksAndSlowGet = (frame) => frame.evaluate(() => {
+await sw.evaluate((conversations) => chrome.storage.local.set({ conversations }), [
+  makeConv('fb-a', 'Alpha', now - 1000),
+  makeConv('fb-b', 'Beta', now - 2000),
+  makeConv('fb-c', 'Gamma', now - 3000),
+]);
+
+await panel.evaluate(() => {
   Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
   const rawGet = chrome.storage.local.get.bind(chrome.storage.local);
   chrome.storage.local.get = async (keys) => {
     const result = await rawGet(keys);
     if (keys === 'conversations') {
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 180));
     }
     return result;
   };
 });
 
-await sw.evaluate(() => chrome.storage.local.set({ conversations: [] }));
-await disableLocksAndSlowGet(panel);
-await disableLocksAndSlowGet(panel2);
+await panel.click('#toggle-history');
+await panel.waitForSelector('.history-row[data-id="fb-c"]');
 
-await panel.fill('#prompt', 'Fallback panel one');
-await panel2.fill('#prompt', 'Fallback panel two');
-await Promise.all([
-  panel.press('#prompt', 'Enter'),
-  panel2.press('#prompt', 'Enter'),
-]);
-await Promise.all([
-  panel.waitForFunction(() => document.querySelector('.message.assistant .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 }),
-  panel2.waitForFunction(() => document.querySelector('.message.assistant .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 }),
-]);
-
-const fallbackSaved = await stored();
-const fallbackTexts = fallbackSaved.flatMap((c) => c.messages.filter((m) => m.role === 'user').map((m) => m.text));
-ok('two panels still serialize conversations when navigator.locks is unavailable', fallbackSaved.length === 2 && fallbackTexts.includes('Fallback panel one') && fallbackTexts.includes('Fallback panel two'), JSON.stringify({ count: fallbackSaved.length, fallbackTexts }));
-
-// Test 2: Partitioned navigator.locks (each frame has an isolated per-partition lock manager)
-const installPartitionedLocks = (frame) => frame.evaluate(() => {
-  const localLocks = { request: (_name, cb) => Promise.resolve().then(cb) };
-  Object.defineProperty(navigator, 'locks', { value: localLocks, configurable: true });
+await panel.evaluate(() => {
+  document.querySelector('.history-row[data-id="fb-a"] .history-delete').click();
+  document.querySelector('.history-row[data-id="fb-b"] .history-delete').click();
 });
+await panel.waitForFunction(() => document.querySelectorAll('.history-undo').length === 2, null, { timeout: 10000 });
+await panel.waitForTimeout(500);
 
-await sw.evaluate(() => chrome.storage.local.set({ conversations: [] }));
-await installPartitionedLocks(panel);
-await installPartitionedLocks(panel2);
-await panel.click('#new-chat');
-await panel2.click('#new-chat');
+const remaining = (await stored()).map((c) => c.id);
+ok('in-module fallback serializes concurrent deletes when navigator.locks is missing', !remaining.includes('fb-a') && !remaining.includes('fb-b') && remaining.includes('fb-c'), JSON.stringify(remaining));
 
-await panel.fill('#prompt', 'Partitioned panel one');
-await panel2.fill('#prompt', 'Partitioned panel two');
-await Promise.all([
-  panel.press('#prompt', 'Enter'),
-  panel2.press('#prompt', 'Enter'),
-]);
-await Promise.all([
-  panel.waitForFunction(() => document.querySelector('.message.assistant .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 }),
-  panel2.waitForFunction(() => document.querySelector('.message.assistant .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 }),
-]);
+await panel.evaluate(() => {
+  for (const button of document.querySelectorAll('.history-undo-button')) {
+    button.click();
+  }
+});
+await panel.waitForFunction(() => document.querySelectorAll('.history-undo').length === 0, null, { timeout: 10000 });
+await panel.waitForTimeout(500);
 
-const partitionedSaved = await stored();
-const partitionedTexts = partitionedSaved.flatMap((c) => c.messages.filter((m) => m.role === 'user').map((m) => m.text));
-ok('two panels still serialize conversations when navigator.locks is partitioned per frame', partitionedSaved.length === 2 && partitionedTexts.includes('Partitioned panel one') && partitionedTexts.includes('Partitioned panel two'), JSON.stringify({ count: partitionedSaved.length, partitionedTexts }));
+const restored = (await stored()).map((c) => c.id);
+ok('in-module fallback serializes concurrent undos when navigator.locks is missing', restored.includes('fb-a') && restored.includes('fb-b') && restored.includes('fb-c'), JSON.stringify(restored));
 
-await page2.close();
 await page.close();
 await context.close();
 server.close();

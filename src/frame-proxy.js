@@ -1,11 +1,10 @@
-import { FRAME_API, FRAME_EVENTS_PORT, GRANT_RESULT, GRANT_SPEC, NATIVE_RELAY_PORT, STORAGE_LOCK_PORT } from './frame-protocol.js';
+import { FRAME_API, FRAME_EVENTS_PORT, GRANT_RESULT, GRANT_SPEC, NATIVE_RELAY_PORT } from './frame-protocol.js';
 import { PAGE_SCRIPT_FILES, PAGE_SCRIPTS } from './page-scripts.js';
 
 const NATIVE_HOST = 'dev.margin.host';
 const GRANT_PAGE = 'grant.html';
 const eventPorts = new Set();
 const pendingGrants = new Map();
-const lockQueues = new Map();
 
 /**
  * Tell whether a message comes from one of Margin's own pages, never from a content script or another extension.
@@ -166,56 +165,6 @@ function relayNative (relayPort) {
 }
 
 /**
- * Grant one storage key lock at a time across every panel and window, releasing automatically if the holder disconnects.
- * @param {chrome.runtime.Port} port
- */
-function holdStorageLock (port) {
-  let heldKey = null;
-  let entry = null;
-  const release = () => {
-    const key = heldKey;
-    if (!key || !entry) {
-      return;
-    }
-    const list = lockQueues.get(key);
-    const index = list?.indexOf(entry) ?? -1;
-    const wasHead = index === 0;
-    if (index !== -1) {
-      list.splice(index, 1);
-    }
-    heldKey = null;
-    entry = null;
-    if (!list || list.length === 0) {
-      lockQueues.delete(key);
-    } else if (wasHead) {
-      list[0].grant();
-    }
-  };
-  port.onMessage.addListener((message) => {
-    if (heldKey || typeof message?.key !== 'string' || !message.key) {
-      return;
-    }
-    heldKey = message.key;
-    const list = lockQueues.get(heldKey) ?? [];
-    lockQueues.set(heldKey, list);
-    entry = {
-      grant () {
-        try {
-          port.postMessage({ granted: true });
-        } catch {
-          release();
-        }
-      },
-    };
-    list.push(entry);
-    if (list.length === 1) {
-      entry.grant();
-    }
-  });
-  port.onDisconnect.addListener(release);
-}
-
-/**
  * Forward a tab event to every frame listening for it.
  * @param {string} event
  * @returns {(...args: Array<unknown>) => void}
@@ -268,8 +217,6 @@ export function installFrameProxy () {
       port.onDisconnect.addListener(() => eventPorts.delete(port));
     } else if (port.name === NATIVE_RELAY_PORT) {
       relayNative(port);
-    } else if (port.name === STORAGE_LOCK_PORT) {
-      holdStorageLock(port);
     }
   });
   chrome.tabs.onActivated.addListener(forward('tabs.onActivated'));
