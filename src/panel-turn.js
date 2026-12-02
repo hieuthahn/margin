@@ -127,6 +127,7 @@ function announceReply (message) {
  * @returns {Promise<boolean>} false when the turn ended in an error or was stopped
  */
 export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
+  const conversation = state.conversation;
   let ok = true;
   let settleTurn;
   state.pendingTurn = new Promise((resolve) => {
@@ -260,24 +261,32 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       : reply.model;
     const replyLabel = isBuiltinProvider(reply.provider) ? providerLabel(settings, reply.provider) : `${providerLabel(settings, reply.provider)} · ${modelLabel}`;
     const costNote = t(isBuiltinProvider(reply.provider) ? 'usage.free' : isNativeProvider(reply.provider) ? 'usage.inPlan' : 'usage.api');
-    addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
-    followBottom();
-    if (reply.sessionId) {
-      state.conversation.sessions = { ...state.conversation.sessions, [reply.provider]: reply.sessionId };
+    if (reply.sessionId && conversation) {
+      conversation.sessions = { ...conversation.sessions, [reply.provider]: reply.sessionId };
     }
-    replyRecords.set(replyElement, await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }));
-    renderContext();
-    markFirstAnswer();
-    renderUsage();
+    const recorded = await recordMessage('assistant', markdown, { provider: replyLabel, suggestions, task, ...(turnUsage ? { usage: turnUsage } : {}) }, conversation);
+    if (state.conversation === conversation) {
+      addReplyActions(replyElement, markdown, { providerLabel: replyLabel, suggestions, usage: turnUsage, costNote });
+      followBottom();
+      replyRecords.set(replyElement, recorded);
+      renderContext();
+      markFirstAnswer();
+      renderUsage();
+    }
   } catch (error) {
     const partial = renderer?.finish().markdown ?? '';
     if (!partial) {
       replyElement.remove();
     } else {
-      replyRecords.set(replyElement, await recordMessage('assistant', partial, { task }));
+      const recorded = await recordMessage('assistant', partial, { task }, conversation);
+      if (state.conversation === conversation) {
+        replyRecords.set(replyElement, recorded);
+      }
     }
     ok = false;
-    if (switchTo) {
+    if (state.conversation !== conversation) {
+      // noop
+    } else if (switchTo) {
       appendMessage('meta', t('wait.switched', { model: switchTo.model.replace(/^models\//, '') }));
     } else if (controller.signal.aborted) {
       appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
@@ -299,12 +308,14 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   } finally {
     wait.stop();
     thinking.done();
-    state.activeRequest = null;
-    setBusy(false);
+    if (state.activeRequest === controller) {
+      state.activeRequest = null;
+      setBusy(false);
+    }
     settleTurn();
-    announceReply(ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
+    announceReply(state.conversation !== conversation ? '' : ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
   }
-  if (switchTo) {
+  if (switchTo && state.conversation === conversation) {
     return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });
   }
 

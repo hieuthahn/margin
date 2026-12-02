@@ -74,7 +74,9 @@ export async function sendFollowUp (question, items = []) {
     }
   }
   if (controller.signal.aborted) {
-    appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+    if (questionElement.isConnected) {
+      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+    }
     endRequest(controller);
 
     return;

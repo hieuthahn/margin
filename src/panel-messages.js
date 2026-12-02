@@ -503,20 +503,21 @@ export function setBusy (busy) {
 }
 
 /**
- * Record a message on the current conversation and persist it.
+ * Record a message on the given conversation and persist it.
  * @param {'user' | 'assistant' | 'meta'} role
  * @param {string} text
  * @param {{ provider?: string, suggestions?: Array<string> }} extra
+ * @param {import('./history-store.js').Conversation | null} [conversation]
  * @returns {Promise<{ role: string, text: string } | null>}
  */
-export async function recordMessage (role, text, extra = {}) {
-  if (!state.conversation) {
+export async function recordMessage (role, text, extra = {}, conversation = state.conversation) {
+  if (!conversation) {
     return null;
   }
   const message = { role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
-  state.conversation.messages.push(message);
-  state.conversation.updatedAt = Date.now();
-  await saveConversation(state.conversation);
+  conversation.messages.push(message);
+  conversation.updatedAt = Date.now();
+  await saveConversation(conversation);
 
   return message;
 }

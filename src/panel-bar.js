@@ -50,7 +50,9 @@ export async function runSkill (skill, note = '', items = []) {
   }
   if (controller.signal.aborted) {
     status.remove();
-    appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+    if (questionElement.isConnected) {
+      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+    }
     endRequest(controller);
 
     return;
