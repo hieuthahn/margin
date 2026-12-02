@@ -26,24 +26,47 @@ function attachmentName (label, url) {
 }
 
 /**
- * List the files and images every frame of the tab shows, which is all the tool may fetch.
+ * Tell whether an attachment URL shares the non-opaque origin of the frame that listed it.
+ * @param {PageAttachment} entry
+ * @returns {boolean}
+ */
+function matchesFrameOrigin (entry) {
+  if (!entry.frameOrigin || entry.frameOrigin === 'null') {
+    return false;
+  }
+  try {
+    return new URL(entry.url).origin === entry.frameOrigin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * List the files and images every frame of the tab shows, preferring a frame whose origin matches each URL.
  * @param {number} tabId
  * @returns {Promise<Array<PageAttachment>>}
  */
 async function listAttachments (tabId) {
   const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: collectPageExtras }).catch(() => []);
   const ordered = [...results].sort((left, right) => (left.frameId ?? 0) - (right.frameId ?? 0));
-  const seen = new Set();
+  const byUrl = new Map();
 
-  return ordered.flatMap((injection) => {
+  for (const injection of ordered) {
     const frameId = injection.frameId ?? 0;
     const frameOrigin = injection.result?.origin ?? 'null';
-
-    return [
+    const entries = [
       ...(injection.result?.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file', frameId, frameOrigin })),
       ...(injection.result?.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image', frameId, frameOrigin })),
     ];
-  }).filter((entry) => !seen.has(entry.url) && seen.add(entry.url));
+    for (const entry of entries) {
+      const existing = byUrl.get(entry.url);
+      if (!existing || (!matchesFrameOrigin(existing) && matchesFrameOrigin(entry))) {
+        byUrl.set(entry.url, entry);
+      }
+    }
+  }
+
+  return [...byUrl.values()];
 }
 
 /**
