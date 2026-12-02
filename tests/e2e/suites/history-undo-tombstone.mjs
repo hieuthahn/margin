@@ -71,6 +71,7 @@ await sw.evaluate(async (extra) => {
   const { conversations } = await chrome.storage.local.get('conversations');
   await chrome.storage.local.set({ conversations: [extra, ...conversations] });
 }, conv({ title: 'Pinned meanwhile', at: Date.now() - 1000, pinned: true }));
+await panel.waitForTimeout(Math.max(0, deletedBy + 6000 - Date.now()));
 await panel.click(`${undoRow(capVictim.id)} .history-undo-button`);
 await panel.waitForFunction((selector) => /đầy/.test(document.querySelector(`${selector} .history-undo-text`)?.textContent ?? ''), undoRow(capVictim.id));
 await holdUndoButton(capVictim.id);
@@ -78,7 +79,7 @@ await sw.evaluate(async (id) => {
   const { conversations } = await chrome.storage.local.get('conversations');
   await chrome.storage.local.set({ conversations: conversations.map((entry) => (entry.id === id ? { ...entry, pinned: false } : entry)) });
 }, pinnedCrowd[0].id);
-await panel.waitForTimeout(Math.max(0, deletedBy + 8300 - Date.now()));
+await panel.waitForTimeout(Math.max(0, deletedBy + 9000 - Date.now()));
 const showsUndo = (await panel.$$(`${undoRow(capVictim.id)} .history-undo-button`)).length;
 if (showsUndo) {
   await panel.click(`${undoRow(capVictim.id)} .history-undo-button`);
@@ -98,5 +99,28 @@ await panel.waitForTimeout(8300);
 await removeRow(second.id);
 const afterPrune = await tombstones();
 ok('an expired tombstone is pruned on the next delete', afterPrune.length === 1 && afterPrune[0].id === second.id, JSON.stringify(afterPrune.map((entry) => entry.id)));
+
+const waitDone = () => panel.waitForFunction(() => document.querySelector('.message.assistant:last-of-type .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 });
+const pinGone = conv({ title: 'Pin prune gone', at: Date.now() - 3000 });
+const pinKept = conv({ title: 'Pin prune kept', at: Date.now() - 2000 });
+await seed(sw, [pinGone, pinKept]);
+await reopenHistory();
+await removeRow(pinGone.id);
+await panel.waitForTimeout(8300);
+await panel.hover(`.history-row[data-id="${pinKept.id}"]`);
+await panel.click(`.history-row[data-id="${pinKept.id}"] .history-pin`);
+await panel.waitForFunction((id) => document.querySelector(`.history-row[data-id="${id}"] .history-pin`)?.getAttribute('aria-pressed') === 'true', pinKept.id);
+ok('an expired tombstone is pruned when a pin is the next write', (await tombstones()).length === 0, JSON.stringify((await tombstones()).map((entry) => entry.id)));
+
+const saveGone = conv({ title: 'Save prune gone', at: Date.now() - 3000 });
+await seed(sw, [saveGone]);
+await reopenHistory();
+await removeRow(saveGone.id);
+await panel.waitForTimeout(8300);
+await panel.click('#new-chat');
+await panel.fill('#prompt', 'A question after the Undo window closed');
+await panel.press('#prompt', 'Enter');
+await waitDone();
+ok('an expired tombstone is pruned when a saved turn is the next write', (await tombstones()).length === 0, JSON.stringify((await tombstones()).map((entry) => entry.id)));
 
 await context.close(); server.close();
