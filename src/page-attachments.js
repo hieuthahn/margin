@@ -41,19 +41,21 @@ async function listAttachments (tabId) {
 }
 
 /**
- * Download a resource through the tab first, since the page's cookies and origin open most attachments, then from Margin itself.
+ * Download a resource through the tab first, then from Margin without cross-origin credentials.
  * @param {number} tabId
  * @param {string} url
+ * @param {string} tabUrl
  * @returns {Promise<{ blob?: Blob, error?: string }>}
  */
-async function download (tabId, url) {
+async function download (tabId, url, tabUrl) {
   const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: fetchPageResource, args: [url, MAX_BYTES] }).catch((error) => [{ result: { error: error.message } }]);
   const fromTab = injection?.result ?? { error: 'the page did not answer' };
   if (fromTab.dataUrl) {
     return { blob: await (await fetch(fromTab.dataUrl)).blob() };
   }
   try {
-    const response = await fetch(url, { credentials: 'include' });
+    const sameOrigin = new URL(url).origin === new URL(tabUrl).origin;
+    const response = await fetch(url, sameOrigin ? { credentials: 'include', redirect: 'manual' } : { credentials: 'omit' });
     if (!response.ok) {
       return { error: fromTab.error };
     }
@@ -122,7 +124,7 @@ export async function openPageAttachments () {
       if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
         return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.`, failed: true };
       }
-      const { blob, error } = await download(tab.id, entry.url);
+      const { blob, error } = await download(tab.id, entry.url, tab.url);
       if (!blob) {
         return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.`, failed: true };
       }
