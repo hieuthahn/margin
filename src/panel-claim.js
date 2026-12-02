@@ -1,4 +1,4 @@
-import { claimButton, readOnlyBar, thread } from './panel-dom.js';
+import { claimButton, queue, readOnlyBar, thread } from './panel-dom.js';
 import { holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './conversation-claim.js';
 import { listConversations } from './history-store.js';
 import { appendMessage } from './panel-messages.js';
@@ -100,8 +100,11 @@ export async function flushClaims () {
     releaseClaim(id);
   }
   leaving.clear();
-  const handoff = yieldWanted;
-  yieldWanted = null;
+  const busyWithQueue = state.draining || queue.length > 0;
+  const handoff = busyWithQueue ? null : yieldWanted;
+  if (!busyWithQueue) {
+    yieldWanted = null;
+  }
   if (handoff && state.conversation?.id === handoff && holdsClaim(handoff)) {
     releaseClaim(handoff);
     clearQueue();

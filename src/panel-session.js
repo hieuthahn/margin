@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { matchSlash } from './skills.js';
 import { runSkill } from './panel-bar.js';
 import { setBusy } from './panel-messages.js';
+import { flushClaims } from './panel-claim.js';
 import { state } from './panel-state.js';
 
 /**
@@ -207,8 +208,6 @@ export function steerNow (entry) {
   runExclusive(async () => {});
 }
 
-let draining = false;
-
 /**
  * Run a typed message as a slash skill when it names one, or as a follow-up question.
  * @param {{ text: string, items: Array<object> }} entry
@@ -226,10 +225,10 @@ function runEntry ({ text, items }) {
  * @returns {Promise<boolean>} false when the panel was busy and the task did not run.
  */
 export async function runExclusive (task) {
-  if (state.activeRequest || draining) {
+  if (state.activeRequest || state.draining) {
     return false;
   }
-  draining = true;
+  state.draining = true;
   try {
     await task();
     for (let next = queue.shift(); next; next = queue.shift()) {
@@ -237,8 +236,9 @@ export async function runExclusive (task) {
       await runEntry(next);
     }
   } finally {
-    draining = false;
+    state.draining = false;
   }
+  await flushClaims();
 
   return true;
 }
