@@ -130,7 +130,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.noLocalSkills': 'Found no skills in ~/.claude/skills, ~/.codex/skills or ~/.agents/skills.',
     'options.localNeedsHost': 'Install the native host to read Claude Code and Codex skills on this computer.',
     'options.tools': 'Browser tools',
-    'options.toolsHint': 'MCP servers that read or act on the page, run through the native host. Crest works only in the Crest browser. In another browser, turn Crest off and add that browser\'s MCP server.',
+    'options.toolsHint': 'MCP servers that read or act on the page, run through the native host. Crest works only in the Crest browser. In another browser, turn off or remove Crest and add that browser\'s MCP server.',
     'options.addTool': 'Add tool',
     'options.toolNoCommand': 'No command yet',
     'options.toolServerName': 'Server name',

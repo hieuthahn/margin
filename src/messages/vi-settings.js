@@ -130,7 +130,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.noLocalSkills': 'Không thấy skill nào trong ~/.claude/skills, ~/.codex/skills hoặc ~/.agents/skills.',
     'options.localNeedsHost': 'Cài native host để đọc skill của Claude Code và Codex trên máy.',
     'options.tools': 'Công cụ trình duyệt',
-    'options.toolsHint': 'MCP server để đọc hoặc thao tác trang, chạy qua native host. Crest chỉ chạy trên trình duyệt Crest. Trình duyệt khác thì tắt Crest và thêm MCP server của trình duyệt đó.',
+    'options.toolsHint': 'MCP server để đọc hoặc thao tác trang, chạy qua native host. Crest chỉ chạy trên trình duyệt Crest. Trình duyệt khác thì tắt hoặc xóa Crest rồi thêm MCP server của trình duyệt đó.',
     'options.addTool': 'Thêm công cụ',
     'options.toolNoCommand': 'Chưa có lệnh',
     'options.toolServerName': 'Tên server',

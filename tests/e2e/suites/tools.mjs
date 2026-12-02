@@ -33,6 +33,14 @@ const stored = (await sw.evaluate(() => chrome.storage.local.get('browserTools')
 ok('tools persisted', stored.length === 2 && stored[0].enabled === false && stored[1].name === 'echo-box' && stored[1].args[0].endsWith('echo-mcp.mjs'), JSON.stringify(stored.map((t) => [t.name, t.enabled])));
 ok('save clean after reload', await opt.$eval('.save', (b) => b.disabled));
 await opt.locator('#tools').screenshot({ path: `tools.png` });
+const crestRow = opt.locator('.tool').first();
+ok('the Crest preset can be removed as well as restored', await crestRow.locator('[data-tool-action=remove]').count() === 1 && await crestRow.locator('[data-tool-action=restore]').count() === 1);
+await crestRow.locator('[data-tool-action=remove]').click();
+await opt.click('.save');
+await opt.waitForFunction(() => document.querySelector('#status').textContent === 'Đã lưu.');
+await opt.reload(); await opt.waitForSelector('.tool');
+const afterRemove = (await sw.evaluate(() => chrome.storage.local.get('browserTools'))).browserTools;
+ok('a removed Crest stays gone after reload', afterRemove.length === 1 && afterRemove[0].name === 'echo-box' && (await opt.$$eval('.tool strong', (s) => s.map((x) => x.textContent))).join() === 'Echo Box', JSON.stringify(afterRemove.map((t) => t.name)));
 await sw.evaluate(() => chrome.storage.local.set({ providerChain: [{ id: 'claude', enabled: true }, { id: 'chatgpt', enabled: false }], taskModels: { chat: { claude: { model: 'haiku', effort: 'low' } } } }));
 const page = await context.newPage();
 await page.goto(`http://127.0.0.1:${port}/page`);
