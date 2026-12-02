@@ -1,4 +1,4 @@
-import { claimButton, queue, readOnlyBar, thread } from './panel-dom.js';
+import { boundTab, claimButton, queue, readOnlyBar, thread } from './panel-dom.js';
 import { holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './conversation-claim.js';
 import { listConversations } from './history-store.js';
 import { appendMessage } from './panel-messages.js';
@@ -37,12 +37,13 @@ export function setReadOnly (readOnly) {
 
 /**
  * Claim the conversation this panel just opened or created, turning read-only when another panel writes it.
+ * A panel of the same page tab hands its claim over, because the user just opened this one.
  * @param {{ id: string }} conversation
  * @returns {Promise<boolean>} whether this panel may write it
  */
 export async function acquireConversation (conversation) {
   leaving.delete(conversation.id);
-  const owned = await tryClaim(conversation.id);
+  const owned = await tryClaim(conversation.id, boundTab ?? undefined);
   if (state.conversation?.id !== conversation.id) {
     if (owned) {
       releaseClaim(conversation.id);
@@ -135,6 +136,18 @@ export function noteConflict (conversation) {
 }
 
 /**
+ * Take the claim back when the panel is shown again after a panel of its page tab took it.
+ * @returns {Promise<void>}
+ */
+export async function reclaimOnShow () {
+  const conversation = state.conversation;
+  if (!state.readOnly || !conversation || state.activeRequest || !await acquireConversation(conversation)) {
+    return;
+  }
+  await refreshFromStorage();
+}
+
+/**
  * Wait for the other panel to finish, take the claim and show the stored conversation as writable.
  * @returns {Promise<void>}
  */
@@ -157,7 +170,10 @@ async function continueHere () {
   }
 }
 
-onClaimWanted((id) => {
+onClaimWanted((id, surface) => {
+  if (surface !== undefined && surface !== boundTab) {
+    return;
+  }
   if (state.conversation?.id === id && holdsClaim(id)) {
     yieldWanted = id;
     flushClaims();

@@ -10,7 +10,7 @@ import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
 import { saveConversation } from './history-store.js';
-import { noteConflict } from './panel-claim.js';
+import { noteConflict, reclaimOnShow } from './panel-claim.js';
 import { selectionItem } from './context-items.js';
 import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
@@ -29,6 +29,9 @@ export function wireThreadAndComposer () {
   if (embedded) {
     document.documentElement.classList.add('embedded');
     window.addEventListener('message', (event) => {
+      if (event.source === window.parent && event.data?.type === 'margin:opened') {
+        reclaimOnShow();
+      }
       if (event.source === window.parent && event.data?.type === 'margin:opened' && historyView.hidden) {
         if (isOnboardingLocked()) {
           onboardRoot.querySelector('input, button, a')?.focus({ preventScroll: true });

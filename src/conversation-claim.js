@@ -9,7 +9,7 @@ const channel = globalThis.BroadcastChannel ? new BroadcastChannel('margin:claim
 channel?.addEventListener('message', ({ data }) => {
   if (data?.type === 'claim-wanted') {
     for (const handler of wantedHandlers) {
-      handler(data.id);
+      handler(data.id, data.surface);
     }
   }
 });
@@ -70,13 +70,17 @@ async function lockGone (id) {
 }
 
 /**
- * Claim a conversation when no other panel holds it, waiting briefly for a panel that is closing.
+ * Claim a conversation when no other panel holds it, waiting briefly for a panel that is closing or, given a surface, for a panel of that page tab to hand it over.
  * @param {string} id
+ * @param {number} [surface] the page tab this panel belongs to
  * @returns {Promise<boolean>}
  */
-export async function tryClaim (id) {
+export async function tryClaim (id, surface) {
   if (releasers.has(id)) {
     return true;
+  }
+  if (surface !== undefined && !inflight.has(id)) {
+    channel?.postMessage({ type: 'claim-wanted', id, surface });
   }
   if (!inflight.has(id)) {
     inflight.set(id, lockGone(id).then(() => holdLock(id, { signal: AbortSignal.timeout(GRACE_MS) })).finally(() => inflight.delete(id)));
@@ -118,7 +122,7 @@ export function releaseClaim (id) {
 
 /**
  * Call a handler when another panel asks for a conversation.
- * @param {(id: string) => void} handler
+ * @param {(id: string, surface?: number) => void} handler
  */
 export function onClaimWanted (handler) {
   wantedHandlers.add(handler);
