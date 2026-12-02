@@ -55,10 +55,9 @@ await waitIdle(panel2);
 await panel.waitForTimeout(300);
 
 const shared = (await stored()).find((c) => c.id === 'conv-shared');
-const userTexts = (shared?.messages ?? []).filter((m) => m.role === 'user').map((m) => m.text);
-const assistantCount = (shared?.messages ?? []).filter((m) => m.role === 'assistant').length;
-ok('concurrent turns on the same conversation from two panels keep both user messages', userTexts.includes('Original shared question') && userTexts.includes('Turn from panel one') && userTexts.includes('Turn from panel two'), JSON.stringify(userTexts));
-ok('concurrent turns on the same conversation keep both assistant replies', assistantCount >= 3, JSON.stringify({ assistantCount, messages: (shared?.messages ?? []).map((m) => `${m.role}:${m.text.slice(0, 20)}`) }));
+const FULL_REPLY = Array.from({ length: 50 }, (_, index) => `t${index}`).join(' ');
+const sequence = (shared?.messages ?? []).map((m) => `${m.role}:${m.role === 'assistant' && m.text.trim() === FULL_REPLY ? 'full' : m.text}`);
+ok('concurrent turns on the same conversation keep exactly the six messages in order', JSON.stringify(sequence) === JSON.stringify(['user:Original shared question', 'assistant:Original shared reply', 'user:Turn from panel one', 'assistant:full', 'user:Turn from panel two', 'assistant:full']), JSON.stringify(sequence));
 
 // Goal 6: Retry after a failed first storage.set still saves a new conversation
 await sw.evaluate(() => chrome.storage.local.get('providers').then(({ providers }) => chrome.storage.local.set({ providers: providers.map((p) => ({ ...p, defaultModel: 'm-a', models: ['m-a'] })) })));
