@@ -104,7 +104,7 @@ await runPool(files, jobs, (r) => {
   }
 });
 for (const first of lost) {
-  if (args.includes('--no-retry')) {
+  if (!args.includes('--retry')) {
     failed.push(first.file);
     excerpt(first);
     continue;
