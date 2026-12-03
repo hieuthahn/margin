@@ -443,7 +443,7 @@ export function cancelClaimedContext () {
 
 /**
  * Claim current composer context chips so one submit waits for their reads without dropping later files.
- * @returns {{ hasUsable: boolean, cancel: () => void, take: () => Promise<Array<import('./context-items.js').ContextItem>> }}
+ * @returns {{ hasUsable: boolean, cancel: (keepChips?: boolean) => void, take: () => Promise<Array<import('./context-items.js').ContextItem>> }}
  */
 export function claimContext () {
   const batch = contextItems.filter((item) => !item.error && !claimedItems.has(item));
@@ -466,12 +466,12 @@ export function claimContext () {
     }
     updateSendState();
   };
-  const cancel = () => {
+  const cancel = (keepChips = false) => {
     if (cancelled) {
       return;
     }
     cancelled = true;
-    const drop = new Set(batch.flatMap((item) => [item, resolvedItems.get(item)].filter(Boolean)));
+    const drop = new Set(keepChips ? [] : batch.flatMap((item) => [item, resolvedItems.get(item)].filter(Boolean)));
     for (let index = contextItems.length - 1; index >= 0; index -= 1) {
       if (drop.has(contextItems[index])) {
         contextItems.splice(index, 1);

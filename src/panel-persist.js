@@ -1,6 +1,7 @@
 import { discardConversation, isDeleted, saveConversation } from './history-store.js';
 import { noteConflict, returnQueueToComposer } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
+import { returnPendingSubmits } from './panel-session.js';
 import { appendToComposer, moveEditDraftToComposer } from './panel-user-actions.js';
 import { openFeedbackNote } from './panel-feedback.js';
 import { state } from './panel-state.js';
@@ -141,6 +142,7 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
 export function leaveDeletedChat () {
   moveEditDraftToComposer();
   returnQueueToComposer();
+  returnPendingSubmits();
   const note = openFeedbackNote();
   if (note) {
     appendToComposer(note);
