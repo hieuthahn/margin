@@ -1,18 +1,16 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readdir } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
 import { buildExtension, prepareAllSites } from './prepare.mjs';
 
 const suitesDir = new URL('./suites/', import.meta.url).pathname;
 const outDir = new URL('./out/', import.meta.url).pathname;
 const args = process.argv.slice(2);
 const timeout = 240_000;
-const maxDefaultJobs = 4;
 const running = new Set();
 let stopping = false;
 
 /**
- * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else from the CPU count.
+ * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run one suite at a time.
  *
  * @returns {{ jobs: number, names: string[] }}
  */
@@ -33,8 +31,7 @@ function parseArgs () {
     console.error(`--jobs needs a positive whole number, got "${requested}"`);
     process.exit(2);
   }
-  const fallback = Math.min(maxDefaultJobs, Math.max(1, Math.floor(availableParallelism() / 2)));
-  return { jobs: requested === undefined ? fallback : Number(requested), names };
+  return { jobs: requested === undefined ? 1 : Number(requested), names };
 }
 
 /**
