@@ -156,8 +156,11 @@ export async function rewindTo (element) {
     await state.pendingTurn;
   }
   const conversation = state.conversation;
+  if (!conversation || state.readOnly) {
+    return false;
+  }
   const index = conversation.messages.indexOf(message);
-  if (index === -1 || state.readOnly) {
+  if (index === -1) {
     return false;
   }
 
@@ -172,7 +175,9 @@ export async function rewindTo (element) {
   element.remove();
   const restore = () => {
     Object.assign(conversation, previous);
-    thread.append(...detached);
+    if (state.conversation === conversation) {
+      thread.append(...detached);
+    }
   };
   conversation.messages = kept;
   conversation.sessions = {};

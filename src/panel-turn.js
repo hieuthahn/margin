@@ -154,7 +154,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       state.activeRequest = null;
       setBusy(false);
     }
-    settleTurn();
+    try {
+      await leaveIfDeleted(conversation);
+    } finally {
+      settleTurn();
+    }
 
     return false;
   }
@@ -302,11 +306,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       renderUsage();
     }
   } catch (error) {
-    const onThread = replyElement.isConnected;
+    let onThread = replyElement.isConnected;
     const partial = renderer?.finish().markdown ?? '';
     if (!partial) {
       replyElement.remove();
-      await leaveIfDeleted(conversation);
+      onThread = onThread && !(await leaveIfDeleted(conversation));
     } else {
       const recorded = await recordMessage('assistant', partial, { task }, conversation);
       if (onThread && replyElement.isConnected) {
