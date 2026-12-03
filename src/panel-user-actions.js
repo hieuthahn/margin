@@ -84,13 +84,26 @@ export async function runUserAction (button) {
 let openEdit = null;
 
 /**
+ * Take the open inline edit, destroying its editor, and return its text only while it still sits in the thread of the shown chat.
+ * @returns {string} empty when no edit is open or the editor was left behind by a reset
+ */
+function takeOpenEditDraft () {
+  const edit = openEdit;
+  openEdit = null;
+  if (!edit) {
+    return '';
+  }
+  const draft = edit.element.isConnected && state.conversation?.messages.includes(edit.message) ? edit.input.value.trim() : '';
+  edit.input.destroy();
+
+  return draft;
+}
+
+/**
  * Move the text of an open inline edit into the main composer and close the editor, so a reset cannot drop it.
  */
 export function moveEditDraftToComposer () {
-  const editor = openEdit;
-  openEdit = null;
-  const draft = editor?.value.trim();
-  editor?.destroy();
+  const draft = takeOpenEditDraft();
   if (draft) {
     const prompt = state.promptInput;
     prompt.value = prompt.isEmpty ? draft : `${prompt.value}\n\n${draft}`;
@@ -154,7 +167,8 @@ export function editInPlace (element, message) {
     },
   });
   input.value = typedText(message);
-  openEdit = input;
+  takeOpenEditDraft();
+  openEdit = { input, element, message };
   cancel.addEventListener('click', close);
   send.addEventListener('click', submit);
   input.focus();
