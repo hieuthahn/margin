@@ -114,14 +114,21 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
 }
 
 /**
+ * Leave the shown chat because storage no longer holds it, moving unsent text into the composer before the reset clears the thread.
+ */
+export function leaveDeletedChat () {
+  moveEditDraftToComposer();
+  resetThread();
+}
+
+/**
  * Reset the panel when storage no longer holds its conversation, so the thread and the claim go together.
  * @param {import('./history-store.js').Conversation} conversation
  * @returns {Promise<boolean>} whether the panel let go of the conversation
  */
 export async function leaveIfDeleted (conversation) {
   if (state.conversation === conversation && await isDeleted(conversation) && state.conversation === conversation) {
-    moveEditDraftToComposer();
-    resetThread();
+    leaveDeletedChat();
 
     return true;
   }
