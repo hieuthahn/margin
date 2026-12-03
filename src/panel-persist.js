@@ -1,6 +1,7 @@
 import { discardConversation, isDeleted, saveConversation } from './history-store.js';
 import { leaveConversation, noteConflict } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
+import { moveEditDraftToComposer } from './panel-user-actions.js';
 import { rememberConversation } from './panel-session.js';
 import { state } from './panel-state.js';
 
@@ -119,6 +120,7 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
  */
 export async function leaveIfDeleted (conversation) {
   if (state.conversation === conversation && await isDeleted(conversation) && state.conversation === conversation) {
+    moveEditDraftToComposer();
     resetThread();
 
     return true;
