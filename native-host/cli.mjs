@@ -12,17 +12,28 @@ export const WORK_DIR = existsSync(LEGACY_WORK_DIR) ? LEGACY_WORK_DIR : join(hom
 export let child = null;
 
 /**
- * Spawn a CLI, feed it stdin, and hand each stdout JSON line to onEvent.
+ * Spawn a CLI, feed it stdin, and hand each stdout JSON line to onEvent; with holdInput, stdin stays open until onEvent ends it.
  * @param {string} command
  * @param {Array<string>} args
  * @param {string} input
- * @param {(event: object) => void} onEvent
+ * @param {(event: object, stdin: { write: (message: object) => void, end: () => void }) => void} onEvent
  * @param {object} [env]
+ * @param {{ holdInput?: boolean }} [options]
  * @returns {Promise<{ code: number | null, stderr: string }>}
  */
-export function runCli (command, args, input, onEvent, env = process.env) {
+export function runCli (command, args, input, onEvent, env = process.env, { holdInput = false } = {}) {
   return new Promise((resolve) => {
     child = spawn(command, args, { cwd: WORK_DIR, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const running = child;
+    const stdin = {
+      write: (message) => {
+        if (running.stdin.writable) {
+          running.stdin.write(`${JSON.stringify(message)}\n`);
+        }
+      },
+      end: () => running.stdin.end(),
+    };
+    running.stdin.on('error', () => {});
     let stdoutBuffer = '';
     let stderr = '';
 
@@ -33,7 +44,7 @@ export function runCli (command, args, input, onEvent, env = process.env) {
       stdoutBuffer = lines.pop();
       for (const line of lines) {
         try {
-          onEvent(JSON.parse(line));
+          onEvent(JSON.parse(line), stdin);
         } catch {
           stderr += `${line}\n`;
         }
@@ -45,7 +56,11 @@ export function runCli (command, args, input, onEvent, env = process.env) {
     });
     child.on('error', (error) => resolve({ code: -1, stderr: error.message }));
     child.on('close', (code) => resolve({ code, stderr }));
-    child.stdin.end(input);
+    if (holdInput) {
+      running.stdin.write(input);
+    } else {
+      running.stdin.end(input);
+    }
   });
 }
 
