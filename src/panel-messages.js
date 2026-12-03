@@ -5,7 +5,7 @@ import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { saveConversation } from './history-store.js';
-import { abandonConversation, persistConversation } from './panel-persist.js';
+import { abandonConversation, saveChange, setField } from './panel-persist.js';
 import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
@@ -119,28 +119,22 @@ async function rateReply (element, rating) {
   if (!record || !conversation || state.readOnly) {
     return;
   }
-  const updateRecord = async (mutate) => {
-    if (!conversation.messages.includes(record)) {
-      return;
-    }
-    mutate(record);
-    conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
-    await persistConversation(conversation);
-  };
+  const updateRecord = (field, value, afterUndo) => saveChange(conversation, () => (conversation.messages.includes(record) ? setField(record, field, value) : null), afterUndo);
   if (rating) {
     openFeedbackForm(element, rating, {
       task: record.task ?? 'chat',
       reply: record.text,
-      onNote: (note) => updateRecord((entry) => { entry.feedbackNote = note; }),
+      onNote: (note) => updateRecord('feedbackNote', note),
     });
   } else {
     closeFeedbackForm(element);
   }
-  await updateRecord((entry) => {
-    if (rating) {
-      entry.feedback = rating;
-    } else {
-      delete entry.feedback;
+  await updateRecord('feedback', rating ?? undefined, () => {
+    for (const button of element.querySelectorAll('.reply-rate')) {
+      button.setAttribute('aria-pressed', String(button.dataset.rating === record.feedback));
+    }
+    if (rating && record.feedback !== rating) {
+      closeFeedbackForm(element);
     }
   });
 }
