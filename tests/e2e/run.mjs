@@ -136,6 +136,10 @@ async function runPool (files, jobs, onResult) {
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     stopping = true;
+    if (running.size === 0) {
+      console.log('interrupted before any suite ran');
+      process.exit(130);
+    }
     for (const child of running) {
       stopSuite(child);
     }
@@ -168,7 +172,12 @@ const report = (r) => console.log(`${r.file} pass=${r.pass} fail=${r.fail} exit=
 const workers = Math.min(jobs, files.length);
 console.log(`running ${files.length} suites with ${workers} workers`);
 const lost = [];
+let finished = 0;
 await runPool(files, jobs, (r) => {
+  if (stopping) {
+    return;
+  }
+  finished += 1;
   report(r);
   if (isFailure(r)) {
     lost.push(r);
@@ -196,7 +205,7 @@ if (flaky.length) {
   console.log(`${flaky.length} suites failed under load and passed alone: ${flaky.join(', ')}`);
 }
 if (stopping) {
-  console.log(`interrupted: ${failed.length} failed before the stop, the rest did not run`);
+  console.log(`interrupted after ${finished} of ${files.length} suites finished, ${failed.length} of them failed; the rest did not finish`);
   process.exitCode = 130;
 } else {
   console.log(failed.length ? `${failed.length} of ${files.length} suites failed: ${failed.join(', ')}` : `${files.length} suites passed`);
