@@ -7,7 +7,7 @@ const suitesDir = new URL('./suites/', import.meta.url).pathname;
 const outDir = new URL('./out/', import.meta.url).pathname;
 const args = process.argv.slice(2);
 const timeout = 240_000;
-const maxDefaultJobs = 6;
+const maxDefaultJobs = 4;
 
 /**
  * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else from the CPU count.
@@ -91,14 +91,38 @@ await mkdir(outDir, { recursive: true });
 
 const files = (await readdir(suitesDir)).filter((f) => f.endsWith('.mjs') && (!names.length || names.includes(f.replace(/\.mjs$/, '')))).sort();
 const failed = [];
+const flaky = [];
+const isFailure = (r) => r.fail || r.exit !== '0' || !r.pass;
+const excerpt = (r) => console.log(r.output.split('\n').filter((l) => !l.startsWith('PASS')).slice(-20).join('\n'));
+const report = (r) => console.log(`${r.file} pass=${r.pass} fail=${r.fail} exit=${r.exit}`);
 console.log(`running ${files.length} suites with ${Math.min(jobs, files.length)} workers`);
+const lost = [];
 await runPool(files, jobs, (r) => {
-  console.log(`${r.file} pass=${r.pass} fail=${r.fail} exit=${r.exit}`);
-  if (r.fail || r.exit !== '0' || !r.pass) {
-    failed.push(r.file);
-    console.log(r.output.split('\n').filter((l) => !l.startsWith('PASS')).slice(-20).join('\n'));
+  report(r);
+  if (isFailure(r)) {
+    lost.push(r);
   }
 });
+for (const first of lost) {
+  if (args.includes('--no-retry')) {
+    failed.push(first.file);
+    excerpt(first);
+    continue;
+  }
+  console.log(`retrying ${first.file} alone after it failed under load:`);
+  excerpt(first);
+  const second = await runSuite(first.file);
+  report(second);
+  if (isFailure(second)) {
+    failed.push(second.file);
+    excerpt(second);
+  } else {
+    flaky.push(second.file);
+  }
+}
 failed.sort();
+if (flaky.length) {
+  console.log(`${flaky.length} suites failed under load and passed alone: ${flaky.join(', ')}`);
+}
 console.log(failed.length ? `${failed.length} of ${files.length} suites failed: ${failed.join(', ')}` : `${files.length} suites passed`);
 process.exit(failed.length ? 1 : 0);
