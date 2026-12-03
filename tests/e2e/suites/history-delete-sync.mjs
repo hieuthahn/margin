@@ -55,14 +55,25 @@ await panel2.waitForFunction(() => !document.getElementById('composer').inert);
 
 await panel2.fill('#prompt', 'Mid-stream follow-up');
 await panel2.press('#prompt', 'Enter');
-await panel2.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 10000 });
-await panel2.waitForTimeout(300);
+await panel2.waitForFunction(() => document.body.classList.contains('busy') && document.querySelectorAll('.message.assistant').length >= 2 && document.querySelector('.message.assistant:last-of-type').textContent.trim().length > 0, null, { timeout: 10000 });
+await panel2.evaluate(() => {
+  const rawRequest = navigator.locks.request.bind(navigator.locks);
+  window.saveAttempts = 0;
+  navigator.locks.request = (name, ...rest) => {
+    if (name === 'margin:conversations') {
+      window.saveAttempts += 1;
+    }
+
+    return rawRequest(name, ...rest);
+  };
+});
 
 await panel.click('#toggle-history');
 await panel.click(`.history-row[data-id="${conv2.id}"] .history-delete`);
 await panel.waitForFunction((id) => !document.querySelector(`.history-row[data-id="${id}"]`), conv2.id);
 
 await panel2.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 20000 });
+ok('the reply that finished after the delete still tried to save', await panel2.evaluate(() => window.saveAttempts) > 0);
 const afterBusyFinish = await stored();
 ok('conversation deleted mid-stream does not resurrect when reply finishes', !afterBusyFinish.some((c) => c.id === conv2.id), JSON.stringify(afterBusyFinish.map((c) => c.id)));
 
