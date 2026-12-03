@@ -6,6 +6,14 @@ const users = () => panel.evaluate(() => [...document.querySelectorAll('#thread 
 const holdNextWrite = () => panel.evaluate(() => {
   const rawSet = chrome.storage.local.set.bind(chrome.storage.local);
   window.releaseWrite = null;
+  window.sawDelete = false;
+  const onChange = (changes) => {
+    if (changes.conversations && !(changes.conversations.newValue ?? []).length) {
+      window.sawDelete = true;
+      chrome.storage.onChanged.removeListener(onChange);
+    }
+  };
+  chrome.storage.onChanged.addListener(onChange);
   chrome.storage.local.set = async (items) => {
     const result = await rawSet(items);
     if (items && Object.hasOwn(items, 'conversations') && !window.releaseWrite) {
@@ -39,7 +47,8 @@ await panel.click('.message.user .user-edit');
 await panel.waitForSelector('.message.user.editing .inline-input');
 await panel.fill('.message.user.editing .inline-input', 'Edited first question');
 await panel.click('.message.user.editing .inline-send');
-await panel.waitForFunction(() => typeof window.releaseWrite === 'function');
+await panel.waitForFunction(() => typeof window.releaseWrite === 'function' && window.sawDelete);
+await panel.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
 await panel.evaluate(() => window.releaseWrite());
 await idle();
 await panel.waitForTimeout(1500);
@@ -50,7 +59,8 @@ ok('the edit text is not left in the composer', (await panel.textContent('#promp
 await holdNextWrite();
 await panel.hover('.message.user');
 await panel.click('.message.user .user-retry');
-await panel.waitForFunction(() => typeof window.releaseWrite === 'function');
+await panel.waitForFunction(() => typeof window.releaseWrite === 'function' && window.sawDelete);
+await panel.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
 await panel.evaluate(() => window.releaseWrite());
 await idle();
 await panel.waitForTimeout(1500);
