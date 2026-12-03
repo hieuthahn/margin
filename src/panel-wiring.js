@@ -1,4 +1,4 @@
-import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, trackPendingSubmit, updateSendState } from './panel-session.js';
 import { appendToComposer, runUserAction } from './panel-user-actions.js';
 import { seekVideo } from './timestamps.js';
@@ -249,7 +249,12 @@ export function wireThreadAndComposer () {
  */
 export function wireBarAndTools () {
   onHostMessage('margin:selection', ({ text, url }) => {
-    if (state.pageExcluded || typeof text !== 'string') {
+    if (typeof text !== 'string') {
+      return;
+    }
+    if (state.pageExcluded) {
+      postToHost({ type: 'margin:selection-skipped' });
+
       return;
     }
     const item = selectionItem(text, String(url ?? ''));

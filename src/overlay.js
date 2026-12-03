@@ -317,6 +317,8 @@ export async function controlOverlay (action, tabId, token) {
         channels.filter((other) => other !== channel).forEach((other) => other.port1.close());
         channels = [channel];
         hostChannel = channel;
+      } else if (event.data?.type === 'margin:selection-skipped') {
+        lastSelection = '';
       } else if (event.data?.type === 'margin:close') {
         setOpen(false);
       } else if (event.data?.type === 'margin:drag') {
