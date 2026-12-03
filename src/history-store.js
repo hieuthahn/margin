@@ -7,6 +7,19 @@ const MAX_CONVERSATIONS = 300;
 export const UNDO_WINDOW_MS = 8000;
 const newConversations = new WeakSet();
 const pendingSaves = new Map();
+const latestRequests = new WeakMap();
+
+/**
+ * Number a save or delete request of a conversation instance, so a later request can tell it is no longer the newest.
+ * @param {Conversation} conversation
+ * @returns {number}
+ */
+function requestNumber (conversation) {
+  const number = (latestRequests.get(conversation) ?? 0) + 1;
+  latestRequests.set(conversation, number);
+
+  return number;
+}
 
 /**
  * Cut a newest-first list to the storage limit, keeping every pinned conversation and the one being written.
@@ -89,7 +102,7 @@ export async function listConversations () {
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
 export function saveConversation (conversation) {
-  const saving = writeConversation(conversation);
+  const saving = writeConversation(conversation, structuredClone(conversation), requestNumber(conversation));
   const pending = pendingSaves.get(conversation.id) ?? new Set();
   pendingSaves.set(conversation.id, pending);
   pending.add(saving);
@@ -123,11 +136,13 @@ export async function whenSavesSettle (id) {
 }
 
 /**
- * Run one save inside the storage lock.
- * @param {Conversation} conversation
+ * Run one save inside the storage lock. A save that a later save or delete of the same copy has overtaken writes its request-time snapshot, so it never carries that later change.
+ * @param {Conversation} conversation the live copy, which tracks versions and claims
+ * @param {Conversation} snapshot
+ * @param {number} request
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
-async function writeConversation (conversation) {
+async function writeConversation (conversation, snapshot, request) {
   return withStorageLock(STORAGE_KEY, async () => {
     const stored = await listConversations();
     const tombstonePatch = await expiredTombstonePatch();
@@ -143,7 +158,7 @@ async function writeConversation (conversation) {
       return { ok: false, reason: 'unclaimed' };
     }
     const nextRev = (existing?.rev ?? 0) + 1;
-    const next = { ...conversation, rev: nextRev };
+    const next = { ...(latestRequests.get(conversation) === request ? conversation : snapshot), rev: nextRev };
     if (existing?.pinned) {
       next.pinned = true;
     } else {
@@ -307,6 +322,7 @@ async function removeStored (id, refuse = () => null) {
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone
  */
 export async function discardConversation (conversation) {
+  requestNumber(conversation);
   const { reason } = await removeStored(conversation.id, (stored) => {
     const expected = baseVersions.get(conversation);
     if (expected !== undefined && expected !== versionTag(stored)) {
