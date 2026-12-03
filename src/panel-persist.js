@@ -44,7 +44,7 @@ export function isRewinding (id) {
 /**
  * Delete a conversation from storage, turning this panel read-only when storage holds a newer version.
  * @param {import('./history-store.js').Conversation} conversation
- * @returns {Promise<{ saved: boolean, removed: boolean }>} saved when the conversation is gone, removed when this call deleted it
+ * @returns {Promise<{ saved: boolean, removed: boolean, deleted: boolean }>} saved when the conversation is gone, removed when this call deleted it, deleted when the lock found a saved conversation already deleted elsewhere
  */
 export async function discardPersisted (conversation) {
   const result = await discardConversation(conversation);
@@ -52,7 +52,7 @@ export async function discardPersisted (conversation) {
     noteConflict(conversation);
   }
 
-  return { saved: result.ok, removed: Boolean(result.ok && result.removed) };
+  return { saved: result.ok, removed: Boolean(result.ok && result.removed), deleted: Boolean(result.ok && result.deleted) };
 }
 
 const unsavedChanges = new WeakMap();

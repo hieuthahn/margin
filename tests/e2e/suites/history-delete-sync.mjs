@@ -85,6 +85,7 @@ await panel2.evaluate(() => { window.countSaves = true; });
 
 await panel2.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 20000 });
 ok('the reply that finished after the delete still tried to save once the delete was in storage', await panel2.evaluate(() => window.saveAttempts) > 0);
+ok('the thread is empty after the chat was deleted mid-stream', await panel2.evaluate(() => document.querySelectorAll('#thread .message').length) === 0);
 const afterBusyFinish = await stored();
 ok('conversation deleted mid-stream does not resurrect when reply finishes', !afterBusyFinish.some((c) => c.id === conv2.id), JSON.stringify(afterBusyFinish.map((c) => c.id)));
 

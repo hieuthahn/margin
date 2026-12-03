@@ -5,6 +5,17 @@ const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('co
 const textOf = async (id) => (await stored()).find((entry) => entry.id === id).messages.find((entry) => entry.role === 'assistant').text;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const claimRequests = async (id) => (await sw.evaluate(async () => (await navigator.locks.query()).pending.map((lock) => lock.name))).filter((name) => name === `margin:claim:${id}`).length;
+const waitForRequests = async (id, count, timeout) => {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (await claimRequests(id) >= count) {
+      return true;
+    }
+    await sleep(15);
+  }
+
+  return false;
+};
 const writable = (frame) => frame.evaluate(() => !document.getElementById('composer').inert && document.getElementById('readonly-bar').hidden);
 const waitMoved = async (frame, id, timeout = 15000) => {
   const end = Date.now() + timeout;
@@ -88,10 +99,13 @@ await sameTab.frame.waitForFunction(() => document.querySelectorAll('.message').
 await open(panel, 'conv-ot');
 await tick(panel);
 
+const row = '.history-row[data-id="conv-ot"] .history-item';
 await otherTab.frame.click('#toggle-history');
-await otherTab.frame.click('.history-row[data-id="conv-ot"] .history-item');
 await sameTab.frame.click('#toggle-history');
-await sameTab.frame.click('.history-row[data-id="conv-ot"] .history-item');
+await otherTab.frame.click(row);
+ok('the panel of the other tab asks for the claim first', await waitForRequests('conv-ot', 1, 400));
+await sameTab.frame.click(row);
+ok('both requests are pending at the same time', await waitForRequests('conv-ot', 2, 400));
 await sleep(1200);
 ok('only the panel of the same page tab still waits for the claim', await claimRequests('conv-ot') === 1, String(await claimRequests('conv-ot')));
 await releaseHeldRead(panel);
