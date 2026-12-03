@@ -3,6 +3,7 @@ import { holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './
 import { listConversations } from './history-store.js';
 import { appendMessage } from './panel-messages.js';
 import { adoptStored, resetThread } from './panel-history.js';
+import { hasPendingClaims } from './panel-composer.js';
 import { clearQueue, syncOnboardingLock } from './panel-session.js';
 import { t } from './i18n.js';
 import { state } from './panel-state.js';
@@ -105,7 +106,7 @@ export async function flushClaims () {
     releaseClaim(id);
   }
   leaving.clear();
-  const busyWithQueue = state.draining || queue.length > 0;
+  const busyWithQueue = state.draining || queue.length > 0 || hasPendingClaims();
   const handoff = busyWithQueue ? null : yieldWanted;
   if (!busyWithQueue) {
     yieldWanted = null;

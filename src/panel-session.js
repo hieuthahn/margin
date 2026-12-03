@@ -175,9 +175,13 @@ export function renderQueue () {
  * Cancel pending submits waiting on file reads without touching already-queued messages.
  */
 export function cancelPendingSubmits () {
+  const wasWaiting = hasPendingClaims();
   state.submitEpoch = (state.submitEpoch ?? 0) + 1;
   cancelClaimedContext();
   updateSendState();
+  if (wasWaiting) {
+    flushClaims();
+  }
 }
 
 /**
