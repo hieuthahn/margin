@@ -13,12 +13,33 @@ const knobX = () => track.evaluate((t) => { const k = t.querySelector('.effort-k
 const box = await track.boundingBox();
 const stepX = (i) => box.x + 11 + (box.width - 22) * i / 3;
 // click the last dot: knob glides
+await track.evaluate((t) => new Promise((ready) => {
+  const knob = t.querySelector('.effort-knob');
+  const at = () => Math.round(knob.getBoundingClientRect().left + knob.getBoundingClientRect().width / 2 - t.getBoundingClientRect().left - 11);
+  const target = Math.round(t.getBoundingClientRect().width - 22);
+  const samples = [];
+  const started = performance.now();
+  window.glideSamples = new Promise((done) => {
+    const tick = () => {
+      samples.push(at());
+      if (samples.at(-1) === target || performance.now() - started > 3000) {
+        done(samples);
+      } else {
+        requestAnimationFrame(tick);
+      }
+    };
+    requestAnimationFrame(() => {
+      ready();
+      tick();
+    });
+  });
+}));
 await opt.mouse.click(stepX(3), box.y + 16);
-await opt.waitForTimeout(60);
-const mid = await knobX();
-await opt.waitForTimeout(400);
+const samples = await opt.evaluate(() => window.glideSamples);
+await opt.waitForFunction(() => document.querySelector('.task[data-task="summary"] .route .effort-knob').getAnimations().length === 0);
 const end = await knobX();
-ok('clicking a step glides the knob there', mid > 10 && mid < end - 5 && end === Math.round(box.width - 22), `mid ${mid} end ${end}`);
+const mid = samples.find((x) => x !== samples[0] && x > 10 && x < end - 5);
+ok('clicking a step glides the knob there', mid !== undefined && end === Math.round(box.width - 22), `samples ${samples.join(',')} end ${end}`);
 ok('label and value follow', (await row.locator('output').textContent()) === 'Extra high' || (await row.locator('input').inputValue()) === '3', await row.locator('output').textContent());
 // drag continuously
 await opt.mouse.move(stepX(3), box.y + 16); await opt.mouse.down();
