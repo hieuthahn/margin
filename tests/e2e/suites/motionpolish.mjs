@@ -122,6 +122,7 @@ await panel.evaluate(() => {
   }
 });
 await resizeFrame(900);
+await panel.waitForFunction(() => getComputedStyle(document.querySelector('.preset-pins')).getPropertyValue('--pins-fade-start').trim() === '0px', null, { timeout: 3000 }).catch(() => {});
 const restored = await fades();
 ok('pinned row fade goes away when the overflow does', !restored.overflow && restored.start === '0px' && restored.end === '0px', JSON.stringify(restored));
 
