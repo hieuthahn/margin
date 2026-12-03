@@ -12,10 +12,12 @@ export const boundTab = sourceTabId ?? (tabParam && Number.isInteger(Number(tabP
 export const sidePanel = !embedded && sourceTabId === null && boundTab !== null;
 export const resumeKeyPromise = Promise.resolve(boundTab === null ? null : `overlayConversation:${boundTab}`);
 let hostPort = null;
+const hostHandlers = new Map();
 if (embedded) {
   window.addEventListener('message', (event) => {
     if (!hostPort && event.source === window.parent && event.data?.type === 'margin:port' && event.ports[0]) {
       [hostPort] = event.ports;
+      hostPort.onmessage = ({ data }) => hostHandlers.get(data?.type)?.(data);
       hostPort.postMessage({ type: 'margin:port-ack' });
     }
   });
@@ -43,6 +45,15 @@ export async function rearmFrameToken () {
  */
 export function postToHost (message) {
   hostPort?.postMessage(message);
+}
+
+/**
+ * Handle one message type the in-page sidebar sends over its private channel.
+ * @param {string} type
+ * @param {(data: object) => void} handler
+ */
+export function onHostMessage (type, handler) {
+  hostHandlers.set(type, handler);
 }
 export const chatView = document.getElementById('chat-view');
 export const historyView = document.getElementById('history-view');
