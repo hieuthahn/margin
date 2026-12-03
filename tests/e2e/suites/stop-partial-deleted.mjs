@@ -5,7 +5,7 @@ const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('co
 
 await panel.fill('#prompt', 'Question that streams');
 await panel.press('#prompt', 'Enter');
-await panel.waitForFunction(() => document.body.classList.contains('busy') && (document.querySelector('.message.assistant')?.textContent ?? '').trim().length > 0, null, { timeout: 15000 });
+await panel.waitForFunction(() => document.body.classList.contains('busy') && /\bt\d+\b/.test([...(document.querySelector('.message.assistant')?.children ?? [])].filter((child) => !child.classList.contains('reply-pending')).map((child) => child.textContent).join('')), null, { timeout: 15000 });
 await sw.evaluate(() => chrome.storage.local.set({ conversations: [] }));
 await panel.click('#send');
 await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 15000 });
