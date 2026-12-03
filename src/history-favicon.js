@@ -1,5 +1,6 @@
 const ICON_SIZE = 32;
 const GLOBE_PROBE_PAGE = 'https://globe-probe.invalid/';
+const RETRY_AFTER_MS = 30_000;
 const checkedIcons = new Map();
 let globePixels = null;
 
@@ -70,13 +71,13 @@ async function readGlobePixels () {
 /**
  * Compare the icon of an origin with the globe.
  * @param {string} origin
- * @returns {Promise<{ href: string | null, settled: boolean }>} href is null for a globe or any failed comparison, and settled is false for a failure worth retrying
+ * @returns {Promise<{ href: string | null, settled: boolean, failed?: boolean }>} href is null for a globe or any failed comparison, settled is false for a failure worth retrying at once, and failed marks an icon that did not load
  */
 async function checkIcon (origin) {
   const href = iconSource(origin);
   const icon = await loadImage(href);
   if (!icon) {
-    return { href: null, settled: true };
+    return { href: null, settled: true, failed: true };
   }
   const pixels = readPixels(icon);
   const globe = pixels && await readGlobePixels();
@@ -104,16 +105,20 @@ export async function loadSiteIcon (url) {
   if (!origin) {
     return null;
   }
-  if (!checkedIcons.has(origin)) {
-    checkedIcons.set(origin, checkIcon(origin).then((checked) => {
+  if (!checkedIcons.has(origin) || Date.now() >= checkedIcons.get(origin).retryAt) {
+    const entry = { retryAt: Infinity };
+    entry.result = checkIcon(origin).then((checked) => {
       if (!checked.settled) {
         checkedIcons.delete(origin);
+      } else if (checked.failed) {
+        entry.retryAt = Date.now() + RETRY_AFTER_MS;
       }
 
       return checked.href;
-    }));
+    });
+    checkedIcons.set(origin, entry);
   }
-  const href = await checkedIcons.get(origin);
+  const href = await checkedIcons.get(origin).result;
 
   return href ? loadImage(href) : null;
 }
