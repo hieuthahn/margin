@@ -176,6 +176,9 @@ export function wireThreadAndComposer () {
     const chip = event.target.closest('.context-remove, .context-include')?.closest('.context-chip');
     if (chip?.dataset.id === PAGE_CHIP_ID) {
       state.pageExcluded = !state.pageExcluded;
+      if (!state.pageExcluded) {
+        postToHost({ type: 'margin:selection-request' });
+      }
       renderContext();
       state.promptInput.focus();
     } else if (chip) {

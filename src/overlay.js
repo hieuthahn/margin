@@ -319,6 +319,9 @@ export async function controlOverlay (action, tabId, token) {
         hostChannel = channel;
       } else if (event.data?.type === 'margin:selection-skipped') {
         lastSelection = '';
+      } else if (event.data?.type === 'margin:selection-request') {
+        lastSelection = '';
+        shareSelection();
       } else if (event.data?.type === 'margin:close') {
         setOpen(false);
       } else if (event.data?.type === 'margin:drag') {
