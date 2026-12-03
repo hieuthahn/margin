@@ -1,12 +1,12 @@
 import { CHECK_ICON, COPY_ICON, emptyHint, loadMarkdown, MARKDOWN_HINT, presetNav, replyRecords, SHARE_ICON, SPARKLE_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
-import { followBottom, isOnboardingLocked, rememberConversation, syncOnboardingLock, updateSendState } from './panel-session.js';
+import { followBottom, isOnboardingLocked, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { saveConversation } from './history-store.js';
-import { persistConversation } from './panel-persist.js';
-import { applyReadOnly, flushClaims, leaveConversation, noteConflict } from './panel-claim.js';
+import { abandonConversation, persistConversation } from './panel-persist.js';
+import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
 import { closeFeedbackForm, openFeedbackForm } from './panel-feedback.js';
@@ -265,9 +265,7 @@ export async function saveMessage (role, text, extra = {}, conversation = state.
   rollBack();
   let keptOnScreen = false;
   if (result.reason === 'deleted' && state.conversation === conversation) {
-    leaveConversation(conversation.id);
-    state.conversation = null;
-    rememberConversation(null);
+    abandonConversation(conversation);
   } else if (result.reason === 'stale') {
     noteConflict(conversation);
   } else if (result.reason === 'full' && state.conversation === conversation) {

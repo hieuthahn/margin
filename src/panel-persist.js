@@ -1,5 +1,7 @@
-import { discardConversation, saveConversation } from './history-store.js';
-import { noteConflict } from './panel-claim.js';
+import { discardConversation, isDeleted, saveConversation } from './history-store.js';
+import { leaveConversation, noteConflict } from './panel-claim.js';
+import { rememberConversation } from './panel-session.js';
+import { state } from './panel-state.js';
 
 /**
  * Save a conversation, turning this panel read-only when storage holds a newer version.
@@ -27,4 +29,25 @@ export async function discardPersisted (conversation) {
   }
 
   return result.ok;
+}
+
+/**
+ * Let go of this panel's conversation when storage no longer holds it, so its claim is released.
+ * @param {import('./history-store.js').Conversation} conversation
+ * @returns {Promise<void>}
+ */
+export async function leaveIfDeleted (conversation) {
+  if (state.conversation === conversation && await isDeleted(conversation) && state.conversation === conversation) {
+    abandonConversation(conversation);
+  }
+}
+
+/**
+ * Release this panel's claim on a conversation that storage no longer holds and show no conversation.
+ * @param {import('./history-store.js').Conversation} conversation
+ */
+export function abandonConversation (conversation) {
+  leaveConversation(conversation.id);
+  state.conversation = null;
+  rememberConversation(null);
 }

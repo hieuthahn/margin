@@ -280,6 +280,19 @@ export async function discardConversation (conversation) {
 }
 
 /**
+ * Tell whether storage lost a conversation this panel had saved, such as after a delete from another panel.
+ * @param {Conversation} conversation
+ * @returns {Promise<boolean>}
+ */
+export async function isDeleted (conversation) {
+  if (newConversations.has(conversation)) {
+    return false;
+  }
+
+  return !(await listConversations()).some((stored) => stored.id === conversation.id);
+}
+
+/**
  * Read the conversation a live delete tombstone holds.
  * @param {string} token the token removeConversation returned
  * @returns {Promise<Conversation | null>} null when the tombstone is gone
