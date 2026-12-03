@@ -243,6 +243,9 @@ export async function rewindTo (element) {
 
     return false;
   }
+  if (state.conversation !== conversation) {
+    return false;
+  }
   if (!keepsReply) {
     resetThread();
   }
