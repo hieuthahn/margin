@@ -249,8 +249,8 @@ export async function rewindTo (element) {
   if (outcome.deleted) {
     restore();
     if (state.conversation === conversation) {
-      clearQueue();
       leaveDeletedChat();
+      clearQueue();
     }
 
     return false;

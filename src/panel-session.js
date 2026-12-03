@@ -101,8 +101,8 @@ export async function syncConversation (change) {
       await adoptStored(stored);
     }
   } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id) && !isRewinding(state.conversation.id)) {
-    clearQueue();
     leaveDeletedChat();
+    clearQueue();
   }
 }
 
