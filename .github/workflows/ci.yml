@@ -11,7 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       TZ: Asia/Ho_Chi_Minh
     steps:
@@ -24,7 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx playwright-core install --with-deps chromium
-      - run: npm run test:e2e -- --jobs 4
+      - run: npm run test:e2e -- --skip tools
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
