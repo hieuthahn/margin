@@ -120,12 +120,14 @@ async function rateReply (element, rating) {
     return;
   }
   const updateRecord = (field, value, afterUndo) => saveChange(conversation, () => (conversation.messages.includes(record) ? setField(record, field, value) : null), afterUndo);
+  let openedForm = null;
   if (rating) {
     openFeedbackForm(element, rating, {
       task: record.task ?? 'chat',
       reply: record.text,
       onNote: (note) => updateRecord('feedbackNote', note),
     });
+    openedForm = element.querySelector('.feedback-form');
   } else {
     closeFeedbackForm(element);
   }
@@ -133,7 +135,7 @@ async function rateReply (element, rating) {
     for (const button of element.querySelectorAll('.reply-rate')) {
       button.setAttribute('aria-pressed', String(button.dataset.rating === record.feedback));
     }
-    if (rating && record.feedback !== rating) {
+    if (openedForm && record.feedback !== rating && element.querySelector('.feedback-form') === openedForm) {
       closeFeedbackForm(element);
     }
   });
