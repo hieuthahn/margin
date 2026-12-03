@@ -11,4 +11,5 @@ export const EN_ERRORS = Object.freeze({
     'claim.waiting': 'Waiting for the other panel to finish…',
     'claim.conflict': 'This chat changed elsewhere, so the last change here was not saved. Showing the saved version.',
     'error.providerBusy': 'The provider is overloaded (HTTP {status}). Try again in a few minutes, or pick another model.',
+    'error.insecureKey': 'Margin did not send the key to {host}, because http:// shows it to anyone on the network path. Use https://, or a server on this computer.',
 });

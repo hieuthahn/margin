@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { exposesSecret, hostOf } from './secure-url.js';
 
 const ANTHROPIC_VERSION = '2023-06-01';
 const STATUS_HINTS = Object.freeze({ 401: 'error.badKey', 404: 'error.notFound', 429: 'error.rateLimited' });
@@ -82,7 +83,7 @@ export async function responseError (response, baseUrl) {
  * @returns {Error & { network?: boolean }}
  */
 export function networkError (error, baseUrl) {
-  if (error.name === 'AbortError' || error.status) {
+  if (error.name === 'AbortError' || error.status || error.network || error.refused) {
     return error;
   }
   const local = isLocalUrl(baseUrl);
@@ -90,4 +91,22 @@ export function networkError (error, baseUrl) {
   return Object.assign(new Error(local
     ? t('error.connectLocal', { url: baseUrl })
     : t('error.connect', { url: baseUrl, error: error.message })), { network: true });
+}
+
+/**
+ * Send one provider request, refusing to put a key on a link others can read.
+ * @param {string} baseUrl
+ * @param {string} path
+ * @param {RequestInit & { apiKey?: string, kind?: 'openai-compat' | 'anthropic' }} init
+ * @returns {Promise<Response>} any status; network failures come back explained
+ */
+export async function providerFetch (baseUrl, path, { apiKey = '', kind = 'openai-compat', ...init }) {
+  if (apiKey && exposesSecret(baseUrl)) {
+    throw Object.assign(new Error(t('error.insecureKey', { host: hostOf(baseUrl) })), { refused: true });
+  }
+  try {
+    return await fetch(endpoint(baseUrl, path), { ...init, headers: buildHeaders(apiKey, kind) });
+  } catch (error) {
+    throw networkError(error, baseUrl);
+  }
 }
