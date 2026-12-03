@@ -3,6 +3,7 @@ import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
+import { watchTombstones } from './tombstone-sweeper.js';
 
 const PANEL_PORT = 'margin-panel';
 const OPEN_TABS_KEY = 'overlayTabs';
@@ -26,6 +27,7 @@ function setPushMode (sidebarMode) {
 const modeLoaded = chrome.storage.local.get('sidebarMode').then(({ sidebarMode }) => setPushMode(sidebarMode));
 
 installFrameProxy();
+watchTombstones();
 chrome.sidePanel?.setOptions({ enabled: false }).catch(() => {});
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {

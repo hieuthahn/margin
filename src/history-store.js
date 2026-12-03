@@ -2,7 +2,7 @@ import { mayWrite } from './conversation-claim.js';
 import { withStorageLock } from './storage-lock.js';
 
 const STORAGE_KEY = 'conversations';
-const TOMBSTONE_KEY = 'conversationTombstones';
+export const TOMBSTONE_KEY = 'conversationTombstones';
 const MAX_CONVERSATIONS = 300;
 export const UNDO_WINDOW_MS = 8000;
 const newConversations = new WeakSet();
@@ -209,6 +209,15 @@ async function expiredTombstonePatch () {
 }
 
 /**
+ * Tell how long until the oldest of the given live tombstones expires.
+ * @param {Array<Tombstone>} live
+ * @returns {number | null} milliseconds, or null when none is live
+ */
+function untilFirstExpiry (live) {
+  return live.length > 0 ? Math.min(...live.map((tombstone) => tombstone.deletedAt + UNDO_WINDOW_MS)) - Date.now() : null;
+}
+
+/**
  * Drop expired delete tombstones so a deleted chat does not stay in storage until the next write.
  * @returns {Promise<number | null>} milliseconds until the oldest remaining tombstone expires, or null when none remains
  */
@@ -219,8 +228,16 @@ export async function pruneExpiredTombstones () {
       await chrome.storage.local.set({ [TOMBSTONE_KEY]: live });
     }
 
-    return live.length > 0 ? Math.min(...live.map((tombstone) => tombstone.deletedAt + UNDO_WINDOW_MS)) - Date.now() : null;
+    return untilFirstExpiry(live);
   });
+}
+
+/**
+ * Tell how long until the oldest live tombstone expires, without pruning anything.
+ * @returns {Promise<number | null>} milliseconds, or null when no tombstone is live
+ */
+export async function untilTombstoneExpiry () {
+  return untilFirstExpiry((await readTombstones()).live);
 }
 
 /**
