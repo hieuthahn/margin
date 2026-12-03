@@ -1,5 +1,5 @@
 import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
-import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, updateSendState } from './panel-session.js';
+import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, trackPendingSubmit, updateSendState } from './panel-session.js';
 import { appendToComposer, runUserAction } from './panel-user-actions.js';
 import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
@@ -414,6 +414,7 @@ export function wireBarAndTools () {
       return;
     }
     const epoch = state.submitEpoch ?? 0;
+    const forgetSubmit = trackPendingSubmit(question, claim);
     state.promptInput.setText('');
     closeMenu();
     updateSendState();
@@ -423,7 +424,7 @@ export function wireBarAndTools () {
 
         return;
       }
-      const items = await claim.take();
+      const items = await claim.take().finally(forgetSubmit);
       if ((state.submitEpoch ?? 0) !== epoch || (!question && items.length === 0)) {
         return;
       }

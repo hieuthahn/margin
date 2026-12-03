@@ -1,5 +1,6 @@
 import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
-import { cancelClaimedContext, hasPendingClaims, hasUnclaimedContext } from './panel-composer.js';
+import { cancelClaimedContext, hasPendingClaims, hasUnclaimedContext, renderContext } from './panel-composer.js';
+import { appendToComposer } from './panel-user-actions.js';
 import { listConversations } from './history-store.js';
 import { adoptStored, openConversation, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
@@ -9,6 +10,8 @@ import { setBusy } from './panel-messages.js';
 import { flushClaims } from './panel-claim.js';
 import { isRewinding, leaveDeletedChat } from './panel-persist.js';
 import { state } from './panel-state.js';
+
+const pendingSubmits = new Set();
 
 /**
  * Register this panel with the service worker, reconnecting whenever the worker restarts.
@@ -173,11 +176,43 @@ export function renderQueue () {
 }
 
 /**
+ * Remember a submit until its file reads end, so a deleted chat can hand it back to the composer.
+ * @param {string} question
+ * @param {{ cancel: (keepChips?: boolean) => void }} claim
+ * @returns {() => void} forgets the submit
+ */
+export function trackPendingSubmit (question, claim) {
+  const submit = { question, claim };
+  pendingSubmits.add(submit);
+
+  return () => pendingSubmits.delete(submit);
+}
+
+/**
+ * Move submits still waiting on file reads back into the composer with their chips, so none goes to another chat.
+ */
+export function returnPendingSubmits () {
+  if (pendingSubmits.size === 0 || !state.promptInput) {
+    return;
+  }
+  state.submitEpoch = (state.submitEpoch ?? 0) + 1;
+  for (const { question, claim } of pendingSubmits) {
+    if (question) {
+      appendToComposer(question);
+    }
+    claim.cancel(true);
+  }
+  pendingSubmits.clear();
+  renderContext();
+}
+
+/**
  * Cancel pending submits waiting on file reads without touching already-queued messages.
  */
 export function cancelPendingSubmits () {
   const wasWaiting = hasPendingClaims();
   state.submitEpoch = (state.submitEpoch ?? 0) + 1;
+  pendingSubmits.clear();
   cancelClaimedContext();
   updateSendState();
   if (wasWaiting) {
