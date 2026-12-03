@@ -2,6 +2,8 @@ import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { parseHeaderLines } from './webhook-tools.js';
 import { closeReason, connectHost } from './permissions.js';
 import { mcpAuthProvider } from './mcp-auth.js';
+import { t } from './i18n.js';
+import { exposesSecret, hostOf } from './secure-url.js';
 
 const SERVERS_KEY = 'mcpServers';
 const HEADERS_KEY = 'mcpHeaders';
@@ -276,6 +278,26 @@ function functionName (server, name) {
 }
 
 /**
+ * Build a fetch that adds the user's headers only on requests to the server's own origin, never to its sign-in hosts.
+ * @param {string} serverUrl
+ * @param {Record<string, string>} headers
+ * @returns {typeof fetch}
+ */
+function fetchWithHeadersAt (serverUrl, headers) {
+  const { origin } = new URL(serverUrl);
+
+  return (input, init = {}) => {
+    if (new URL(input instanceof Request ? input.url : String(input)).origin !== origin) {
+      return fetch(input, init);
+    }
+    const merged = new Headers(headers);
+    new Headers(init.headers).forEach((value, name) => merged.set(name, value));
+
+    return fetch(input, { ...init, headers: merged });
+  };
+}
+
+/**
  * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
  * @param {McpServer} server
  * @param {string} headerLines
@@ -284,13 +306,17 @@ function functionName (server, name) {
  */
 async function connect (server, headerLines, { signal, timeout, interactive = false }) {
   const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import('@modelcontextprotocol/client');
+  const headers = parseHeaderLines(headerLines);
+  if (!server.command && Object.keys(headers).length && exposesSecret(server.url)) {
+    throw new Error(t('error.insecureHeaders', { host: hostOf(server.url) }));
+  }
   const authProvider = server.command ? null : mcpAuthProvider(server, { interactive });
   const open = async () => {
     // Local servers such as Crest and Playwright speak the 2025 handshake, and some exit on the auto mode's discovery probe.
     const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: server.command ? 'legacy' : 'auto' } });
     const transport = server.command
       ? nativeTransport(server)
-      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, requestInit: { headers: parseHeaderLines(headerLines), signal } });
+      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers), requestInit: { signal } });
     try {
       await client.connect(transport, { timeout, signal });
     } catch (error) {

@@ -13,4 +13,5 @@ export const EN_ERRORS = Object.freeze({
     'error.providerBusy': 'The provider is overloaded (HTTP {status}). Try again in a few minutes, or pick another model.',
     'error.insecureKey': 'Margin did not send the key to {host}, because http:// shows it to anyone on the network path. Use https://, or a server on this computer.',
     'error.redirected': 'The provider at {host} answered with a redirect. Margin does not follow it, so the key and the chat stay with that host. Use the final URL as the base URL.',
+    'error.insecureHeaders': 'Margin did not send the headers to {host}, because http:// shows them to anyone on the network path. Use https://, or a server on this computer.',
 });
