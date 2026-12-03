@@ -1,4 +1,4 @@
-import { claimLost, mayWrite } from './conversation-claim.js';
+import { mayWrite, watchClaimLost } from './conversation-claim.js';
 import { withStorageLock } from './storage-lock.js';
 
 const STORAGE_KEY = 'conversations';
@@ -144,8 +144,8 @@ export async function whenSavesSettle (id) {
  */
 async function writeConversation (conversation, snapshot, request) {
   return withStorageLock(STORAGE_KEY, async () => {
-    const lost = claimLost(conversation.id).then(() => null);
-    const read = await Promise.race([Promise.all([listConversations(), expiredTombstonePatch()]), lost]);
+    const watch = watchClaimLost(conversation.id);
+    const read = await Promise.race([Promise.all([listConversations(), expiredTombstonePatch()]), watch.lost.then(() => null)]).finally(watch.stop);
     if (!read) {
       return { ok: false, reason: 'unclaimed' };
     }
