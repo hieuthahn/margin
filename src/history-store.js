@@ -6,6 +6,7 @@ const TOMBSTONE_KEY = 'conversationTombstones';
 const MAX_CONVERSATIONS = 300;
 export const UNDO_WINDOW_MS = 8000;
 const newConversations = new WeakSet();
+const pendingSaves = new Map();
 
 /**
  * Cut a newest-first list to the storage limit, keeping every pinned conversation and the one being written.
@@ -87,7 +88,46 @@ export async function listConversations () {
  * @param {Conversation} conversation
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
-export async function saveConversation (conversation) {
+export function saveConversation (conversation) {
+  const saving = writeConversation(conversation);
+  const pending = pendingSaves.get(conversation.id) ?? new Set();
+  pendingSaves.set(conversation.id, pending);
+  pending.add(saving);
+  const forget = () => {
+    pending.delete(saving);
+    if (pending.size === 0 && pendingSaves.get(conversation.id) === pending) {
+      pendingSaves.delete(conversation.id);
+    }
+  };
+  saving.then(forget, forget);
+
+  return saving;
+}
+
+/**
+ * Tell whether a save of the conversation was requested and has not finished.
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function hasPendingSave (id) {
+  return pendingSaves.has(id);
+}
+
+/**
+ * Wait until every save requested so far for the conversation has finished, whatever its result.
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+export async function whenSavesSettle (id) {
+  await Promise.allSettled([...(pendingSaves.get(id) ?? [])]);
+}
+
+/**
+ * Run one save inside the storage lock.
+ * @param {Conversation} conversation
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
+ */
+async function writeConversation (conversation) {
   return withStorageLock(STORAGE_KEY, async () => {
     const stored = await listConversations();
     const tombstonePatch = await expiredTombstonePatch();
@@ -232,30 +272,76 @@ export async function setPinned (id, pinned) {
  * @returns {Promise<string | null>} the tombstone token, or null when the conversation was already gone
  */
 export async function removeConversation (id) {
+  return (await removeStored(id)).token;
+}
+
+/**
+ * Delete one conversation by id with a tombstone, unless the guard refuses the stored copy.
+ * @param {string} id
+ * @param {(stored: Conversation) => string | null} [refuse] names the reason to keep the stored copy
+ * @returns {Promise<{ token: string | null, reason?: string }>} token is null when the conversation was already gone or kept
+ */
+async function removeStored (id, refuse = () => null) {
   return withStorageLock(STORAGE_KEY, async () => {
     const all = await listConversations();
     const removed = all.find((stored) => stored.id === id);
     if (!removed) {
-      return null;
+      return { token: null };
     }
     const token = crypto.randomUUID();
     const kept = (await readTombstones()).live.filter((tombstone) => tombstone.id !== id);
+    const reason = refuse(removed);
+    if (reason) {
+      return { token: null, reason };
+    }
     const tombstones = [...kept, { id, token, deletedAt: Date.now(), conversation: removed }];
     await chrome.storage.local.set({ [STORAGE_KEY]: all.filter((stored) => stored.id !== id), [TOMBSTONE_KEY]: tombstones });
 
-    return token;
+    return { token };
   });
 }
 
 /**
- * Read the conversation a live delete tombstone holds.
+ * Delete a conversation this panel holds, refusing when it lost the claim or storage holds a newer version than this copy.
+ * @param {Conversation} conversation
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone
+ */
+export async function discardConversation (conversation) {
+  const { reason } = await removeStored(conversation.id, (stored) => {
+    const expected = baseVersions.get(conversation);
+    if (expected !== undefined && expected !== versionTag(stored)) {
+      return 'stale';
+    }
+
+    return mayWrite(conversation.id) ? null : 'unclaimed';
+  });
+
+  return reason ? { ok: false, reason } : { ok: true };
+}
+
+/**
+ * Tell whether storage lost a conversation this panel had saved, such as after a delete from another panel.
+ * @param {Conversation} conversation
+ * @returns {Promise<boolean>}
+ */
+export async function isDeleted (conversation) {
+  if (newConversations.has(conversation)) {
+    return false;
+  }
+
+  return !(await listConversations()).some((stored) => stored.id === conversation.id);
+}
+
+/**
+ * Read the conversation a live delete tombstone holds and when it was deleted.
  * @param {string} token the token removeConversation returned
- * @returns {Promise<Conversation | null>} null when the tombstone is gone
+ * @returns {Promise<{ conversation: Conversation, deletedAt: number } | null>} null when the tombstone is gone
  */
 export async function deletedConversation (token) {
   const { live } = await readTombstones();
+  const tombstone = live.find((entry) => entry.token === token);
 
-  return live.find((tombstone) => tombstone.token === token)?.conversation ?? null;
+  return tombstone ? { conversation: tombstone.conversation, deletedAt: tombstone.deletedAt } : null;
 }
 
 /**

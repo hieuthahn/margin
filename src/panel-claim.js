@@ -1,8 +1,9 @@
 import { boundTab, claimButton, queue, readOnlyBar, thread } from './panel-dom.js';
 import { holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './conversation-claim.js';
-import { listConversations } from './history-store.js';
+import { hasPendingSave, listConversations, whenSavesSettle } from './history-store.js';
 import { appendMessage } from './panel-messages.js';
 import { adoptStored, resetThread } from './panel-history.js';
+import { hasPendingClaims } from './panel-composer.js';
 import { clearQueue, syncOnboardingLock } from './panel-session.js';
 import { t } from './i18n.js';
 import { state } from './panel-state.js';
@@ -67,12 +68,30 @@ export function leaveConversation (id) {
   if (yieldWanted === id) {
     yieldWanted = null;
   }
-  if (state.activeRequest) {
-    leaving.add(id);
-  } else {
-    releaseClaim(id);
+  leaving.add(id);
+  if (!state.activeRequest) {
+    releaseWhenSaved(id);
   }
   setReadOnly(false);
+}
+
+/**
+ * Release a claim queued to leave once no save of it is pending, unless it was reacquired meanwhile.
+ * @param {string} id
+ */
+function releaseWhenSaved (id) {
+  if (!hasPendingSave(id)) {
+    if (leaving.delete(id)) {
+      releaseClaim(id);
+    }
+
+    return;
+  }
+  whenSavesSettle(id).then(() => {
+    if (leaving.has(id) && !state.activeRequest) {
+      releaseWhenSaved(id);
+    }
+  });
 }
 
 /**
@@ -80,8 +99,12 @@ export function leaveConversation (id) {
  * @returns {Promise<void>}
  */
 async function refreshFromStorage () {
-  const id = state.conversation?.id;
+  const shown = state.conversation;
+  const id = shown?.id;
   const fresh = id && (await listConversations()).find((candidate) => candidate.id === id);
+  if (state.conversation !== shown) {
+    return;
+  }
   if (fresh) {
     await adoptStored(fresh);
   } else {
@@ -97,11 +120,10 @@ export async function flushClaims () {
   if (state.activeRequest) {
     return;
   }
-  for (const id of leaving) {
-    releaseClaim(id);
+  for (const id of [...leaving]) {
+    releaseWhenSaved(id);
   }
-  leaving.clear();
-  const busyWithQueue = state.draining || queue.length > 0;
+  const busyWithQueue = state.draining || queue.length > 0 || hasPendingClaims();
   const handoff = busyWithQueue ? null : yieldWanted;
   if (!busyWithQueue) {
     yieldWanted = null;

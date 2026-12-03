@@ -1,6 +1,6 @@
 import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, updateSendState } from './panel-session.js';
-import { runUserAction } from './panel-messages.js';
+import { runUserAction } from './panel-user-actions.js';
 import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
 import { t } from './i18n.js';
@@ -9,8 +9,8 @@ import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-ba
 import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
-import { saveConversation } from './history-store.js';
-import { noteConflict, reclaimOnShow } from './panel-claim.js';
+import { saveChange } from './panel-persist.js';
+import { reclaimOnShow } from './panel-claim.js';
 import { selectionItem } from './context-items.js';
 import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
@@ -214,27 +214,19 @@ export function wireThreadAndComposer () {
     const { toggleTask } = await loadMarkdown();
     const text = toggleTask(record.text, index, box.checked, reply.querySelectorAll('.task-check').length);
     if (text !== null) {
-      const previous = { text: record.text, updatedAt: conversation.updatedAt };
-      record.text = text;
-      conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
-      const rollBack = () => {
-        record.text = previous.text;
-        conversation.updatedAt = previous.updatedAt;
-        box.checked = !box.checked;
-      };
-      let result;
-      try {
-        result = await saveConversation(conversation);
-      } catch (error) {
-        rollBack();
-        throw error;
-      }
-      if (!result.ok) {
-        rollBack();
-        if (result.reason === 'stale') {
-          noteConflict(conversation);
+      const { checked } = box;
+      const count = reply.querySelectorAll('.task-check').length;
+      await saveChange(conversation, () => {
+        record.text = text;
+
+        return () => {
+          record.text = toggleTask(record.text, index, !checked, count) ?? record.text;
+        };
+      }, () => {
+        if (box.checked === checked) {
+          box.checked = !checked;
         }
-      }
+      });
     }
   });
 }

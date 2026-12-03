@@ -23,6 +23,7 @@ import { renderUsage } from './panel-bar.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
 import { needsOnboarding } from './onboarding.js';
 import { offerSetup } from './panel-history.js';
+import { leaveIfDeleted } from './panel-persist.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
 import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
@@ -153,7 +154,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       state.activeRequest = null;
       setBusy(false);
     }
-    settleTurn();
+    try {
+      await leaveIfDeleted(conversation);
+    } finally {
+      settleTurn();
+    }
 
     return false;
   }
@@ -301,10 +306,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       renderUsage();
     }
   } catch (error) {
-    const onThread = replyElement.isConnected;
+    let onThread = replyElement.isConnected;
     const partial = renderer?.finish().markdown ?? '';
     if (!partial) {
       replyElement.remove();
+      onThread = onThread && !(await leaveIfDeleted(conversation));
     } else {
       const recorded = await recordMessage('assistant', partial, { task }, conversation);
       if (onThread && replyElement.isConnected) {

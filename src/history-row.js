@@ -31,7 +31,7 @@ export function buildFavicon (url) {
 }
 
 /**
- * Fill an element with text, wrapping every match of the query in a mark.
+ * Fill an element with text, wrapping every match of the whole query, or else of each query word, in a mark.
  * @param {HTMLElement} element
  * @param {string} text
  * @param {string} query
@@ -44,7 +44,8 @@ export function fillHighlighted (element, text, query) {
     return element;
   }
   const words = query.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(`(${words.join('\\s+')})`, 'giu');
+  const alone = [...new Set(words)].toSorted((left, right) => right.length - left.length);
+  const pattern = new RegExp(`(${[words.join('\\s+'), ...alone].join('|')})`, 'giu');
   element.replaceChildren(...text.split(pattern).map((part, index) => {
     if (index % 2 === 0) {
       return part;

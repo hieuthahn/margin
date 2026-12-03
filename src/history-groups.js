@@ -64,26 +64,48 @@ export function lastQuestion (stored) {
 }
 
 /**
- * Cut a short piece of the newest message that contains the query, with an ellipsis on each cut side.
+ * Find where a lowercase text best matches a search: the whole phrase, else the earliest of the query words it holds.
+ * @param {string} lower
+ * @param {string} needle
+ * @param {Array<string>} words
+ * @returns {{ at: number, length: number, score: number } | null} score is Infinity for the whole phrase and the count of distinct words otherwise
+ */
+function locateMatch (lower, needle, words) {
+  const phraseAt = lower.indexOf(needle);
+  if (phraseAt >= 0) {
+    return { at: phraseAt, length: needle.length, score: Infinity };
+  }
+  const hits = words.map((word) => ({ at: lower.indexOf(word), length: word.length })).filter((hit) => hit.at >= 0);
+  const [first] = hits.toSorted((left, right) => left.at - right.at);
+
+  return first ? { ...first, score: hits.length } : null;
+}
+
+/**
+ * Cut a short piece of the message that fits the query best, with an ellipsis on each cut side. A message with the whole query wins, then the one with the most distinct query words, and the newest wins a tie.
  * @param {import('./history-store.js').Conversation} stored
  * @param {string} query
- * @returns {string | null} null when no message contains the query
+ * @returns {string | null} null when no message holds the query or any of its words
  */
 export function snippetAround (stored, query) {
   const needle = oneLine(query).toLowerCase();
+  const words = [...new Set(needle.split(' '))];
+  let best = null;
   for (const message of stored.messages.toReversed()) {
     const text = oneLine(message.text);
-    const at = text.toLowerCase().indexOf(needle);
-    if (at < 0) {
-      continue;
+    const match = locateMatch(text.toLowerCase(), needle, words);
+    if (match && (!best || match.score > best.match.score)) {
+      best = { text, match };
     }
-    const start = Math.max(0, at - SNIPPET_BEFORE);
-    const end = Math.min(text.length, at + needle.length + SNIPPET_AFTER);
-
-    return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
   }
+  if (!best) {
+    return null;
+  }
+  const { text, match: { at, length } } = best;
+  const start = Math.max(0, at - SNIPPET_BEFORE);
+  const end = Math.min(text.length, at + length + SNIPPET_AFTER);
 
-  return null;
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
 }
 
 /**

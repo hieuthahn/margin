@@ -175,9 +175,13 @@ export function renderQueue () {
  * Cancel pending submits waiting on file reads without touching already-queued messages.
  */
 export function cancelPendingSubmits () {
+  const wasWaiting = hasPendingClaims();
   state.submitEpoch = (state.submitEpoch ?? 0) + 1;
   cancelClaimedContext();
   updateSendState();
+  if (wasWaiting) {
+    flushClaims();
+  }
 }
 
 /**
@@ -229,16 +233,27 @@ export async function runExclusive (task) {
     return false;
   }
   state.draining = true;
+  const failures = [];
+  const attempt = async (step) => {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error);
+    }
+  };
   try {
-    await task();
+    await attempt(task);
     for (let next = queue.shift(); next; next = queue.shift()) {
       renderQueue();
-      await runEntry(next);
+      await attempt(() => runEntry(next));
     }
   } finally {
     state.draining = false;
   }
   await flushClaims();
+  if (failures.length) {
+    throw failures[0];
+  }
 
   return true;
 }
