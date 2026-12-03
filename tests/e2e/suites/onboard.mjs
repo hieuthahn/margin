@@ -55,7 +55,7 @@ async function open ({ stub }) {
   ok('A: CLIs switch off without the host', providerChain.filter((s) => s.id !== 'builtin').every((s) => !s.enabled));
   ok('A: model override reset to automatic', modelOverride === undefined);
   ok('A: onboarding hides after setup', await panel.$eval('#onboard', (e) => e.hidden));
-  ok('A: prompt focused after setup', await panel.evaluate(() => document.activeElement?.id === 'prompt'));
+  ok('A: prompt focused after setup', await panel.waitForFunction(() => document.activeElement?.id === 'prompt', null, { timeout: 3000 }).then(() => true, () => false));
   await panel.click('[data-skill="summary"], .skill-button >> nth=0').catch(() => {});
   await panel.waitForSelector('.message.assistant:has-text("chào từ Nano")', { timeout: 8000 }).catch(() => {});
   if (!(await panel.locator('.message.assistant').count())) { await panel.fill('#prompt', 'Trang này nói gì?'); await panel.press('#prompt', 'Enter'); await panel.waitForSelector('.message.assistant:has-text("chào từ Nano")', { timeout: 8000 }); }
