@@ -189,7 +189,7 @@ export function mountWebhookManager ({ root, onChange }) {
     },
     validate: (takenNames = []) => {
       const filled = tools.filter((tool) => tool.enabled || tool.name || tool.url);
-      const insecure = filled.find((tool) => exposesSecret(tool.url));
+      const insecure = filled.find((tool) => tool.enabled && exposesSecret(tool.url));
       const found = findWebhookProblem(filled, takenNames) ?? (insecure && { tool: insecure, problem: 'insecure' });
       if (!found) {
         return '';

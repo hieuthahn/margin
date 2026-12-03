@@ -334,7 +334,8 @@ form.addEventListener('submit', async (event) => {
 
     return;
   }
-  const exposed = state.providers.find((provider) => sendsKeyInClear(provider.baseUrl, state.keys[provider.id]));
+  const enabledIds = new Set(state.chain.filter((step) => step.enabled).map((step) => step.id));
+  const exposed = state.providers.find((provider) => enabledIds.has(provider.id) && sendsKeyInClear(provider.baseUrl, state.keys[provider.id]));
   if (exposed) {
     showProblem(t('options.needHttps', { name: exposed.label }));
     showPaneOf(providerRoot);
@@ -342,7 +343,6 @@ form.addEventListener('submit', async (event) => {
 
     return;
   }
-  const enabledIds = new Set(state.chain.filter((step) => step.enabled).map((step) => step.id));
   const modelless = state.providers.find((provider) => enabledIds.has(provider.id) && !provider.defaultModel && !state.taskModels.chat?.[provider.id]?.model);
   if (modelless) {
     showProblem(t('options.needModel', { name: modelless.label }));
