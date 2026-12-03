@@ -5,7 +5,7 @@ import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { saveConversation } from './history-store.js';
-import { abandonConversation, saveChange, setField } from './panel-persist.js';
+import { leaveDeletedChat, saveChange, setField } from './panel-persist.js';
 import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
@@ -261,7 +261,7 @@ export async function saveMessage (role, text, extra = {}, conversation = state.
   rollBack();
   let keptOnScreen = false;
   if (result.reason === 'deleted' && state.conversation === conversation) {
-    abandonConversation(conversation);
+    leaveDeletedChat();
   } else if (result.reason === 'stale') {
     noteConflict(conversation);
   } else if (result.reason === 'full' && state.conversation === conversation) {

@@ -62,7 +62,7 @@ await panel.click('#toggle-history');
 await panel.click(`.history-row[data-id="${conv2.id}"] .history-delete`);
 await panel.waitForFunction((id) => !document.querySelector(`.history-row[data-id="${id}"]`), conv2.id);
 
-await waitDone(panel2);
+await panel2.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 20000 });
 const afterBusyFinish = await stored();
 ok('conversation deleted mid-stream does not resurrect when reply finishes', !afterBusyFinish.some((c) => c.id === conv2.id), JSON.stringify(afterBusyFinish.map((c) => c.id)));
 
