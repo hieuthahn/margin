@@ -154,7 +154,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       state.activeRequest = null;
       setBusy(false);
     }
-    settleTurn();
+    try {
+      await leaveIfDeleted(conversation);
+    } finally {
+      settleTurn();
+    }
 
     return false;
   }
