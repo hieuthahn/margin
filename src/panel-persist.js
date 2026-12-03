@@ -1,5 +1,6 @@
 import { discardConversation, isDeleted, saveConversation } from './history-store.js';
 import { leaveConversation, noteConflict } from './panel-claim.js';
+import { resetThread } from './panel-history.js';
 import { rememberConversation } from './panel-session.js';
 import { state } from './panel-state.js';
 
@@ -112,14 +113,18 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
 }
 
 /**
- * Let go of this panel's conversation when storage no longer holds it, so its claim is released.
+ * Reset the panel when storage no longer holds its conversation, so the thread and the claim go together.
  * @param {import('./history-store.js').Conversation} conversation
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} whether the panel let go of the conversation
  */
 export async function leaveIfDeleted (conversation) {
   if (state.conversation === conversation && await isDeleted(conversation) && state.conversation === conversation) {
-    abandonConversation(conversation);
+    resetThread();
+
+    return true;
   }
+
+  return false;
 }
 
 /**
