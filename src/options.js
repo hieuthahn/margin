@@ -326,7 +326,8 @@ form.addEventListener('submit', async (event) => {
     ...webhookManager.getTools().filter((tool) => tool.enabled && URL.canParse(tool.url)).map((tool) => tool.url),
     ...mcpManager.getServers().filter((server) => server.enabled && URL.canParse(server.url)).map((server) => server.url),
   ], toolsChanged ? ['nativeMessaging'] : []).catch(() => false);
-  const invalid = state.providers.find((provider) => !/^https?:\/\/\S+$/.test(provider.baseUrl));
+  const enabledIds = new Set(state.chain.filter((step) => step.enabled).map((step) => step.id));
+  const invalid = state.providers.find((provider) => enabledIds.has(provider.id) && !/^https?:\/\/\S+$/.test(provider.baseUrl));
   if (invalid) {
     showProblem(t('options.needBaseUrl', { name: invalid.label }));
     showPaneOf(providerRoot);
@@ -334,7 +335,6 @@ form.addEventListener('submit', async (event) => {
 
     return;
   }
-  const enabledIds = new Set(state.chain.filter((step) => step.enabled).map((step) => step.id));
   const exposed = state.providers.find((provider) => enabledIds.has(provider.id) && sendsKeyInClear(provider.baseUrl, state.keys[provider.id]));
   if (exposed) {
     showProblem(t('options.needHttps', { name: exposed.label }));

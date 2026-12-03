@@ -149,6 +149,19 @@ export function findWebhookProblem (tools, takenNames = []) {
 }
 
 /**
+ * Return the first problem that stops Save among the enabled webhook tools, plain http included, or null.
+ * @param {Array<WebhookTool>} tools
+ * @param {Array<string>} takenNames - names already used by other tools
+ * @returns {{ tool: WebhookTool, problem: 'name' | 'duplicate' | 'url' | 'schema' | 'insecure' } | null}
+ */
+export function findEnabledWebhookProblem (tools, takenNames = []) {
+  const enabled = tools.filter((tool) => tool.enabled);
+  const insecure = enabled.find((tool) => exposesSecret(tool.url));
+
+  return findWebhookProblem(enabled, takenNames) ?? (insecure ? { tool: insecure, problem: 'insecure' } : null);
+}
+
+/**
  * Describe the enabled webhook tools in the OpenAI function-calling shape.
  * @param {Array<WebhookTool>} tools
  * @returns {Array<{ type: 'function', function: { name: string, description: string, parameters: object } }>}
