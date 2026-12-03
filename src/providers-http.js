@@ -94,7 +94,7 @@ export function networkError (error, baseUrl) {
 }
 
 /**
- * Send one provider request, refusing to put a key on a link others can read.
+ * Send one provider request, refusing to put a key on a link others can read or to follow a redirect.
  * @param {string} baseUrl
  * @param {string} path
  * @param {RequestInit & { apiKey?: string, kind?: 'openai-compat' | 'anthropic' }} init
@@ -104,9 +104,15 @@ export async function providerFetch (baseUrl, path, { apiKey = '', kind = 'opena
   if (apiKey && exposesSecret(baseUrl)) {
     throw Object.assign(new Error(t('error.insecureKey', { host: hostOf(baseUrl) })), { refused: true });
   }
+  let response;
   try {
-    return await fetch(endpoint(baseUrl, path), { ...init, headers: buildHeaders(apiKey, kind) });
+    response = await fetch(endpoint(baseUrl, path), { ...init, headers: buildHeaders(apiKey, kind), redirect: 'manual' });
   } catch (error) {
     throw networkError(error, baseUrl);
   }
+  if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+    throw Object.assign(new Error(t('error.redirected', { host: hostOf(baseUrl) })), { refused: true });
+  }
+
+  return response;
 }
