@@ -81,6 +81,22 @@ export async function runUserAction (button) {
   }
 }
 
+let openEdit = null;
+
+/**
+ * Move the text of an open inline edit into the main composer and close the editor, so a reset cannot drop it.
+ */
+export function moveEditDraftToComposer () {
+  const editor = openEdit;
+  openEdit = null;
+  const draft = editor?.value.trim();
+  editor?.destroy();
+  if (draft) {
+    const prompt = state.promptInput;
+    prompt.value = prompt.isEmpty ? draft : `${prompt.value}\n\n${draft}`;
+  }
+}
+
 /**
  * Turn a sent message into an editor where it sits; sending drops it and what follows, then asks again with the new text.
  * @param {HTMLElement} element
@@ -105,6 +121,7 @@ export function editInPlace (element, message) {
   element.replaceChildren(editor, ...saved.filter((node) => node.classList?.contains('message-context')));
   let input = null;
   const close = () => {
+    openEdit = null;
     input.destroy();
     element.classList.remove('editing');
     element.replaceChildren(...saved);
@@ -115,6 +132,7 @@ export function editInPlace (element, message) {
       return;
     }
     if (await rewindTo(element)) {
+      openEdit = null;
       input.destroy();
       submitText(text, itemsOfMessage.get(message) ?? []);
     }
@@ -136,6 +154,7 @@ export function editInPlace (element, message) {
     },
   });
   input.value = typedText(message);
+  openEdit = input;
   cancel.addEventListener('click', close);
   send.addEventListener('click', submit);
   input.focus();
