@@ -115,10 +115,9 @@ export function appendToComposer (text) {
  */
 export function moveEditDraftToComposer () {
   const { text, items } = takeOpenEditDraft();
-  if (!text) {
-    return;
+  if (text) {
+    appendToComposer(text);
   }
-  appendToComposer(text);
   const missing = items.filter((item) => !contextItems.includes(item));
   if (missing.length) {
     contextItems.push(...missing);
