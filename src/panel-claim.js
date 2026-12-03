@@ -42,14 +42,15 @@ export function setReadOnly (readOnly) {
 /**
  * Claim the conversation this panel just opened or created, turning read-only when another panel writes it.
  * A panel of the same page tab hands its claim over, because the user just opened this one.
- * A chat without messages is brand new and nobody else holds it, so sending stays open meanwhile.
- * @param {{ id: string, messages?: unknown[] }} conversation
+ * A chat this panel just created is held by nobody else, so sending stays open meanwhile.
+ * @param {{ id: string }} conversation
+ * @param {{ created?: boolean }} [options] created is true for a chat that was never stored
  * @returns {Promise<boolean>} whether this panel may write it
  */
-export async function acquireConversation (conversation) {
+export async function acquireConversation (conversation, { created = false } = {}) {
   leaving.delete(conversation.id);
-  const stored = Boolean(conversation.messages?.length);
-  if (stored) {
+  const waiting = !created;
+  if (waiting) {
     claiming.set(conversation.id, (claiming.get(conversation.id) ?? 0) + 1);
   }
   try {
@@ -66,7 +67,7 @@ export async function acquireConversation (conversation) {
     return owned;
   } finally {
     const remaining = (claiming.get(conversation.id) ?? 1) - 1;
-    if (stored && remaining > 0) {
+    if (waiting && remaining > 0) {
       claiming.set(conversation.id, remaining);
     } else {
       claiming.delete(conversation.id);
