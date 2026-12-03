@@ -232,19 +232,51 @@ export async function setPinned (id, pinned) {
  * @returns {Promise<string | null>} the tombstone token, or null when the conversation was already gone
  */
 export async function removeConversation (id) {
+  return (await removeStored(id)).token;
+}
+
+/**
+ * Delete one conversation by id with a tombstone, unless the guard refuses the stored copy.
+ * @param {string} id
+ * @param {(stored: Conversation) => string | null} [refuse] names the reason to keep the stored copy
+ * @returns {Promise<{ token: string | null, reason?: string }>} token is null when the conversation was already gone or kept
+ */
+async function removeStored (id, refuse = () => null) {
   return withStorageLock(STORAGE_KEY, async () => {
     const all = await listConversations();
     const removed = all.find((stored) => stored.id === id);
     if (!removed) {
-      return null;
+      return { token: null };
     }
     const token = crypto.randomUUID();
     const kept = (await readTombstones()).live.filter((tombstone) => tombstone.id !== id);
+    const reason = refuse(removed);
+    if (reason) {
+      return { token: null, reason };
+    }
     const tombstones = [...kept, { id, token, deletedAt: Date.now(), conversation: removed }];
     await chrome.storage.local.set({ [STORAGE_KEY]: all.filter((stored) => stored.id !== id), [TOMBSTONE_KEY]: tombstones });
 
-    return token;
+    return { token };
   });
+}
+
+/**
+ * Delete a conversation this panel holds, refusing when it lost the claim or storage holds a newer version than this copy.
+ * @param {Conversation} conversation
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone
+ */
+export async function discardConversation (conversation) {
+  const { reason } = await removeStored(conversation.id, (stored) => {
+    const expected = baseVersions.get(conversation);
+    if (expected !== undefined && expected !== versionTag(stored)) {
+      return 'stale';
+    }
+
+    return mayWrite(conversation.id) ? null : 'unclaimed';
+  });
+
+  return reason ? { ok: false, reason } : { ok: true };
 }
 
 /**

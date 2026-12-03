@@ -2,11 +2,10 @@ import { CHECK_ICON, COPY_ICON, EDIT_ICON, itemsOfMessage, messageOfElement, REW
 import { stopAll, submitText } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { createComposer } from './composer-editor.js';
-import { removeConversation } from './history-store.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { buildActionButton } from './panel-messages.js';
-import { persistConversation } from './panel-persist.js';
+import { discardPersisted, persistConversation } from './panel-persist.js';
 
 /**
  * Let the user rewind to a typed message: edit it and send it again.
@@ -180,7 +179,7 @@ export async function rewindTo (element) {
   conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
   let saved;
   try {
-    saved = keepsReply ? await persistConversation(conversation) : await removeConversation(conversation.id).then(() => true);
+    saved = keepsReply ? await persistConversation(conversation) : await discardPersisted(conversation);
   } catch (error) {
     restore();
     throw error;
