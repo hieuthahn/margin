@@ -28,6 +28,15 @@ export function holdsClaim (id) {
 }
 
 /**
+ * Resolve once this panel no longer holds the claim it holds now, or never when it holds none.
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+export function claimLost (id) {
+  return releasers.has(id) ? ended.get(id) : new Promise(() => {});
+}
+
+/**
  * Tell whether this panel may save the conversation, which holds when it owns the claim or the browser has no locks.
  * @param {string} id
  * @returns {boolean}
