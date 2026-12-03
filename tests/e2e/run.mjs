@@ -8,6 +8,7 @@ const outDir = new URL('./out/', import.meta.url).pathname;
 const args = process.argv.slice(2);
 const timeout = 240_000;
 const maxDefaultJobs = 4;
+const running = new Set();
 
 /**
  * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else from the CPU count.
@@ -19,7 +20,7 @@ function parseArgs () {
   let requested = process.env.MARGIN_E2E_JOBS;
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--jobs') {
-      requested = args[i + 1];
+      requested = args[i + 1] ?? '';
       i += 1;
     } else if (args[i].startsWith('--jobs=')) {
       requested = args[i].slice('--jobs='.length);
@@ -27,38 +28,72 @@ function parseArgs () {
       names.push(args[i]);
     }
   }
-  const parsed = Number.parseInt(requested ?? '', 10);
+  if (requested !== undefined && !/^[1-9]\d*$/.test(requested)) {
+    console.error(`--jobs needs a positive whole number, got "${requested}"`);
+    process.exit(2);
+  }
   const fallback = Math.min(maxDefaultJobs, Math.max(1, Math.floor(availableParallelism() / 2)));
-  return { jobs: parsed > 0 ? parsed : fallback, names };
+  return { jobs: requested === undefined ? fallback : Number(requested), names };
 }
 
 /**
- * Run one suite and count its PASS and FAIL lines.
+ * Send a signal to a suite's process group, falling back to the suite alone.
+ *
+ * @param {import('node:child_process').ChildProcess} child - Suite process, leader of its own group.
+ * @param {NodeJS.Signals} signal - Signal to send.
+ */
+function signalGroup (child, signal) {
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    child.kill(signal);
+  }
+}
+
+/**
+ * Stop a suite with SIGTERM so Playwright closes the Chrome it launched in its own group, then SIGKILL what is left.
+ *
+ * @param {import('node:child_process').ChildProcess} child - Suite process.
+ */
+function stopSuite (child) {
+  signalGroup(child, 'SIGTERM');
+  setTimeout(() => signalGroup(child, 'SIGKILL'), 5000).unref();
+}
+
+/**
+ * Run one suite and count the PASS and FAIL lines it prints to stdout.
  *
  * @param {string} file - Suite file name.
  * @returns {Promise<{ file: string, pass: number, fail: number, exit: string, output: string }>}
  */
 function runSuite (file) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [`${suitesDir}${file}`], { cwd: outDir, stdio: ['ignore', 'pipe', 'pipe'] });
-    const chunks = [];
+    const child = spawn(process.execPath, [`${suitesDir}${file}`], { cwd: outDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    running.add(child);
+    const stdout = [];
+    const stderr = [];
     let timedOut = false;
+    let spawnError = '';
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGKILL');
+      stopSuite(child);
     }, timeout);
-    child.stdout.on('data', (chunk) => chunks.push(chunk));
-    child.stderr.on('data', (chunk) => chunks.push(chunk));
+    child.stdout.on('data', (chunk) => stdout.push(chunk));
+    child.stderr.on('data', (chunk) => stderr.push(chunk));
+    child.on('error', (error) => {
+      spawnError = error.message;
+    });
     child.on('close', (status) => {
       clearTimeout(timer);
-      const output = Buffer.concat(chunks).toString('utf8');
-      const lines = output.split('\n');
+      running.delete(child);
+      const out = Buffer.concat(stdout).toString('utf8');
+      const lines = out.split('\n');
       resolve({
         file,
         pass: lines.filter((l) => l.startsWith('PASS')).length,
         fail: lines.filter((l) => l.startsWith('FAIL')).length,
-        exit: timedOut ? 'timeout' : String(status),
-        output,
+        exit: timedOut ? 'timeout' : spawnError ? 'spawn-error' : String(status),
+        output: `${out}\n${Buffer.concat(stderr).toString('utf8')}${spawnError}`,
       });
     });
   });
@@ -82,6 +117,15 @@ async function runPool (files, jobs, onResult) {
   await Promise.all(Array.from({ length: Math.min(jobs, files.length) }, worker));
 }
 
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    for (const child of running) {
+      stopSuite(child);
+    }
+    setTimeout(() => process.exit(130), 5500);
+  });
+}
+
 const { jobs, names } = parseArgs();
 if (!args.includes('--no-build')) {
   buildExtension();
@@ -90,12 +134,18 @@ await prepareAllSites();
 await mkdir(outDir, { recursive: true });
 
 const files = (await readdir(suitesDir)).filter((f) => f.endsWith('.mjs') && (!names.length || names.includes(f.replace(/\.mjs$/, '')))).sort();
+const unknown = names.filter((name) => !files.includes(`${name}.mjs`));
+if (unknown.length || !files.length) {
+  console.error(`no suite named: ${unknown.join(', ') || '(none found)'}`);
+  process.exit(2);
+}
 const failed = [];
 const flaky = [];
 const isFailure = (r) => r.fail || r.exit !== '0' || !r.pass;
-const excerpt = (r) => console.log(r.output.split('\n').filter((l) => !l.startsWith('PASS')).slice(-20).join('\n'));
+const excerpt = (r) => console.log(`--- ${r.file} ---\n${r.output.split('\n').filter((l) => !l.startsWith('PASS')).slice(-20).join('\n')}`);
 const report = (r) => console.log(`${r.file} pass=${r.pass} fail=${r.fail} exit=${r.exit}`);
-console.log(`running ${files.length} suites with ${Math.min(jobs, files.length)} workers`);
+const workers = Math.min(jobs, files.length);
+console.log(`running ${files.length} suites with ${workers} workers`);
 const lost = [];
 await runPool(files, jobs, (r) => {
   report(r);
@@ -104,7 +154,7 @@ await runPool(files, jobs, (r) => {
   }
 });
 for (const first of lost) {
-  if (!args.includes('--retry')) {
+  if (!args.includes('--retry') || workers === 1) {
     failed.push(first.file);
     excerpt(first);
     continue;
@@ -125,4 +175,4 @@ if (flaky.length) {
   console.log(`${flaky.length} suites failed under load and passed alone: ${flaky.join(', ')}`);
 }
 console.log(failed.length ? `${failed.length} of ${files.length} suites failed: ${failed.join(', ')}` : `${files.length} suites passed`);
-process.exit(failed.length ? 1 : 0);
+process.exitCode = failed.length ? 1 : 0;

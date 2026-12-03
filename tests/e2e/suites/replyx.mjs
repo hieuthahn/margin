@@ -20,7 +20,7 @@ const errors = [];
   await panel.click('.reply-copy');
   ok('copy returns ticked markdown', (await panel.evaluate(() => window.copied)).includes('- [x] Dùng REA'));
   const b = await panel.locator('.message.assistant').boundingBox();
-  await page.screenshot({ path: 'tasks.png', clip: { x: 480, y: b.y - 6, width: 420, height: b.height + 12 }, scale: 'device' });
+  await page.screenshot({ path: 'replyx-tasks.png', clip: { x: 480, y: b.y - 6, width: 420, height: b.height + 12 }, scale: 'device' });
   await page.emulateMedia({ colorScheme: 'dark' }); await panel.waitForTimeout(150);
   await page.screenshot({ path: 'tasks-dark.png', clip: { x: 480, y: b.y - 6, width: 420, height: b.height + 12 }, scale: 'device' });
   await page.emulateMedia({ colorScheme: 'light' });
