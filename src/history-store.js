@@ -6,6 +6,7 @@ const TOMBSTONE_KEY = 'conversationTombstones';
 const MAX_CONVERSATIONS = 300;
 export const UNDO_WINDOW_MS = 8000;
 const newConversations = new WeakSet();
+const pendingSaves = new Map();
 
 /**
  * Cut a newest-first list to the storage limit, keeping every pinned conversation and the one being written.
@@ -87,7 +88,46 @@ export async function listConversations () {
  * @param {Conversation} conversation
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
-export async function saveConversation (conversation) {
+export function saveConversation (conversation) {
+  const saving = writeConversation(conversation);
+  const pending = pendingSaves.get(conversation.id) ?? new Set();
+  pendingSaves.set(conversation.id, pending);
+  pending.add(saving);
+  const forget = () => {
+    pending.delete(saving);
+    if (pending.size === 0 && pendingSaves.get(conversation.id) === pending) {
+      pendingSaves.delete(conversation.id);
+    }
+  };
+  saving.then(forget, forget);
+
+  return saving;
+}
+
+/**
+ * Tell whether a save of the conversation was requested and has not finished.
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function hasPendingSave (id) {
+  return pendingSaves.has(id);
+}
+
+/**
+ * Wait until every save requested so far for the conversation has finished, whatever its result.
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+export async function whenSavesSettle (id) {
+  await Promise.allSettled([...(pendingSaves.get(id) ?? [])]);
+}
+
+/**
+ * Run one save inside the storage lock.
+ * @param {Conversation} conversation
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
+ */
+async function writeConversation (conversation) {
   return withStorageLock(STORAGE_KEY, async () => {
     const stored = await listConversations();
     const tombstonePatch = await expiredTombstonePatch();
