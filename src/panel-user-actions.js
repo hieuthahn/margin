@@ -172,7 +172,9 @@ export async function rewindTo (element) {
   element.remove();
   const restore = () => {
     Object.assign(conversation, previous);
-    thread.append(...detached);
+    if (state.conversation === conversation) {
+      thread.append(...detached);
+    }
   };
   conversation.messages = kept;
   conversation.sessions = {};
