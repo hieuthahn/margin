@@ -211,18 +211,20 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
    */
   async function testProvider (id, item) {
     const provider = findProvider(id);
-    const access = requestOrigin(provider.baseUrl).catch(() => undefined);
+    const { baseUrl } = provider;
+    const apiKey = getState().keys[id] ?? '';
+    const access = requestOrigin(baseUrl).catch(() => undefined);
     const result = item.querySelector('.result');
     result.className = 'result';
     result.textContent = t('options.testing');
     try {
-      if (await access === false && URL.canParse(provider.baseUrl)) {
+      if (await access === false && URL.canParse(baseUrl)) {
         result.classList.add('fail');
-        result.textContent = t('options.testNoAccess', { host: new URL(provider.baseUrl).host });
+        result.textContent = t('options.testNoAccess', { host: new URL(baseUrl).host });
 
         return;
       }
-      const { ids: models, details } = await fetchModels({ baseUrl: provider.baseUrl, apiKey: getState().keys[id] ?? '', kind: providerKind(provider) });
+      const { ids: models, details } = await fetchModels({ baseUrl, apiKey, kind: providerKind(provider) });
       provider.models = models;
       if (Object.keys(details).length) {
         provider.modelDetails = details;
@@ -233,7 +235,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       let probed = false;
       if (!provider.defaultModel && provider.preset === 'gemini') {
         result.textContent = t('options.testingSpeed');
-        ({ model: provider.defaultModel, probed } = await pickFastGeminiModel({ baseUrl: provider.baseUrl, apiKey: getState().keys[id] ?? '', models }));
+        ({ model: provider.defaultModel, probed } = await pickFastGeminiModel({ baseUrl, apiKey, models }));
         item.querySelector('[data-field="defaultModel"]').value = provider.defaultModel;
         tasks.applyDefaultModel(id, provider.defaultModel);
       }
