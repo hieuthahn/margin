@@ -31,33 +31,46 @@ export async function discardPersisted (conversation) {
   return result.ok;
 }
 
+const unsavedChanges = new WeakMap();
+
 /**
  * Set or delete one field of a record and return the undo of that change alone.
- * The undo does nothing once the field holds another value, so a later change survives it.
+ * The undo does nothing once a later change owns the field, and that change then inherits the value to fall back to.
  * @param {Record<string, unknown>} record
  * @param {string} field
  * @param {unknown} value undefined deletes the field
- * @returns {() => void}
+ * @returns {(() => void) & { settle: () => void }}
  */
 export function setField (record, field, value) {
-  const had = Object.hasOwn(record, field);
-  const before = record[field];
+  const fields = unsavedChanges.get(record) ?? new Map();
+  unsavedChanges.set(record, fields);
+  const queue = fields.get(field) ?? [];
+  fields.set(field, queue);
+  const change = { had: Object.hasOwn(record, field), before: record[field] };
+  queue.push(change);
   if (value === undefined) {
     delete record[field];
   } else {
     record[field] = value;
   }
-
-  return () => {
-    if (record[field] !== value) {
-      return;
-    }
-    if (had) {
-      record[field] = before;
-    } else {
-      delete record[field];
+  const leave = () => queue.splice(queue.indexOf(change), 1);
+  const undo = () => {
+    const index = queue.indexOf(change);
+    leave();
+    const next = queue[index];
+    if (next) {
+      Object.assign(next, change);
+    } else if (record[field] === value) {
+      if (change.had) {
+        record[field] = change.before;
+      } else {
+        delete record[field];
+      }
     }
   };
+  undo.settle = leave;
+
+  return undo;
 }
 
 /**
@@ -89,7 +102,9 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
     rollBack();
     throw error;
   }
-  if (!saved) {
+  if (saved) {
+    undo.settle?.();
+  } else {
     rollBack();
   }
 
