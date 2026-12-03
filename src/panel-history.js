@@ -115,7 +115,7 @@ export async function sendFollowUp (question, items = []) {
       conversation = createConversation(origin);
       state.conversation = conversation;
       rememberConversation(conversation.id);
-      await acquireConversation(conversation);
+      await acquireConversation(conversation, { created: true });
     }
     const { message: recorded, keptOnScreen } = await saveMessage('user', question, extra, conversation);
     if (!recorded || controller.signal.aborted) {

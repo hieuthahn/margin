@@ -4,7 +4,7 @@ import { hasPendingSave, listConversations, whenSavesSettle } from './history-st
 import { appendMessage } from './panel-messages.js';
 import { adoptStored, resetThread } from './panel-history.js';
 import { hasPendingClaims } from './panel-composer.js';
-import { clearQueue, syncOnboardingLock } from './panel-session.js';
+import { clearQueue, renderQueue, syncOnboardingLock } from './panel-session.js';
 import { t } from './i18n.js';
 import { state } from './panel-state.js';
 
@@ -26,11 +26,26 @@ export function applyReadOnly () {
 }
 
 /**
+ * Move the messages queued behind a reply into the composer, so a panel that may no longer write loses none of them.
+ */
+function returnQueueToComposer () {
+  if (queue.length === 0 || !state.promptInput) {
+    return;
+  }
+  const texts = queue.splice(0).map((entry) => entry.text);
+  state.promptInput.setText([...texts, state.promptInput.value.trim()].filter(Boolean).join('\n\n'));
+  renderQueue();
+}
+
+/**
  * Show this panel's conversation read-only with a Continue here control, or as writable.
  * @param {boolean} readOnly
  */
 export function setReadOnly (readOnly) {
   state.readOnly = readOnly;
+  if (readOnly) {
+    returnQueueToComposer();
+  }
   document.body.classList.toggle('read-only', readOnly);
   readOnlyBar.hidden = !readOnly;
   claimButton.disabled = false;
@@ -42,14 +57,15 @@ export function setReadOnly (readOnly) {
 /**
  * Claim the conversation this panel just opened or created, turning read-only when another panel writes it.
  * A panel of the same page tab hands its claim over, because the user just opened this one.
- * A chat without messages is brand new and nobody else holds it, so sending stays open meanwhile.
- * @param {{ id: string, messages?: unknown[] }} conversation
+ * A chat this panel just created is held by nobody else, so sending stays open meanwhile.
+ * @param {{ id: string }} conversation
+ * @param {{ created?: boolean }} [options] created is true for a chat that was never stored
  * @returns {Promise<boolean>} whether this panel may write it
  */
-export async function acquireConversation (conversation) {
+export async function acquireConversation (conversation, { created = false } = {}) {
   leaving.delete(conversation.id);
-  const stored = Boolean(conversation.messages?.length);
-  if (stored) {
+  const waiting = !created;
+  if (waiting) {
     claiming.set(conversation.id, (claiming.get(conversation.id) ?? 0) + 1);
   }
   try {
@@ -66,7 +82,7 @@ export async function acquireConversation (conversation) {
     return owned;
   } finally {
     const remaining = (claiming.get(conversation.id) ?? 1) - 1;
-    if (stored && remaining > 0) {
+    if (waiting && remaining > 0) {
       claiming.set(conversation.id, remaining);
     } else {
       claiming.delete(conversation.id);
