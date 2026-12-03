@@ -29,7 +29,7 @@ export function applyReadOnly () {
 /**
  * Move the messages queued behind a reply into the composer, so a panel that may no longer write loses none of them.
  */
-function returnQueueToComposer () {
+export function returnQueueToComposer () {
   if (queue.length === 0 || !state.promptInput) {
     return;
   }

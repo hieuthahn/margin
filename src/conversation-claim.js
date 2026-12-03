@@ -1,5 +1,6 @@
 const releasers = new Map();
 const ended = new Map();
+const lostListeners = new Map();
 const requests = new Map();
 const wantedHandlers = new Set();
 const GRACE_MS = 500;
@@ -25,6 +26,28 @@ channel?.addEventListener('message', ({ data }) => {
  */
 export function holdsClaim (id) {
   return releasers.has(id);
+}
+
+/**
+ * Watch for this panel losing the claim it holds now; `lost` resolves at once when it may not write, never without locks.
+ * @param {string} id
+ * @returns {{ lost: Promise<void>, stop: () => void }}
+ */
+export function watchClaimLost (id) {
+  if (!mayWrite(id)) {
+    return { lost: Promise.resolve(), stop () {} };
+  }
+  const listeners = lostListeners.get(id);
+  if (!listeners) {
+    return { lost: new Promise(() => {}), stop () {} };
+  }
+  let notify = () => {};
+  const lost = new Promise((resolve) => {
+    notify = resolve;
+  });
+  listeners.add(notify);
+
+  return { lost, stop: () => listeners.delete(notify) };
 }
 
 /**
@@ -54,7 +77,14 @@ function holdLock (id, options) {
 
         return;
       }
-      ended.set(id, done.then(() => {}, () => {}));
+      const listeners = new Set();
+      lostListeners.set(id, listeners);
+      ended.set(id, done.then(() => {}, () => {}).then(() => {
+        listeners.forEach((notify) => notify());
+        if (lostListeners.get(id) === listeners) {
+          lostListeners.delete(id);
+        }
+      }));
       await new Promise((release) => {
         releasers.set(id, release);
         resolve(true);

@@ -128,6 +128,7 @@ export const VI_PANEL = Object.freeze({
     'context.tooBig': '{name} lớn hơn 30 MB.',
     'context.unsupported': 'Chưa đọc được loại file của {name}.',
     'context.empty': '{name} không có chữ nào đọc được.',
+    'context.imageNotKept': 'Lịch sử chỉ giữ bản xem trước của {name} nên ảnh không được gửi lại. Hãy đính kèm lại nếu cần.',
     'context.badFile': 'File bị hỏng hoặc không đúng định dạng.',
     'preview.open': 'Xem trước {name}',
     'preview.close': 'Đóng',
