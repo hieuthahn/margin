@@ -74,7 +74,7 @@ function streamNative (step, { system, content, sessions, accountOrder, accounts
       settle(() => reject(new Error(reason)));
     });
 
-    port.postMessage({ type: 'run', chain: [step], system, content, sessions, accountOrder, accountsOff, transcript, allowActions, browserTools });
+    port.postMessage({ type: 'run', chain: [step], system, content, sessions, accountOrder, accountsOff, transcript, askActions: Boolean(allowActions && confirmTool), browserTools });
   });
 }
 

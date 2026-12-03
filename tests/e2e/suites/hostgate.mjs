@@ -83,7 +83,7 @@ function runTurn (provider, allow) {
       clearTimeout(timer);
       resolve(received);
     });
-    frame({ type: 'run', chain: [{ provider, model: 'haiku', effort: 'low' }], system: 'Test.', content: 'Buy it.', sessions: {}, transcript: [], allowActions: true, browserTools });
+    frame({ type: 'run', chain: [{ provider, model: 'haiku', effort: 'low' }], system: 'Test.', content: 'Buy it.', sessions: {}, transcript: [], allowActions: true, askActions: true, browserTools });
   });
 }
 

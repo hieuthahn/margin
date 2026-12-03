@@ -365,7 +365,8 @@ process.stdin.on('data', (chunk) => {
     } else if (message.type === 'mcp' && relaying()) {
       forwardMcp(message.message);
     } else if (message.type === 'run' && !child && !relaying()) {
-      runChain(message).finally(() => process.exit(0));
+      // Only a panel that answers confirm-tool sends askActions; an older panel's allowActions would leave each action call waiting.
+      runChain({ ...message, allowActions: message.askActions === true }).finally(() => process.exit(0));
     }
   }
 });
