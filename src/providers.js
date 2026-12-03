@@ -1,6 +1,6 @@
 import { t } from './i18n.js';
 import { anthropicDetails, streamAnthropic } from './providers-anthropic.js';
-import { buildHeaders, endpoint, networkError, responseError } from './providers-http.js';
+import { providerFetch, responseError } from './providers-http.js';
 import { runToolLoop } from './tool-loop.js';
 import { declaresPermission } from './platform.js';
 
@@ -149,12 +149,7 @@ export async function listModels (params) {
  * @returns {Promise<{ ids: Array<string>, details: Record<string, ModelDetails> }>}
  */
 export async function fetchModels ({ baseUrl, apiKey = '', kind = 'openai-compat', signal }) {
-  let response;
-  try {
-    response = await fetch(endpoint(baseUrl, kind === 'anthropic' ? 'models?limit=1000' : 'models'), { headers: buildHeaders(apiKey, kind), signal });
-  } catch (error) {
-    throw networkError(error, baseUrl);
-  }
+  const response = await providerFetch(baseUrl, kind === 'anthropic' ? 'models?limit=1000' : 'models', { apiKey, kind, signal });
   if (!response.ok) {
     throw await responseError(response, baseUrl);
   }
@@ -354,24 +349,19 @@ export async function streamChat ({ provider, model, effort, maxTokens, system, 
   const userTurn = () => ({ role: 'user', content: toChatContent(content, withImages) });
   const messages = [{ role: 'system', content: system }, ...transcript.map((message) => ({ role: message.role, content: message.text })), userTurn()];
   const userIndex = messages.length - 1;
-  const send = (turnMessages, turnTools) => fetch(endpoint(provider.baseUrl, 'chat/completions'), {
+  const send = (turnMessages, turnTools) => providerFetch(provider.baseUrl, 'chat/completions', {
     method: 'POST',
-    headers: buildHeaders(provider.apiKey),
+    apiKey: provider.apiKey,
     signal,
     body: JSON.stringify({ model, stream: true, messages: toChatHistory(turnMessages, withImages), ...(turnTools.length ? { tools: turnTools } : {}) }),
   });
   const requestTurn = async (turnMessages, turnTools) => {
-    let response;
-    try {
+    let response = await send(turnMessages, turnTools);
+    if (!response.ok && withImages && (hasImages(content) || turnMessages.some((message) => message.images?.length)) && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403 && response.status !== 429) {
+      onNotice(t('notice.noImage'));
+      withImages = false;
+      turnMessages[userIndex] = userTurn();
       response = await send(turnMessages, turnTools);
-      if (!response.ok && withImages && (hasImages(content) || turnMessages.some((message) => message.images?.length)) && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403 && response.status !== 429) {
-        onNotice(t('notice.noImage'));
-        withImages = false;
-        turnMessages[userIndex] = userTurn();
-        response = await send(turnMessages, turnTools);
-      }
-    } catch (error) {
-      throw networkError(error, provider.baseUrl);
     }
     if (!response.ok) {
       throw await responseError(response, provider.baseUrl);

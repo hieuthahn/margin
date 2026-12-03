@@ -1,5 +1,5 @@
 import { t } from './i18n.js';
-import { buildHeaders, endpoint, networkError, responseError } from './providers-http.js';
+import { providerFetch, responseError } from './providers-http.js';
 import { runToolLoop } from './tool-loop.js';
 
 const ANTHROPIC_MAX_TOKENS = 32000;
@@ -200,25 +200,21 @@ function toolOptions (tools, forbid) {
 export async function streamAnthropic ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools = [], callTool, onToolLimit = () => {} }) {
   let wroteText = false;
   const requestTurn = async (history, turnTools) => {
-    let response;
-    try {
-      response = await fetch(endpoint(provider.baseUrl, 'messages'), {
-        method: 'POST',
-        headers: buildHeaders(provider.apiKey, 'anthropic'),
-        signal,
-        body: JSON.stringify({
-          model,
-          max_tokens: Math.min(ANTHROPIC_MAX_TOKENS, maxTokens ?? ANTHROPIC_MAX_TOKENS),
-          stream: true,
-          ...(effort ? { output_config: { effort } } : {}),
-          ...(system ? { system } : {}),
-          ...toolOptions(turnTools.length ? turnTools : tools, turnTools.length === 0 && history.some((entry) => entry.tool_calls)),
-          messages: toAnthropicHistory(history),
-        }),
-      });
-    } catch (error) {
-      throw networkError(error, provider.baseUrl);
-    }
+    const response = await providerFetch(provider.baseUrl, 'messages', {
+      method: 'POST',
+      apiKey: provider.apiKey,
+      kind: 'anthropic',
+      signal,
+      body: JSON.stringify({
+        model,
+        max_tokens: Math.min(ANTHROPIC_MAX_TOKENS, maxTokens ?? ANTHROPIC_MAX_TOKENS),
+        stream: true,
+        ...(effort ? { output_config: { effort } } : {}),
+        ...(system ? { system } : {}),
+        ...toolOptions(turnTools.length ? turnTools : tools, turnTools.length === 0 && history.some((entry) => entry.tool_calls)),
+        messages: toAnthropicHistory(history),
+      }),
+    });
     if (!response.ok) {
       throw await responseError(response, provider.baseUrl);
     }

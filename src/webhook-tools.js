@@ -1,4 +1,6 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
+import { t } from './i18n.js';
+import { exposesSecret, hostOf } from './secure-url.js';
 
 const TOOLS_KEY = 'webhookTools';
 const HEADERS_KEY = 'webhookHeaders';
@@ -204,6 +206,9 @@ export function buildWebhookRequest (tool, args, headerLines = '') {
  * @returns {Promise<{ status: number, text: string }>}
  */
 export async function sendWebhook (request, { timeoutSeconds, signal }) {
+  if (Object.keys(request.headers).some((name) => name.toLowerCase() !== 'content-type') && exposesSecret(request.url)) {
+    throw new Error(t('error.insecureHeaders', { host: hostOf(request.url) }));
+  }
   const response = await fetch(request.url, {
     method: request.method,
     headers: request.headers,
