@@ -24,7 +24,7 @@ await seed(sw, [...crowd(299, true), plainVictim]);
 await reopenHistory();
 await panel.hover(`.history-row[data-id="${plainVictim.id}"]`);
 await panel.click(`.history-row[data-id="${plainVictim.id}"] .history-delete`);
-await panel.waitForSelector('.history-undo');
+await panel.waitForSelector(undoRow(plainVictim.id));
 await sw.evaluate(async (extra) => {
   const { conversations } = await chrome.storage.local.get('conversations');
   await chrome.storage.local.set({ conversations: [extra, ...conversations] });
@@ -40,7 +40,7 @@ await seed(sw, [...crowd(299, true), pinnedVictim]);
 await reopenHistory();
 await panel.hover(`.history-row[data-id="${pinnedVictim.id}"]`);
 await panel.click(`.history-row[data-id="${pinnedVictim.id}"] .history-delete`);
-await panel.waitForSelector('.history-undo');
+await panel.waitForSelector(undoRow(pinnedVictim.id));
 await sw.evaluate(async (extra) => {
   const { conversations } = await chrome.storage.local.get('conversations');
   await chrome.storage.local.set({ conversations: [extra, ...conversations] });
@@ -56,7 +56,7 @@ await seed(sw, [...crowd(299, true), roomy]);
 await reopenHistory();
 await panel.hover(`.history-row[data-id="${roomy.id}"]`);
 await panel.click(`.history-row[data-id="${roomy.id}"] .history-delete`);
-await panel.waitForSelector('.history-undo');
+await panel.waitForSelector(undoRow(roomy.id));
 await sw.evaluate(async (extra) => {
   const { conversations } = await chrome.storage.local.get('conversations');
   await chrome.storage.local.set({ conversations: [extra, ...conversations] });
@@ -71,7 +71,7 @@ await seed(sw, [...retryPinned, retryVictim]);
 await reopenHistory();
 await panel.hover(`.history-row[data-id="${retryVictim.id}"]`);
 await panel.click(`.history-row[data-id="${retryVictim.id}"] .history-delete`);
-await panel.waitForSelector('.history-undo');
+await panel.waitForSelector(undoRow(retryVictim.id));
 await sw.evaluate(async (extra) => {
   const { conversations } = await chrome.storage.local.get('conversations');
   await chrome.storage.local.set({ conversations: [extra, ...conversations] });
