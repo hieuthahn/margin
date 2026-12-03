@@ -86,7 +86,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.privacyUrl': 'https://github.com/hieuthahn/margin/blob/main/PRIVACY.vi.md',
     'options.needModel': '{name} chưa có model mặc định. Bấm Kiểm tra kết nối rồi chọn một model.',
     'options.needBaseUrl': '{name} cần base URL bắt đầu bằng http:// hoặc https://.',
-    'options.needHttps': '{name} gửi key qua http:// tới máy chủ công khai, ai trên đường truyền cũng đọc được. Hãy dùng https://.',
+    'options.needHttps': '{name} gửi key qua http://, ai trên đường truyền cũng đọc được. Hãy dùng https://, hoặc một server chạy trên chính máy này.',
     'options.modelsEmpty': 'Bấm Kiểm tra kết nối để tải model, hoặc tự gõ tên model',
     'options.test': 'Kiểm tra kết nối',
     'options.testing': 'Đang kết nối…',

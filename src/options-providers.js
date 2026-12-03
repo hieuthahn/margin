@@ -4,19 +4,18 @@ import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
 import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './providers.js';
 import { pickFastGeminiModel } from './gemini-probe.js';
+import { exposesSecret } from './secure-url.js';
 import { cleanKey } from './settings.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
-const PRIVATE_HOST = /^(?:localhost|.+\.localhost|.+\.local|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|\[::1\])$/i;
-
 /**
- * Tell whether a key would cross the internet unencrypted, since plain http is fine only inside this machine or network.
+ * Tell whether a key would travel where others can read it, which holds for anything but https and this computer.
  * @param {string} baseUrl
  * @param {string} key
  * @returns {boolean}
  */
 export function sendsKeyInClear (baseUrl, key) {
-  return Boolean(key?.trim()) && URL.canParse(baseUrl) && new URL(baseUrl).protocol === 'http:' && !PRIVATE_HOST.test(new URL(baseUrl).hostname);
+  return Boolean(key?.trim()) && exposesSecret(baseUrl);
 }
 
 /**
