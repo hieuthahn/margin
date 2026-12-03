@@ -63,6 +63,7 @@ export function resolveBrowserTools (request) {
       args: stringList(raw.args),
       instructions: String(raw.instructions ?? '').trim(),
       allowed,
+      actions: request.allowActions ? actionTools : [],
       blocked: [...(request.allowActions ? [] : actionTools), ...blockedTools],
     }];
   });

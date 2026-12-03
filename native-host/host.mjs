@@ -7,6 +7,7 @@ import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
 import { MAX_OUTGOING_BYTES, prependText, splitContent, withTranscript } from './content.mjs';
 import { inspectDesignMd } from './design-md.mjs';
 import { listLocalSkills, readLocalSkill } from './skills.mjs';
+import { answerClaudeControl, answerTool } from './tool-gate.mjs';
 import { resolveBrowserTools, toolActivity, userCodexServerOverrides, withToolInstructions } from './turn-tools.mjs';
 
 let aborted = false;
@@ -97,8 +98,8 @@ async function runChatGpt (request, step, account) {
   const toolConfig = tools.flatMap((tool) => [
     '-c', `mcp_servers.${tool.name}.command=${JSON.stringify(tool.command)}`,
     '-c', `mcp_servers.${tool.name}.args=${JSON.stringify(tool.args)}`,
-    '-c', `mcp_servers.${tool.name}.enabled_tools=${JSON.stringify(tool.allowed)}`,
-    ...(tool.blocked.length ? ['-c', `mcp_servers.${tool.name}.disabled_tools=${JSON.stringify(tool.blocked)}`] : []),
+    '-c', `mcp_servers.${tool.name}.enabled_tools=${JSON.stringify(tool.allowed.filter((name) => !tool.actions.includes(name)))}`,
+    ...(tool.blocked.length + tool.actions.length ? ['-c', `mcp_servers.${tool.name}.disabled_tools=${JSON.stringify([...tool.actions, ...tool.blocked])}`] : []),
     '-c', `mcp_servers.${tool.name}.default_tools_approval_mode="approve"`,
   ]);
   const args = ['app-server', '--disable', 'hooks', '--disable', 'plugins', '--disable', 'apps', ...userCodexServerOverrides(tools.map((tool) => tool.name), account.env.CODEX_HOME), ...toolConfig];
@@ -192,7 +193,8 @@ async function runChatGpt (request, step, account) {
 async function runClaude (request, step, account) {
   const { sessionId } = account;
   const { tools } = request.resolvedTools;
-  const allowed = tools.flatMap((tool) => tool.allowed.map((name) => `mcp__${tool.name}__${name}`));
+  const allowed = tools.flatMap((tool) => tool.allowed.filter((name) => !tool.actions.includes(name)).map((name) => `mcp__${tool.name}__${name}`));
+  const gated = tools.some((tool) => tool.actions.length > 0);
   const blocked = tools.flatMap((tool) => tool.blocked.map((name) => `mcp__${tool.name}__${name}`));
   const mcpConfig = { mcpServers: Object.fromEntries(tools.map((tool) => [tool.name, { command: tool.command, args: tool.args }])) };
   const args = [
@@ -207,6 +209,7 @@ async function runClaude (request, step, account) {
     '--mcp-config', JSON.stringify(mcpConfig),
     ...(allowed.length ? ['--allowedTools', ...allowed] : []),
     ...(blocked.length ? ['--disallowedTools', ...blocked] : []),
+    ...(gated ? ['--permission-prompt-tool', 'stdio'] : []),
     '--disable-slash-commands',
     '--system-prompt', request.system,
     '--model', step.model,
@@ -220,8 +223,10 @@ async function runClaude (request, step, account) {
   let reply = '';
   let resultEvent = null;
   let rateLimit = null;
-  const { stderr } = await runCli(CLAUDE_BIN, args, input, (event) => {
-    if (event.type === 'stream_event') {
+  const { stderr } = await runCli(CLAUDE_BIN, args, input, (event, stdin) => {
+    if (event.type === 'control_request') {
+      answerClaudeControl(event, tools, send).then(stdin.write);
+    } else if (event.type === 'stream_event') {
       const delta = event.event?.delta;
       if (event.event?.type === 'content_block_delta' && delta?.type === 'text_delta') {
         reply += delta.text;
@@ -238,8 +243,9 @@ async function runClaude (request, step, account) {
       rateLimit = event.rate_limit_info;
     } else if (event.type === 'result') {
       resultEvent = event;
+      stdin.end();
     }
-  }, account.env);
+  }, account.env, { holdInput: gated });
   const usage = claudeUsage(rateLimit);
 
   const resolved = Object.keys(resultEvent?.modelUsage ?? {}).find((name) => name.includes(step.model)) ?? Object.keys(resultEvent?.modelUsage ?? {})[0];
@@ -354,10 +360,13 @@ process.stdin.on('data', (chunk) => {
         .finally(() => process.stdout.write('', () => process.exit(0)));
     } else if (message.type === 'mcp-stdio' && !child && !relaying()) {
       relayMcp(message, send);
+    } else if (message.type === 'tool-answer') {
+      answerTool(message);
     } else if (message.type === 'mcp' && relaying()) {
       forwardMcp(message.message);
     } else if (message.type === 'run' && !child && !relaying()) {
-      runChain(message).finally(() => process.exit(0));
+      // Only a panel that answers confirm-tool sends askActions; an older panel's allowActions would leave each action call waiting.
+      runChain({ ...message, allowActions: message.askActions === true }).finally(() => process.exit(0));
     }
   }
 });

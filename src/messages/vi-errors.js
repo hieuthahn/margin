@@ -11,4 +11,8 @@ export const VI_ERRORS = Object.freeze({
     'claim.waiting': 'Đang chờ panel kia xong…',
     'claim.conflict': 'Cuộc trò chuyện này đã đổi ở nơi khác nên bản ở đây chưa được lưu. Đang hiện bản đã lưu.',
     'error.providerBusy': 'Dịch vụ AI đang quá tải (HTTP {status}). Thử lại sau ít phút, hoặc chọn model khác.',
+    'error.insecureKey': 'Margin không gửi key tới {host} vì http:// để lộ key cho bất kỳ ai trên đường truyền. Hãy dùng https://, hoặc một server chạy trên chính máy này.',
+    'error.redirected': 'Dịch vụ AI tại {host} trả về chuyển hướng (redirect). Margin không đi theo để key và nội dung trò chuyện không bị gửi sang nơi khác. Hãy dùng URL cuối cùng làm base URL.',
+    'error.insecureWebhook': 'Margin không gửi dữ liệu trang tới {host} vì http:// để lộ dữ liệu cho bất kỳ ai trên đường truyền. Hãy dùng https://, hoặc một server chạy trên chính máy này.',
+    'error.insecureHeaders': 'Margin không gửi header tới {host} vì http:// để lộ header cho bất kỳ ai trên đường truyền. Hãy dùng https://, hoặc một server chạy trên chính máy này.',
 });

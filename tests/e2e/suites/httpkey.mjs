@@ -17,5 +17,8 @@ const tryBase = async (url) => {
 const publicHttp = await tryBase('http://api.example.com/v1');
 ok('a key over http to a public host is refused', publicHttp.status.includes('https://') && publicHttp.pane === '#providers' && publicHttp.focused === 'baseUrl', JSON.stringify(publicHttp));
 const lan = await tryBase('http://192.168.1.20:11434/v1');
-ok('http inside the local network still saves', !lan.status.includes('https://'), JSON.stringify(lan));
+ok('a key over http to a LAN host is refused', lan.status.includes('https://') && lan.pane === '#providers' && lan.focused === 'baseUrl', JSON.stringify(lan));
+await showPane(options, 'providers');
+const loopback = await tryBase('http://127.0.0.1:11434/v1');
+ok('http to a server on this computer still saves', !loopback.status.includes('https://'), JSON.stringify(loopback));
 await context.close(); server.close();

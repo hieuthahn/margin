@@ -4,19 +4,18 @@ import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
 import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './providers.js';
 import { pickFastGeminiModel } from './gemini-probe.js';
+import { exposesSecret } from './secure-url.js';
 import { cleanKey } from './settings.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
-const PRIVATE_HOST = /^(?:localhost|.+\.localhost|.+\.local|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|\[::1\])$/i;
-
 /**
- * Tell whether a key would cross the internet unencrypted, since plain http is fine only inside this machine or network.
+ * Tell whether a key would travel where others can read it, which holds for anything but https and this computer.
  * @param {string} baseUrl
  * @param {string} key
  * @returns {boolean}
  */
 export function sendsKeyInClear (baseUrl, key) {
-  return Boolean(key?.trim()) && URL.canParse(baseUrl) && new URL(baseUrl).protocol === 'http:' && !PRIVATE_HOST.test(new URL(baseUrl).hostname);
+  return Boolean(key?.trim()) && exposesSecret(baseUrl);
 }
 
 /**
@@ -211,18 +210,20 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
    */
   async function testProvider (id, item) {
     const provider = findProvider(id);
-    const access = requestOrigin(provider.baseUrl).catch(() => undefined);
+    const { baseUrl } = provider;
+    const apiKey = getState().keys[id] ?? '';
+    const access = requestOrigin(baseUrl).catch(() => undefined);
     const result = item.querySelector('.result');
     result.className = 'result';
     result.textContent = t('options.testing');
     try {
-      if (await access === false && URL.canParse(provider.baseUrl)) {
+      if (await access === false && URL.canParse(baseUrl)) {
         result.classList.add('fail');
-        result.textContent = t('options.testNoAccess', { host: new URL(provider.baseUrl).host });
+        result.textContent = t('options.testNoAccess', { host: new URL(baseUrl).host });
 
         return;
       }
-      const { ids: models, details } = await fetchModels({ baseUrl: provider.baseUrl, apiKey: getState().keys[id] ?? '', kind: providerKind(provider) });
+      const { ids: models, details } = await fetchModels({ baseUrl, apiKey, kind: providerKind(provider) });
       provider.models = models;
       if (Object.keys(details).length) {
         provider.modelDetails = details;
@@ -233,7 +234,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       let probed = false;
       if (!provider.defaultModel && provider.preset === 'gemini') {
         result.textContent = t('options.testingSpeed');
-        ({ model: provider.defaultModel, probed } = await pickFastGeminiModel({ baseUrl: provider.baseUrl, apiKey: getState().keys[id] ?? '', models }));
+        ({ model: provider.defaultModel, probed } = await pickFastGeminiModel({ baseUrl, apiKey, models }));
         item.querySelector('[data-field="defaultModel"]').value = provider.defaultModel;
         tasks.applyDefaultModel(id, provider.defaultModel);
       }

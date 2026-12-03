@@ -1,4 +1,4 @@
-import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, PAGE_CHIP_ID, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, trackPendingSubmit, updateSendState } from './panel-session.js';
 import { appendToComposer, runUserAction } from './panel-user-actions.js';
 import { seekVideo } from './timestamps.js';
@@ -176,6 +176,9 @@ export function wireThreadAndComposer () {
     const chip = event.target.closest('.context-remove, .context-include')?.closest('.context-chip');
     if (chip?.dataset.id === PAGE_CHIP_ID) {
       state.pageExcluded = !state.pageExcluded;
+      if (!state.pageExcluded) {
+        postToHost({ type: 'margin:selection-request' });
+      }
       renderContext();
       state.promptInput.focus();
     } else if (chip) {
@@ -248,11 +251,16 @@ export function wireThreadAndComposer () {
  * Wire the chat bar pickers, tool tips, tools popover, microphone and send.
  */
 export function wireBarAndTools () {
-  window.addEventListener('message', (event) => {
-    if (event.source !== window.parent || event.data?.type !== 'margin:selection' || typeof event.data.text !== 'string') {
+  onHostMessage('margin:selection', ({ text, url }) => {
+    if (typeof text !== 'string') {
       return;
     }
-    const item = selectionItem(event.data.text, String(event.data.url ?? ''));
+    if (state.pageExcluded) {
+      postToHost({ type: 'margin:selection-skipped' });
+
+      return;
+    }
+    const item = selectionItem(text, String(url ?? ''));
     const index = contextItems.findIndex((existing) => existing.kind === 'selection');
     if (index === -1) {
       contextItems.push(item);

@@ -1,4 +1,4 @@
-import { buildHeaders, endpoint } from './providers-http.js';
+import { providerFetch } from './providers-http.js';
 import { pickGeminiModel, stableGeminiFlash } from './providers.js';
 
 const PROBE_MS = 8000;
@@ -13,9 +13,9 @@ async function answersInTime ({ baseUrl, apiKey, model, budgetMs }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), budgetMs);
   try {
-    const response = await fetch(endpoint(baseUrl, 'chat/completions'), {
+    const response = await providerFetch(baseUrl, 'chat/completions', {
       method: 'POST',
-      headers: buildHeaders(apiKey),
+      apiKey,
       signal: controller.signal,
       body: JSON.stringify({ model, stream: true, max_tokens: 1, messages: [{ role: 'user', content: 'Hi' }] }),
     });

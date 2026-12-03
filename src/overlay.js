@@ -288,8 +288,11 @@ export async function controlOverlay (action, tabId, token) {
       if (!host.hasAttribute('data-open') || text.length < 3 || text === lastSelection) {
         return;
       }
+      if (!hostChannel) {
+        return;
+      }
       lastSelection = text;
-      frame.contentWindow?.postMessage({ type: 'margin:selection', text: text.slice(0, 50000), url: location.href }, new URL(frame.src).origin);
+      hostChannel.port1.postMessage({ type: 'margin:selection', text: text.slice(0, 50000), url: location.href });
     };
     document.addEventListener('selectionchange', () => {
       if (!alive()) {
@@ -303,6 +306,7 @@ export async function controlOverlay (action, tabId, token) {
     const HANDSHAKE_MS = 250;
     const HANDSHAKE_TRIES = 20;
     let channels = [];
+    let hostChannel = null;
     let handshake = 0;
     const listen = (channel) => (event) => {
       if (!alive()) {
@@ -312,6 +316,12 @@ export async function controlOverlay (action, tabId, token) {
         clearInterval(handshake);
         channels.filter((other) => other !== channel).forEach((other) => other.port1.close());
         channels = [channel];
+        hostChannel = channel;
+      } else if (event.data?.type === 'margin:selection-skipped') {
+        lastSelection = '';
+      } else if (event.data?.type === 'margin:selection-request') {
+        lastSelection = '';
+        shareSelection();
       } else if (event.data?.type === 'margin:close') {
         setOpen(false);
       } else if (event.data?.type === 'margin:drag') {
@@ -345,6 +355,7 @@ export async function controlOverlay (action, tabId, token) {
       clearInterval(handshake);
       channels.forEach((channel) => channel.port1.close());
       channels = [];
+      hostChannel = null;
       offerPort();
       let tries = 1;
       handshake = setInterval(() => {
