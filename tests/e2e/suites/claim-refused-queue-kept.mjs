@@ -14,6 +14,7 @@ await context.addInitScript(() => {
   });
   navigator.locks.request = async (name, ...rest) => {
     if (name.startsWith('margin:claim:')) {
+      window.claimAsked = true;
       await window.gate;
     }
 
@@ -41,6 +42,7 @@ await gated.waitForFunction(() => document.body.classList.contains('busy'), null
 await gated.fill('#prompt', queued);
 await gated.press('#prompt', 'Enter');
 ok('the follow-up waits in the queue while the claim is pending', await gated.waitForSelector('.queued', { timeout: 5000 }).then(() => true, () => false));
+await gated.waitForFunction(() => window.claimAsked === true, null, { timeout: 10000 });
 await sleep(900);
 await gated.evaluate(() => window.openGate());
 await gated.waitForSelector('#readonly-bar:not([hidden])', { timeout: 10000 });

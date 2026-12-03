@@ -26,6 +26,7 @@ await context.addInitScript(() => {
   });
   navigator.locks.request = async (name, ...rest) => {
     if (name.startsWith('margin:claim:')) {
+      window.claimAsked = true;
       await window.gate;
     }
 
@@ -51,7 +52,7 @@ await extra.evaluate((src) => {
 }, `${await panelUrl(sw, 1)}&gate=1`);
 const second = await (await extra.waitForSelector('#crest')).contentFrame();
 await second.waitForSelector('.preset');
-await second.waitForFunction(() => window.gate !== undefined);
+await second.waitForFunction(() => window.claimAsked === true, null, { timeout: 10000 });
 
 const typed = 'Typed while the claim waits';
 await second.fill('#prompt', typed);
