@@ -9,8 +9,10 @@ import { t } from './i18n.js';
 import { state } from './panel-state.js';
 
 const WRITE_CONTROLS = '.reply-rate, .quick-action, .suggestion, .user-retry, .user-edit, .task-check';
+const SAVE_WAIT_MS = 3000;
 const leaving = new Set();
 let yieldWanted = null;
+let settlingHandoff = null;
 let conflictWanted = false;
 
 /**
@@ -95,6 +97,26 @@ function releaseWhenSaved (id) {
 }
 
 /**
+ * Wait until no save of the conversation is pending, or give up after the bound so a stuck save cannot stall a hand-off.
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+function settleSaves (id) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, SAVE_WAIT_MS);
+    const check = () => {
+      if (hasPendingSave(id)) {
+        whenSavesSettle(id).then(check);
+      } else {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
+    check();
+  });
+}
+
+/**
  * Re-read the conversation from storage, or leave it when another panel deleted it.
  * @returns {Promise<void>}
  */
@@ -114,9 +136,11 @@ async function refreshFromStorage () {
 
 /**
  * Act on releases, handoffs and conflicts that waited for the running reply to finish.
+ * A hand-off waits for the pending saves of the conversation, up to the bound, so the new writer reads them.
+ * @param {string | null} [savesSettledFor] the conversation whose wait for pending saves is over
  * @returns {Promise<void>}
  */
-export async function flushClaims () {
+export async function flushClaims (savesSettledFor = null) {
   if (state.activeRequest) {
     return;
   }
@@ -124,8 +148,18 @@ export async function flushClaims () {
     releaseWhenSaved(id);
   }
   const busyWithQueue = state.draining || queue.length > 0 || hasPendingClaims();
-  const handoff = busyWithQueue ? null : yieldWanted;
-  if (!busyWithQueue) {
+  const wanted = busyWithQueue ? null : yieldWanted;
+  const waitsForSaves = savesSettledFor !== wanted && wanted && hasPendingSave(wanted) && state.conversation?.id === wanted && holdsClaim(wanted);
+  if (waitsForSaves && settlingHandoff !== wanted) {
+    settlingHandoff = wanted;
+    settleSaves(wanted).then(() => {
+      settlingHandoff = null;
+
+      return flushClaims(wanted);
+    });
+  }
+  const handoff = waitsForSaves ? null : wanted;
+  if (!busyWithQueue && !waitsForSaves) {
     yieldWanted = null;
   }
   if (handoff && state.conversation?.id === handoff && holdsClaim(handoff)) {

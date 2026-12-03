@@ -41,7 +41,7 @@ await panel.evaluate(() => {
   const rawGet = chrome.storage.local.get.bind(chrome.storage.local);
   chrome.storage.local.get = async (keys) => {
     if (keys === 'conversations') {
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      await new Promise((resolve) => setTimeout(resolve, 4500));
     }
 
     return rawGet(keys);
@@ -52,7 +52,7 @@ await panel.evaluate(() => document.querySelector('.task-check').click());
 await panel.waitForTimeout(100);
 await panel2.click('#claim-here');
 await panel2.waitForFunction(() => !document.getElementById('composer').inert, null, { timeout: 10000 });
-await page.waitForTimeout(2500);
+await page.waitForTimeout(3000);
 
 ok('a tick that was waiting to save when the panel yielded is not written', (await reply()).text.includes('- [ ] alpha'), (await reply()).text);
 const states = [await panel.evaluate(() => document.getElementById('composer').inert), await panel2.evaluate(() => document.getElementById('composer').inert)];
