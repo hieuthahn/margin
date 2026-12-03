@@ -1,6 +1,7 @@
 import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
-import { addReplyActions, appendMessage, attachUserActions, saveMessage } from './panel-messages.js';
+import { addReplyActions, appendMessage, saveMessage } from './panel-messages.js';
+import { attachUserActions } from './panel-user-actions.js';
 import { showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, makeItem, withAttachmentText } from './context-items.js';

@@ -1,7 +1,8 @@
 import { loadSkills, skillLabel } from './skills.js';
 import { resetThread } from './panel-history.js';
 import { acquireConversation } from './panel-claim.js';
-import { appendMessage, appendStatus, attachUserActions } from './panel-messages.js';
+import { appendMessage, appendStatus } from './panel-messages.js';
+import { attachUserActions } from './panel-user-actions.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { currentLocale, t } from './i18n.js';
 import { beginRequest, cancelPendingSubmits, endRequest, rememberConversation, runExclusive, setPageChip } from './panel-session.js';

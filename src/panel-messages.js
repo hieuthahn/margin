@@ -1,13 +1,12 @@
-import { CHECK_ICON, COPY_ICON, EDIT_ICON, emptyHint, itemsOfMessage, loadMarkdown, MARKDOWN_HINT, messageOfElement, presetNav, replyRecords, REWIND_ICON, SHARE_ICON, SPARKLE_ICON, STOP_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
-import { followBottom, isOnboardingLocked, rememberConversation, stopAll, submitText, syncOnboardingLock, updateSendState } from './panel-session.js';
+import { CHECK_ICON, COPY_ICON, emptyHint, loadMarkdown, MARKDOWN_HINT, presetNav, replyRecords, SHARE_ICON, SPARKLE_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
+import { followBottom, isOnboardingLocked, rememberConversation, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
-import { createComposer } from './composer-editor.js';
-import { removeConversation, saveConversation } from './history-store.js';
+import { saveConversation } from './history-store.js';
+import { persistConversation } from './panel-persist.js';
 import { applyReadOnly, flushClaims, leaveConversation, noteConflict } from './panel-claim.js';
-import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
 import { closeFeedbackForm, openFeedbackForm } from './panel-feedback.js';
@@ -208,195 +207,6 @@ export function addReplyActions (element, markdown, { providerLabel = '', sugges
 }
 
 /**
- * Let the user rewind to a typed message: edit it and send it again.
- * @param {HTMLElement} element
- * @param {{ role: string, text: string, preset?: string }} message
- */
-export function attachUserActions (element, message) {
-  messageOfElement.set(element, message);
-  const bar = document.createElement('div');
-  bar.className = 'user-actions';
-  if (message.sentAt) {
-    const time = document.createElement('time');
-    time.className = 'user-time';
-    time.dateTime = new Date(message.sentAt).toISOString();
-    time.textContent = new Date(message.sentAt).toLocaleTimeString(currentLocale(), { hour: 'numeric', minute: '2-digit' });
-    bar.append(time);
-  }
-  const buttons = [
-    ...(typedText(message) === null ? [] : [['retry', REWIND_ICON, t('action.resend')], ['edit', EDIT_ICON, t('action.rewind')]]),
-    ['copy', COPY_ICON, t('action.copy')],
-    ['stop', STOP_ICON, t('composer.stop')],
-  ];
-  for (const [action, icon, label] of buttons) {
-    const button = buildActionButton(`user-action user-${action}`, icon, { userAction: action });
-    button.title = label;
-    button.setAttribute('aria-label', label);
-    bar.append(button);
-  }
-  element.append(bar);
-}
-
-/**
- * Return what the user would type to send a message again: a preset becomes its slash command and note.
- * @param {{ text: string, preset?: string }} message
- * @returns {string | null} null when the preset's skill no longer exists
- */
-export function typedText (message) {
-  if (!message.preset) {
-    return message.text;
-  }
-  const skill = state.skills.find((item) => item.id === message.preset && item.enabled);
-  const note = message.text.split('\n').slice(1).join('\n').trim();
-
-  return skill ? `/${skill.slash}${note ? ` ${note}` : ''}` : null;
-}
-
-/**
- * Run a button from a sent message's toolbar: resend, edit, copy or stop its reply.
- * @param {HTMLButtonElement} button
- * @returns {Promise<void>}
- */
-export async function runUserAction (button) {
-  const element = button.closest('.message');
-  const message = messageOfElement.get(element);
-  const action = button.dataset.userAction;
-  if (!message || (state.readOnly && ['edit', 'retry'].includes(action))) {
-    return;
-  }
-  if (action === 'stop') {
-    stopAll();
-  } else if (action === 'copy') {
-    await navigator.clipboard.writeText(message.text);
-    button.innerHTML = CHECK_ICON;
-    button.title = t('action.copied');
-    setTimeout(() => {
-      button.innerHTML = COPY_ICON;
-      button.title = t('action.copy');
-    }, 1200);
-  } else if (action === 'edit') {
-    editInPlace(element, message);
-  } else if (action === 'retry' && await rewindTo(element)) {
-    submitText(typedText(message), itemsOfMessage.get(message) ?? []);
-  }
-}
-
-/**
- * Turn a sent message into an editor where it sits; sending drops it and what follows, then asks again with the new text.
- * @param {HTMLElement} element
- * @param {{ text: string, preset?: string }} message
- */
-export function editInPlace (element, message) {
-  thread.querySelector('.message.user.editing .inline-cancel')?.click();
-  const saved = [...element.childNodes];
-  const editor = document.createElement('div');
-  editor.className = 'inline-edit';
-  const host = document.createElement('div');
-  host.className = 'inline-host';
-  const actions = document.createElement('div');
-  actions.className = 'inline-actions';
-  const cancel = buildActionButton('inline-cancel', '');
-  cancel.textContent = t('edit.cancel');
-  const send = buildActionButton('inline-send', '');
-  send.textContent = t('edit.send');
-  actions.append(cancel, send);
-  editor.append(host, actions);
-  element.classList.add('editing');
-  element.replaceChildren(editor, ...saved.filter((node) => node.classList?.contains('message-context')));
-  let input = null;
-  const close = () => {
-    input.destroy();
-    element.classList.remove('editing');
-    element.replaceChildren(...saved);
-  };
-  const submit = async () => {
-    const text = input.value.trim();
-    if (!text) {
-      return;
-    }
-    if (await rewindTo(element)) {
-      input.destroy();
-      submitText(text, itemsOfMessage.get(message) ?? []);
-    }
-  };
-  input = createComposer(host, {
-    placeholder: '',
-    attributes: { class: 'inline-input', 'aria-label': t('action.rewind') },
-    onSubmit: submit,
-    onKeyDown: (event) => {
-      if (event.key !== 'Escape') {
-        return false;
-      }
-      close();
-
-      return true;
-    },
-    onInput: () => {
-      send.disabled = input.isEmpty;
-    },
-  });
-  input.value = typedText(message);
-  cancel.addEventListener('click', close);
-  send.addEventListener('click', submit);
-  input.focus();
-}
-
-/**
- * Drop a message and everything after it, stopping a reply in flight.
- * @param {HTMLElement} element
- * @returns {Promise<boolean>} whether the message was dropped
- */
-export async function rewindTo (element) {
-  const message = messageOfElement.get(element);
-  if (!message || !state.conversation || state.readOnly) {
-    return false;
-  }
-  if (state.activeRequest) {
-    state.activeRequest.abort();
-    await state.pendingTurn;
-  }
-  const conversation = state.conversation;
-  const index = conversation.messages.indexOf(message);
-  if (index === -1 || state.readOnly) {
-    return false;
-  }
-
-  const previous = { messages: conversation.messages, sessions: conversation.sessions, updatedAt: conversation.updatedAt };
-  const kept = conversation.messages.slice(0, index);
-  const keepsReply = kept.some((stored) => stored.role === 'assistant');
-  const detached = [element];
-  while (element.nextSibling) {
-    detached.push(element.nextSibling);
-    element.nextSibling.remove();
-  }
-  element.remove();
-  const restore = () => {
-    Object.assign(conversation, previous);
-    thread.append(...detached);
-  };
-  conversation.messages = kept;
-  conversation.sessions = {};
-  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
-  let saved;
-  try {
-    saved = keepsReply ? await persistConversation(conversation) : await removeConversation(conversation.id).then(() => true);
-  } catch (error) {
-    restore();
-    throw error;
-  }
-  if (!saved) {
-    restore();
-
-    return false;
-  }
-  if (!keepsReply) {
-    resetThread();
-  }
-
-  return true;
-}
-
-/**
  * Toggle the busy state of every control.
  * @param {boolean} busy
  */
@@ -417,20 +227,6 @@ export function setBusy (busy) {
   if (!busy) {
     flushClaims();
   }
-}
-
-/**
- * Save a conversation, turning this panel read-only when storage holds a newer version.
- * @param {import('./history-store.js').Conversation} conversation
- * @returns {Promise<boolean>} whether the conversation was saved
- */
-async function persistConversation (conversation) {
-  const result = await saveConversation(conversation);
-  if (!result.ok && result.reason === 'stale') {
-    noteConflict(conversation);
-  }
-
-  return result.ok;
 }
 
 /**
