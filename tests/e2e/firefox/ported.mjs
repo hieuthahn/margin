@@ -64,12 +64,19 @@ async function portSuites () {
   await writeFile(`${portedDir}mock.mjs`, `export * from '${e2eDir}/mock.mjs';\n`);
   const harness = await readFile(`${e2eDir}/harness.mjs`, 'utf8');
   await writeFile(`${portedDir}harness.mjs`, rebase(harness));
-  for (const helper of ['contrast.mjs', 'native-profile.mjs']) {
-    await writeFile(`${portedDir}${helper}`, rebase(await readFile(`${e2eDir}/${helper}`, 'utf8')));
-  }
   const files = (await readdir(`${e2eDir}/suites`)).filter((file) => file.endsWith('.mjs'));
+  const helpers = new Set();
   for (const file of files) {
-    await writeFile(`${portedDir}suites/${file}`, rebase(await readFile(`${e2eDir}/suites/${file}`, 'utf8')));
+    const source = await readFile(`${e2eDir}/suites/${file}`, 'utf8');
+    await writeFile(`${portedDir}suites/${file}`, rebase(source));
+    for (const [, helper] of source.matchAll(/'\.\.\/([\w-]+\.mjs)'/g)) {
+      helpers.add(helper);
+    }
+  }
+  for (const helper of helpers) {
+    if (!existsSync(`${portedDir}${helper}`)) {
+      await writeFile(`${portedDir}${helper}`, rebase(await readFile(`${e2eDir}/${helper}`, 'utf8')));
+    }
   }
 
   return files.sort();
