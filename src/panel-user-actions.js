@@ -3,7 +3,6 @@ import { renderContext } from './panel-composer.js';
 import { clearQueue, stopAll, submitText } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { createComposer } from './composer-editor.js';
-import { isDeleted } from './history-store.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { buildActionButton } from './panel-messages.js';
@@ -234,7 +233,7 @@ export async function rewindTo (element) {
   const endRewind = beginRewind(conversation.id);
   let outcome;
   try {
-    outcome = keepsReply ? { saved: await persistConversation(conversation), removed: false } : await discardPersisted(conversation);
+    outcome = keepsReply ? { saved: await persistConversation(conversation), removed: false, deleted: false } : await discardPersisted(conversation);
   } catch (error) {
     restore();
     throw error;
@@ -247,7 +246,7 @@ export async function rewindTo (element) {
 
     return false;
   }
-  if (!outcome.removed && !keepsReply && await isDeleted(conversation)) {
+  if (outcome.deleted) {
     restore();
     if (state.conversation === conversation) {
       clearQueue();
