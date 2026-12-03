@@ -3,6 +3,7 @@ const ended = new Map();
 const requests = new Map();
 const wantedHandlers = new Set();
 const GRACE_MS = 500;
+export const HANDOFF_SAVE_WAIT_MS = 3000;
 const ASK_AGAIN_MS = 500;
 const channel = globalThis.BroadcastChannel ? new BroadcastChannel('margin:claims') : null;
 
@@ -11,6 +12,8 @@ channel?.addEventListener('message', ({ data }) => {
     for (const handler of wantedHandlers) {
       handler(data.id, data.surface);
     }
+  } else if (data?.type === 'claim-pending') {
+    requests.get(data.id)?.extend?.(HANDOFF_SAVE_WAIT_MS + GRACE_MS);
   }
 });
 
@@ -80,9 +83,22 @@ function requestLock (id, bounded) {
     return Promise.resolve(true);
   }
   if (!requests.has(id)) {
-    const options = bounded ? { signal: AbortSignal.timeout(GRACE_MS) } : {};
-    const promise = lockGone(id).then(() => holdLock(id, options)).finally(() => requests.delete(id));
-    requests.set(id, { promise, bounded });
+    const giveUp = new AbortController();
+    let timer = null;
+    const extend = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => giveUp.abort(), ms);
+    };
+    if (bounded) {
+      extend(GRACE_MS);
+    }
+    const promise = lockGone(id)
+      .then(() => holdLock(id, bounded ? { signal: giveUp.signal } : {}))
+      .finally(() => {
+        clearTimeout(timer);
+        requests.delete(id);
+      });
+    requests.set(id, { promise, bounded, extend: bounded ? extend : null });
   }
 
   return requests.get(id).promise;
@@ -141,6 +157,14 @@ export function releaseClaim (id) {
   const release = releasers.get(id);
   releasers.delete(id);
   release?.();
+}
+
+/**
+ * Tell a panel that asked for a conversation to keep waiting, because this panel hands it over once its pending saves are done.
+ * @param {string} id
+ */
+export function announceHandoffWait (id) {
+  channel?.postMessage({ type: 'claim-pending', id });
 }
 
 /**
