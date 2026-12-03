@@ -12,6 +12,7 @@ const WRITE_CONTROLS = '.reply-rate, .quick-action, .suggestion, .user-retry, .u
 const leaving = new Set();
 let yieldWanted = null;
 let yieldRequester = null;
+let claiming = 0;
 let settlingHandoff = null;
 let conflictWanted = false;
 
@@ -46,17 +47,30 @@ export function setReadOnly (readOnly) {
  */
 export async function acquireConversation (conversation) {
   leaving.delete(conversation.id);
-  const owned = await tryClaim(conversation.id, boundTab ?? undefined);
-  if (state.conversation?.id !== conversation.id) {
-    if (owned) {
-      releaseClaim(conversation.id);
+  claiming += 1;
+  try {
+    const owned = await tryClaim(conversation.id, boundTab ?? undefined);
+    if (state.conversation?.id !== conversation.id) {
+      if (owned) {
+        releaseClaim(conversation.id);
+      }
+
+      return false;
     }
+    setReadOnly(!owned);
 
-    return false;
+    return owned;
+  } finally {
+    claiming -= 1;
   }
-  setReadOnly(!owned);
+}
 
-  return owned;
+/**
+ * Tell whether this panel still waits to learn if it may write the conversation it just opened.
+ * @returns {boolean}
+ */
+export function isClaiming () {
+  return claiming > 0;
 }
 
 /**
