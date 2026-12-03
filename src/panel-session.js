@@ -229,16 +229,27 @@ export async function runExclusive (task) {
     return false;
   }
   state.draining = true;
+  const failures = [];
+  const attempt = async (step) => {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error);
+    }
+  };
   try {
-    await task();
+    await attempt(task);
     for (let next = queue.shift(); next; next = queue.shift()) {
       renderQueue();
-      await runEntry(next);
+      await attempt(() => runEntry(next));
     }
   } finally {
     state.draining = false;
   }
   await flushClaims();
+  if (failures.length) {
+    throw failures[0];
+  }
 
   return true;
 }
