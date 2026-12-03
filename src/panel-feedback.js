@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { thread } from './panel-dom.js';
 import { buildChain, loadProviderKeys, loadSettings } from './settings.js';
 import { streamReply } from './llm.js';
 import { learnFromFeedback } from './feedback-lessons.js';
@@ -42,6 +43,14 @@ async function askQuietly ({ system, content }) {
  */
 export function closeFeedbackForm (element) {
   element.querySelector('.feedback-form')?.remove();
+}
+
+/**
+ * Read every note typed into the feedback forms open in the thread.
+ * @returns {string} empty when no form holds a note
+ */
+export function openFeedbackNote () {
+  return [...thread.querySelectorAll('.feedback-form .feedback-note')].map((input) => input.value.trim()).filter(Boolean).join('\n\n');
 }
 
 /**

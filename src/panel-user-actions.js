@@ -1,11 +1,12 @@
-import { CHECK_ICON, COPY_ICON, EDIT_ICON, itemsOfMessage, messageOfElement, REWIND_ICON, STOP_ICON, thread } from './panel-dom.js';
-import { stopAll, submitText } from './panel-session.js';
+import { CHECK_ICON, COPY_ICON, contextItems, EDIT_ICON, itemsOfMessage, messageOfElement, REWIND_ICON, STOP_ICON, thread } from './panel-dom.js';
+import { renderContext } from './panel-composer.js';
+import { clearQueue, stopAll, submitText } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { createComposer } from './composer-editor.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { buildActionButton } from './panel-messages.js';
-import { discardPersisted, persistConversation } from './panel-persist.js';
+import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation } from './panel-persist.js';
 
 /**
  * Let the user rewind to a typed message: edit it and send it again.
@@ -84,29 +85,43 @@ export async function runUserAction (button) {
 let openEdit = null;
 
 /**
- * Take the open inline edit, destroying its editor, and return its text only while it still sits in the thread of the shown chat.
- * @returns {string} empty when no edit is open or the editor was left behind by a reset
+ * Take the open inline edit, destroying its editor, and return its text and attachments only while it still sits in the thread of the shown chat.
+ * @returns {{ text: string, items: Array<import('./context-items.js').ContextItem> }} empty text when no edit is open or the editor was left behind by a reset
  */
 function takeOpenEditDraft () {
   const edit = openEdit;
   openEdit = null;
   if (!edit) {
-    return '';
+    return { text: '', items: [] };
   }
-  const draft = edit.element.isConnected && state.conversation?.messages.includes(edit.message) ? edit.input.value.trim() : '';
+  const shown = edit.element.isConnected && state.conversation?.messages.includes(edit.message);
+  const draft = { text: shown ? edit.input.value.trim() : '', items: shown ? itemsOfMessage.get(edit.message) ?? [] : [] };
   edit.input.destroy();
 
   return draft;
 }
 
 /**
- * Move the text of an open inline edit into the main composer and close the editor, so a reset cannot drop it.
+ * Add text to the main composer after what it already holds.
+ * @param {string} text
+ */
+export function appendToComposer (text) {
+  const prompt = state.promptInput;
+  prompt.value = prompt.isEmpty ? text : `${prompt.value}\n\n${text}`;
+}
+
+/**
+ * Move the text and attachments of an open inline edit into the main composer and close the editor, so a reset cannot drop them.
  */
 export function moveEditDraftToComposer () {
-  const draft = takeOpenEditDraft();
-  if (draft) {
-    const prompt = state.promptInput;
-    prompt.value = prompt.isEmpty ? draft : `${prompt.value}\n\n${draft}`;
+  const { text, items } = takeOpenEditDraft();
+  if (text) {
+    appendToComposer(text);
+  }
+  const missing = items.filter((item) => !contextItems.includes(item));
+  if (missing.length) {
+    contextItems.push(...missing);
+    renderContext();
   }
 }
 
@@ -215,16 +230,32 @@ export async function rewindTo (element) {
   conversation.messages = kept;
   conversation.sessions = {};
   conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
-  let saved;
+  const endRewind = beginRewind(conversation.id);
+  let outcome;
   try {
-    saved = keepsReply ? await persistConversation(conversation) : await discardPersisted(conversation);
+    outcome = keepsReply ? { saved: await persistConversation(conversation), removed: false, deleted: false } : await discardPersisted(conversation);
   } catch (error) {
     restore();
     throw error;
+  } finally {
+    endRewind();
   }
-  if (!saved) {
+  if (!outcome.saved) {
     restore();
+    await leaveIfDeleted(conversation);
 
+    return false;
+  }
+  if (outcome.deleted) {
+    restore();
+    if (state.conversation === conversation) {
+      clearQueue();
+      leaveDeletedChat();
+    }
+
+    return false;
+  }
+  if (state.conversation !== conversation) {
     return false;
   }
   if (!keepsReply) {

@@ -1,8 +1,8 @@
 import { discardConversation, isDeleted, saveConversation } from './history-store.js';
-import { leaveConversation, noteConflict } from './panel-claim.js';
+import { noteConflict } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
-import { moveEditDraftToComposer } from './panel-user-actions.js';
-import { rememberConversation } from './panel-session.js';
+import { appendToComposer, moveEditDraftToComposer } from './panel-user-actions.js';
+import { openFeedbackNote } from './panel-feedback.js';
 import { state } from './panel-state.js';
 
 /**
@@ -19,10 +19,32 @@ export async function persistConversation (conversation) {
   return result.ok;
 }
 
+const rewinding = new Set();
+
+/**
+ * Mark a conversation as being rewound by this panel, so a delete event from storage waits for the rewind to decide what it means.
+ * @param {string} id
+ * @returns {() => void} ends the mark
+ */
+export function beginRewind (id) {
+  rewinding.add(id);
+
+  return () => rewinding.delete(id);
+}
+
+/**
+ * Tell whether this panel is rewinding the conversation, so the delete events it sees are judged by the rewind.
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function isRewinding (id) {
+  return rewinding.has(id);
+}
+
 /**
  * Delete a conversation from storage, turning this panel read-only when storage holds a newer version.
  * @param {import('./history-store.js').Conversation} conversation
- * @returns {Promise<boolean>} whether the conversation is gone
+ * @returns {Promise<{ saved: boolean, removed: boolean, deleted: boolean }>} saved when the conversation is gone, removed when this call deleted it, deleted when the lock found a saved conversation already deleted elsewhere
  */
 export async function discardPersisted (conversation) {
   const result = await discardConversation(conversation);
@@ -30,7 +52,7 @@ export async function discardPersisted (conversation) {
     noteConflict(conversation);
   }
 
-  return result.ok;
+  return { saved: result.ok, removed: Boolean(result.ok && result.removed), deleted: Boolean(result.ok && result.deleted) };
 }
 
 const unsavedChanges = new WeakMap();
@@ -114,27 +136,28 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
 }
 
 /**
+ * Leave the shown chat because storage no longer holds it, moving unsent text into the composer before the reset clears the thread.
+ */
+export function leaveDeletedChat () {
+  moveEditDraftToComposer();
+  const note = openFeedbackNote();
+  if (note) {
+    appendToComposer(note);
+  }
+  resetThread();
+}
+
+/**
  * Reset the panel when storage no longer holds its conversation, so the thread and the claim go together.
  * @param {import('./history-store.js').Conversation} conversation
  * @returns {Promise<boolean>} whether the panel let go of the conversation
  */
 export async function leaveIfDeleted (conversation) {
   if (state.conversation === conversation && await isDeleted(conversation) && state.conversation === conversation) {
-    moveEditDraftToComposer();
-    resetThread();
+    leaveDeletedChat();
 
     return true;
   }
 
   return false;
-}
-
-/**
- * Release this panel's claim on a conversation that storage no longer holds and show no conversation.
- * @param {import('./history-store.js').Conversation} conversation
- */
-export function abandonConversation (conversation) {
-  leaveConversation(conversation.id);
-  state.conversation = null;
-  rememberConversation(null);
 }
