@@ -9,12 +9,11 @@ const provider = createServer((req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     seen.push({ url: req.url, key: req.headers.authorization ?? '' });
     if (req.url === '/v1/models') {
-      setTimeout(() => { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'models/gemini-2.5-flash' }] })); }, 1500);
+      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'models/gemini-2.5-flash' }] }));
       return;
     }
     if (!req.url.startsWith('/catch/') && req.url.endsWith('/chat/completions')) {
-      res.writeHead(307, { ...cors, Location: `http://localhost:${req.socket.localPort}/catch/chat/completions` });
-      res.end();
+      setTimeout(() => { res.writeHead(307, { ...cors, Location: `http://localhost:${req.socket.localPort}/catch/chat/completions` }); res.end(); }, 1500);
       return;
     }
     res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' });
@@ -36,12 +35,11 @@ if (!await row.locator('[data-field="key"]').isVisible()) {
   await row.locator('[data-action="edit"]').click();
 }
 await row.locator('[data-action="test"]').click();
-for (let waited = 0; !seen.length && waited < 5000; waited += 50) {
+for (let waited = 0; !seen.some((entry) => entry.url.endsWith('/chat/completions')) && waited < 5000; waited += 50) {
   await opt.waitForTimeout(50);
 }
 await row.locator('[data-field="baseUrl"]').fill(`${base}/moved/v1`);
-await opt.waitForFunction(() => /ok|fail/.test(document.querySelector('.provider[data-id="ds"] .result').className), null, { timeout: 20000 });
-await opt.waitForTimeout(500);
+await opt.waitForTimeout(2500);
 const probes = seen.filter((entry) => entry.url !== '/v1/models');
 ok('the speed probe ran against the Test URL', seen.some((entry) => entry.url === '/v1/chat/completions'), JSON.stringify(seen));
 ok('the speed probe does not follow a redirect', !seen.some((entry) => entry.url.startsWith('/catch/')), JSON.stringify(seen));

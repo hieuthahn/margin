@@ -214,16 +214,24 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     const apiKey = getState().keys[id] ?? '';
     const access = requestOrigin(baseUrl).catch(() => undefined);
     const result = item.querySelector('.result');
+    const isStale = () => findProvider(id) !== provider || provider.baseUrl !== baseUrl;
     result.className = 'result';
     result.textContent = t('options.testing');
     try {
-      if (await access === false && URL.canParse(baseUrl)) {
+      const granted = await access;
+      if (isStale()) {
+        return;
+      }
+      if (granted === false && URL.canParse(baseUrl)) {
         result.classList.add('fail');
         result.textContent = t('options.testNoAccess', { host: new URL(baseUrl).host });
 
         return;
       }
       const { ids: models, details } = await fetchModels({ baseUrl, apiKey, kind: providerKind(provider) });
+      if (isStale()) {
+        return;
+      }
       provider.models = models;
       if (Object.keys(details).length) {
         provider.modelDetails = details;
@@ -234,7 +242,11 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       let probed = false;
       if (!provider.defaultModel && provider.preset === 'gemini') {
         result.textContent = t('options.testingSpeed');
-        ({ model: provider.defaultModel, probed } = await pickFastGeminiModel({ baseUrl, apiKey, models }));
+        const fastest = await pickFastGeminiModel({ baseUrl, apiKey, models });
+        if (isStale()) {
+          return;
+        }
+        ({ model: provider.defaultModel, probed } = fastest);
         item.querySelector('[data-field="defaultModel"]').value = provider.defaultModel;
         tasks.applyDefaultModel(id, provider.defaultModel);
       }
@@ -247,6 +259,9 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         item.querySelector('[data-field="defaultModel"]').focus();
       }
     } catch (error) {
+      if (isStale()) {
+        return;
+      }
       result.classList.add('fail');
       result.textContent = error.message;
     }
@@ -309,6 +324,8 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         tasks.render();
       } else if (field === 'baseUrl') {
         item.querySelector('.provider-name span').textContent = provider.baseUrl || t('options.noBaseUrl');
+        item.querySelector('.result').className = 'result';
+        item.querySelector('.result').textContent = '';
       } else if (field === 'defaultModel') {
         tasks.applyDefaultModel(id, provider.defaultModel);
       }
