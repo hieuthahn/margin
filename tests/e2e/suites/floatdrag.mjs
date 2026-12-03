@@ -87,6 +87,9 @@ await page.waitForTimeout(300);
 await dragBy(-200, 60);
 const shifted = await box();
 await sidebar.dblclick('.page-chip');
+for (let waited = 0; waited < 5000 && (await stored()) !== undefined; waited += 100) {
+  await page.waitForTimeout(100);
+}
 await page.waitForTimeout(250);
 const reset = await box();
 ok('double-clicking the toolbar returns to the default spot', reset.right === 1188 && reset.top === 12 && shifted.left !== reset.left, JSON.stringify({ shifted, reset }));

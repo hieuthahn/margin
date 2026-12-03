@@ -30,7 +30,7 @@ await sw.evaluate(async (extra) => {
   await chrome.storage.local.set({ conversations: [extra, ...conversations] });
 }, conv({ title: 'Pinned meanwhile', at: Date.now() - 1000, pinned: true }));
 await panel.click(`${undoRow(plainVictim.id)} .history-undo-button`);
-await panel.waitForTimeout(600);
+await panel.waitForFunction((selector) => /đầy/.test(document.querySelector(`${selector} .history-undo-text`)?.textContent ?? ''), undoRow(plainVictim.id), { timeout: 10000 }).catch(() => null);
 const afterPlain = await stored();
 ok('undo of an unpinned chat with 300 pinned chats stored does not report success', afterPlain.length === 300 && !afterPlain.some((entry) => entry.id === plainVictim.id));
 ok('the Undo row says why instead of vanishing', /đầy/.test(await undoText(plainVictim.id).catch(() => '')));
@@ -46,7 +46,7 @@ await sw.evaluate(async (extra) => {
   await chrome.storage.local.set({ conversations: [extra, ...conversations] });
 }, conv({ title: 'Pinned meanwhile 2', at: Date.now() - 1000, pinned: true }));
 await panel.click(`${undoRow(pinnedVictim.id)} .history-undo-button`);
-await panel.waitForTimeout(600);
+await panel.waitForFunction((selector) => /đầy/.test(document.querySelector(`${selector} .history-undo-text`)?.textContent ?? ''), undoRow(pinnedVictim.id), { timeout: 10000 }).catch(() => null);
 const afterPinned = await stored();
 ok('undo of a pinned chat never takes the storage past 300 silently', afterPinned.length === 300 && !afterPinned.some((entry) => entry.id === pinnedVictim.id) && /đầy/.test(await undoText(pinnedVictim.id).catch(() => '')));
 
