@@ -128,6 +128,7 @@ export const EN_PANEL = Object.freeze({
     'context.tooBig': '{name} is larger than 30 MB.',
     'context.unsupported': 'Cannot read the file type of {name} yet.',
     'context.empty': '{name} has no readable text.',
+    'context.imageNotKept': 'History keeps only a preview of {name}, so it was not sent again. Attach it again to include it.',
     'context.badFile': 'The file is damaged or not in the expected format.',
     'preview.open': 'Preview {name}',
     'preview.close': 'Close',

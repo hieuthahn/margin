@@ -5,7 +5,7 @@ import { currentLocale, t } from './i18n.js';
 import { createComposer } from './composer-editor.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
-import { buildActionButton } from './panel-messages.js';
+import { appendMessage, buildActionButton } from './panel-messages.js';
 import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation } from './panel-persist.js';
 
 /**
@@ -78,7 +78,21 @@ export async function runUserAction (button) {
   } else if (action === 'edit') {
     editInPlace(element, message);
   } else if (action === 'retry' && await rewindTo(element)) {
-    submitText(typedText(message), itemsOfMessage.get(message) ?? []);
+    resendWithItemsOf(message, typedText(message));
+  }
+}
+
+/**
+ * Send a message again with the attachments still in memory, noting the images that History kept only as thumbnails.
+ * @param {{ text: string }} message
+ * @param {string} text
+ */
+function resendWithItemsOf (message, text) {
+  const items = itemsOfMessage.get(message) ?? [];
+  const lost = items.filter((item) => item.kind === 'image' && !item.image);
+  submitText(text, items.filter((item) => !lost.includes(item)));
+  if (lost.length) {
+    appendMessage('meta', t('context.imageNotKept', { name: lost.map((item) => item.name).join(', ') }));
   }
 }
 
@@ -162,7 +176,7 @@ export function editInPlace (element, message) {
     if (await rewindTo(element)) {
       openEdit = null;
       input.destroy();
-      submitText(text, itemsOfMessage.get(message) ?? []);
+      resendWithItemsOf(message, text);
     }
   };
   input = createComposer(host, {
