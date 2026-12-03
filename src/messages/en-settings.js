@@ -195,6 +195,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.webhookProblem.duplicate': 'Two webhook tools share the name {name}.',
     'options.webhookProblem.url': 'Enter an http or https URL for {name}.',
     'options.webhookProblem.schema': 'The input schema of {name} must be a JSON object.',
+    'options.webhookProblem.insecure': '{name} would send page data over http://, where anyone on the network path can read it. Use https://, or a server on this computer.',
     'tool.confirm': 'The model wants to call {name}:',
     'tool.allow': 'Allow',
     'tool.deny': 'Deny',

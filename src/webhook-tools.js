@@ -206,8 +206,9 @@ export function buildWebhookRequest (tool, args, headerLines = '') {
  * @returns {Promise<{ status: number, text: string }>}
  */
 export async function sendWebhook (request, { timeoutSeconds, signal }) {
-  if (Object.keys(request.headers).some((name) => name.toLowerCase() !== 'content-type') && exposesSecret(request.url)) {
-    throw new Error(t('error.insecureHeaders', { host: hostOf(request.url) }));
+  if (exposesSecret(request.url)) {
+    const carriesHeaders = Object.keys(request.headers).some((name) => name.toLowerCase() !== 'content-type');
+    throw new Error(t(carriesHeaders ? 'error.insecureHeaders' : 'error.insecureWebhook', { host: hostOf(request.url) }));
   }
   const response = await fetch(request.url, {
     method: request.method,

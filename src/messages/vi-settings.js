@@ -195,6 +195,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.webhookProblem.duplicate': 'Có hai tool webhook cùng tên {name}.',
     'options.webhookProblem.url': 'Nhập URL http hoặc https cho {name}.',
     'options.webhookProblem.schema': 'Schema đầu vào của {name} phải là một object JSON.',
+    'options.webhookProblem.insecure': '{name} gửi dữ liệu trang qua http://, ai trên đường truyền cũng đọc được. Hãy dùng https://, hoặc một server chạy trên chính máy này.',
     'tool.confirm': 'Model muốn gọi {name}:',
     'tool.allow': 'Cho phép',
     'tool.deny': 'Từ chối',
