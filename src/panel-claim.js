@@ -4,7 +4,7 @@ import { hasPendingSave, listConversations, whenSavesSettle } from './history-st
 import { appendMessage } from './panel-messages.js';
 import { adoptStored, resetThread } from './panel-history.js';
 import { hasPendingClaims } from './panel-composer.js';
-import { clearQueue, syncOnboardingLock } from './panel-session.js';
+import { clearQueue, renderQueue, syncOnboardingLock } from './panel-session.js';
 import { t } from './i18n.js';
 import { state } from './panel-state.js';
 
@@ -26,11 +26,26 @@ export function applyReadOnly () {
 }
 
 /**
+ * Move the messages queued behind a reply into the composer, so a panel that may no longer write loses none of them.
+ */
+function returnQueueToComposer () {
+  if (queue.length === 0 || !state.promptInput) {
+    return;
+  }
+  const texts = queue.splice(0).map((entry) => entry.text);
+  state.promptInput.setText([...texts, state.promptInput.value.trim()].filter(Boolean).join('\n\n'));
+  renderQueue();
+}
+
+/**
  * Show this panel's conversation read-only with a Continue here control, or as writable.
  * @param {boolean} readOnly
  */
 export function setReadOnly (readOnly) {
   state.readOnly = readOnly;
+  if (readOnly) {
+    returnQueueToComposer();
+  }
   document.body.classList.toggle('read-only', readOnly);
   readOnlyBar.hidden = !readOnly;
   claimButton.disabled = false;
