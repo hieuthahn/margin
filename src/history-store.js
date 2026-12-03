@@ -336,11 +336,11 @@ async function removeStored (id, refuse = () => null) {
 /**
  * Delete a conversation this panel holds, refusing when it lost the claim or storage holds a newer version than this copy.
  * @param {Conversation} conversation
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone
+ * @returns {Promise<{ ok: true, removed: boolean } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone, and removed tells whether this call deleted it
  */
 export async function discardConversation (conversation) {
   requestNumber(conversation);
-  const { reason } = await removeStored(conversation.id, (stored) => {
+  const { token, reason } = await removeStored(conversation.id, (stored) => {
     const expected = baseVersions.get(conversation);
     if (expected !== undefined && expected !== versionTag(stored)) {
       return 'stale';
@@ -349,7 +349,7 @@ export async function discardConversation (conversation) {
     return mayWrite(conversation.id) ? null : 'unclaimed';
   });
 
-  return reason ? { ok: false, reason } : { ok: true };
+  return reason ? { ok: false, reason } : { ok: true, removed: Boolean(token) };
 }
 
 /**

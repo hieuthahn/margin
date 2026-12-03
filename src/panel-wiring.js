@@ -11,7 +11,7 @@ import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
 import { saveChange } from './panel-persist.js';
 import { trackTick } from './task-undo.js';
-import { reclaimOnShow } from './panel-claim.js';
+import { isClaiming, reclaimOnShow } from './panel-claim.js';
 import { selectionItem } from './context-items.js';
 import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
@@ -394,7 +394,7 @@ export function wireBarAndTools () {
   let pendingSubmit = Promise.resolve();
   composer.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (isOnboardingLocked()) {
+    if (isOnboardingLocked() || isClaiming()) {
       return;
     }
     const now = submitNow;

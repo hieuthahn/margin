@@ -1,12 +1,13 @@
 import { CHECK_ICON, COPY_ICON, contextItems, EDIT_ICON, itemsOfMessage, messageOfElement, REWIND_ICON, STOP_ICON, thread } from './panel-dom.js';
 import { renderContext } from './panel-composer.js';
-import { stopAll, submitText } from './panel-session.js';
+import { clearQueue, stopAll, submitText } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { createComposer } from './composer-editor.js';
+import { isDeleted } from './history-store.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { buildActionButton } from './panel-messages.js';
-import { discardPersisted, persistConversation } from './panel-persist.js';
+import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation } from './panel-persist.js';
 
 /**
  * Let the user rewind to a typed message: edit it and send it again.
@@ -230,15 +231,28 @@ export async function rewindTo (element) {
   conversation.messages = kept;
   conversation.sessions = {};
   conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
-  let saved;
+  const endRewind = beginRewind(conversation.id);
+  let outcome;
   try {
-    saved = keepsReply ? await persistConversation(conversation) : await discardPersisted(conversation);
+    outcome = keepsReply ? { saved: await persistConversation(conversation), removed: false } : await discardPersisted(conversation);
   } catch (error) {
     restore();
     throw error;
+  } finally {
+    endRewind();
   }
-  if (!saved) {
+  if (!outcome.saved) {
     restore();
+    await leaveIfDeleted(conversation);
+
+    return false;
+  }
+  if (!outcome.removed && !keepsReply && await isDeleted(conversation)) {
+    restore();
+    if (state.conversation === conversation) {
+      clearQueue();
+      leaveDeletedChat();
+    }
 
     return false;
   }

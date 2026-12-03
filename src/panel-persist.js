@@ -19,34 +19,40 @@ export async function persistConversation (conversation) {
   return result.ok;
 }
 
-const ownDiscards = new Set();
+const rewinding = new Set();
 
 /**
- * Tell whether this panel is deleting the conversation itself, so the storage change it causes is not a delete from elsewhere.
+ * Mark a conversation as being rewound by this panel, so a delete event from storage waits for the rewind to decide what it means.
+ * @param {string} id
+ * @returns {() => void} ends the mark
+ */
+export function beginRewind (id) {
+  rewinding.add(id);
+
+  return () => rewinding.delete(id);
+}
+
+/**
+ * Tell whether this panel is rewinding the conversation, so the delete events it sees are judged by the rewind.
  * @param {string} id
  * @returns {boolean}
  */
-export function isDiscardingOwn (id) {
-  return ownDiscards.has(id);
+export function isRewinding (id) {
+  return rewinding.has(id);
 }
 
 /**
  * Delete a conversation from storage, turning this panel read-only when storage holds a newer version.
  * @param {import('./history-store.js').Conversation} conversation
- * @returns {Promise<boolean>} whether the conversation is gone
+ * @returns {Promise<{ saved: boolean, removed: boolean }>} saved when the conversation is gone, removed when this call deleted it
  */
 export async function discardPersisted (conversation) {
-  ownDiscards.add(conversation.id);
-  try {
-    const result = await discardConversation(conversation);
-    if (!result.ok && result.reason === 'stale') {
-      noteConflict(conversation);
-    }
-
-    return result.ok;
-  } finally {
-    ownDiscards.delete(conversation.id);
+  const result = await discardConversation(conversation);
+  if (!result.ok && result.reason === 'stale') {
+    noteConflict(conversation);
   }
+
+  return { saved: result.ok, removed: Boolean(result.ok && result.removed) };
 }
 
 const unsavedChanges = new WeakMap();
