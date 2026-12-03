@@ -46,11 +46,11 @@ export function closeFeedbackForm (element) {
 }
 
 /**
- * Read the note typed into the feedback form open in the thread.
- * @returns {string} empty when no form is waiting for a note
+ * Read every note typed into the feedback forms open in the thread.
+ * @returns {string} empty when no form holds a note
  */
 export function openFeedbackNote () {
-  return thread.querySelector('.feedback-form .feedback-note')?.value.trim() ?? '';
+  return [...thread.querySelectorAll('.feedback-form .feedback-note')].map((input) => input.value.trim()).filter(Boolean).join('\n\n');
 }
 
 /**
