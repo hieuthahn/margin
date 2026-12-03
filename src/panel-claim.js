@@ -80,8 +80,12 @@ export function leaveConversation (id) {
  * @returns {Promise<void>}
  */
 async function refreshFromStorage () {
-  const id = state.conversation?.id;
+  const shown = state.conversation;
+  const id = shown?.id;
   const fresh = id && (await listConversations()).find((candidate) => candidate.id === id);
+  if (state.conversation !== shown) {
+    return;
+  }
   if (fresh) {
     await adoptStored(fresh);
   } else {
