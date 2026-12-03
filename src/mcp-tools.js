@@ -278,7 +278,7 @@ function functionName (server, name) {
 }
 
 /**
- * Build a fetch that adds the user's headers only on requests to the server's own origin, never to its sign-in hosts.
+ * Build a fetch that adds the user's headers only on requests to the server's own origin and sends no token over plain http.
  * @param {string} serverUrl
  * @param {Record<string, string>} headers
  * @returns {typeof fetch}
@@ -286,12 +286,13 @@ function functionName (server, name) {
 function fetchWithHeadersAt (serverUrl, headers) {
   const { origin } = new URL(serverUrl);
 
-  return (input, init = {}) => {
-    if (new URL(input instanceof Request ? input.url : String(input)).origin !== origin) {
-      return fetch(input, init);
-    }
-    const merged = new Headers(headers);
+  return async (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const merged = new Headers(url.origin === origin ? headers : {});
     new Headers(init.headers).forEach((value, name) => merged.set(name, value));
+    if (merged.has('Authorization') && exposesSecret(url.href)) {
+      throw new Error(t('error.insecureHeaders', { host: url.host }));
+    }
 
     return fetch(input, { ...init, headers: merged });
   };
