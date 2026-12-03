@@ -311,14 +311,14 @@ export async function removeConversation (id) {
  * Delete one conversation by id with a tombstone, unless the guard refuses the stored copy.
  * @param {string} id
  * @param {(stored: Conversation) => string | null} [refuse] names the reason to keep the stored copy
- * @returns {Promise<{ token: string | null, reason?: string }>} token is null when the conversation was already gone or kept
+ * @returns {Promise<{ token: string | null, reason?: string, missing?: boolean }>} token is null when the conversation was already gone or kept, and missing marks the gone case
  */
 async function removeStored (id, refuse = () => null) {
   return withStorageLock(STORAGE_KEY, async () => {
     const all = await listConversations();
     const removed = all.find((stored) => stored.id === id);
     if (!removed) {
-      return { token: null };
+      return { token: null, missing: true };
     }
     const token = crypto.randomUUID();
     const kept = (await readTombstones()).live.filter((tombstone) => tombstone.id !== id);
@@ -336,11 +336,11 @@ async function removeStored (id, refuse = () => null) {
 /**
  * Delete a conversation this panel holds, refusing when it lost the claim or storage holds a newer version than this copy.
  * @param {Conversation} conversation
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone
+ * @returns {Promise<{ ok: true, removed: boolean, deleted: boolean } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone, removed tells whether this call deleted it, and deleted tells that the lock found a saved conversation missing
  */
 export async function discardConversation (conversation) {
   requestNumber(conversation);
-  const { reason } = await removeStored(conversation.id, (stored) => {
+  const { token, reason, missing } = await removeStored(conversation.id, (stored) => {
     const expected = baseVersions.get(conversation);
     if (expected !== undefined && expected !== versionTag(stored)) {
       return 'stale';
@@ -349,7 +349,7 @@ export async function discardConversation (conversation) {
     return mayWrite(conversation.id) ? null : 'unclaimed';
   });
 
-  return reason ? { ok: false, reason } : { ok: true };
+  return reason ? { ok: false, reason } : { ok: true, removed: Boolean(token), deleted: Boolean(missing) && !newConversations.has(conversation) };
 }
 
 /**

@@ -3,14 +3,18 @@ const ended = new Map();
 const requests = new Map();
 const wantedHandlers = new Set();
 const GRACE_MS = 500;
+export const HANDOFF_SAVE_WAIT_MS = 3000;
 const ASK_AGAIN_MS = 500;
+const panelId = crypto.randomUUID();
 const channel = globalThis.BroadcastChannel ? new BroadcastChannel('margin:claims') : null;
 
 channel?.addEventListener('message', ({ data }) => {
   if (data?.type === 'claim-wanted') {
     for (const handler of wantedHandlers) {
-      handler(data.id, data.surface);
+      handler(data.id, data.surface, data.from);
     }
+  } else if (data?.type === 'claim-pending' && data.to === panelId) {
+    requests.get(data.id)?.extend?.(HANDOFF_SAVE_WAIT_MS + GRACE_MS);
   }
 });
 
@@ -80,9 +84,22 @@ function requestLock (id, bounded) {
     return Promise.resolve(true);
   }
   if (!requests.has(id)) {
-    const options = bounded ? { signal: AbortSignal.timeout(GRACE_MS) } : {};
-    const promise = lockGone(id).then(() => holdLock(id, options)).finally(() => requests.delete(id));
-    requests.set(id, { promise, bounded });
+    const giveUp = new AbortController();
+    let timer = null;
+    const extend = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => giveUp.abort(), ms);
+    };
+    if (bounded) {
+      extend(GRACE_MS);
+    }
+    const promise = lockGone(id)
+      .then(() => holdLock(id, bounded ? { signal: giveUp.signal } : {}))
+      .finally(() => {
+        clearTimeout(timer);
+        requests.delete(id);
+      });
+    requests.set(id, { promise, bounded, extend: bounded ? extend : null });
   }
 
   return requests.get(id).promise;
@@ -99,7 +116,7 @@ export async function tryClaim (id, surface) {
     return true;
   }
   if (surface !== undefined && !requests.has(id)) {
-    channel?.postMessage({ type: 'claim-wanted', id, surface });
+    channel?.postMessage({ type: 'claim-wanted', id, surface, from: panelId });
   }
   const pending = requests.get(id);
   if (pending && !pending.bounded) {
@@ -144,8 +161,19 @@ export function releaseClaim (id) {
 }
 
 /**
+ * Tell the panel that asked for a conversation to keep waiting, because this panel hands it over once its pending saves are done.
+ * @param {string} id
+ * @param {string | null} requester the panel that asked, as the claim-wanted message named it
+ */
+export function announceHandoffWait (id, requester) {
+  if (requester) {
+    channel?.postMessage({ type: 'claim-pending', id, to: requester });
+  }
+}
+
+/**
  * Call a handler when another panel asks for a conversation.
- * @param {(id: string, surface?: number) => void} handler
+ * @param {(id: string, surface?: number, from?: string) => void} handler
  */
 export function onClaimWanted (handler) {
   wantedHandlers.add(handler);

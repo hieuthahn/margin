@@ -10,7 +10,8 @@ import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
 import { saveChange } from './panel-persist.js';
-import { reclaimOnShow } from './panel-claim.js';
+import { trackTick } from './task-undo.js';
+import { isClaiming, reclaimOnShow } from './panel-claim.js';
 import { selectionItem } from './context-items.js';
 import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
@@ -216,15 +217,20 @@ export function wireThreadAndComposer () {
     if (text !== null) {
       const { checked } = box;
       const count = reply.querySelectorAll('.task-check').length;
+      let restore = null;
       await saveChange(conversation, () => {
+        const tick = trackTick(record, index, !checked);
         record.text = text;
 
-        return () => {
-          record.text = toggleTask(record.text, index, !checked, count) ?? record.text;
-        };
+        return Object.assign(() => {
+          restore = tick.undo();
+          if (restore !== null) {
+            record.text = toggleTask(record.text, index, restore, count) ?? record.text;
+          }
+        }, { settle: tick.settle });
       }, () => {
-        if (box.checked === checked) {
-          box.checked = !checked;
+        if (restore !== null && box.checked === checked) {
+          box.checked = restore;
         }
       });
     }
@@ -388,7 +394,7 @@ export function wireBarAndTools () {
   let pendingSubmit = Promise.resolve();
   composer.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (isOnboardingLocked()) {
+    if (isOnboardingLocked() || isClaiming()) {
       return;
     }
     const now = submitNow;

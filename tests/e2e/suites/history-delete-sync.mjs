@@ -55,14 +55,37 @@ await panel2.waitForFunction(() => !document.getElementById('composer').inert);
 
 await panel2.fill('#prompt', 'Mid-stream follow-up');
 await panel2.press('#prompt', 'Enter');
-await panel2.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 10000 });
-await panel2.waitForTimeout(300);
+await panel2.waitForFunction(() => {
+  const reply = document.querySelector('.message.assistant:last-of-type')?.cloneNode(true);
+  reply?.querySelector('.reply-pending')?.remove();
+
+  return document.body.classList.contains('busy') && /\bt\d+\b/.test(reply?.textContent ?? '');
+}, null, { timeout: 10000 });
+await panel2.evaluate(() => {
+  const rawRequest = navigator.locks.request.bind(navigator.locks);
+  window.countSaves = false;
+  window.saveAttempts = 0;
+  navigator.locks.request = (name, ...rest) => {
+    if (window.countSaves && name === 'margin:conversations') {
+      window.saveAttempts += 1;
+    }
+
+    return rawRequest(name, ...rest);
+  };
+});
 
 await panel.click('#toggle-history');
 await panel.click(`.history-row[data-id="${conv2.id}"] .history-delete`);
 await panel.waitForFunction((id) => !document.querySelector(`.history-row[data-id="${id}"]`), conv2.id);
+for (let i = 0; i < 50 && (await stored()).some((c) => c.id === conv2.id); i += 1) {
+  await panel.waitForTimeout(100);
+}
+ok('the delete reached storage while the reply was still streaming', await panel2.evaluate(() => document.body.classList.contains('busy')));
+await panel2.evaluate(() => { window.countSaves = true; });
 
-await waitDone(panel2);
+await panel2.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 20000 });
+ok('the reply that finished after the delete still tried to save once the delete was in storage', await panel2.evaluate(() => window.saveAttempts) > 0);
+ok('the thread is empty after the chat was deleted mid-stream', await panel2.evaluate(() => document.querySelectorAll('#thread .message').length) === 0);
 const afterBusyFinish = await stored();
 ok('conversation deleted mid-stream does not resurrect when reply finishes', !afterBusyFinish.some((c) => c.id === conv2.id), JSON.stringify(afterBusyFinish.map((c) => c.id)));
 

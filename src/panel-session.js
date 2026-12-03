@@ -1,12 +1,13 @@
 import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
 import { cancelClaimedContext, hasPendingClaims, hasUnclaimedContext } from './panel-composer.js';
 import { listConversations } from './history-store.js';
-import { adoptStored, openConversation, resetThread, sendFollowUp } from './panel-history.js';
+import { adoptStored, openConversation, sendFollowUp } from './panel-history.js';
 import { t } from './i18n.js';
 import { matchSlash } from './skills.js';
 import { runSkill } from './panel-bar.js';
 import { setBusy } from './panel-messages.js';
 import { flushClaims } from './panel-claim.js';
+import { isRewinding, leaveDeletedChat } from './panel-persist.js';
 import { state } from './panel-state.js';
 
 /**
@@ -99,9 +100,9 @@ export async function syncConversation (change) {
     if (stored.updatedAt > state.conversation.updatedAt) {
       await adoptStored(stored);
     }
-  } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id)) {
+  } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id) && !isRewinding(state.conversation.id)) {
     clearQueue();
-    resetThread();
+    leaveDeletedChat();
   }
 }
 
