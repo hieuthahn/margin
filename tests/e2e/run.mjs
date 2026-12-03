@@ -9,6 +9,7 @@ const args = process.argv.slice(2);
 const timeout = 240_000;
 const maxDefaultJobs = 4;
 const running = new Set();
+let stopping = false;
 
 /**
  * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else from the CPU count.
@@ -20,7 +21,7 @@ function parseArgs () {
   let requested = process.env.MARGIN_E2E_JOBS;
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--jobs') {
-      requested = args[i + 1] ?? '';
+      requested = args[i + 1]?.startsWith('--') ? '' : args[i + 1] ?? '';
       i += 1;
     } else if (args[i].startsWith('--jobs=')) {
       requested = args[i].slice('--jobs='.length);
@@ -68,7 +69,22 @@ function stopSuite (child) {
  */
 function runSuite (file) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [`${suitesDir}${file}`], { cwd: outDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const settle = (exit, output) => resolve({ file, pass: 0, fail: 0, exit, output });
+    if (stopping) {
+      settle('stopped', '');
+      return;
+    }
+    let child;
+    try {
+      child = spawn(process.execPath, [`${suitesDir}${file}`], { cwd: outDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    } catch (error) {
+      settle('spawn-error', error.message);
+      return;
+    }
+    if (!child.pid) {
+      child.once('error', (error) => settle('spawn-error', error.message));
+      return;
+    }
     running.add(child);
     const stdout = [];
     const stderr = [];
@@ -110,7 +126,7 @@ function runSuite (file) {
 async function runPool (files, jobs, onResult) {
   const queue = [...files];
   const worker = async () => {
-    for (let file = queue.shift(); file; file = queue.shift()) {
+    for (let file = queue.shift(); file && !stopping; file = queue.shift()) {
       onResult(await runSuite(file));
     }
   };
@@ -119,6 +135,7 @@ async function runPool (files, jobs, onResult) {
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
+    stopping = true;
     for (const child of running) {
       stopSuite(child);
     }
@@ -127,22 +144,26 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 }
 
 const { jobs, names } = parseArgs();
-if (!args.includes('--no-build')) {
-  buildExtension();
-}
-await prepareAllSites();
-await mkdir(outDir, { recursive: true });
-
 const files = (await readdir(suitesDir)).filter((f) => f.endsWith('.mjs') && (!names.length || names.includes(f.replace(/\.mjs$/, '')))).sort();
 const unknown = names.filter((name) => !files.includes(`${name}.mjs`));
 if (unknown.length || !files.length) {
   console.error(`no suite named: ${unknown.join(', ') || '(none found)'}`);
   process.exit(2);
 }
+if (!args.includes('--no-build')) {
+  buildExtension();
+}
+await prepareAllSites();
+await mkdir(outDir, { recursive: true });
+
 const failed = [];
 const flaky = [];
 const isFailure = (r) => r.fail || r.exit !== '0' || !r.pass;
-const excerpt = (r) => console.log(`--- ${r.file} ---\n${r.output.split('\n').filter((l) => !l.startsWith('PASS')).slice(-20).join('\n')}`);
+const excerpt = (r) => {
+  const lines = r.output.split('\n');
+  const tail = lines.filter((l) => !l.startsWith('PASS') && !l.startsWith('FAIL')).slice(-20);
+  console.log(`--- ${r.file} ---\n${[...lines.filter((l) => l.startsWith('FAIL')), ...tail].join('\n')}`);
+};
 const report = (r) => console.log(`${r.file} pass=${r.pass} fail=${r.fail} exit=${r.exit}`);
 const workers = Math.min(jobs, files.length);
 console.log(`running ${files.length} suites with ${workers} workers`);
@@ -154,7 +175,7 @@ await runPool(files, jobs, (r) => {
   }
 });
 for (const first of lost) {
-  if (!args.includes('--retry') || workers === 1) {
+  if (!args.includes('--retry') || workers === 1 || stopping) {
     failed.push(first.file);
     excerpt(first);
     continue;
@@ -174,5 +195,10 @@ failed.sort();
 if (flaky.length) {
   console.log(`${flaky.length} suites failed under load and passed alone: ${flaky.join(', ')}`);
 }
-console.log(failed.length ? `${failed.length} of ${files.length} suites failed: ${failed.join(', ')}` : `${files.length} suites passed`);
-process.exitCode = failed.length ? 1 : 0;
+if (stopping) {
+  console.log(`interrupted: ${failed.length} failed before the stop, the rest did not run`);
+  process.exitCode = 130;
+} else {
+  console.log(failed.length ? `${failed.length} of ${files.length} suites failed: ${failed.join(', ')}` : `${files.length} suites passed`);
+  process.exitCode = failed.length ? 1 : 0;
+}
