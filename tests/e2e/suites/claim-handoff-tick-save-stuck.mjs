@@ -3,10 +3,32 @@ import { setup, ok, panelUrl } from '../harness.mjs';
 const { context, sw, page, panel, server, port } = await setup({ model: 'slow' });
 const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations ?? []);
 const textOf = async (id) => (await stored()).find((entry) => entry.id === id).messages.find((entry) => entry.role === 'assistant').text;
-const inert = (frame) => frame.evaluate(() => document.getElementById('composer').inert);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const claimRequests = async (id) => (await sw.evaluate(async () => (await navigator.locks.query()).pending.map((lock) => lock.name))).filter((name) => name === `margin:claim:${id}`).length;
+const waitForRequest = async (id) => {
+  for (let tries = 0; tries < 200; tries += 1) {
+    if (await claimRequests(id) > 0) {
+      return true;
+    }
+    await sleep(50);
+  }
+
+  return false;
+};
+const writable = (frame) => frame.evaluate(() => !document.getElementById('composer').inert && document.getElementById('readonly-bar').hidden);
+const waitMoved = async (frame, id, timeout = 15000) => {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (await claimRequests(id) === 0 && await writable(frame)) {
+      return true;
+    }
+    await sleep(100);
+  }
+
+  return false;
+};
 const holdNextRead = (frame) => frame.evaluate(() => {
-  const rawGet = window.rawGet ?? chrome.storage.local.get.bind(chrome.storage.local);
-  window.rawGet = rawGet;
+  const rawGet = chrome.storage.local.get.bind(chrome.storage.local);
   window.readHeld = false;
   window.releaseSaveRead = null;
   chrome.storage.local.get = async (keys) => {
@@ -59,6 +81,7 @@ const tick = async (frame) => {
   await frame.evaluate(() => document.querySelector('.task-check').click());
   await frame.waitForFunction(() => window.readHeld, null, { timeout: 5000 });
 };
+const ticks = (frame) => frame.evaluate(() => [...document.querySelectorAll('.task-check')].map((box) => box.checked));
 const closeAll = async (...pages) => {
   for (const extra of pages) {
     await extra.close();
@@ -68,20 +91,17 @@ const closeAll = async (...pages) => {
 };
 const now = Date.now() - 5000;
 await sw.evaluate((conversations) => chrome.storage.local.set({ conversations }), [chat('conv-ts', now)]);
-const second = await addPanel(2);
 await open(panel, 'conv-ts');
-await open(second.frame, 'conv-ts');
-
 await tick(panel);
-await second.frame.click('#claim-here');
-await panel.waitForTimeout(2000);
-ok('the hand-off waits for the save that is still pending', await inert(second.frame));
-const handedOver = await second.frame.waitForFunction(() => !document.getElementById('composer').inert, null, { timeout: 10000 }).then(() => true, () => false);
-ok('a save that never finishes does not stall the hand-off for good', handedOver);
+
+const second = await addPanel(1);
+ok('the new panel of the same tab asks for the claim', await waitForRequest('conv-ts'));
+await sleep(1200);
+ok('its request outlives the grace period while the save is pending', await claimRequests('conv-ts') === 1);
+ok('a save that never finishes does not stall the hand-off for good', await waitMoved(second.frame, 'conv-ts', 10000));
 ok('the held save has not finished by then', await panel.evaluate(() => window.releaseSaveRead !== null) && (await textOf('conv-ts')).includes('- [ ] alpha'));
 await releaseHeldRead(panel);
-await panel.waitForTimeout(1000);
-const boxes = await second.frame.evaluate(() => [...document.querySelectorAll('.task-check')].map((box) => box.checked));
-ok('the late save of the old writer is refused and leaves storage as the asking panel read it', (await textOf('conv-ts')).includes('- [ ] alpha') && boxes[0] === false, JSON.stringify(boxes));
+await sleep(1000);
+ok('the late save of the old writer is refused and leaves storage as the new panel read it', (await textOf('conv-ts')).includes('- [ ] alpha') && (await ticks(second.frame))[0] === false, JSON.stringify(await ticks(second.frame)));
 
 await closeAll(second.extra, page);
