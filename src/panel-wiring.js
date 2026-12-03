@@ -427,6 +427,15 @@ export function wireBarAndTools () {
       if ((state.submitEpoch ?? 0) !== epoch || (!question && items.length === 0)) {
         return;
       }
+      if (state.readOnly) {
+        if (question) {
+          appendToComposer(question);
+        }
+        contextItems.push(...items);
+        renderContext();
+
+        return;
+      }
       const entry = { text: question || t('context.defaultQuestion'), items };
       if (now && state.activeRequest) {
         steerNow(entry);
