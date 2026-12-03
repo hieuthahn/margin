@@ -459,3 +459,9 @@
     animation: none;
   }
 }
+
+.tools-problem {
+  margin: 2px 8px 6px;
+  color: var(--danger);
+  font-size: 12px;
+}

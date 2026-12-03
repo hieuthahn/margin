@@ -20,7 +20,7 @@ import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels,
 import { buildChip } from './attachments.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
 import { loadBrowserTools } from './browser-tools.js';
-import { loadWebhookTools } from './webhook-tools.js';
+import { findEnabledWebhookProblem, loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
 import { loadMcpServers } from './mcp-tools.js';
 import { BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
 import { state } from './panel-state.js';
@@ -303,4 +303,30 @@ export function renderToolsPop (tools, webhooks, mcpServers, allowActions) {
   manage.innerHTML = `${SETTINGS_ICON}<span class="tools-label"></span>`;
   manage.querySelector('.tools-label').textContent = t('bar.manageTools');
   toolsPop.replaceChildren(title, ...(rows.length ? rows : [empty]), ...webhookGroup, ...mcpGroup, divider(), actions, divider(), manage);
+}
+
+/**
+ * Store a webhook switch from the tools popover, refusing to turn on a tool that Save would refuse.
+ * @param {HTMLInputElement} input
+ * @returns {Promise<void>}
+ */
+export async function switchWebhook (input) {
+  const webhooks = await loadWebhookTools();
+  const hook = webhooks.find((item) => item.id === input.dataset.webhookId);
+  if (!hook) {
+    return;
+  }
+  const takenNames = webhooks.filter((item) => item.enabled && item.id !== hook.id).map((item) => item.name);
+  const found = input.checked && findEnabledWebhookProblem([{ ...hook, enabled: true }], takenNames);
+  if (found) {
+    input.checked = false;
+    const note = toolsPop.querySelector('.tools-problem') ?? Object.assign(document.createElement('p'), { className: 'tools-problem' });
+    note.setAttribute('role', 'alert');
+    note.textContent = t(`options.webhookProblem.${found.problem}`, { name: hook.name || t('options.toolUnnamed') });
+    input.closest('.tools-row').after(note);
+
+    return;
+  }
+  hook.enabled = input.checked;
+  await saveWebhookTools(webhooks);
 }

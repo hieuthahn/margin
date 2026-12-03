@@ -5,7 +5,7 @@ import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
 import { t } from './i18n.js';
 import { addFiles, claimContext, closeMenu, pickMenu, renderContext, toggleDictation, updateMenu } from './panel-composer.js';
-import { refreshBar, refreshSkills, runSkill, supportedEffort } from './panel-bar.js';
+import { refreshBar, refreshSkills, runSkill, supportedEffort, switchWebhook } from './panel-bar.js';
 import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
 import { installAttachmentPreview } from './attachments.js';
@@ -19,7 +19,6 @@ import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
 import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { recommendedTool } from './tool-recommendations.js';
 import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
-import { loadWebhookTools, saveWebhookTools } from './webhook-tools.js';
 import { showView } from './panel-history.js';
 import { state } from './panel-state.js';
 
@@ -374,12 +373,7 @@ export function wireBarAndTools () {
       return;
     }
     if (event.target.dataset.webhookId !== undefined) {
-      const webhooks = await loadWebhookTools();
-      const hook = webhooks.find((item) => item.id === event.target.dataset.webhookId);
-      if (hook) {
-        hook.enabled = event.target.checked;
-        await saveWebhookTools(webhooks);
-      }
+      await switchWebhook(event.target);
 
       return;
     }
