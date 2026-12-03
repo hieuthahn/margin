@@ -137,10 +137,10 @@ async function refreshFromStorage () {
 /**
  * Act on releases, handoffs and conflicts that waited for the running reply to finish.
  * A hand-off waits for the pending saves of the conversation, up to the bound, so the new writer reads them.
- * @param {boolean} [savesSettled] whether the wait for pending saves is over
+ * @param {string | null} [savesSettledFor] the conversation whose wait for pending saves is over
  * @returns {Promise<void>}
  */
-export async function flushClaims (savesSettled = false) {
+export async function flushClaims (savesSettledFor = null) {
   if (state.activeRequest) {
     return;
   }
@@ -149,13 +149,13 @@ export async function flushClaims (savesSettled = false) {
   }
   const busyWithQueue = state.draining || queue.length > 0 || hasPendingClaims();
   const wanted = busyWithQueue ? null : yieldWanted;
-  const waitsForSaves = !savesSettled && wanted && hasPendingSave(wanted) && state.conversation?.id === wanted && holdsClaim(wanted);
+  const waitsForSaves = savesSettledFor !== wanted && wanted && hasPendingSave(wanted) && state.conversation?.id === wanted && holdsClaim(wanted);
   if (waitsForSaves && settlingHandoff !== wanted) {
     settlingHandoff = wanted;
     settleSaves(wanted).then(() => {
       settlingHandoff = null;
 
-      return flushClaims(true);
+      return flushClaims(wanted);
     });
   }
   const handoff = waitsForSaves ? null : wanted;
