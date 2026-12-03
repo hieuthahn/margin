@@ -177,6 +177,8 @@ function buildRow (stored, query, bySite) {
       const deleted = await deletedConversation(token);
       if (deleted) {
         startUndo(deleted.conversation, token, deleted.deletedAt);
+      } else {
+        prunePendingTombstones();
       }
       await renderHistory();
       historyList.querySelector(`.history-undo[data-id="${CSS.escape(stored.id)}"] button`)?.focus();
