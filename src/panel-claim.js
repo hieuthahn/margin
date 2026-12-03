@@ -1,9 +1,10 @@
-import { boundTab, claimButton, queue, readOnlyBar, thread } from './panel-dom.js';
+import { boundTab, claimButton, contextItems, queue, readOnlyBar, thread } from './panel-dom.js';
 import { announceHandoffWait, HANDOFF_SAVE_WAIT_MS, holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './conversation-claim.js';
 import { hasPendingSave, listConversations, whenSavesSettle } from './history-store.js';
 import { appendMessage } from './panel-messages.js';
 import { adoptStored, resetThread } from './panel-history.js';
-import { hasPendingClaims } from './panel-composer.js';
+import { hasPendingClaims, renderContext } from './panel-composer.js';
+import { appendToComposer } from './panel-user-actions.js';
 import { clearQueue, renderQueue, syncOnboardingLock } from './panel-session.js';
 import { t } from './i18n.js';
 import { state } from './panel-state.js';
@@ -32,8 +33,11 @@ function returnQueueToComposer () {
   if (queue.length === 0 || !state.promptInput) {
     return;
   }
-  const texts = queue.splice(0).map((entry) => entry.text);
-  state.promptInput.setText([...texts, state.promptInput.value.trim()].filter(Boolean).join('\n\n'));
+  for (const { text, items } of queue.splice(0)) {
+    appendToComposer(text);
+    contextItems.push(...items.filter((item) => !contextItems.includes(item)));
+  }
+  renderContext();
   renderQueue();
 }
 
