@@ -1,6 +1,6 @@
 const releasers = new Map();
 const ended = new Map();
-const inflight = new Map();
+const requests = new Map();
 const wantedHandlers = new Set();
 const GRACE_MS = 500;
 const ASK_AGAIN_MS = 500;
@@ -70,6 +70,25 @@ async function lockGone (id) {
 }
 
 /**
+ * Ask for the lock of a conversation unless this panel already holds or awaits it, so no panel ever queues behind its own request.
+ * @param {string} id
+ * @param {boolean} bounded whether the request gives up after the grace period
+ * @returns {Promise<boolean>}
+ */
+function requestLock (id, bounded) {
+  if (releasers.has(id)) {
+    return Promise.resolve(true);
+  }
+  if (!requests.has(id)) {
+    const options = bounded ? { signal: AbortSignal.timeout(GRACE_MS) } : {};
+    const promise = lockGone(id).then(() => holdLock(id, options)).finally(() => requests.delete(id));
+    requests.set(id, { promise, bounded });
+  }
+
+  return requests.get(id).promise;
+}
+
+/**
  * Claim a conversation when no other panel holds it, waiting briefly for a panel that is closing or, given a surface, for a panel of that page tab to hand it over.
  * @param {string} id
  * @param {number} [surface] the page tab this panel belongs to
@@ -79,14 +98,15 @@ export async function tryClaim (id, surface) {
   if (releasers.has(id)) {
     return true;
   }
-  if (surface !== undefined && !inflight.has(id)) {
+  if (surface !== undefined && !requests.has(id)) {
     channel?.postMessage({ type: 'claim-wanted', id, surface });
   }
-  if (!inflight.has(id)) {
-    inflight.set(id, lockGone(id).then(() => holdLock(id, { signal: AbortSignal.timeout(GRACE_MS) })).finally(() => inflight.delete(id)));
+  const pending = requests.get(id);
+  if (pending && !pending.bounded) {
+    return Promise.race([pending.promise, new Promise((resolve) => setTimeout(resolve, GRACE_MS, false))]);
   }
 
-  return inflight.get(id);
+  return requestLock(id, true);
 }
 
 /**
@@ -102,9 +122,12 @@ export async function takeClaim (id) {
   ask();
   const timer = setInterval(ask, ASK_AGAIN_MS);
   try {
-    await lockGone(id);
+    const bounded = requests.get(id);
+    if (bounded?.bounded) {
+      await bounded.promise;
+    }
 
-    return await holdLock(id, {});
+    return await requestLock(id, false);
   } finally {
     clearInterval(timer);
   }
