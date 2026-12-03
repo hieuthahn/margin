@@ -350,7 +350,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     announceReply(state.conversation !== conversation ? '' : ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
   }
   if (switchTo && state.conversation === conversation && mayWrite(conversation.id)) {
-    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task });
+    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task }, conversation);
   }
 
   return ok;
@@ -375,13 +375,17 @@ function fasterModel (settings, providerId, model) {
  * @param {object} settings
  * @param {string | Array<object>} content
  * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
+ * @param {object} conversation the conversation the turn started from, which the rerun does nothing without
  * @returns {Promise<boolean>}
  */
-async function rerunWith ({ provider: providerId, model }, settings, content, route) {
+async function rerunWith ({ provider: providerId, model }, settings, content, route, conversation) {
   const provider = settings.providers.find((item) => item.id === providerId);
   const effort = resolveEffort(modelEfforts(provider, model), settings.taskModels.chat?.[providerId]?.effort);
   state.modelOverride = { provider: providerId, model, ...(effort ? { effort } : {}) };
   await saveModelOverride(state.modelOverride);
+  if (state.conversation !== conversation || !mayWrite(conversation.id)) {
+    return false;
+  }
 
   return await runTurn(content, route);
 }
