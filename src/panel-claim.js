@@ -11,6 +11,7 @@ import { state } from './panel-state.js';
 const WRITE_CONTROLS = '.reply-rate, .quick-action, .suggestion, .user-retry, .user-edit, .task-check';
 const leaving = new Set();
 let yieldWanted = null;
+let yieldRequester = null;
 let settlingHandoff = null;
 let conflictWanted = false;
 
@@ -68,6 +69,7 @@ export function leaveConversation (id) {
   }
   if (yieldWanted === id) {
     yieldWanted = null;
+    yieldRequester = null;
   }
   leaving.add(id);
   if (!state.activeRequest) {
@@ -151,7 +153,7 @@ export async function flushClaims (savesSettledFor = null) {
   const waitsForSaves = savesSettledFor !== wanted && wanted && hasPendingSave(wanted) && state.conversation?.id === wanted && holdsClaim(wanted);
   if (waitsForSaves && settlingHandoff !== wanted) {
     settlingHandoff = wanted;
-    announceHandoffWait(wanted);
+    announceHandoffWait(wanted, yieldRequester);
     settleSaves(wanted).then(() => {
       settlingHandoff = null;
 
@@ -161,6 +163,7 @@ export async function flushClaims (savesSettledFor = null) {
   const handoff = waitsForSaves ? null : wanted;
   if (!busyWithQueue && !waitsForSaves) {
     yieldWanted = null;
+    yieldRequester = null;
   }
   if (handoff && state.conversation?.id === handoff && holdsClaim(handoff)) {
     releaseClaim(handoff);
@@ -226,12 +229,18 @@ async function continueHere () {
   }
 }
 
-onClaimWanted((id, surface) => {
+onClaimWanted((id, surface, from) => {
   if (surface !== undefined && surface !== boundTab) {
     return;
   }
   if (state.conversation?.id === id && holdsClaim(id)) {
     yieldWanted = id;
+    if (surface !== undefined) {
+      yieldRequester = from;
+      if (settlingHandoff === id) {
+        announceHandoffWait(id, from);
+      }
+    }
     flushClaims();
   }
 });
