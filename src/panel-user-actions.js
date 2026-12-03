@@ -156,8 +156,11 @@ export async function rewindTo (element) {
     await state.pendingTurn;
   }
   const conversation = state.conversation;
+  if (!conversation || state.readOnly) {
+    return false;
+  }
   const index = conversation.messages.indexOf(message);
-  if (index === -1 || state.readOnly) {
+  if (index === -1) {
     return false;
   }
 
