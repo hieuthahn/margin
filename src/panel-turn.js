@@ -313,7 +313,8 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       onThread = onThread && !(await leaveIfDeleted(conversation));
     } else {
       const recorded = await recordMessage('assistant', partial, { task }, conversation);
-      if (onThread && replyElement.isConnected) {
+      onThread = onThread && replyElement.isConnected;
+      if (onThread) {
         replyRecords.set(replyElement, recorded);
       }
     }
