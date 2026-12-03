@@ -72,11 +72,13 @@ function dropReappearedUndos (change) {
  * Show a deleted conversation as a pending Undo row until its tombstone expires.
  * @param {import('./history-store.js').Conversation} stored the row as listed, for display only
  * @param {string} token
+ * @param {number} deletedAt when the store recorded the delete, which starts its Undo window
  */
-function startUndo (stored, token) {
+function startUndo (stored, token, deletedAt) {
   clearTimeout(pendingUndo.get(stored.id)?.timer);
-  const entry = { stored, token, expiresAt: Date.now() + UNDO_WINDOW_MS, announced: false, failed: false, timer: 0 };
-  entry.timer = setTimeout(() => expireUndo(stored.id), UNDO_WINDOW_MS);
+  const expiresAt = deletedAt + UNDO_WINDOW_MS;
+  const entry = { stored, token, expiresAt, announced: false, failed: false, timer: 0 };
+  entry.timer = setTimeout(() => expireUndo(stored.id), Math.max(0, expiresAt - Date.now()));
   pendingUndo.set(stored.id, entry);
 }
 
@@ -172,7 +174,10 @@ function buildRow (stored, query, bySite) {
 
         return;
       }
-      startUndo((await deletedConversation(token)) ?? stored, token);
+      const deleted = await deletedConversation(token);
+      if (deleted) {
+        startUndo(deleted.conversation, token, deleted.deletedAt);
+      }
       await renderHistory();
       historyList.querySelector(`.history-undo[data-id="${CSS.escape(stored.id)}"] button`)?.focus();
     },

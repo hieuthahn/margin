@@ -333,14 +333,15 @@ export async function isDeleted (conversation) {
 }
 
 /**
- * Read the conversation a live delete tombstone holds.
+ * Read the conversation a live delete tombstone holds and when it was deleted.
  * @param {string} token the token removeConversation returned
- * @returns {Promise<Conversation | null>} null when the tombstone is gone
+ * @returns {Promise<{ conversation: Conversation, deletedAt: number } | null>} null when the tombstone is gone
  */
 export async function deletedConversation (token) {
   const { live } = await readTombstones();
+  const tombstone = live.find((entry) => entry.token === token);
 
-  return live.find((tombstone) => tombstone.token === token)?.conversation ?? null;
+  return tombstone ? { conversation: tombstone.conversation, deletedAt: tombstone.deletedAt } : null;
 }
 
 /**
