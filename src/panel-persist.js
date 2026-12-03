@@ -19,18 +19,34 @@ export async function persistConversation (conversation) {
   return result.ok;
 }
 
+const ownDiscards = new Set();
+
+/**
+ * Tell whether this panel is deleting the conversation itself, so the storage change it causes is not a delete from elsewhere.
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function isDiscardingOwn (id) {
+  return ownDiscards.has(id);
+}
+
 /**
  * Delete a conversation from storage, turning this panel read-only when storage holds a newer version.
  * @param {import('./history-store.js').Conversation} conversation
  * @returns {Promise<boolean>} whether the conversation is gone
  */
 export async function discardPersisted (conversation) {
-  const result = await discardConversation(conversation);
-  if (!result.ok && result.reason === 'stale') {
-    noteConflict(conversation);
-  }
+  ownDiscards.add(conversation.id);
+  try {
+    const result = await discardConversation(conversation);
+    if (!result.ok && result.reason === 'stale') {
+      noteConflict(conversation);
+    }
 
-  return result.ok;
+    return result.ok;
+  } finally {
+    ownDiscards.delete(conversation.id);
+  }
 }
 
 const unsavedChanges = new WeakMap();

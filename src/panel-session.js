@@ -7,7 +7,7 @@ import { matchSlash } from './skills.js';
 import { runSkill } from './panel-bar.js';
 import { setBusy } from './panel-messages.js';
 import { flushClaims } from './panel-claim.js';
-import { leaveDeletedChat } from './panel-persist.js';
+import { isDiscardingOwn, leaveDeletedChat } from './panel-persist.js';
 import { state } from './panel-state.js';
 
 /**
@@ -100,7 +100,7 @@ export async function syncConversation (change) {
     if (stored.updatedAt > state.conversation.updatedAt) {
       await adoptStored(stored);
     }
-  } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id)) {
+  } else if (change.oldValue?.some((candidate) => candidate.id === state.conversation.id) && !isDiscardingOwn(state.conversation.id)) {
     clearQueue();
     leaveDeletedChat();
   }
