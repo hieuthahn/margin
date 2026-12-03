@@ -1,5 +1,5 @@
 import { boundTab, claimButton, queue, readOnlyBar, thread } from './panel-dom.js';
-import { holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './conversation-claim.js';
+import { announceHandoffWait, HANDOFF_SAVE_WAIT_MS, holdsClaim, onClaimWanted, releaseClaim, takeClaim, tryClaim } from './conversation-claim.js';
 import { hasPendingSave, listConversations, whenSavesSettle } from './history-store.js';
 import { appendMessage } from './panel-messages.js';
 import { adoptStored, resetThread } from './panel-history.js';
@@ -9,7 +9,6 @@ import { t } from './i18n.js';
 import { state } from './panel-state.js';
 
 const WRITE_CONTROLS = '.reply-rate, .quick-action, .suggestion, .user-retry, .user-edit, .task-check';
-const SAVE_WAIT_MS = 3000;
 const leaving = new Set();
 let yieldWanted = null;
 let settlingHandoff = null;
@@ -103,7 +102,7 @@ function releaseWhenSaved (id) {
  */
 function settleSaves (id) {
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, SAVE_WAIT_MS);
+    const timer = setTimeout(resolve, HANDOFF_SAVE_WAIT_MS);
     const check = () => {
       if (hasPendingSave(id)) {
         whenSavesSettle(id).then(check);
@@ -152,6 +151,7 @@ export async function flushClaims (savesSettledFor = null) {
   const waitsForSaves = savesSettledFor !== wanted && wanted && hasPendingSave(wanted) && state.conversation?.id === wanted && holdsClaim(wanted);
   if (waitsForSaves && settlingHandoff !== wanted) {
     settlingHandoff = wanted;
+    announceHandoffWait(wanted);
     settleSaves(wanted).then(() => {
       settlingHandoff = null;
 
