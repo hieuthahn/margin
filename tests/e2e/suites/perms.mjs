@@ -39,7 +39,7 @@ await panel.click('#slash-menu .dd-opt:has(.dd-opt-label:text-is("Cho phép đ�
 await panel.waitForTimeout(300);
 const mentionCall = (await panel.evaluate(() => globalThis.permissionCalls)).at(-1);
 ok('picking it asks for every site from the click', mentionCall?.origins?.join() === 'http://*/*,https://*/*', JSON.stringify(mentionCall));
-await panel.locator('#prompt').press('Meta+a'); await panel.locator('#prompt').press('Backspace');
+await panel.locator('#prompt').press('ControlOrMeta+a'); await panel.locator('#prompt').press('Backspace');
 await panel.fill('#prompt', 'trang này nói gì'); await panel.press('#prompt', 'Enter');
 await panel.waitForFunction(() => document.querySelectorAll('.message.assistant').length >= 1, null, { timeout: 10000 });
 const meta = await panel.$$eval('.message.meta', (ms) => ms.map((m) => m.textContent));

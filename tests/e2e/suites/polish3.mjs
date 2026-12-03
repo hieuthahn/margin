@@ -7,7 +7,7 @@ for (const [typed, lang] of [['```', null], ['```ts', 'ts'], ['~~~', null]]) {
   await page.keyboard.type(typed); await page.keyboard.press('Enter'); await page.keyboard.type('x = 1');
   const r = await panel.$eval('#prompt', (e) => ({ code: e.querySelector('pre code')?.textContent, cls: e.querySelector('pre code')?.className ?? '', text: e.textContent }));
   ok(`${typed} then Enter opens a code block`, r.code === 'x = 1' && (lang ? r.cls.includes(`language-${lang}`) : true) && chats().length === sent0, JSON.stringify(r));
-  await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 }
 await page.keyboard.type('xin chào'); await page.keyboard.press('Enter');
 await panel.waitForSelector('.reply-share');

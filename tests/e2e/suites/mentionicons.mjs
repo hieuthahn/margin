@@ -21,7 +21,7 @@ await page.screenshot({ path: 'mentionicons.png', clip: m, scale: 'device' });
 await page.emulateMedia({ colorScheme: 'dark' }); await panel.waitForTimeout(100);
 await page.screenshot({ path: 'mentionicons-dark.png', clip: m, scale: 'device' });
 await page.emulateMedia({ colorScheme: 'light' });
-const pick = async (label) => { await panel.locator('#prompt').press('Meta+a'); await panel.locator('#prompt').press('Backspace'); await panel.locator('#prompt').pressSequentially('@'); await panel.waitForSelector('#slash-menu:not([hidden]) .dd-opt'); await panel.waitForTimeout(200); if (label) { await panel.click(`#slash-menu .dd-opt:has(.dd-opt-label:text-is("${label}"))`); await panel.waitForTimeout(600); } };
+const pick = async (label) => { await panel.locator('#prompt').press('ControlOrMeta+a'); await panel.locator('#prompt').press('Backspace'); await panel.locator('#prompt').pressSequentially('@'); await panel.waitForSelector('#slash-menu:not([hidden]) .dd-opt'); await panel.waitForTimeout(200); if (label) { await panel.click(`#slash-menu .dd-opt:has(.dd-opt-label:text-is("${label}"))`); await panel.waitForTimeout(600); } };
 await panel.locator('#prompt').press('Escape');
 await pick('Trang có icon');
 ok('picked tab becomes a chip', (await panel.$$('#context-chips .context-chip.is-tab')).length === 1);

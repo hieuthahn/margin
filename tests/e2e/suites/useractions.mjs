@@ -44,7 +44,7 @@ await editor.press('Escape');
 ok('Escape restores the message as it was', !(await panel.locator('.message.user.editing').count()) && (await last.evaluate((m) => m.firstChild?.textContent)) === 'Câu hai' && await last.locator('.user-actions').count() === 1);
 await last.hover(); await last.locator('.user-edit').click();
 await editor.waitFor();
-await editor.click(); await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace');
+await editor.click(); await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.press('Backspace');
 ok('empty edit cannot be sent', await panel.locator('.inline-send').isDisabled());
 await editor.fill('Câu hai đã sửa');
 const sentBefore = chats().length;

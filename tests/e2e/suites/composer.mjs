@@ -22,7 +22,7 @@ ok('code block uses monospace', await panel.$eval(`${ed} pre code`, (e) => /mono
 const shot = async (name) => { const box = await panel.locator('.composer').boundingBox(); await page.screenshot({ path: name, clip: { x: box.x, y: box.y - 4, width: box.width, height: box.height + 8 }, scale: 'device' }); };
 await shot('composer-light.png');
 await page.emulateMedia({ colorScheme: 'dark' }); await panel.waitForTimeout(100); await shot('composer-dark.png'); await page.emulateMedia({ colorScheme: 'light' });
-await page.keyboard.press('Meta+Enter');
+await page.keyboard.press('ControlOrMeta+Enter');
 await panel.waitForSelector('.reply-copy');
 const sent = lastUser();
 ok('sends Markdown source', sent.includes('**đậm**') && sent.includes('`code`') && sent.includes('```js\\nconst a = 1;\\nconst b = 2;\\n```') && sent.includes('snake_case_name') && !sent.includes('\\\\_'), sent.slice(0, 300));
@@ -32,28 +32,28 @@ ok('user bubble renders the markdown', await panel.$eval('.message.user', (m) =>
 await panel.click(ed);
 await page.keyboard.type('- một'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('hai');
 ok('Shift+Enter adds a list item', await panel.$eval(ed, (e) => e.querySelectorAll('ul > li').length === 2));
-await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 // paste markdown text
 const pasted = await panel.evaluate(() => { const e = document.getElementById('prompt'); e.focus(); const dt = new DataTransfer(); dt.setData('text/plain', '## Tiêu đề\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n- [ ] việc'); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return e.innerHTML; });
 ok('pasted markdown text becomes heading, table and task', pasted.includes('<h2') && pasted.includes('<table') && pasted.includes('data-type="taskList"'), pasted.slice(0, 200));
-await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 const gd = await panel.evaluate(() => { const e = document.getElementById('prompt'); const dt = new DataTransfer(); dt.setData('text/plain', 'Chữ thường chữ đậm'); dt.setData('text/html', '<b style="font-weight:normal;" id="docs-internal-guid-1"><p><span style="font-weight:400">Chữ thường </span><span style="font-weight:700">chữ đậm</span></p></b>'); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return e.innerHTML; });
 ok('google docs paste keeps only the real bold', gd.includes('<strong>chữ đậm</strong>') && !gd.includes('<strong>Chữ thường'), gd);
-await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 const vs = await panel.evaluate(() => { const e = document.getElementById('prompt'); const dt = new DataTransfer(); dt.setData('text/plain', 'const a = 1;'); dt.setData('vscode-editor-data', JSON.stringify({ mode: 'javascript' })); dt.setData('text/html', '<div style="white-space: pre;"><div><span>const</span> a = 1;</div></div>'); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return e.innerHTML; });
 ok('VS Code paste becomes a code block', vs.includes('<pre><code class="language-javascript">const a = 1;</code></pre>'), vs);
-await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 // Mod+B
-await page.keyboard.type('chữ '); await page.keyboard.press('Meta+b'); await page.keyboard.type('đậm');
+await page.keyboard.type('chữ '); await page.keyboard.press('ControlOrMeta+b'); await page.keyboard.type('đậm');
 ok('Cmd+B toggles bold', await panel.$eval(ed, (e) => e.innerHTML.includes('<strong>đậm</strong>')));
-await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 // slash menu
 await page.keyboard.type('/');
 await panel.waitForSelector('#slash-menu:not([hidden])');
 ok('slash menu opens and combobox expands', await panel.$eval(ed, (e) => e.getAttribute('aria-expanded') === 'true'));
 await page.keyboard.press('Enter');
 ok('picking a skill fills /command', /^\/\S+ $/.test(await panel.$eval(ed, (e) => e.textContent)), await panel.$eval(ed, (e) => e.textContent));
-await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 // mention removal
 await page.keyboard.type('xem @');
 await panel.waitForSelector('#slash-menu:not([hidden])');
@@ -61,7 +61,7 @@ await page.keyboard.press('Enter');
 await panel.waitForTimeout(400);
 ok('picking a tab removes the @ token and adds a chip', (await panel.$eval(ed, (e) => e.textContent)).trim() === 'xem' && (await panel.$$('.context-chip')).length >= 1, await panel.$eval(ed, (e) => JSON.stringify(e.textContent)));
 await panel.click('.context-remove').catch(() => {});
-await panel.click('#prompt'); await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace');
+await panel.click('#prompt'); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
 // edit in place
 await panel.hover('.message.user');
 await panel.click('.user-edit');
@@ -79,7 +79,7 @@ ok('pasting an image adds a chip and no text', (await chips()) === before + 1 &&
 await panel.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['xin chào'], 'ghi-chu.txt', { type: 'text/plain' })); const e = document.getElementById('prompt'); e.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: 10, clientY: 10 })); });
 await panel.waitForTimeout(400);
 ok('dropping a file on the editor adds a chip and no text', (await chips()) === before + 2 && (await panel.$eval('#prompt', (e) => e.textContent)) === '');
-const clearEditor = async () => { await panel.click(ed); await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace'); };
+const clearEditor = async () => { await panel.click(ed); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); };
 const leftover = async (markdown, steps) => {
   await clearEditor();
   await page.keyboard.type(markdown);
