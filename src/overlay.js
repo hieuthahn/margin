@@ -140,7 +140,13 @@ export async function controlOverlay (action, tabId, token) {
         saveFloat();
       }
     };
-    shield.addEventListener('pointermove', (event) => dragBy(event.screenX - dragStart.sx, event.screenY - dragStart.sy));
+    shield.addEventListener('pointermove', (event) => {
+      if (event.buttons === 0) {
+        endDrag();
+      } else {
+        dragBy(event.screenX - dragStart.sx, event.screenY - dragStart.sy);
+      }
+    });
     shield.addEventListener('pointerup', endDrag);
     shield.addEventListener('pointercancel', endDrag);
     const setWidth = (next) => {
