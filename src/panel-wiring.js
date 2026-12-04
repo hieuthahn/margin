@@ -27,7 +27,6 @@ import { state } from './panel-state.js';
  */
 export function wireThreadAndComposer () {
   if (embedded) {
-    document.documentElement.classList.add('embedded');
     window.addEventListener('message', (event) => {
       if (event.source === window.parent && event.data?.type === 'margin:opened') {
         reclaimOnShow();

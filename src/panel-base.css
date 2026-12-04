@@ -374,6 +374,16 @@ html[data-dragging] .toolbar {
   cursor: grabbing;
 }
 
+.mode-slot {
+  display: none;
+}
+
+html.has-mode-switch .mode-slot {
+  display: flex;
+  flex-shrink: 0;
+  min-inline-size: 44px;
+}
+
 html:not(.embedded) .close-button {
   display: none;
 }
