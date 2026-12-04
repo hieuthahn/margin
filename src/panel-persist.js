@@ -2,7 +2,7 @@ import { discardConversation, isDeleted, saveConversation } from './history-stor
 import { noteConflict, returnQueueToComposer } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
 import { returnPendingSubmits } from './panel-session.js';
-import { appendToComposer, moveEditDraftToComposer } from './panel-user-actions.js';
+import { appendToComposer, moveEditDraftToComposer, noteImagesNotKept } from './panel-user-actions.js';
 import { openFeedbackNote } from './panel-feedback.js';
 import { state } from './panel-state.js';
 
@@ -146,7 +146,7 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
  * Leave the shown chat because storage no longer holds it, moving unsent text into the composer before the reset clears the thread.
  */
 export function leaveDeletedChat () {
-  moveEditDraftToComposer();
+  const lostImages = moveEditDraftToComposer();
   returnQueueToComposer();
   returnPendingSubmits();
   const note = openFeedbackNote();
@@ -154,6 +154,7 @@ export function leaveDeletedChat () {
     appendToComposer(note);
   }
   resetThread();
+  noteImagesNotKept(lostImages);
 }
 
 /**

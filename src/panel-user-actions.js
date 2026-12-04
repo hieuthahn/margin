@@ -88,9 +88,27 @@ export async function runUserAction (button) {
  * @param {string} text
  */
 function resendWithItemsOf (message, text) {
-  const items = itemsOfMessage.get(message) ?? [];
+  const { kept, lost } = splitLostImages(itemsOfMessage.get(message) ?? []);
+  submitText(text, kept);
+  noteImagesNotKept(lost);
+}
+
+/**
+ * Split off the images that History kept only as thumbnails, which no request can send again.
+ * @param {Array<import('./context-items.js').ContextItem>} items
+ * @returns {{ kept: Array<import('./context-items.js').ContextItem>, lost: Array<import('./context-items.js').ContextItem> }}
+ */
+function splitLostImages (items) {
   const lost = items.filter((item) => item.kind === 'image' && !item.image);
-  submitText(text, items.filter((item) => !lost.includes(item)));
+
+  return { kept: items.filter((item) => !lost.includes(item)), lost };
+}
+
+/**
+ * Tell the user which thumbnail-only images were left out.
+ * @param {Array<import('./context-items.js').ContextItem>} lost
+ */
+export function noteImagesNotKept (lost) {
   if (lost.length) {
     appendMessage('meta', t('context.imageNotKept', { name: lost.map((item) => item.name).join(', ') }));
   }
@@ -126,17 +144,21 @@ export function appendToComposer (text) {
 
 /**
  * Move the text and attachments of an open inline edit into the main composer and close the editor, so a reset cannot drop them.
+ * @returns {Array<import('./context-items.js').ContextItem>} the thumbnail-only images left out, for noteImagesNotKept after the reset
  */
 export function moveEditDraftToComposer () {
   const { text, items } = takeOpenEditDraft();
   if (text) {
     appendToComposer(text);
   }
-  const missing = items.filter((item) => !contextItems.includes(item));
+  const { kept, lost } = splitLostImages(items);
+  const missing = kept.filter((item) => !contextItems.includes(item));
   if (missing.length) {
     contextItems.push(...missing);
     renderContext();
   }
+
+  return lost;
 }
 
 /**
