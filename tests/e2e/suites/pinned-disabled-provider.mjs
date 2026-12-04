@@ -11,6 +11,8 @@ await sw.evaluate((base) => chrome.storage.local.set({
   modelOverride: { provider: 'off', model: 'pinned-off' },
 }), `http://127.0.0.1:${port}/v1`);
 await panel.waitForTimeout(400);
+const picked = await panel.evaluate(() => document.querySelector('#model-picker .dd-text')?.textContent ?? '');
+ok('the model picker does not show a model of a disabled provider', !picked.includes('pinned-off'), JSON.stringify(picked));
 await panel.fill('#prompt', 'Which model answers');
 await panel.press('#prompt', 'Enter');
 await panel.waitForFunction(() => document.querySelector('.message.assistant .reply-actions'), null, { timeout: 15000 });

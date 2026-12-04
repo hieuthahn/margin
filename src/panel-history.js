@@ -53,12 +53,11 @@ export async function sendFollowUp (question, items = []) {
       try {
         return await saveMessage('user', question, extra, conversation);
       } catch {
-        const shown = questionElement.isConnected;
-        questionElement.remove();
-        appendToComposer(question);
-        contextItems.push(...items.filter((item) => !contextItems.includes(item)));
-        renderContext();
-        if (shown) {
+        if (questionElement.isConnected) {
+          questionElement.remove();
+          appendToComposer(question);
+          contextItems.push(...items.filter((item) => !contextItems.includes(item)));
+          renderContext();
           appendMessage('error', t('history.sendNotSaved'));
         }
 
