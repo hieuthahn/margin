@@ -23,9 +23,10 @@ function which (name) {
 /**
  * Create a browser profile whose NativeMessagingHosts folder points at the repo's native host.
  *
+ * @param {{ home?: string }} [options] - `home` runs the host with that HOME instead of the user's.
  * @returns {Promise<string>} Profile directory.
  */
-export async function nativeHostProfile () {
+export async function nativeHostProfile ({ home } = {}) {
   const dir = await mkdtemp(`${tmpdir()}/margin-e2e-`);
   process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
   const script = `${dir}/margin-host`;
@@ -35,6 +36,7 @@ export async function nativeHostProfile () {
     `export MARGIN_CLAUDE_BIN=${JSON.stringify(which('claude'))}`,
     `export MARGIN_CODEX_BIN=${JSON.stringify(which('codex'))}`,
     'export MARGIN_APPROVE_ALL=1',
+    ...home ? [`export HOME=${JSON.stringify(home)}`] : [],
     `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(`${repoDir}/native-host/host.mjs`)}`,
     '',
   ].join('\n'));

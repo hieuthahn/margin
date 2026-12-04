@@ -60,6 +60,7 @@ ok('Continue here makes the second panel the writer and the first one read-only'
 await panel2.fill('#prompt', 'Question from the writer');
 await panel2.press('#prompt', 'Enter');
 await panel2.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 10000 });
+await page.bringToFront();
 await panel.click('#claim-here');
 await panel.waitForTimeout(600);
 const whileStreaming = { reader: await state(panel), label: await panel.textContent('#claim-here'), busy: await panel2.evaluate(() => document.body.classList.contains('busy')) };

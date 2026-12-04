@@ -5,8 +5,8 @@ const { context, sw, server } = await setup();
 await seed(sw, [conv({ title: 'Touch row', at: Date.now() - 1000 })]);
 const touch = await context.newPage();
 const session = await context.newCDPSession(touch);
-await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 await touch.goto(await panelUrl(sw, 3));
+await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 await touch.waitForSelector('.preset');
 await openHistory(touch);
 const state = await touch.evaluate(() => {

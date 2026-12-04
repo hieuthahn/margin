@@ -10,12 +10,13 @@ const running = new Set();
 let stopping = false;
 
 /**
- * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run one suite at a time.
+ * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run one suite at a time, and the suites `--skip NAME` leaves out.
  *
- * @returns {{ jobs: number, names: string[] }}
+ * @returns {{ jobs: number, names: string[], skips: string[] }}
  */
 function parseArgs () {
   const names = [];
+  const skips = [];
   let requested = process.env.MARGIN_E2E_JOBS;
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--jobs') {
@@ -23,6 +24,9 @@ function parseArgs () {
       i += 1;
     } else if (args[i].startsWith('--jobs=')) {
       requested = args[i].slice('--jobs='.length);
+    } else if (args[i] === '--skip') {
+      skips.push(args[i + 1] ?? '');
+      i += 1;
     } else if (!args[i].startsWith('--')) {
       names.push(args[i]);
     }
@@ -31,7 +35,7 @@ function parseArgs () {
     console.error(`--jobs needs a positive whole number, got "${requested}"`);
     process.exit(2);
   }
-  return { jobs: requested === undefined ? 1 : Number(requested), names };
+  return { jobs: requested === undefined ? 1 : Number(requested), names, skips };
 }
 
 /**
@@ -144,9 +148,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-const { jobs, names } = parseArgs();
-const files = (await readdir(suitesDir)).filter((f) => f.endsWith('.mjs') && (!names.length || names.includes(f.replace(/\.mjs$/, '')))).sort();
-const unknown = names.filter((name) => !files.includes(`${name}.mjs`));
+const { jobs, names, skips } = parseArgs();
+const allFiles = (await readdir(suitesDir)).filter((f) => f.endsWith('.mjs'));
+const files = allFiles.filter((f) => (!names.length || names.includes(f.replace(/\.mjs$/, ''))) && !skips.includes(f.replace(/\.mjs$/, ''))).sort();
+const unknown = [...names, ...skips].filter((name) => !allFiles.includes(`${name}.mjs`));
 if (unknown.length || !files.length) {
   console.error(`no suite named: ${unknown.join(', ') || '(none found)'}`);
   process.exit(2);
@@ -167,7 +172,7 @@ const excerpt = (r) => {
 };
 const report = (r) => console.log(`${r.file} pass=${r.pass} fail=${r.fail} exit=${r.exit}`);
 const workers = Math.min(jobs, files.length);
-console.log(`running ${files.length} suites with ${workers} workers`);
+console.log(`running ${files.length} suites with ${workers} workers${skips.length ? `, skipped on request: ${skips.join(', ')}` : ''}`);
 const lost = [];
 let finished = 0;
 await runPool(files, jobs, (r) => {

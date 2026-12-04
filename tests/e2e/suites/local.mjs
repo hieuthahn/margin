@@ -1,7 +1,14 @@
+import { rmSync } from 'node:fs';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { nativeHostProfile } from '../native-profile.mjs';
 const ext = 'ddagmfenmpnjdoaaanejonjeafdoflka';
-const context = await chromium.launchPersistentContext(await nativeHostProfile(), { executablePath: chromePath, headless: true, locale: 'vi-VN', viewport: { width: 760, height: 900 }, args: ['--lang=vi-VN', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
+const home = await mkdtemp(`${tmpdir()}/margin-home-`);
+process.once('exit', () => rmSync(home, { recursive: true, force: true }));
+await mkdir(`${home}/.claude/skills/careful-review`, { recursive: true });
+await writeFile(`${home}/.claude/skills/careful-review/SKILL.md`, ['---', 'name: careful-review', 'description: Read a change slowly and list every risk.', '---', '# Careful review', '', 'Read the whole change before you comment. List each risk with the line it comes from, how likely it is, and what it would break.', ''].join('\n'));
+const context = await chromium.launchPersistentContext(await nativeHostProfile({ home }), { executablePath: chromePath, headless: true, locale: 'vi-VN', viewport: { width: 760, height: 900 }, args: ['--lang=vi-VN', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
 let [sw] = context.serviceWorkers(); sw ??= await context.waitForEvent('serviceworker');
 const ok = (l, c, x = '') => console.log(c ? 'PASS' : 'FAIL', l, x);
 const opt = await context.newPage();

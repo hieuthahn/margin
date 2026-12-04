@@ -104,6 +104,7 @@ await otherTab.frame.click('#toggle-history');
 await sameTab.frame.click('#toggle-history');
 await otherTab.frame.click(row);
 ok('the panel of the other tab asks for the claim first', await waitForRequests('conv-ot', 1, 400));
+await sameTab.extra.bringToFront();
 await sameTab.frame.click(row);
 ok('both requests are pending at the same time', await waitForRequests('conv-ot', 2, 400));
 await sleep(1200);
