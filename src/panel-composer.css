@@ -794,3 +794,10 @@ button.context-open:active:not(:disabled) {
 .preview-markdown > :first-child {
   margin-block-start: 0;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .claim-row,
+  .context-chip {
+    animation-name: block-in;
+  }
+}

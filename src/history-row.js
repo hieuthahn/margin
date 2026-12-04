@@ -38,6 +38,7 @@ export function buildFavicon (url) {
  * @returns {HTMLElement}
  */
 export function fillHighlighted (element, text, query) {
+  element.dir = 'auto';
   if (!query) {
     element.textContent = text;
 
@@ -105,6 +106,7 @@ export function buildHistoryRow (stored, { query, bySite, current, onOpen, onPin
   }
   const title = fillHighlighted(document.createElement('span'), name, query);
   title.className = 'history-title';
+  title.title = name;
   const time = document.createElement('span');
   time.className = 'history-time';
   time.textContent = rowTime(stored.updatedAt);

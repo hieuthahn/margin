@@ -1,5 +1,5 @@
 import { CHECK_ICON, COPY_ICON, emptyHint, loadMarkdown, MARKDOWN_HINT, presetNav, replyRecords, SHARE_ICON, SPARKLE_ICON, THUMB_DOWN_ICON, THUMB_UP_ICON, thread } from './panel-dom.js';
-import { followBottom, isOnboardingLocked, syncOnboardingLock, updateSendState } from './panel-session.js';
+import { followBottom, isOnboardingLocked, syncOnboardingLock } from './panel-session.js';
 import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
@@ -10,6 +10,7 @@ import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
 import { closeFeedbackForm, openFeedbackForm } from './panel-feedback.js';
+import { renderContext } from './panel-composer.js';
 
 export { downloadBlob, saveMarkdown, shareReply };
 
@@ -219,7 +220,7 @@ export function setBusy (busy) {
   for (const button of presetNav.querySelectorAll('.preset, .preset-run')) {
     button.disabled = busy || locked;
   }
-  updateSendState();
+  renderContext();
   if (!busy) {
     flushClaims();
   }

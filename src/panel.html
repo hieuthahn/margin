@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="panel-actions.css">
   <link rel="stylesheet" href="panel-menus.css">
   <link rel="stylesheet" href="panel-tab.css">
+  <script src="panel-boot.js"></script>
 </head>
 <body>
   <div class="app" id="app">
@@ -27,7 +28,7 @@
     </button>
     <img class="brand" src="icons/logo-small.svg" alt="" width="20" height="20">
     <div class="page-chip" id="page-chip" title="">
-      <span class="page-chip-label" id="page-chip-label" data-i18n="app.newChat"></span>
+      <span class="page-chip-label" id="page-chip-label" dir="auto" data-i18n="app.newChat"></span>
     </div>
     <button class="icon-button" id="toggle-history" type="button" data-i18n-title="toolbar.history" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
@@ -38,6 +39,7 @@
     <button class="icon-button" id="open-options" type="button" data-i18n-title="toolbar.settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
     </button>
+    <div class="mode-slot" id="mode-slot"></div>
     <button class="icon-button close-button" id="close-panel" type="button" data-i18n-title="toolbar.close">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
     </button>

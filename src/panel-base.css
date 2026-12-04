@@ -76,10 +76,12 @@ html {
 .claim-row button:active,
 .tips-hide:active,
 .context-remove:active,
+.history-undo-button:active,
 .tools-row:active {
   transform: scale(0.97);
 }
 
+.context-include:active,
 .dd-opt:active,
 .design-md-findings summary:active,
 .onboard-advanced summary:active {
@@ -207,13 +209,14 @@ html {
 
 .shortcut-notice.is-compact {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 12px;
 }
 
 .shortcut-notice.is-compact strong {
-  flex: 1;
+  flex: 1 1 14ch;
   min-width: 0;
   font-size: 12px;
   font-weight: 500;
@@ -373,6 +376,16 @@ html[data-dragging] .toolbar {
   cursor: grabbing;
 }
 
+.mode-slot {
+  display: none;
+}
+
+html.has-mode-switch .mode-slot {
+  display: flex;
+  flex-shrink: 0;
+  min-inline-size: 44px;
+}
+
 html:not(.embedded) .close-button {
   display: none;
 }
@@ -406,6 +419,20 @@ html:not(.embedded) .close-button {
   overflow: clip;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+@media (max-width: 239px) {
+  .toolbar {
+    padding-inline: 8px 4px;
+  }
+
+  .toolbar .icon-button {
+    width: 26px;
+  }
+
+  .brand {
+    display: none;
+  }
 }
 
 .page-chip-label.changed {

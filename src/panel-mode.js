@@ -59,7 +59,6 @@ export async function returnToNativePanel () {
  * @returns {Promise<void>}
  */
 export async function mountModeSwitcher () {
-  const { sidebarMode } = await chrome.storage.local.get('sidebarMode');
   const { shortcut } = firefoxSidebar && embedded ? await readShortcut().catch(() => ({ shortcut: '' })) : { shortcut: '' };
   const switcher = createDropdown({
     options: [
@@ -67,15 +66,17 @@ export async function mountModeSwitcher () {
       { value: 'overlay', label: t('mode.floating'), icon: MODE_ICONS.overlay },
       { value: 'new-tab', label: t('mode.newTab'), icon: MODE_ICONS.newTab, action: true, divided: true },
     ],
-    value: modeOf(sidebarMode),
+    value: modeOf(undefined),
     label: t('mode.label'),
     id: 'mode-switch',
     icon: LAYOUT_ICON,
   });
+  document.getElementById('mode-slot').replaceWith(switcher);
   const show = (mode) => {
     switcher.value = mode;
     switcher.dataset.mode = mode;
   };
+  const { sidebarMode } = await chrome.storage.local.get('sidebarMode');
   show(modeOf(sidebarMode));
   let sourceHostsOverlay = false;
   if (firefoxSidebar && sidePanel) {
@@ -122,5 +123,4 @@ export async function mountModeSwitcher () {
       show(modeOf(changes.sidebarMode.newValue));
     }
   });
-  document.getElementById('close-panel').before(switcher);
 }

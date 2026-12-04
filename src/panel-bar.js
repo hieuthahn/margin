@@ -114,7 +114,7 @@ export function compactCount (count) {
  * @returns {HTMLElement | null}
  */
 export function buildPageChip () {
-  if (!state.pageTab || state.conversation?.messages.some((message) => message.role === 'assistant')) {
+  if (!state.pageTab || state.activeRequest || state.conversation?.messages.some((message) => message.role === 'assistant')) {
     return null;
   }
   if (!state.pageExcluded) {
