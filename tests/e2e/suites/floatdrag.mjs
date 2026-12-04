@@ -86,6 +86,16 @@ await page.waitForTimeout(300);
 
 await dragBy(-200, 60);
 const shifted = await box();
+{
+  const at = await grab();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  const covered = await page.evaluate(() => document.querySelector('margin-sidebar').hasAttribute('data-dragging'));
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  ok('pressing the toolbar without moving never covers the page with the drag shield', !covered);
+}
 await sidebar.dblclick('.page-chip');
 for (let waited = 0; waited < 5000 && (await stored()) !== undefined; waited += 100) {
   await page.waitForTimeout(100);
