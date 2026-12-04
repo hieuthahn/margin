@@ -23,12 +23,17 @@ export async function mountToolbarDrag () {
     event.preventDefault();
     const { screenX, screenY, pointerId } = event;
     const send = (phase, moveEvent) => postToHost({ type: 'margin:drag', phase, sx: screenX, sy: screenY, dx: moveEvent ? moveEvent.screenX - screenX : 0, dy: moveEvent ? moveEvent.screenY - screenY : 0 });
-    const follow = (moveEvent) => send('move', moveEvent);
-    const finish = (endEvent) => {
+    const stop = () => {
       toolbar.removeEventListener('pointermove', follow);
+      toolbar.removeEventListener('pointerup', finish);
+      toolbar.removeEventListener('pointercancel', finish);
       root.removeAttribute('data-dragging');
-      send('move', endEvent);
       send('end');
+    };
+    const follow = (moveEvent) => (moveEvent.buttons === 0 ? stop() : send('move', moveEvent));
+    const finish = (endEvent) => {
+      send('move', endEvent);
+      stop();
     };
     toolbar.setPointerCapture(pointerId);
     root.setAttribute('data-dragging', '');

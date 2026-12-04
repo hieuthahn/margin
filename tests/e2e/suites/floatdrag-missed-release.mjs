@@ -35,7 +35,7 @@ const loseNextRelease = () => {
 await sidebar.evaluate(loseNextRelease);
 await page.evaluate(loseNextRelease);
 const from = await grab();
-await page.mouse.move(from.x, from.y); await page.mouse.down();
+await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x - 4, from.y + 2);
 await page.waitForFunction(() => document.querySelector('margin-sidebar').hasAttribute('data-dragging'));
 await page.mouse.up();
 const stuck = await box();
