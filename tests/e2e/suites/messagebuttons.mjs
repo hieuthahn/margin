@@ -45,11 +45,13 @@ await shot.setContent(`<img src="${await panel.evaluate(() => window.clipUrl)}">
 await shot.screenshot({ path: 'messagebuttons-image.png', fullPage: true });
 await shot.close();
 
+const slow = await context.newCDPSession(panel);
+await slow.send('Emulation.setCPUThrottlingRate', { rate: 20 });
 await reloadPanel(sw, panel);
-await panel.waitForSelector('#toggle-history');
 await panel.click('#toggle-history');
 await panel.click('.history-title');
 await panel.waitForSelector('.reply-dislike');
+await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 ok('rating survives reopening the chat', (await panel.getAttribute('.reply-dislike', 'aria-pressed')) === 'true' && (await panel.getAttribute('.reply-like', 'aria-pressed')) === 'false');
 await panel.click('.reply-dislike');
 await panel.waitForTimeout(200);

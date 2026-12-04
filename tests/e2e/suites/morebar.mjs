@@ -2,7 +2,7 @@ import { setup, ok, panelUrl } from '../harness.mjs';
 
 const { context, sw, page, panel, server } = await setup({ storage: {} });
 const shown = (selector) => panel.$eval(selector, (element) => getComputedStyle(element).display !== 'none' && element.getBoundingClientRect().width > 0);
-await panel.waitForFunction(() => document.getElementById('more-chip').title);
+await panel.waitForFunction(() => document.getElementById('more-chip')?.title);
 
 ok('one extra control shows without the toggle', !await shown('#more-chip') && await shown('#tools-chip'));
 ok('first answer stored', (await sw.evaluate(() => chrome.storage.local.get('barExpanded'))).barExpanded === false);
@@ -25,7 +25,7 @@ ok('label says fewer', /Ẩn bớt/.test(await panel.$eval('#more-chip', (elemen
 
 await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest2'; document.body.append(f); }, await panelUrl(sw));
 const second = await (await page.waitForSelector('#crest2')).contentFrame();
-await second.waitForFunction(() => document.getElementById('more-chip').title);
+await second.waitForFunction(() => document.getElementById('more-chip')?.title);
 ok('expanded state persists', !await second.$eval('#composer', (element) => element.classList.contains('is-compact')));
 
 await panel.click('#more-chip');
