@@ -189,10 +189,11 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
   }
 
   /**
-   * Show the balance of every provider whose base URL and key are saved, so a redraw never sends a key to an address still being typed.
+   * Show the balance of each provider whose base URL and key are saved, so a redraw never sends a key to an address still being typed.
+   * @param {Iterable<HTMLElement>} [items]
    */
-  function showBalances () {
-    for (const item of root.querySelectorAll('.provider')) {
+  function showBalances (items = root.querySelectorAll('.provider')) {
+    for (const item of items) {
       const provider = findProvider(item.dataset.id);
       if (provider && !balanceAsks.has(item) && isSaved(provider, getState().keys[provider.id])) {
         showBalance(item, provider);
@@ -220,7 +221,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       }
       const line = name.querySelector('.provider-balance') ?? name.appendChild(document.createElement('span'));
       line.className = 'provider-balance';
-      line.textContent = t(balance.kind === 'left' ? 'options.balanceLeft' : 'options.balanceSpent', { amount: new Intl.NumberFormat(currentLocale(), { style: 'currency', currency: balance.currency }).format(balance.value) });
+      line.textContent = t(balance.kind === 'left' ? 'options.balanceLeft' : 'options.balanceSpent', { amount: balance.amounts.map(({ value, currency }) => new Intl.NumberFormat(currentLocale(), { style: 'currency', currency }).format(value)).join(' · ') });
     }).catch(() => {});
   }
 
@@ -312,7 +313,6 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (!provider.defaultModel) {
         item.querySelector('[data-field="defaultModel"]').focus();
       }
-      showBalance(item, provider);
     } catch (error) {
       if (isStale()) {
         return;
@@ -372,6 +372,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     } else if (field === 'key') {
       getState().keys[id] = cleanKey(event.target.value);
       clearBalance(item);
+      showBalances([item]);
     } else {
       const provider = findProvider(id);
       provider[field] = event.target.value.trim();
@@ -381,6 +382,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       } else if (field === 'baseUrl') {
         baseUrlEdits.set(provider, (baseUrlEdits.get(provider) ?? 0) + 1);
         clearBalance(item);
+        showBalances([item]);
         item.querySelector('.provider-name span').textContent = provider.baseUrl || t('options.noBaseUrl');
         item.querySelector('.result').className = 'result';
         item.querySelector('.result').textContent = '';
