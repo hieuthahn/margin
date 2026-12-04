@@ -62,13 +62,14 @@ function copyForSave (conversation) {
 
 /**
  * Undo a failed change inside the copy of every pending save that holds it, so no save writes a change its caller rolled back.
+ * @param {object} owner the live conversation or record the change belongs to, so copies of other conversations stay untouched
  * @param {number} madeAt the change's number from countChange
  * @param {(pending: PendingCopy) => void} undo
  * @param {number} [ownedFrom] the number of a later change that owns the same value, whose copies keep it
  */
-export function undoInPendingSaves (madeAt, undo, ownedFrom = Infinity) {
+export function undoInPendingSaves (owner, madeAt, undo, ownedFrom = Infinity) {
   for (const pending of pendingCopies) {
-    if (pending.seen >= madeAt && pending.seen < ownedFrom) {
+    if (pending.twinOf(owner) && pending.seen >= madeAt && pending.seen < ownedFrom) {
       undo(pending);
     }
   }

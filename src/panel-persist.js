@@ -94,7 +94,7 @@ export function setField (record, field, value) {
     const index = queue.indexOf(change);
     leave();
     const next = queue[index];
-    undoInPendingSaves(change.madeAt, ({ twinOf }) => putBack(twinOf(record)), next?.madeAt);
+    undoInPendingSaves(record, change.madeAt, ({ twinOf }) => putBack(twinOf(record)), next?.madeAt);
     if (next) {
       Object.assign(next, { had: change.had, before: change.before });
     } else {

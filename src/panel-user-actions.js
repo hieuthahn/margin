@@ -288,7 +288,7 @@ export async function rewindTo (element) {
     for (const undo of changes) {
       undo();
     }
-    undoInPendingSaves(removedAt, ({ copy, twinOf, adopt }) => {
+    undoInPendingSaves(conversation, removedAt, ({ copy, twinOf, adopt }) => {
       if (before === undefined || copy.messages.includes(twinOf(before))) {
         insertAfter(copy.messages, before && twinOf(before), removed.map(adopt));
       }

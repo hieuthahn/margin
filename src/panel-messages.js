@@ -246,7 +246,7 @@ export async function saveMessage (role, text, extra = {}, conversation = state.
     if (index !== -1) {
       conversation.messages.splice(index, 1);
     }
-    undoInPendingSaves(pushedAt, ({ copy, twinOf }) => {
+    undoInPendingSaves(conversation, pushedAt, ({ copy, twinOf }) => {
       const at = copy.messages.indexOf(twinOf(message));
       if (at !== -1) {
         copy.messages.splice(at, 1);

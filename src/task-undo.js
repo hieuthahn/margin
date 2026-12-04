@@ -24,12 +24,7 @@ export function trackTick (record, index, before) {
     const position = queue.indexOf(change);
     settle();
     const next = queue[position];
-    undoInPendingSaves(change.madeAt, ({ twinOf }) => {
-      const twin = twinOf(record);
-      if (twin) {
-        putBack(twin, change.before);
-      }
-    }, next?.madeAt);
+    undoInPendingSaves(record, change.madeAt, ({ twinOf }) => putBack(twinOf(record), change.before), next?.madeAt);
     if (next) {
       next.before = change.before;
 
