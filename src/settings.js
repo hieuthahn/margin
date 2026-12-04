@@ -293,7 +293,7 @@ export function buildChain (settings, task, override = null) {
     .filter((step) => step.enabled)
     .map((step) => ({ provider: step.id, ...profile[step.id], model: isBuiltinProvider(step.id) ? BUILTIN_MODEL : profile[step.id]?.model || defaultModel(step.id) }))
     .filter((step) => step.model);
-  const known = settings.providerChain.some((step) => step.id === override?.provider);
+  const known = settings.providerChain.some((step) => step.enabled && step.id === override?.provider);
 
   return known && override.model ? [override, ...chain.filter((step) => step.provider !== override.provider)] : chain;
 }

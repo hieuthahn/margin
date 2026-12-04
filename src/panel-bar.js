@@ -69,7 +69,12 @@ export async function runSkill (skill, note = '', items = []) {
 
   state.conversation = createConversation({ title: material.title, url: material.url, preset: label });
   rememberConversation(state.conversation.id);
-  await acquireConversation(state.conversation, { created: true });
+  if (!await acquireConversation(state.conversation, { created: true })) {
+    status.remove();
+    endRequest(controller);
+
+    return;
+  }
   state.conversation.messages.push({ id: crypto.randomUUID(), role: 'user', text: shownText, sentAt: Date.now(), preset: skill.id, context: items.map(itemSummary), contextText: contextText(items) }, { id: crypto.randomUUID(), role: 'meta', text: sourceLine });
   itemsOfMessage.set(state.conversation.messages.at(-2), items);
   attachUserActions(questionElement, state.conversation.messages.at(-2));
@@ -225,7 +230,8 @@ export function paintBarExpanded (expanded = state.barExpanded) {
  * @returns {Promise<void>}
  */
 export async function refreshBar () {
-  const [settings, tools, webhooks, mcpServers, override, cliModels] = await Promise.all([loadSettings(), loadBrowserTools(), loadWebhookTools(), loadMcpServers(), loadModelOverride(), loadCliModels()]);
+  const [settings, tools, webhooks, mcpServers, pinned, cliModels] = await Promise.all([loadSettings(), loadBrowserTools(), loadWebhookTools(), loadMcpServers(), loadModelOverride(), loadCliModels()]);
+  const override = settings.providerChain.some((step) => step.enabled && step.id === pinned?.provider) ? pinned : null;
   paintBarExpanded(await loadBarExpanded(tools, override));
   state.modelOverride = override;
   const automatic = buildChain(settings, 'chat')[0];

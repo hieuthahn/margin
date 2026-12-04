@@ -1,11 +1,11 @@
 import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers.js';
 import { addReplyActions, appendMessage, saveMessage } from './panel-messages.js';
-import { attachUserActions } from './panel-user-actions.js';
-import { showMessageContext } from './panel-composer.js';
+import { appendToComposer, attachUserActions } from './panel-user-actions.js';
+import { renderContext, showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, makeItem, withAttachmentText } from './context-items.js';
-import { chatBack, chatView, emptyHint, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
+import { chatBack, chatView, contextItems, emptyHint, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { t } from './i18n.js';
@@ -49,6 +49,21 @@ export async function sendFollowUp (question, items = []) {
       return;
     }
     const extra = { context: items.map(itemSummary), contextText: contextText(items) };
+    const recordQuestion = async () => {
+      try {
+        return await saveMessage('user', question, extra, conversation);
+      } catch {
+        if (state.conversation?.id === conversation.id) {
+          questionElement.remove();
+          appendToComposer(question);
+          contextItems.push(...items.filter((item) => !contextItems.includes(item)));
+          renderContext();
+          appendMessage('error', t('history.sendNotSaved'));
+        }
+
+        return { message: null, keptOnScreen: true };
+      }
+    };
     const withItems = (text) => {
       const images = imageBlocks(items);
 
@@ -56,7 +71,7 @@ export async function sendFollowUp (question, items = []) {
     };
 
     if (hasSession && conversation?.messages.some((message) => message.role === 'assistant')) {
-      const { message: recorded, keptOnScreen } = await saveMessage('user', question, extra, conversation);
+      const { message: recorded, keptOnScreen } = await recordQuestion();
       if (!recorded || controller.signal.aborted) {
         if (!recorded && !keptOnScreen && !state.readOnly && questionElement.isConnected) {
           resetThread();
@@ -117,7 +132,7 @@ export async function sendFollowUp (question, items = []) {
       rememberConversation(conversation.id);
       await acquireConversation(conversation, { created: true });
     }
-    const { message: recorded, keptOnScreen } = await saveMessage('user', question, extra, conversation);
+    const { message: recorded, keptOnScreen } = await recordQuestion();
     if (!recorded || controller.signal.aborted) {
       if (!recorded && !keptOnScreen && !state.readOnly && questionElement.isConnected) {
         resetThread();

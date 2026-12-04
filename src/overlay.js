@@ -128,9 +128,14 @@ export async function controlOverlay (action, tabId, token) {
     shield.className = 'shield';
     let dragStart = null;
     const dragBy = (dx, dy) => {
-      if (dragStart) {
-        place(dragStart.x + dx, dragStart.y + dy);
+      if (!dragStart || (dx === 0 && dy === 0 && !shield.isConnected)) {
+        return;
       }
+      if (!shield.isConnected) {
+        host.setAttribute('data-dragging', '');
+        shadow.append(shield);
+      }
+      place(dragStart.x + dx, dragStart.y + dy);
     };
     const endDrag = () => {
       if (dragStart) {
@@ -329,8 +334,6 @@ export async function controlOverlay (action, tabId, token) {
         if (phase === 'start' && [sx, sy].every(Number.isFinite)) {
           const { left, top } = host.getBoundingClientRect();
           dragStart = { x: left, y: top, sx, sy };
-          host.setAttribute('data-dragging', '');
-          shadow.append(shield);
         } else if (phase === 'move' && [dx, dy].every(Number.isFinite)) {
           dragBy(dx, dy);
         } else if (phase === 'end') {
