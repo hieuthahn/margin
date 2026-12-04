@@ -53,7 +53,7 @@ export async function sendFollowUp (question, items = []) {
       try {
         return await saveMessage('user', question, extra, conversation);
       } catch {
-        if (questionElement.isConnected) {
+        if (state.conversation?.id === conversation.id) {
           questionElement.remove();
           appendToComposer(question);
           contextItems.push(...items.filter((item) => !contextItems.includes(item)));
