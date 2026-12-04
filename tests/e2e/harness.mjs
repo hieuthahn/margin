@@ -10,7 +10,8 @@ export const panelUrl = async (sw, tab = 1) => `chrome-extension://${ext}/panel.
 export async function reloadPanel (sw, frame) {
   const { searchParams } = new URL(frame.url());
   await sw.evaluate(`(async () => { ${tokenSource}; await mintPanelToken(${Number(searchParams.get('tab'))}, ${JSON.stringify(searchParams.get('token'))}); })()`);
-  await frame.evaluate(() => location.reload());
+  await frame.evaluate(() => { window.beforeReload = true; location.reload(); });
+  await frame.waitForFunction(() => !window.beforeReload && document.getElementById('more-chip')?.title, null, { timeout: 15000 });
 }
 export async function setup ({ model = 'm-a', userDataDir = '', storage = { barExpanded: true }, extPath = allSitesDir } = {}) {
   const server = await startMock(); const port = server.address().port;
