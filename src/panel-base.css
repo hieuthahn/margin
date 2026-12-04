@@ -207,13 +207,14 @@ html {
 
 .shortcut-notice.is-compact {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 12px;
 }
 
 .shortcut-notice.is-compact strong {
-  flex: 1;
+  flex: 1 1 14ch;
   min-width: 0;
   font-size: 12px;
   font-weight: 500;
@@ -406,6 +407,20 @@ html:not(.embedded) .close-button {
   overflow: clip;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+@media (max-width: 239px) {
+  .toolbar {
+    padding-inline: 8px 4px;
+  }
+
+  .toolbar .icon-button {
+    width: 26px;
+  }
+
+  .brand {
+    display: none;
+  }
 }
 
 .page-chip-label.changed {

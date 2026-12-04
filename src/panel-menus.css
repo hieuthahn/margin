@@ -332,7 +332,12 @@
 }
 
 .slash-command {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+  overflow: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--accent);
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 12px;

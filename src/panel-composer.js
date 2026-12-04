@@ -121,6 +121,8 @@ export function showMenu (mode, options) {
         option.classList.add('is-added');
         option.insertAdjacentHTML('beforeend', `<span class="mention-added" aria-hidden="true">${CHECK_ICON}</span>`);
       }
+    } else {
+      option.title = entry.token;
     }
     option.querySelector('.dd-opt-label').textContent = entry.label;
     option.querySelector('.dd-opt-hint').textContent = entry.hint ?? '';
