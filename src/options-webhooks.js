@@ -1,5 +1,4 @@
-import { exposesSecret } from './secure-url.js';
-import { findWebhookProblem } from './webhook-tools.js';
+import { findEnabledWebhookProblem } from './webhook-tools.js';
 import { t } from './i18n.js';
 import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 
@@ -188,9 +187,7 @@ export function mountWebhookManager ({ root, onChange }) {
       render();
     },
     validate: (takenNames = []) => {
-      const filled = tools.filter((tool) => tool.enabled || tool.name || tool.url);
-      const insecure = filled.find((tool) => tool.enabled && exposesSecret(tool.url));
-      const found = findWebhookProblem(filled, takenNames) ?? (insecure && { tool: insecure, problem: 'insecure' });
+      const found = findEnabledWebhookProblem(tools, takenNames);
       if (!found) {
         return '';
       }
