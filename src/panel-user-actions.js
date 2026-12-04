@@ -225,6 +225,26 @@ export function editInPlace (element, message) {
   input.focus();
 }
 
+const pendingRewinds = new Set();
+
+/**
+ * Insert items right after an anchor in a list, or at its start when there is no anchor.
+ * @template T
+ * @param {Array<T>} list
+ * @param {T | undefined} anchor
+ * @param {Array<T>} items
+ * @returns {boolean} false when the list no longer holds the anchor
+ */
+function insertAfter (list, anchor, items) {
+  const at = anchor === undefined ? 0 : list.indexOf(anchor) + 1;
+  if (anchor !== undefined && at === 0) {
+    return false;
+  }
+  list.splice(at, 0, ...items);
+
+  return true;
+}
+
 /**
  * Drop a message and everything after it, stopping a reply in flight.
  * @param {HTMLElement} element
@@ -259,22 +279,31 @@ export async function rewindTo (element) {
   element.remove();
   const removed = conversation.messages.splice(index);
   const changes = [...Object.keys(conversation.sessions).map((provider) => setField(conversation.sessions, provider, undefined)), touchConversation(conversation)];
+  const rewind = { removed, detached };
+  pendingRewinds.add(rewind);
   const restore = () => {
+    pendingRewinds.delete(rewind);
     for (const undo of changes) {
       undo();
     }
-    const at = before ? conversation.messages.indexOf(before) + 1 : 0;
-    if (before && at === 0) {
+    if (insertAfter(conversation.messages, before, removed)) {
+      if (state.conversation !== conversation) {
+        return;
+      }
+      if (anchor) {
+        anchor.after(...detached);
+      } else {
+        thread.prepend(...detached);
+      }
+
       return;
     }
-    conversation.messages.splice(at, 0, ...removed);
-    if (state.conversation !== conversation) {
-      return;
-    }
-    if (anchor) {
-      anchor.after(...detached);
-    } else {
-      thread.prepend(...detached);
+    const holder = [...pendingRewinds].find((pending) => pending.removed.includes(before));
+    if (holder) {
+      insertAfter(holder.removed, before, removed);
+      if (!insertAfter(holder.detached, anchor, detached)) {
+        holder.detached.push(...detached);
+      }
     }
   };
   const endRewind = beginRewind(conversation.id);
@@ -302,6 +331,7 @@ export async function rewindTo (element) {
 
     return false;
   }
+  pendingRewinds.delete(rewind);
   for (const change of changes) {
     change.settle();
   }
