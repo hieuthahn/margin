@@ -18,6 +18,8 @@ export function sendsKeyInClear (baseUrl, key) {
   return Boolean(key?.trim()) && exposesSecret(baseUrl);
 }
 
+
+const baseUrlEdits = new WeakMap();
 /**
  * Mount the ordered provider list: drag to reorder, switch on or off, and edit or test an API provider.
  * @param {{
@@ -214,7 +216,8 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     const apiKey = getState().keys[id] ?? '';
     const access = requestOrigin(baseUrl).catch(() => undefined);
     const result = item.querySelector('.result');
-    const isStale = () => findProvider(id) !== provider || provider.baseUrl !== baseUrl;
+    const edits = baseUrlEdits.get(provider) ?? 0;
+    const isStale = () => findProvider(id) !== provider || (baseUrlEdits.get(provider) ?? 0) !== edits;
     result.className = 'result';
     result.textContent = t('options.testing');
     try {
@@ -326,6 +329,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         item.querySelector('.provider-name strong').textContent = provider.label || id;
         tasks.render();
       } else if (field === 'baseUrl') {
+        baseUrlEdits.set(provider, (baseUrlEdits.get(provider) ?? 0) + 1);
         item.querySelector('.provider-name span').textContent = provider.baseUrl || t('options.noBaseUrl');
         item.querySelector('.result').className = 'result';
         item.querySelector('.result').textContent = '';

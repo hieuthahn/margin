@@ -31,8 +31,8 @@ const provider = createServer((req, res) => {
 });
 await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${provider.address().port}`;
-const arrival = (check) => new Promise((resolve) => {
-  const timer = setTimeout(resolve, 10000);
+const arrival = (check) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('the expected request never reached the provider')), 10000);
   onRequest = () => check() && (clearTimeout(timer), resolve());
   onRequest();
 });
@@ -98,6 +98,17 @@ ok('while the stale speed probe runs the model picker lists none of its models',
 releaseParked();
 await settled();
 await untouched('URL changed during the speed probe');
+
+const probesSoFar = seen.filter((entry) => entry.url === '/v1/chat/completions').length;
+await row.locator('[data-field="baseUrl"]').fill(`${base}/v1`);
+await row.locator('[data-action="test"]').click();
+await arrival(() => seen.filter((entry) => entry.url === '/v1/chat/completions').length === probesSoFar + 3);
+await row.locator('[data-field="baseUrl"]').fill(`${base}/moved/v1`);
+await row.locator('[data-field="baseUrl"]').fill(`${base}/v1`);
+releaseParked();
+await settled();
+await untouched('URL changed and changed back during the speed probe');
+await row.locator('[data-field="baseUrl"]').fill(`${base}/moved/v1`);
 await picker.locator('.dd-input').fill('models/typed-model');
 await opt.evaluate(() => document.getElementById('options').requestSubmit());
 await opt.waitForFunction(() => document.querySelector('#status').textContent === 'Đã lưu.', null, { timeout: 5000 }).catch(() => {});
