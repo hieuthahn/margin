@@ -8,6 +8,8 @@ export const UNDO_WINDOW_MS = 8000;
 const newConversations = new WeakSet();
 const pendingSaves = new Map();
 const latestRequests = new WeakMap();
+const pendingCopies = new Set();
+let changeCount = 0;
 
 /**
  * Number a save or delete request of a conversation instance, so a later request can tell it is no longer the newest.
@@ -19,6 +21,58 @@ function requestNumber (conversation) {
   latestRequests.set(conversation, number);
 
   return number;
+}
+
+/**
+ * Number a change made to a live conversation, so a pending save can tell whether its copy holds the change.
+ * @returns {number}
+ */
+export function countChange () {
+  changeCount += 1;
+
+  return changeCount;
+}
+
+/**
+ * @typedef {object} PendingCopy
+ * @property {Conversation} copy the snapshot a pending save writes when a later request overtakes it
+ * @property {(live: object) => object | undefined} twinOf finds the copy's object for a live conversation, sessions or message object
+ * @property {(live: StoredMessage) => StoredMessage} adopt clones a live message into the copy and returns the clone
+ */
+
+/**
+ * Snapshot a conversation for a save request, keeping which copy object stands for each live one.
+ * @param {Conversation} conversation
+ * @returns {PendingCopy & { seen: number }}
+ */
+function copyForSave (conversation) {
+  const copy = structuredClone(conversation);
+  const twins = new Map([[conversation, copy], [conversation.sessions, copy.sessions]]);
+  conversation.messages.forEach((message, index) => twins.set(message, copy.messages[index]));
+  const adopt = (live) => {
+    if (!twins.has(live)) {
+      twins.set(live, structuredClone(live));
+    }
+
+    return twins.get(live);
+  };
+
+  return { copy, twinOf: (live) => twins.get(live), adopt, seen: changeCount };
+}
+
+/**
+ * Undo a failed change inside the copy of every pending save that holds it, so no save writes a change its caller rolled back.
+ * @param {object} owner the live conversation or record the change belongs to, so copies of other conversations stay untouched
+ * @param {number} madeAt the change's number from countChange
+ * @param {(pending: PendingCopy) => void} undo
+ * @param {number} [ownedFrom] the number of a later change that owns the same value, whose copies keep it
+ */
+export function undoInPendingSaves (owner, madeAt, undo, ownedFrom = Infinity) {
+  for (const pending of pendingCopies) {
+    if (pending.twinOf(owner) && pending.seen >= madeAt && pending.seen < ownedFrom) {
+      undo(pending);
+    }
+  }
 }
 
 /**
@@ -102,7 +156,9 @@ export async function listConversations () {
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
 export function saveConversation (conversation) {
-  const saving = writeConversation(conversation, structuredClone(conversation), requestNumber(conversation));
+  const copy = copyForSave(conversation);
+  pendingCopies.add(copy);
+  const saving = writeConversation(conversation, copy, requestNumber(conversation)).finally(() => pendingCopies.delete(copy));
   const pending = pendingSaves.get(conversation.id) ?? new Set();
   pendingSaves.set(conversation.id, pending);
   pending.add(saving);
@@ -138,7 +194,7 @@ export async function whenSavesSettle (id) {
 /**
  * Run one save inside the storage lock. A save that a later save or delete of the same copy has overtaken writes its request-time snapshot, so it never carries that later change.
  * @param {Conversation} conversation the live copy, which tracks versions and claims
- * @param {Conversation} snapshot
+ * @param {{ copy: Conversation }} snapshot the request-time copy, without the changes failed saves rolled back since
  * @param {number} request
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
@@ -162,7 +218,7 @@ async function writeConversation (conversation, snapshot, request) {
       return { ok: false, reason: 'unclaimed' };
     }
     const nextRev = (existing?.rev ?? 0) + 1;
-    const next = { ...(latestRequests.get(conversation) === request ? conversation : snapshot), rev: nextRev };
+    const next = { ...(latestRequests.get(conversation) === request ? conversation : snapshot.copy), rev: nextRev };
     if (existing?.pinned) {
       next.pinned = true;
     } else {

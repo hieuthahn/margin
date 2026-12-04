@@ -5,8 +5,9 @@ import { currentLocale, t } from './i18n.js';
 import { createComposer } from './composer-editor.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
+import { countChange, undoInPendingSaves } from './history-store.js';
 import { appendMessage, buildActionButton } from './panel-messages.js';
-import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation } from './panel-persist.js';
+import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation, setField, touchConversation } from './panel-persist.js';
 
 /**
  * Let the user rewind to a typed message: edit it and send it again.
@@ -88,9 +89,27 @@ export async function runUserAction (button) {
  * @param {string} text
  */
 function resendWithItemsOf (message, text) {
-  const items = itemsOfMessage.get(message) ?? [];
+  const { kept, lost } = splitLostImages(itemsOfMessage.get(message) ?? []);
+  submitText(text, kept);
+  noteImagesNotKept(lost);
+}
+
+/**
+ * Split off the images that History kept only as thumbnails, which no request can send again.
+ * @param {Array<import('./context-items.js').ContextItem>} items
+ * @returns {{ kept: Array<import('./context-items.js').ContextItem>, lost: Array<import('./context-items.js').ContextItem> }}
+ */
+function splitLostImages (items) {
   const lost = items.filter((item) => item.kind === 'image' && !item.image);
-  submitText(text, items.filter((item) => !lost.includes(item)));
+
+  return { kept: items.filter((item) => !lost.includes(item)), lost };
+}
+
+/**
+ * Tell the user which thumbnail-only images were left out.
+ * @param {Array<import('./context-items.js').ContextItem>} lost
+ */
+export function noteImagesNotKept (lost) {
   if (lost.length) {
     appendMessage('meta', t('context.imageNotKept', { name: lost.map((item) => item.name).join(', ') }));
   }
@@ -126,17 +145,21 @@ export function appendToComposer (text) {
 
 /**
  * Move the text and attachments of an open inline edit into the main composer and close the editor, so a reset cannot drop them.
+ * @returns {Array<import('./context-items.js').ContextItem>} the thumbnail-only images left out, for noteImagesNotKept after the reset
  */
 export function moveEditDraftToComposer () {
   const { text, items } = takeOpenEditDraft();
   if (text) {
     appendToComposer(text);
   }
-  const missing = items.filter((item) => !contextItems.includes(item));
+  const { kept, lost } = splitLostImages(items);
+  const missing = kept.filter((item) => !contextItems.includes(item));
   if (missing.length) {
     contextItems.push(...missing);
     renderContext();
   }
+
+  return lost;
 }
 
 /**
@@ -203,6 +226,26 @@ export function editInPlace (element, message) {
   input.focus();
 }
 
+const pendingRewinds = new Set();
+
+/**
+ * Insert items right after an anchor in a list, or at its start when there is no anchor.
+ * @template T
+ * @param {Array<T>} list
+ * @param {T | undefined} anchor
+ * @param {Array<T>} items
+ * @returns {boolean} false when the list no longer holds the anchor
+ */
+function insertAfter (list, anchor, items) {
+  const at = anchor === undefined ? 0 : list.indexOf(anchor) + 1;
+  if (anchor !== undefined && at === 0) {
+    return false;
+  }
+  list.splice(at, 0, ...items);
+
+  return true;
+}
+
 /**
  * Drop a message and everything after it, stopping a reply in flight.
  * @param {HTMLElement} element
@@ -226,24 +269,50 @@ export async function rewindTo (element) {
     return false;
   }
 
-  const previous = { messages: conversation.messages, sessions: conversation.sessions, updatedAt: conversation.updatedAt };
-  const kept = conversation.messages.slice(0, index);
-  const keepsReply = kept.some((stored) => stored.role === 'assistant');
+  const keepsReply = conversation.messages.slice(0, index).some((stored) => stored.role === 'assistant');
+  const before = conversation.messages[index - 1];
+  const anchor = element.previousSibling;
   const detached = [element];
   while (element.nextSibling) {
     detached.push(element.nextSibling);
     element.nextSibling.remove();
   }
   element.remove();
+  const removed = conversation.messages.splice(index);
+  const removedAt = countChange();
+  const changes = [...Object.keys(conversation.sessions).map((provider) => setField(conversation.sessions, provider, undefined)), touchConversation(conversation)];
+  const rewind = { removed, detached };
+  pendingRewinds.add(rewind);
   const restore = () => {
-    Object.assign(conversation, previous);
-    if (state.conversation === conversation) {
-      thread.append(...detached);
+    pendingRewinds.delete(rewind);
+    for (const undo of changes) {
+      undo();
+    }
+    undoInPendingSaves(conversation, removedAt, ({ copy, twinOf, adopt }) => {
+      if (before === undefined || copy.messages.includes(twinOf(before))) {
+        insertAfter(copy.messages, before && twinOf(before), removed.map(adopt));
+      }
+    });
+    if (insertAfter(conversation.messages, before, removed)) {
+      if (state.conversation !== conversation) {
+        return;
+      }
+      if (anchor) {
+        anchor.after(...detached);
+      } else {
+        thread.prepend(...detached);
+      }
+
+      return;
+    }
+    const holder = [...pendingRewinds].find((pending) => pending.removed.includes(before));
+    if (holder) {
+      insertAfter(holder.removed, before, removed);
+      if (!insertAfter(holder.detached, anchor, detached)) {
+        holder.detached.push(...detached);
+      }
     }
   };
-  conversation.messages = kept;
-  conversation.sessions = {};
-  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
   const endRewind = beginRewind(conversation.id);
   let outcome;
   try {
@@ -268,6 +337,10 @@ export async function rewindTo (element) {
     }
 
     return false;
+  }
+  pendingRewinds.delete(rewind);
+  for (const change of changes) {
+    change.settle();
   }
   if (state.conversation !== conversation) {
     return false;

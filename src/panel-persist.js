@@ -1,8 +1,8 @@
-import { discardConversation, isDeleted, saveConversation } from './history-store.js';
+import { countChange, discardConversation, isDeleted, saveConversation, undoInPendingSaves } from './history-store.js';
 import { noteConflict, returnQueueToComposer } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
 import { returnPendingSubmits } from './panel-session.js';
-import { appendToComposer, moveEditDraftToComposer } from './panel-user-actions.js';
+import { appendToComposer, moveEditDraftToComposer, noteImagesNotKept } from './panel-user-actions.js';
 import { openFeedbackNote } from './panel-feedback.js';
 import { state } from './panel-state.js';
 
@@ -78,24 +78,41 @@ export function setField (record, field, value) {
   } else {
     record[field] = value;
   }
+  change.madeAt = countChange();
+  const putBack = (target) => {
+    if (!target || target[field] !== value) {
+      return;
+    }
+    if (change.had) {
+      target[field] = change.before;
+    } else {
+      delete target[field];
+    }
+  };
   const leave = () => queue.splice(queue.indexOf(change), 1);
   const undo = () => {
     const index = queue.indexOf(change);
     leave();
     const next = queue[index];
+    undoInPendingSaves(record, change.madeAt, ({ twinOf }) => putBack(twinOf(record)), next?.madeAt);
     if (next) {
-      Object.assign(next, change);
-    } else if (record[field] === value) {
-      if (change.had) {
-        record[field] = change.before;
-      } else {
-        delete record[field];
-      }
+      Object.assign(next, { had: change.had, before: change.before });
+    } else {
+      putBack(record);
     }
   };
   undo.settle = leave;
 
   return undo;
+}
+
+/**
+ * Move a conversation's updatedAt past its last value and return the undo of that move alone.
+ * @param {import('./history-store.js').Conversation} conversation
+ * @returns {(() => void) & { settle: () => void }}
+ */
+export function touchConversation (conversation) {
+  return setField(conversation, 'updatedAt', Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1));
 }
 
 /**
@@ -110,14 +127,10 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
   if (!undo) {
     return false;
   }
-  const previousUpdatedAt = conversation.updatedAt;
-  const bumped = Math.max(Date.now(), (previousUpdatedAt ?? 0) + 1);
-  conversation.updatedAt = bumped;
+  const untouch = touchConversation(conversation);
   const rollBack = () => {
     undo();
-    if (conversation.updatedAt === bumped) {
-      conversation.updatedAt = previousUpdatedAt;
-    }
+    untouch();
     afterUndo();
   };
   let saved;
@@ -129,6 +142,7 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
   }
   if (saved) {
     undo.settle?.();
+    untouch.settle();
   } else {
     rollBack();
   }
@@ -140,7 +154,7 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
  * Leave the shown chat because storage no longer holds it, moving unsent text into the composer before the reset clears the thread.
  */
 export function leaveDeletedChat () {
-  moveEditDraftToComposer();
+  const lostImages = moveEditDraftToComposer();
   returnQueueToComposer();
   returnPendingSubmits();
   const note = openFeedbackNote();
@@ -148,6 +162,7 @@ export function leaveDeletedChat () {
     appendToComposer(note);
   }
   resetThread();
+  noteImagesNotKept(lostImages);
 }
 
 /**

@@ -232,10 +232,9 @@ export function wireThreadAndComposer () {
         record.text = text;
 
         return Object.assign(() => {
-          restore = tick.undo();
-          if (restore !== null) {
-            record.text = toggleTask(record.text, index, restore, count) ?? record.text;
-          }
+          restore = tick.undo((target, ticked) => {
+            target.text = toggleTask(target.text, index, ticked, count) ?? target.text;
+          });
         }, { settle: tick.settle });
       }, () => {
         if (restore !== null && box.checked === checked) {
