@@ -8,17 +8,45 @@ export const UNDO_WINDOW_MS = 8000;
 const newConversations = new WeakSet();
 const pendingSaves = new Map();
 const latestRequests = new WeakMap();
+const untrustedThrough = new WeakMap();
+const latestOutcomes = new WeakMap();
+const JOIN_LATEST = Symbol('join latest');
 
 /**
  * Number a save or delete request of a conversation instance, so a later request can tell it is no longer the newest.
  * @param {Conversation} conversation
+ * @param {() => Promise<{ ok: boolean, reason?: string }>} outcome reads this request's result as a save result
  * @returns {number}
  */
-function requestNumber (conversation) {
+function requestNumber (conversation, outcome) {
   const number = (latestRequests.get(conversation) ?? 0) + 1;
   latestRequests.set(conversation, number);
+  latestOutcomes.set(conversation, outcome);
 
   return number;
+}
+
+/**
+ * Note when a request fails, so the snapshots of the requests made before its rollback are no longer written.
+ * @template T
+ * @param {Conversation} conversation
+ * @param {Promise<T>} request
+ * @param {(result: T) => boolean} failed tells whether the caller rolls its change back
+ * @returns {Promise<T>}
+ */
+function watchFailure (conversation, request, failed) {
+  const distrust = () => untrustedThrough.set(conversation, latestRequests.get(conversation));
+
+  return request.then((result) => {
+    if (failed(result)) {
+      distrust();
+    }
+
+    return result;
+  }, (error) => {
+    distrust();
+    throw error;
+  });
 }
 
 /**
@@ -102,7 +130,11 @@ export async function listConversations () {
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
  */
 export function saveConversation (conversation) {
-  const saving = writeConversation(conversation, structuredClone(conversation), requestNumber(conversation));
+  const snapshot = structuredClone(conversation);
+  let saving = null;
+  const request = requestNumber(conversation, () => saving);
+  const written = writeConversation(conversation, snapshot, request).then((result) => (result === JOIN_LATEST ? latestOutcomes.get(conversation)() : result));
+  saving = watchFailure(conversation, written, (result) => !result.ok);
   const pending = pendingSaves.get(conversation.id) ?? new Set();
   pendingSaves.set(conversation.id, pending);
   pending.add(saving);
@@ -137,10 +169,11 @@ export async function whenSavesSettle (id) {
 
 /**
  * Run one save inside the storage lock. A save that a later save or delete of the same copy has overtaken writes its request-time snapshot, so it never carries that later change.
+ * When an older request failed after that snapshot was taken, the save writes nothing and takes the result of the newest request instead.
  * @param {Conversation} conversation the live copy, which tracks versions and claims
  * @param {Conversation} snapshot
  * @param {number} request
- * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' }>}
+ * @returns {Promise<{ ok: true } | { ok: false, reason: 'deleted' | 'stale' | 'unclaimed' | 'full' } | typeof JOIN_LATEST>}
  */
 async function writeConversation (conversation, snapshot, request) {
   return withStorageLock(STORAGE_KEY, async () => {
@@ -148,6 +181,10 @@ async function writeConversation (conversation, snapshot, request) {
     const read = await Promise.race([Promise.all([listConversations(), expiredTombstonePatch()]), watch.lost.then(() => null)]).finally(watch.stop);
     if (!read) {
       return { ok: false, reason: 'unclaimed' };
+    }
+    const latest = latestRequests.get(conversation) === request;
+    if (!latest && request <= (untrustedThrough.get(conversation) ?? 0)) {
+      return JOIN_LATEST;
     }
     const [stored, tombstonePatch] = read;
     const existing = stored.find((entry) => entry.id === conversation.id);
@@ -162,7 +199,7 @@ async function writeConversation (conversation, snapshot, request) {
       return { ok: false, reason: 'unclaimed' };
     }
     const nextRev = (existing?.rev ?? 0) + 1;
-    const next = { ...(latestRequests.get(conversation) === request ? conversation : snapshot), rev: nextRev };
+    const next = { ...(latest ? conversation : snapshot), rev: nextRev };
     if (existing?.pinned) {
       next.pinned = true;
     } else {
@@ -342,18 +379,20 @@ async function removeStored (id, refuse = () => null) {
  * @param {Conversation} conversation
  * @returns {Promise<{ ok: true, removed: boolean, deleted: boolean } | { ok: false, reason: 'stale' | 'unclaimed' }>} ok also when the conversation was already gone, removed tells whether this call deleted it, and deleted tells that the lock found a saved conversation missing
  */
-export async function discardConversation (conversation) {
-  requestNumber(conversation);
-  const { token, reason, missing } = await removeStored(conversation.id, (stored) => {
+export function discardConversation (conversation) {
+  let discarding = null;
+  requestNumber(conversation, () => discarding.then((result) => (result.ok && result.deleted ? { ok: false, reason: 'deleted' } : result)));
+  const removal = removeStored(conversation.id, (stored) => {
     const expected = baseVersions.get(conversation);
     if (expected !== undefined && expected !== versionTag(stored)) {
       return 'stale';
     }
 
     return mayWrite(conversation.id) ? null : 'unclaimed';
-  });
+  }).then(({ token, reason, missing }) => (reason ? { ok: false, reason } : { ok: true, removed: Boolean(token), deleted: Boolean(missing) && !newConversations.has(conversation) }));
+  discarding = watchFailure(conversation, removal, (result) => !result.ok || result.deleted);
 
-  return reason ? { ok: false, reason } : { ok: true, removed: Boolean(token), deleted: Boolean(missing) && !newConversations.has(conversation) };
+  return discarding;
 }
 
 /**
