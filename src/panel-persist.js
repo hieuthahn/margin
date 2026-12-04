@@ -99,6 +99,15 @@ export function setField (record, field, value) {
 }
 
 /**
+ * Move a conversation's updatedAt past its last value and return the undo of that move alone.
+ * @param {import('./history-store.js').Conversation} conversation
+ * @returns {(() => void) & { settle: () => void }}
+ */
+export function touchConversation (conversation) {
+  return setField(conversation, 'updatedAt', Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1));
+}
+
+/**
  * Apply one change to a conversation and save it, undoing only that change when the save fails or is refused.
  * @param {import('./history-store.js').Conversation} conversation
  * @param {() => (() => void) | null} change applies the change and returns its undo, or null when there is nothing to change
@@ -110,14 +119,10 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
   if (!undo) {
     return false;
   }
-  const previousUpdatedAt = conversation.updatedAt;
-  const bumped = Math.max(Date.now(), (previousUpdatedAt ?? 0) + 1);
-  conversation.updatedAt = bumped;
+  const untouch = touchConversation(conversation);
   const rollBack = () => {
     undo();
-    if (conversation.updatedAt === bumped) {
-      conversation.updatedAt = previousUpdatedAt;
-    }
+    untouch();
     afterUndo();
   };
   let saved;
@@ -129,6 +134,7 @@ export async function saveChange (conversation, change, afterUndo = () => {}) {
   }
   if (saved) {
     undo.settle?.();
+    untouch.settle();
   } else {
     rollBack();
   }

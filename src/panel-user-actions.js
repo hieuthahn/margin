@@ -6,7 +6,7 @@ import { createComposer } from './composer-editor.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
 import { appendMessage, buildActionButton } from './panel-messages.js';
-import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation } from './panel-persist.js';
+import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation, setField, touchConversation } from './panel-persist.js';
 
 /**
  * Let the user rewind to a typed message: edit it and send it again.
@@ -226,24 +226,35 @@ export async function rewindTo (element) {
     return false;
   }
 
-  const previous = { messages: conversation.messages, sessions: conversation.sessions, updatedAt: conversation.updatedAt };
-  const kept = conversation.messages.slice(0, index);
-  const keepsReply = kept.some((stored) => stored.role === 'assistant');
+  const keepsReply = conversation.messages.slice(0, index).some((stored) => stored.role === 'assistant');
+  const before = conversation.messages[index - 1];
+  const anchor = element.previousSibling;
   const detached = [element];
   while (element.nextSibling) {
     detached.push(element.nextSibling);
     element.nextSibling.remove();
   }
   element.remove();
+  const removed = conversation.messages.splice(index);
+  const changes = [...Object.keys(conversation.sessions).map((provider) => setField(conversation.sessions, provider, undefined)), touchConversation(conversation)];
   const restore = () => {
-    Object.assign(conversation, previous);
-    if (state.conversation === conversation) {
-      thread.append(...detached);
+    for (const undo of changes) {
+      undo();
+    }
+    const at = before ? conversation.messages.indexOf(before) + 1 : 0;
+    if (before && at === 0) {
+      return;
+    }
+    conversation.messages.splice(at, 0, ...removed);
+    if (state.conversation !== conversation) {
+      return;
+    }
+    if (anchor) {
+      anchor.after(...detached);
+    } else {
+      thread.prepend(...detached);
     }
   };
-  conversation.messages = kept;
-  conversation.sessions = {};
-  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
   const endRewind = beginRewind(conversation.id);
   let outcome;
   try {
@@ -268,6 +279,9 @@ export async function rewindTo (element) {
     }
 
     return false;
+  }
+  for (const change of changes) {
+    change.settle();
   }
   if (state.conversation !== conversation) {
     return false;

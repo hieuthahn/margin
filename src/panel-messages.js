@@ -5,7 +5,7 @@ import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
 import { saveConversation } from './history-store.js';
-import { leaveDeletedChat, saveChange, setField } from './panel-persist.js';
+import { leaveDeletedChat, saveChange, setField, touchConversation } from './panel-persist.js';
 import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
 import { state } from './panel-state.js';
 import { buildImageCopyButton, buildTableCopyButton, downloadBlob, saveMarkdown, shareReply } from './panel-reply-export.js';
@@ -238,15 +238,16 @@ export async function saveMessage (role, text, extra = {}, conversation = state.
     return { message: null, keptOnScreen: false };
   }
   const message = { id: crypto.randomUUID(), role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
-  const previous = { sessions: conversation.sessions, updatedAt: conversation.updatedAt };
   conversation.messages.push(message);
-  if (session) {
-    conversation.sessions = { ...conversation.sessions, ...session };
-  }
-  conversation.updatedAt = Math.max(Date.now(), (conversation.updatedAt ?? 0) + 1);
+  const changes = [...Object.entries(session ?? {}).map(([provider, id]) => setField(conversation.sessions, provider, id)), touchConversation(conversation)];
   const rollBack = () => {
-    conversation.messages.splice(conversation.messages.lastIndexOf(message), 1);
-    Object.assign(conversation, previous);
+    const index = conversation.messages.lastIndexOf(message);
+    if (index !== -1) {
+      conversation.messages.splice(index, 1);
+    }
+    for (const undo of changes) {
+      undo();
+    }
   };
   let result;
   try {
@@ -256,6 +257,10 @@ export async function saveMessage (role, text, extra = {}, conversation = state.
     throw error;
   }
   if (result.ok) {
+    for (const change of changes) {
+      change.settle();
+    }
+
     return { message, keptOnScreen: false };
   }
   rollBack();
