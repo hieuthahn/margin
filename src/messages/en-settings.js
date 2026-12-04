@@ -114,6 +114,8 @@ export const EN_SETTINGS = Object.freeze({
     'options.accountsSingle': 'Only one account is signed in on this computer. Sign in to another in a ~/.claude-* or ~/.codex-* folder and Margin switches when one nears its limit.',
     'options.accountsLoading': 'Finding accounts…',
     'options.accountUsed': '{percent}% used',
+    'options.balanceLeft': '{amount} left',
+    'options.balanceSpent': '{amount} spent',
     'options.accountLastOn': 'At least one account has to stay on.',
     'options.remove': 'Remove',
     'options.removeConfirm': 'Remove {name} and its API key?',

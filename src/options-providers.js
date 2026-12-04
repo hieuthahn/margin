@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
@@ -6,6 +6,7 @@ import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './p
 import { pickFastGeminiModel } from './gemini-probe.js';
 import { exposesSecret } from './secure-url.js';
 import { cleanKey } from './settings.js';
+import { readBalance } from './provider-balance.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
 /**
@@ -34,8 +35,9 @@ const baseUrlEdits = new WeakMap();
  * }} params
  * @returns {{ render: () => void, add: (presetId: string) => void }}
  */
-export function mountProviderList ({ root, getState, findProvider, labelOf, buildModelPicker, accounts, tasks, onChange }) {
+export function mountProviderList ({ root, getState, findProvider, labelOf, buildModelPicker, accounts, tasks, onChange, isSaved }) {
   const openEditors = new Set();
+  const balanceAsks = new WeakMap();
 
   /**
    * Build a labelled input bound to one field of an API provider.
@@ -183,6 +185,52 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       return item;
     });
     root.replaceChildren(...items);
+    showBalances();
+  }
+
+  /**
+   * Show the balance of every provider whose base URL and key are saved, so a redraw never sends a key to an address still being typed.
+   */
+  function showBalances () {
+    for (const item of root.querySelectorAll('.provider')) {
+      const provider = findProvider(item.dataset.id);
+      if (provider && !balanceAsks.has(item) && isSaved(provider, getState().keys[provider.id])) {
+        showBalance(item, provider);
+      }
+    }
+  }
+
+  /**
+   * Show under the provider's name what its API key has left or spent, when the provider reports it.
+   * @param {HTMLElement} item
+   * @param {{ id: string, preset?: string, baseUrl: string }} provider
+   */
+  function showBalance (item, provider) {
+    const ask = {};
+    balanceAsks.set(item, ask);
+    readBalance({ ...provider, apiKey: getState().keys[provider.id] }).then((balance) => {
+      const name = item.querySelector('.provider-name');
+      if (balanceAsks.get(item) !== ask || !name) {
+        return;
+      }
+      if (!balance) {
+        clearBalance(item);
+
+        return;
+      }
+      const line = name.querySelector('.provider-balance') ?? name.appendChild(document.createElement('span'));
+      line.className = 'provider-balance';
+      line.textContent = t(balance.kind === 'left' ? 'options.balanceLeft' : 'options.balanceSpent', { amount: new Intl.NumberFormat(currentLocale(), { style: 'currency', currency: balance.currency }).format(balance.value) });
+    }).catch(() => {});
+  }
+
+  /**
+   * Drop the balance line and any reading still on its way, once the key or base URL it belongs to changes.
+   * @param {HTMLElement} item
+   */
+  function clearBalance (item) {
+    balanceAsks.delete(item);
+    item.querySelector('.provider-balance')?.remove();
   }
 
   /**
@@ -264,6 +312,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (!provider.defaultModel) {
         item.querySelector('[data-field="defaultModel"]').focus();
       }
+      showBalance(item, provider);
     } catch (error) {
       if (isStale()) {
         return;
@@ -322,6 +371,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       tasks.render();
     } else if (field === 'key') {
       getState().keys[id] = cleanKey(event.target.value);
+      clearBalance(item);
     } else {
       const provider = findProvider(id);
       provider[field] = event.target.value.trim();
@@ -330,6 +380,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         tasks.render();
       } else if (field === 'baseUrl') {
         baseUrlEdits.set(provider, (baseUrlEdits.get(provider) ?? 0) + 1);
+        clearBalance(item);
         item.querySelector('.provider-name span').textContent = provider.baseUrl || t('options.noBaseUrl');
         item.querySelector('.result').className = 'result';
         item.querySelector('.result').textContent = '';
@@ -374,5 +425,5 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     (input.matches('input, textarea') ? input : input.querySelector('input') ?? input).focus();
   }
 
-  return { render: renderProviders, add: addProvider, showField };
+  return { render: renderProviders, add: addProvider, showField, showBalances };
 }

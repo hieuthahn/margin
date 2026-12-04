@@ -108,7 +108,7 @@ const taskTable = mountTaskTable({
   onChange: () => changed(),
 });
 const accountLists = mountAccounts({ getState: () => state, onChange: () => changed() });
-const providerList = mountProviderList({ root: providerRoot, getState: () => state, findProvider, labelOf, buildModelPicker, accounts: accountLists, tasks: taskTable, onChange: () => changed() });
+const providerList = mountProviderList({ root: providerRoot, getState: () => state, findProvider, labelOf, buildModelPicker, accounts: accountLists, tasks: taskTable, onChange: () => changed(), isSaved: isSavedProvider });
 /**
  * Build a searchable model picker for an API provider that also accepts a typed model id.
  * @param {string} providerId
@@ -197,6 +197,18 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   mcpManager.set(mcpServers, mcpHeaders);
   providerList.render();
   taskTable.render();
+}
+
+/**
+ * Tell whether a provider's base URL and key are the saved ones.
+ * @param {{ id: string, baseUrl: string }} provider
+ * @param {string | undefined} key
+ * @returns {boolean}
+ */
+function isSavedProvider ({ id, baseUrl }, key) {
+  const saved = JSON.parse(savedSnapshot || '{}');
+
+  return Boolean(key) && saved.keys?.[id] === key && Boolean(saved.settings?.providers.some((provider) => provider.id === id && provider.baseUrl === baseUrl));
 }
 
 /**
@@ -380,6 +392,7 @@ form.addEventListener('submit', async (event) => {
   await originAccess;
   savedSnapshot = JSON.stringify(readForm());
   updateSaveState();
+  providerList.showBalances();
   status.classList.remove('is-error');
   status.textContent = t('options.saved');
   if (uiLanguageChanged) {
@@ -419,6 +432,7 @@ document.getElementById('reset').addEventListener('click', () => {
 fillForm(await loadSettings(), await loadProviderKeys(), await loadSkills(), await loadBrowserTools(), await loadWebhookTools(), await loadWebhookHeaders(), await loadMcpServers(), await loadMcpHeaders());
 savedSnapshot = JSON.stringify(readForm());
 updateSaveState();
+providerList.showBalances();
 showModelsFetched();
 syncCliModels().catch(() => {});
 installTooltips();
