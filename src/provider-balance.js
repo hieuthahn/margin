@@ -55,14 +55,14 @@ export function parseBalance (preset, body, baseUrl) {
 }
 
 /**
- * Keep the amounts that are real numbers in a named currency, or null when none is.
+ * Keep the amounts that are real numbers in an ISO currency, or null when none is.
  * @param {'left' | 'spent'} kind
  * @param {Array<[unknown, unknown]>} pairs value and currency
  * @returns {Balance | null}
  */
 function balanceOf (kind, pairs) {
   const amounts = pairs
-    .filter(([value, currency]) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && typeof currency === 'string')
+    .filter(([value, currency]) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && /^[A-Z]{3}$/.test(String(currency)))
     .map(([value, currency]) => ({ value: Number(value), currency }));
 
   return amounts.length ? { kind, amounts } : null;

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { setup, ok, ext, showPane } from '../harness.mjs';
 
 const replies = {
-  '/multi/user/balance': { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '2.00' }, { currency: 'CNY', total_balance: '30.00' }] },
+  '/multi/user/balance': { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '2.00' }, { currency: 'CNY', total_balance: '30.00' }, { currency: '', total_balance: '5.00' }] },
   '/models': { data: [{ id: 'm-a' }] },
   '/capped/api/v1/key': { data: { limit: 20, limit_remaining: 7.25, effective_budget: { remaining_usd: 3.5 }, usage: 12.75 } },
   '/user/balance': { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.40', granted_balance: '0.00', topped_up_balance: '12.40' }] },
@@ -92,6 +92,7 @@ await options.clock.fastForward('02:00');
 await options.dragAndDrop('.provider[data-id="ds"] .drag-handle', '.provider[data-id="km"] .drag-handle').catch(() => {});
 await options.waitForTimeout(500);
 ok('a redraw after a while reads the balance again', hits.slice(beforeClock).some((hit) => hit.url === '/user/balance'), JSON.stringify(hits.slice(beforeClock)));
+const badBeforeTyping = hits.filter((hit) => hit.url.startsWith('/bad')).length;
 await options.fill('.provider[data-id="ds"] [data-field="key"]', 'other');
 ok('editing the key drops the old balance', (await lines()).ds.length === 0);
 await options.fill('.provider[data-id="ds"] [data-field="key"]', 'k');
@@ -101,12 +102,12 @@ await options.fill('.provider[data-id="ds"] [data-field="key"]', 'other');
 await options.evaluate(() => document.querySelector('.provider[data-id="or"] [data-action="edit"]').click());
 await options.fill('.provider[data-id="or"] [data-field="baseUrl"]', `${base}/moved/api/v1`);
 ok('editing the base URL drops the old balance', (await lines()).or.length === 0);
+ok('typing does not ask again for a rejected key', hits.filter((hit) => hit.url.startsWith('/bad')).length === badBeforeTyping, JSON.stringify(hits.filter((hit) => hit.url.startsWith('/bad'))));
 await options.click('.provider[data-id="or"] [data-action="test"]');
 await options.waitForTimeout(800);
 await options.dragAndDrop('.provider[data-id="ds"] .drag-handle', '.provider[data-id="km"] .drag-handle').catch(() => {});
 await options.waitForTimeout(500);
 ok('no balance call goes to an unsaved key or base URL, even after Test', !hits.some((hit) => hit.url === '/moved/api/v1/key' || hit.auth === 'Bearer other'), JSON.stringify(hits));
-ok('typing does not ask again for a rejected key', hits.filter((hit) => hit.url.startsWith('/bad')).length <= 3, JSON.stringify(hits.filter((hit) => hit.url.startsWith('/bad'))));
 ok('a redraw shows no balance for unsaved edits', (await lines()).ds.length === 0 && (await lines()).or.length === 0);
 await options.fill('.provider[data-id="ds"] [data-field="key"]', 'k');
 await options.click('form .save');
@@ -115,6 +116,11 @@ ok('saving shows the balance of the saved key again', /^Còn 12,40/.test((await 
 await options.evaluate((url) => { document.querySelector('form .save').click(); const input = document.querySelector('.provider[data-id="or"] [data-field="baseUrl"]'); input.value = url; input.dispatchEvent(new Event('input', { bubbles: true })); }, `${base}/race/api/v1`);
 await options.waitForTimeout(800);
 ok('an edit made while saving is not taken as saved', !hits.some((hit) => hit.url.startsWith('/race')) && !(await options.$eval('form .save', (button) => button.disabled)), JSON.stringify(hits.slice(-3)));
+await options.clock.fastForward('02:00');
+const beforeSave = hits.length;
+await options.evaluate(() => { const box = document.getElementById('closeOutside'); box.checked = !box.checked; box.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('form .save').click(); });
+await options.waitForTimeout(800);
+ok('saving after a while reads a shown balance again', hits.slice(beforeSave).some((hit) => hit.url === '/v1/users/me/balance'), JSON.stringify(hits.slice(beforeSave)));
 const list = await options.locator('.provider[data-id="ds"]').boundingBox();
 const clip = { x: list.x, y: list.y, width: list.width, height: list.height * 3.2 };
 await options.screenshot({ path: 'providerbalance.png', clip });

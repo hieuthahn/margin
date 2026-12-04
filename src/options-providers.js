@@ -195,7 +195,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
   function showBalances (items = root.querySelectorAll('.provider')) {
     for (const item of items) {
       const provider = findProvider(item.dataset.id);
-      if (provider && !balanceAsks.has(item) && isSaved(provider, getState().keys[provider.id])) {
+      if (provider && isSaved(provider, getState().keys[provider.id])) {
         showBalance(item, provider);
       }
     }
