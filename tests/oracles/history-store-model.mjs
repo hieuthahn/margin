@@ -186,7 +186,8 @@ function save (world, copy) {
 }
 
 /**
- * Undo a delete: put the chat back unchanged inside the window, under the same cap as a new save.
+ * Undo a delete: put the chat back unchanged inside the window, under the same cap as a new save, but never by
+ * dropping a chat newer than the one it brings back.
  * @param {object} world
  * @param {number} removal
  * @returns {object}
@@ -205,9 +206,13 @@ function restore (world, removal) {
 
     return { ok: false, reason: 'exists' };
   }
-  if (!fit(world.stored, tomb.id, structuredClone(tomb.record), true)) {
+  const after = new Map(world.stored);
+  const placed = fit(after, tomb.id, structuredClone(tomb.record), true);
+  const dropsNewer = [...world.stored].some(([id, record]) => !after.has(id) && record.updatedAt > tomb.record.updatedAt);
+  if (!placed || dropsNewer) {
     return { ok: false, reason: 'full' };
   }
+  world.stored = after;
   tomb.stored = false;
   write(world);
 
