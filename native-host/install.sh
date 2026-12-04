@@ -97,7 +97,7 @@ find_bin() {
       return 0
     fi
   done < <(ls -1 "$HOME/.nvm/versions/node" 2>/dev/null | grep -E '^v[0-9]+' | sort -t. -k1.2,1nr -k2,2nr -k3,3nr)
-  for dir in /opt/homebrew/bin /usr/local/bin; do
+  for dir in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do
     if [ -x "$dir/$name" ]; then
       echo "$dir/$name"
       return 0
