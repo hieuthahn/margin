@@ -55,6 +55,11 @@ rm -rf "$NVM_DIR_FAKE/v24.3.0"
 expect "v24 beats v9 numerically, not alphabetically" "ran=$NVM_DIR_FAKE/v24/bin/node"
 rm -rf "$NVM_DIR_FAKE/v24"
 expect "v9 is used when it is the only nvm version" "ran=$NVM_DIR_FAKE/v9.11.2/bin/node"
+rm -f "$NVM_DIR_FAKE/v9.11.2/bin/codex" "$INSTALLED_BIN/codex"
+fake_tool "$FAKE_HOME/.local/bin" codex
+expect "codex from the standalone installer in ~/.local/bin is found when nvm has none" "codex=$FAKE_HOME/.local/bin/codex"
+rm -rf "$FAKE_HOME/.local"
+fake_tool "$INSTALLED_BIN" codex
 
 rm -rf "$FAKE_HOME/.nvm"
 fake_tool "$BREW_BIN" node
