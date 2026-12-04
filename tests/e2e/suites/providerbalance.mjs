@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { setup, ok, ext, showPane } from '../harness.mjs';
 
 const replies = {
-  '/multi/user/balance': { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '2.00' }, { currency: 'CNY', total_balance: '30.00' }, { currency: '', total_balance: '5.00' }] },
+  '/multi/user/balance': { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '2.00' }, { currency: 'cny', total_balance: '30.00' }, { currency: '', total_balance: '5.00' }, { currency: ['EUR'], total_balance: '7.00' }] },
   '/models': { data: [{ id: 'm-a' }] },
   '/capped/api/v1/key': { data: { limit: 20, limit_remaining: 7.25, effective_budget: { remaining_usd: 3.5 }, usage: 12.75 } },
   '/user/balance': { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.40', granted_balance: '0.00', topped_up_balance: '12.40' }] },
@@ -71,7 +71,7 @@ ok('DeepSeek shows what is left', shown.ds?.length === 1 && /^Còn 12,40/.test(s
 ok('OpenRouter with no cap shows what was spent', shown.or?.length === 1 && /^Đã dùng 1,50/.test(shown.or[0]), JSON.stringify(shown.or));
 ok('OpenRouter with a budget shows the budget that runs out first', shown.orcap?.length === 1 && /^Còn 3,50/.test(shown.orcap[0]), JSON.stringify(shown.orcap));
 ok('Kimi shows what is left', shown.km?.length === 1 && /^Còn 49,59/.test(shown.km[0]), JSON.stringify(shown.km));
-ok('DeepSeek shows every currency that has money left', shown.multi?.length === 1 && /2,00/.test(shown.multi[0]) && /30,00/.test(shown.multi[0]), JSON.stringify(shown.multi));
+ok('DeepSeek shows every currency that has money left', shown.multi?.length === 1 && /2,00/.test(shown.multi[0]) && /30,00/.test(shown.multi[0]) && !/7,00/.test(shown.multi[0]), JSON.stringify(shown.multi));
 ok('a failed reading shows nothing at first', shown.flaky?.length === 0);
 ok('a provider with no balance API shows nothing', shown.gm?.length === 0);
 ok('a rejected key shows nothing', shown.bad?.length === 0);

@@ -62,8 +62,8 @@ export function parseBalance (preset, body, baseUrl) {
  */
 function balanceOf (kind, pairs) {
   const amounts = pairs
-    .filter(([value, currency]) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && /^[A-Z]{3}$/.test(String(currency)))
-    .map(([value, currency]) => ({ value: Number(value), currency }));
+    .filter(([value, currency]) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && typeof currency === 'string' && /^[a-z]{3}$/i.test(currency))
+    .map(([value, currency]) => ({ value: Number(value), currency: currency.toUpperCase() }));
 
   return amounts.length ? { kind, amounts } : null;
 }
