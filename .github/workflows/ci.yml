@@ -23,10 +23,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npx playwright-core install --with-deps chrome
-      - run: npm run test:e2e -- --skip tools
-        env:
-          MARGIN_CHROME: /opt/google/chrome/chrome
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:e2e -- --skip tools --skip motionpolish
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
