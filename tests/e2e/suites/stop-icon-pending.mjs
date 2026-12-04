@@ -28,22 +28,29 @@ const icons = () => panel.evaluate(() => ({
   aria: document.getElementById('send').getAttribute('aria-label'),
 }));
 
+const settle = (stop) => panel.waitForFunction((wantStop) => {
+  const opacity = (selector) => getComputedStyle(document.querySelector(selector)).opacity;
+
+  return opacity('#send .stop-icon') === (wantStop ? '1' : '0') && opacity('#send .send-icon') === (wantStop ? '0' : '1');
+}, stop, { timeout: 5000 }).catch(() => {});
+
+await settle(true);
 const whilePending = await icons();
 ok('Stop icon is visible and Send icon is hidden while only a file read is pending', whilePending.stopOpacity === '1' && whilePending.sendOpacity === '0' && whilePending.aria === 'Dừng', JSON.stringify(whilePending));
 
 await panel.fill('#prompt', 'Drafting next');
-await panel.waitForTimeout(260);
+await settle(false);
 const whileDrafting = await icons();
 ok('Send icon returns while drafting another message during pending read', whileDrafting.sendOpacity === '1' && whileDrafting.stopOpacity === '0', JSON.stringify(whileDrafting));
 
 await panel.fill('#prompt', '');
-await panel.waitForTimeout(260);
+await settle(true);
 const backToStop = await icons();
 ok('Stop icon returns when draft is cleared during pending read', backToStop.stopOpacity === '1' && backToStop.sendOpacity === '0', JSON.stringify(backToStop));
 
 await panel.click('#send');
 await panel.evaluate(() => { window.__release?.(); });
-await panel.waitForTimeout(260);
+await settle(false);
 const afterCancel = await icons();
 ok('Send icon returns after cancelling pending read', afterCancel.sendOpacity === '1' && afterCancel.stopOpacity === '0', JSON.stringify(afterCancel));
 
