@@ -658,6 +658,14 @@ body.busy .quick-action {
   cursor: pointer;
 }
 
-.wait-switch:hover {
-  background: var(--surface-hover);
+@media (hover: hover) and (pointer: fine) {
+  .wait-switch:hover {
+    background: var(--surface-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggestion {
+    animation-name: block-in;
+  }
 }

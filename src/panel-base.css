@@ -76,10 +76,12 @@ html {
 .claim-row button:active,
 .tips-hide:active,
 .context-remove:active,
+.history-undo-button:active,
 .tools-row:active {
   transform: scale(0.97);
 }
 
+.context-include:active,
 .dd-opt:active,
 .design-md-findings summary:active,
 .onboard-advanced summary:active {
