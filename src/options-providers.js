@@ -232,6 +232,14 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (isStale()) {
         return;
       }
+      let fastest;
+      if (!provider.defaultModel && provider.preset === 'gemini') {
+        result.textContent = t('options.testingSpeed');
+        fastest = await pickFastGeminiModel({ baseUrl, apiKey, models });
+      }
+      if (isStale()) {
+        return;
+      }
       provider.models = models;
       if (Object.keys(details).length) {
         provider.modelDetails = details;
@@ -240,12 +248,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       }
       refreshModelPickers(id, models);
       let probed = false;
-      if (!provider.defaultModel && provider.preset === 'gemini') {
-        result.textContent = t('options.testingSpeed');
-        const fastest = await pickFastGeminiModel({ baseUrl, apiKey, models });
-        if (isStale()) {
-          return;
-        }
+      if (fastest) {
         ({ model: provider.defaultModel, probed } = fastest);
         item.querySelector('[data-field="defaultModel"]').value = provider.defaultModel;
         tasks.applyDefaultModel(id, provider.defaultModel);
