@@ -1,6 +1,6 @@
 # Margin privacy policy
 
-Updated on 2 December 2026. [Tiếng Việt](PRIVACY.vi.md)
+Updated on 4 December 2026. [Tiếng Việt](PRIVACY.vi.md)
 
 Margin has no server and no account. Its authors collect nothing: no analytics, no crash reports, no usage counts. Margin sends what you share only to the AI provider you choose.
 
@@ -49,8 +49,8 @@ When you turn on page tools, the API provider you picked may ask to run a tool t
 | Site access (optional) | `http://*/*`, `https://*/*` | Reads another site or calls a provider's API only after you allow that site, or after you turn on Read every site. |
 | Tab groups (optional) | `tabGroups` | Lists your tab groups for `@`, asked together with Read every site. Margin sees the address and title of a tab only on sites you allowed. |
 | Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex, Claude Code, and your browser tools, only after you allow it. |
-| Sign-in window (optional) | `identity` | Opens the sign-in page of an MCP server that uses OAuth when you press **Check tools**. Margin keeps the tokens on your device, apart from the server list, and sends them only to that server. |
-| Storage and side panel | `storage`, `unlimitedStorage`, `sidePanel` | Stores the data above and shows the sidebar. |
+| Sign-in window (optional in Chrome) | `identity` | Opens the sign-in page of an MCP server that uses OAuth when you press **Check tools**. Firefox grants it at install, because it does not allow it as an optional permission. Margin keeps the tokens on your device, apart from the server list, and sends them only to that server. |
+| Storage and side panel | `storage`, `unlimitedStorage`, `sidePanel` (Chrome only) | Stores the data above and shows the sidebar. Firefox shows it through its own sidebar without a permission. |
 | Cached tab icons | `favicon` | Reads tab icons from the browser's local `/_favicon/` cache for the page chip and `@` list without contacting the site. |
 
 ## Children
