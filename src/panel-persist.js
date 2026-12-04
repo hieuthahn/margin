@@ -1,4 +1,4 @@
-import { discardConversation, isDeleted, saveConversation } from './history-store.js';
+import { countChange, discardConversation, isDeleted, saveConversation, undoInPendingSaves } from './history-store.js';
 import { noteConflict, returnQueueToComposer } from './panel-claim.js';
 import { resetThread } from './panel-history.js';
 import { returnPendingSubmits } from './panel-session.js';
@@ -78,19 +78,27 @@ export function setField (record, field, value) {
   } else {
     record[field] = value;
   }
+  change.madeAt = countChange();
+  const putBack = (target) => {
+    if (!target || target[field] !== value) {
+      return;
+    }
+    if (change.had) {
+      target[field] = change.before;
+    } else {
+      delete target[field];
+    }
+  };
   const leave = () => queue.splice(queue.indexOf(change), 1);
   const undo = () => {
     const index = queue.indexOf(change);
     leave();
     const next = queue[index];
+    undoInPendingSaves(change.madeAt, ({ twinOf }) => putBack(twinOf(record)), next?.madeAt);
     if (next) {
-      Object.assign(next, change);
-    } else if (record[field] === value) {
-      if (change.had) {
-        record[field] = change.before;
-      } else {
-        delete record[field];
-      }
+      Object.assign(next, { had: change.had, before: change.before });
+    } else {
+      putBack(record);
     }
   };
   undo.settle = leave;

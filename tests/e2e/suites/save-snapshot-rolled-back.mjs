@@ -70,6 +70,9 @@ const after = await stored();
 ok('the failed Retry puts all four messages back on screen', screen.messages === 4, String(screen.messages));
 ok('storage keeps the messages the screen shows', after?.messages.length === screen.messages, JSON.stringify(after?.messages.map((entry) => entry.id)));
 ok('storage keeps the rating the screen shows', (after?.messages.find((entry) => entry.id === 'sr-a0')?.feedback ?? null) === screen.rating, `${JSON.stringify(after?.messages.find((entry) => entry.id === 'sr-a0'))} vs ${screen.rating}`);
+ok('the failed Dislike leaves the saved Like on screen', screen.rating === 'up', String(screen.rating));
+ok('storage keeps the saved Like after the failed Dislike', after?.messages.find((entry) => entry.id === 'sr-a0')?.feedback === 'up', JSON.stringify(after?.messages.find((entry) => entry.id === 'sr-a0')));
+ok('storage keeps all four messages after the failed Retry', JSON.stringify(after?.messages.map((entry) => entry.id)) === JSON.stringify(['sr-u0', 'sr-a0', 'sr-u1', 'sr-a1']), JSON.stringify(after?.messages.map((entry) => entry.id)));
 
 await page.close();
 await context.close();

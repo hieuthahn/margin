@@ -4,7 +4,7 @@ import { currentLocale, t } from './i18n.js';
 import { tablesToTsv } from './table-export.js';
 import { compactCount } from './panel-bar.js';
 import { buildDesignMdCard, extractDesignMd, withoutDownloadAsks } from './design-md.js';
-import { saveConversation } from './history-store.js';
+import { countChange, saveConversation, undoInPendingSaves } from './history-store.js';
 import { leaveDeletedChat, saveChange, setField, touchConversation } from './panel-persist.js';
 import { applyReadOnly, flushClaims, noteConflict } from './panel-claim.js';
 import { state } from './panel-state.js';
@@ -239,12 +239,19 @@ export async function saveMessage (role, text, extra = {}, conversation = state.
   }
   const message = { id: crypto.randomUUID(), role, text, ...(role === 'user' ? { sentAt: Date.now() } : {}), ...extra };
   conversation.messages.push(message);
+  const pushedAt = countChange();
   const changes = [...Object.entries(session ?? {}).map(([provider, id]) => setField(conversation.sessions, provider, id)), touchConversation(conversation)];
   const rollBack = () => {
     const index = conversation.messages.lastIndexOf(message);
     if (index !== -1) {
       conversation.messages.splice(index, 1);
     }
+    undoInPendingSaves(pushedAt, ({ copy, twinOf }) => {
+      const at = copy.messages.indexOf(twinOf(message));
+      if (at !== -1) {
+        copy.messages.splice(at, 1);
+      }
+    });
     for (const undo of changes) {
       undo();
     }

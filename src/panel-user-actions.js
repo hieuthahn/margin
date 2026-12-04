@@ -5,6 +5,7 @@ import { currentLocale, t } from './i18n.js';
 import { createComposer } from './composer-editor.js';
 import { resetThread } from './panel-history.js';
 import { state } from './panel-state.js';
+import { countChange, undoInPendingSaves } from './history-store.js';
 import { appendMessage, buildActionButton } from './panel-messages.js';
 import { beginRewind, discardPersisted, leaveDeletedChat, leaveIfDeleted, persistConversation, setField, touchConversation } from './panel-persist.js';
 
@@ -278,6 +279,7 @@ export async function rewindTo (element) {
   }
   element.remove();
   const removed = conversation.messages.splice(index);
+  const removedAt = countChange();
   const changes = [...Object.keys(conversation.sessions).map((provider) => setField(conversation.sessions, provider, undefined)), touchConversation(conversation)];
   const rewind = { removed, detached };
   pendingRewinds.add(rewind);
@@ -286,6 +288,11 @@ export async function rewindTo (element) {
     for (const undo of changes) {
       undo();
     }
+    undoInPendingSaves(removedAt, ({ copy, twinOf, adopt }) => {
+      if (before === undefined || copy.messages.includes(twinOf(before))) {
+        insertAfter(copy.messages, before && twinOf(before), removed.map(adopt));
+      }
+    });
     if (insertAfter(conversation.messages, before, removed)) {
       if (state.conversation !== conversation) {
         return;
