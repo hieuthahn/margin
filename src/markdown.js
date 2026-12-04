@@ -224,6 +224,9 @@ function nextReveal (markdown, shown) {
   return space === -1 ? markdown.length : target + space;
 }
 
+/** Hidden tabs draw no frames, so a drain stops waiting for the reveal after this long without one. */
+const FRAME_STALL_MS = 250;
+
 /**
  * Render streamed Markdown without re-rendering finished blocks, revealing words at an even pace with a soft fade.
  * @param {HTMLElement} container
@@ -247,9 +250,11 @@ export function createStreamRenderer (container, streamOptions = {}) {
   let frame = 0;
   let finished = false;
   let drained = null;
+  let renderedAt = 0;
 
   const render = () => {
     frame = 0;
+    renderedAt = performance.now();
     if (finished) {
       return;
     }
@@ -286,6 +291,20 @@ export function createStreamRenderer (container, streamOptions = {}) {
     }
   };
 
+  const releaseWhenFramesStall = (since) => {
+    setTimeout(() => {
+      if (!drained) {
+        return;
+      }
+      if (performance.now() - Math.max(renderedAt, since) >= FRAME_STALL_MS) {
+        drained.resolve();
+        drained = null;
+      } else {
+        releaseWhenFramesStall(since);
+      }
+    }, FRAME_STALL_MS);
+  };
+
   return {
     push (text) {
       raw += text;
@@ -307,6 +326,7 @@ export function createStreamRenderer (container, streamOptions = {}) {
       if (!frame) {
         frame = requestAnimationFrame(render);
       }
+      releaseWhenFramesStall(performance.now());
 
       return drained.promise;
     },
