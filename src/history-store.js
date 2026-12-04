@@ -301,8 +301,22 @@ export async function untilTombstoneExpiry () {
 }
 
 /**
+ * Tell whether cutting storage to the cap drops a conversation updated after the given time.
+ * @param {Array<Conversation>} before
+ * @param {Array<Conversation>} after
+ * @param {number} updatedAt
+ * @returns {boolean}
+ */
+function dropsNewer (before, after, updatedAt) {
+  const kept = new Set(after.map((conversation) => conversation.id));
+
+  return before.some((conversation) => !kept.has(conversation.id) && conversation.updatedAt > updatedAt);
+}
+
+/**
  * Put a deleted conversation back when its tombstone is the latest for the id, still inside the Undo window and the id is absent from storage.
- * A refusal because the pinned chats leave no room keeps the tombstone and its original delete time.
+ * It refuses full when the pinned chats leave no room or when it would drop a chat newer than the restored one,
+ * keeping the tombstone and its original delete time.
  * @param {string} token the token removeConversation returned
  * @returns {Promise<{ ok: true } | { ok: false, reason: 'unknown' | 'expired' | 'exists' | 'full' }>}
  */
@@ -325,7 +339,7 @@ export async function restoreConversation (token) {
       return { ok: false, reason: 'exists' };
     }
     const conversations = capConversations([tombstone.conversation, ...stored], tombstone.id, true);
-    if (!conversations) {
+    if (!conversations || dropsNewer(stored, conversations, tombstone.conversation.updatedAt)) {
       return { ok: false, reason: 'full' };
     }
     await chrome.storage.local.set({ [STORAGE_KEY]: conversations, [TOMBSTONE_KEY]: remaining });

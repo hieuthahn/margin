@@ -65,6 +65,22 @@ await panel.click(`${undoRow(roomy.id)} .history-undo-button`);
 await panel.waitForSelector(`.history-row[data-id="${roomy.id}"]`, { timeout: 5000 }).catch(() => null);
 const afterRoomy = await stored();
 ok('undo with one slot left keeps the restored chat and drops the older unpinned one', afterRoomy.length === 300 && afterRoomy.some((entry) => entry.id === roomy.id) && !afterRoomy.some((entry) => entry.id === bystander.id), `${afterRoomy.length}`);
+const olderVictim = conv({ title: 'Older victim', at: Date.now() - 9000 });
+const newer = conv({ title: 'Written after the delete', at: Date.now() - 1000 });
+await seed(sw, [...crowd(299, true), olderVictim]);
+await reopenHistory();
+await panel.hover(`.history-row[data-id="${olderVictim.id}"]`);
+await panel.click(`.history-row[data-id="${olderVictim.id}"] .history-delete`);
+await panel.waitForSelector(undoRow(olderVictim.id));
+await sw.evaluate(async (extra) => {
+  const { conversations } = await chrome.storage.local.get('conversations');
+  await chrome.storage.local.set({ conversations: [extra, ...conversations] });
+}, newer);
+await panel.click(`${undoRow(olderVictim.id)} .history-undo-button`);
+await panel.waitForFunction((selector) => /đầy/.test(document.querySelector(`${selector} .history-undo-text`)?.textContent ?? ''), undoRow(olderVictim.id), { timeout: 10000 }).catch(() => null);
+const afterNewer = await stored();
+ok('undo never drops a chat newer than the restored one and says the storage is full', afterNewer.length === 300 && afterNewer.some((entry) => entry.id === newer.id) && !afterNewer.some((entry) => entry.id === olderVictim.id) && /đầy.*cũ hơn/.test(await undoText(olderVictim.id).catch(() => '')), `${afterNewer.length}`);
+
 const retryVictim = conv({ title: 'Retry victim', at: Date.now() - 5000 });
 const retryPinned = crowd(299, true);
 await seed(sw, [...retryPinned, retryVictim]);

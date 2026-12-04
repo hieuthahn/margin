@@ -11,10 +11,13 @@ restoreConversation(tokenOfChatStoredAgain)  // → { ok: false, reason: 'exists
 setPinned(otherId, true)                     // 8000 ms after a delete: its tombstone leaves storage
 saveConversation(newChat)                    // → { ok: false, reason: 'full' } when 300 pinned chats leave no room
 restoreConversation(token)                   // → { ok: true }, dropping the oldest other unpinned chat at 300
+restoreConversation(token)                   // → { ok: false, reason: 'full' } when that chat is newer than the deleted one
 ```
 
-Which chat does an Undo drop when storage is full? The oldest unpinned one, as a new save would. When the pinned
-chats leave no room it answers `full` and keeps its token, so unpinning a chat and pressing Undo again still works.
+Which chat does an Undo drop when storage is full? The oldest unpinned one, as a new save would, but only when it is
+older than the chat the Undo brings back: an Undo never pushes out a chat the user wrote after the delete. When the
+pinned chats leave no room, or the only chat to drop is newer, it answers `full` and keeps its token, so unpinning a
+chat and pressing Undo again still works.
 
 The laws, from the JSDoc of `src/history-store.js` and its e2e suites:
 - undo window: for every delete, its token brings back exactly the deleted chat once, before 8000 ms pass; at 8000 ms
@@ -24,7 +27,8 @@ The laws, from the JSDoc of `src/history-store.js` and its e2e suites:
   the next write", "... a saved turn", "... on the next delete").
 - storage cap: storage never holds more than 300 chats; a save or an Undo keeps every pinned chat and the chat it
   writes, drops only the oldest other unpinned chats, and refuses `full`, keeping the token, when the pinned chats
-  leave no room (`tests/e2e/suites/history-cap-keeps.mjs`, "undo with one slot left keeps the restored chat and drops
+  leave no room. An Undo also refuses `full` when it would drop a chat newer than the one it restores (decision by
+  Hieu Thanh, GitHub hieuthahn, 2026-12-04) (`tests/e2e/suites/history-cap-keeps.mjs`, "undo with one slot left keeps the restored chat and drops
   the older unpinned one", "retrying the Undo after unpinning a chat restores the deleted chat").
 
 The model in `history-store-model.mjs` and the driver in `history-store-harness.mjs` are shared with the save oracle.
@@ -47,6 +51,7 @@ const constructed = [
   story('cap evicts', ['cap evicted'], 300, 'some', [act('create'), act('edit'), act('save')]),
   story('cap full', ['save full'], 300, 'all', [act('create'), act('edit'), act('save')]),
   story('undo at cap', ['undo evicted'], 300, 'some', [act('remove'), act('create'), act('edit'), act('save'), act('restore')]),
+  story('undo keeps newer', ['undo full'], 300, 'all', [act('remove'), act('create'), act('edit'), act('save'), act('restore')]),
   story('undo full retried', ['undo full', 'undo retried'], 300, 'all', [act('remove'), act('create'), act('edit'), act('save'), act('pin', 0, 0, true), act('restore'), act('pin', 1, 1), act('restore')]),
 ];
 
@@ -66,8 +71,8 @@ oracleProperty({
   id: 'history-store.cap',
   ...shared({
     law: LAWS.cap,
-    statement: 'Storage never holds more than 300 chats: a save or an Undo keeps every pinned chat, the chat it writes and the newest other unpinned chats, and refuses full, keeping the token, when the pinned ones leave no room.',
-    authority: 'src/history-store.js capConversations and restoreConversation JSDoc; tests/e2e/suites/history-cap-keeps.mjs: "undo with one slot left keeps the restored chat and drops the older unpinned one".',
+    statement: 'Storage never holds more than 300 chats: a save or an Undo keeps every pinned chat, the chat it writes and the newest other unpinned chats, and refuses full, keeping the token, when the pinned ones leave no room or when an Undo would drop a chat newer than the one it restores.',
+    authority: 'src/history-store.js capConversations and restoreConversation JSDoc; tests/e2e/suites/history-cap-keeps.mjs: "undo with one slot left keeps the restored chat and drops the older unpinned one"; decision by Hieu Thanh (GitHub hieuthahn), 2026-12-04: an Undo refuses full rather than drop a newer chat.',
     calibration: { name: 'full save reported as saved', history: { constructed: 'cap full' }, corrupt: corrupt(resultIs('save', 'full'), okInstead) },
     constructed,
   }),
