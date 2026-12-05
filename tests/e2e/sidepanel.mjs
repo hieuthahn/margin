@@ -55,6 +55,7 @@ export async function launchSidePanel () {
     globalThis.openAsync = open;
     chrome.sidePanel.open = (options) => new Promise((resolve, reject) => {
       globalThis.openCalls.push({ options, resolve, reject });
+      chrome.sidePanel.getOptions({ tabId: options.tabId }).then(({ enabled }) => enabled || reject(new Error(`No active side panel for tabId: ${options.tabId}`)));
     });
   });
   const tabIdOf = (needle) => sw.evaluate(async (match) => (await chrome.tabs.query({})).find((tab) => (tab.url ?? '').includes(match))?.id, needle);
