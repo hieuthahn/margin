@@ -60,6 +60,7 @@ const paint = await panel.evaluate(() => {
   return { current: read('seed-2'), hovered: read('seed-3'), idle: read('seed-4') };
 });
 ok('hover and current look different from each other and from an idle row', new Set([paint.current.background, paint.hovered.background, paint.idle.background]).size === 3 && paint.current.shadow !== 'none' && paint.hovered.shadow === 'none', JSON.stringify(paint));
+ok('the current row is ringed on every side, so the mark holds in right-to-left text', / 0px 0px 0px [1-9][\d.]*px inset$/.test(paint.current.shadow), paint.current.shadow);
 const gaps = await panel.$$eval('.history-row', (rows) => rows.slice(1).map((row, index) => row.getBoundingClientRect().top - rows[index].getBoundingClientRect().bottom).filter((value, index) => rows[index].nextElementSibling === rows[index + 1]));
 ok('every pair of adjacent rows has a non-zero gap', gaps.length > 0 && gaps.every((value) => value > 0), JSON.stringify(gaps));
 await panel.hover('.history-row[data-id="seed-3"] .history-item');

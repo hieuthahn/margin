@@ -114,6 +114,8 @@ export const VI_SETTINGS = Object.freeze({
     'options.accountsSingle': 'Máy này chỉ có một tài khoản đã đăng nhập. Đăng nhập thêm vào thư mục ~/.claude-* hoặc ~/.codex-* để Margin tự chuyển khi gần hết limit.',
     'options.accountsLoading': 'Đang tìm tài khoản…',
     'options.accountUsed': 'Đã dùng {percent}%',
+    'options.balanceLeft': 'Còn {amount}',
+    'options.balanceSpent': 'Đã dùng {amount}',
     'options.accountLastOn': 'Cần ít nhất một tài khoản đang bật.',
     'options.remove': 'Xóa',
     'options.removeConfirm': 'Xóa dịch vụ {name} cùng API key của nó?',
