@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock } from '../mock.mjs';
-import { ext, ok, panelUrl, showPane } from '../harness.mjs';
+import { ext, ok, panelUrl, runSkill, showPane, showAllSkills } from '../harness.mjs';
 import { textContrast } from '../contrast.mjs';
 
 const shotsDir = process.env.MARGIN_SHOTS_DIR || '';
@@ -42,7 +42,7 @@ const locked = await panel.evaluate(() => {
   const prompt = document.getElementById('prompt');
   const send = document.getElementById('send');
   const onboard = document.getElementById('onboard');
-  const buttons = [...presets.querySelectorAll('.preset, .preset-group')];
+  const buttons = [...presets.querySelectorAll('.preset, .preset-open')];
 
   return {
     presetsInert: presets.inert && presets.classList.contains('is-inert'),
@@ -85,7 +85,7 @@ const unlocked = await panel.evaluate(() => {
   const presets = document.getElementById('presets');
   const composer = document.getElementById('composer');
   const prompt = document.getElementById('prompt');
-  const buttons = [...presets.querySelectorAll('.preset, .preset-group')];
+  const buttons = [...presets.querySelectorAll('.preset, .preset-open')];
 
   return {
     onboardHidden: document.getElementById('onboard').hidden,
@@ -102,33 +102,30 @@ await panel.fill('#prompt', '');
 
 await sw.evaluate(() => chrome.storage.local.set({ role: ['developer', 'analyst', 'designer', 'freelancer'] }));
 await panel.click('#new-chat');
-await panel.waitForSelector('.preset-group[data-group="freelance"]');
+await panel.waitForSelector('.preset-open');
 await panel.waitForTimeout(200);
 
 for (const scheme of ['light', 'dark']) {
   await page.emulateMedia({ colorScheme: scheme });
   await panel.waitForTimeout(150);
-  const counts = await textContrast(panel, '.preset-count');
-  ok(`${scheme}: preset count badges reach 4.5:1`, counts.length > 0 && counts.every((item) => item.ratio >= 4.5), JSON.stringify(counts));
-  const setLabels = await textContrast(panel, '.preset-group:not([aria-expanded="true"]) > span:first-child');
-  ok(`${scheme}: closed set labels on their filled chip reach 4.5:1`, setLabels.length > 0 && setLabels.every((item) => item.ratio >= 4.5), JSON.stringify(setLabels));
+  const opener = await textContrast(panel, '.preset-open');
+  ok(`${scheme}: the skill list opener reaches 4.5:1`, opener.length > 0 && opener.every((item) => item.ratio >= 4.5), JSON.stringify(opener));
   if (shotsDir) {
     await page.locator('#crest').screenshot({ path: `${shotsDir}/${scheme}-empty.png` });
   }
 }
 await page.emulateMedia({ colorScheme: 'light' });
 
-const designLabel = await panel.textContent('.preset[data-preset="design"]');
-const requirementsLabel = await panel.textContent('.preset[data-preset="requirements"]');
-const freelanceGroup = await panel.textContent('.preset-group[data-group="freelance"] span:first-child');
-await panel.click('.preset-group[data-group="dev"]');
+await showAllSkills(panel);
 await panel.waitForSelector('.preset-run[data-preset="review"]');
-const reviewLabel = await panel.textContent('.preset-run[data-preset="review"]');
-const cheatsheetLabel = await panel.textContent('.preset-run[data-preset="cheatsheet"]');
-await panel.click('.preset-group[data-group="design"]');
-await panel.waitForSelector('.preset-run[data-preset="uxaudit"]');
-const uxAuditLabel = await panel.textContent('.preset-run[data-preset="uxaudit"]');
-await panel.press('.preset-group[data-group="design"]', 'Escape');
+const label = (id) => panel.textContent(`.preset-run[data-preset="${id}"] .preset-label`);
+const designLabel = await label('design');
+const requirementsLabel = await label('requirements');
+const reviewLabel = await label('review');
+const cheatsheetLabel = await label('cheatsheet');
+const uxAuditLabel = await label('uxaudit');
+const freelanceGroup = await panel.$$eval('.preset-tray-heading', (headings) => headings[3]?.textContent);
+await panel.press('.preset-search', 'Escape');
 await panel.waitForTimeout(300);
 
 ok('vi skill and set labels are Vietnamese', designLabel === 'Hệ thống thiết kế' && requirementsLabel === 'Yêu cầu khách hàng' && reviewLabel === 'Xem xét PR' && cheatsheetLabel === 'Tra cứu nhanh API' && uxAuditLabel === 'Soát UX' && freelanceGroup === 'Làm tự do', JSON.stringify({ designLabel, requirementsLabel, reviewLabel, cheatsheetLabel, uxAuditLabel, freelanceGroup }));
@@ -138,7 +135,7 @@ await panel.waitForFunction(() => !document.body.classList.contains('busy') && d
 await panel.waitForTimeout(200);
 
 const afterAnswer = await panel.evaluate(() => {
-  const pins = [...document.querySelectorAll('.preset')];
+  const pins = [...document.querySelectorAll('.preset, .preset-open')];
   const visible = pins.filter((button) => {
     const box = button.getBoundingClientRect();
 
@@ -148,7 +145,7 @@ const afterAnswer = await panel.evaluate(() => {
 
   return { visibleCount: visible.length, replyProviderSize };
 });
-ok('pinned skills stay visible and clickable after an answer', afterAnswer.visibleCount >= 4, JSON.stringify(afterAnswer));
+ok('the row skill and the list opener stay visible and clickable after an answer', afterAnswer.visibleCount >= 2, JSON.stringify(afterAnswer));
 ok('reply provider text is at least 12px', afterAnswer.replyProviderSize >= 12, JSON.stringify(afterAnswer));
 
 if (shotsDir) {
@@ -160,7 +157,7 @@ if (shotsDir) {
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-await panel.click('.preset[data-preset="tasks"]');
+await runSkill(panel, 'tasks');
 await panel.waitForFunction(() => !document.body.classList.contains('busy') && document.querySelector('.message.user')?.textContent.includes('Chia việc') && document.querySelector('.message.assistant .reply-actions'), null, { timeout: 15000 });
 ok('clicking a skill after an answer runs it in one click', true);
 

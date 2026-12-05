@@ -14,7 +14,7 @@ import { createConversation } from './history-store.js';
 import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
-import { loadPins, renderPresets } from './panel-presets.js';
+import { loadPins, noteRecent, renderPresets } from './panel-presets.js';
 import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
 import { buildChip } from './attachments.js';
@@ -34,6 +34,7 @@ import { state } from './panel-state.js';
 export async function runSkill (skill, note = '', items = []) {
   const label = skillLabel(skill);
   const shownText = note ? `${label}\n${note}` : label;
+  noteRecent(skill.id);
   cancelPendingSubmits();
   resetThread();
   const questionElement = appendMessage('user', shownText);

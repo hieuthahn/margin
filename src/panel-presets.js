@@ -4,18 +4,19 @@ import { suggestedSkill } from './page-suggestions.js';
 import { presetNav } from './panel-dom.js';
 import { isOnboardingLocked } from './panel-session.js';
 import { state } from './panel-state.js';
-import { buildTray, foldAway, placeTray, popIn, reducedMotion } from './panel-tray.js';
+import { foldAway, placeTray, popIn } from './panel-tray.js';
 import { skillIcon } from './skill-icons.js';
 
 const GROUPS = Object.freeze(['read', 'dev', 'analyst', 'design', 'freelance', 'mine']);
 const ROLE_GROUPS = Object.freeze({ general: 'read', developer: 'dev', analyst: 'analyst', designer: 'design', freelancer: 'freelance' });
 const DEFAULT_PINS = Object.freeze(['summary', 'requirements', 'design', 'tasks']);
-const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
-const CHEVRON_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-const POP_EASING = 'cubic-bezier(0.34, 1.36, 0.64, 1)';
 const TRAY_ID = 'preset-tray';
+const SHORT_LIST = 6;
+const RECENT_MAX = 5;
 
-let openGroup = '';
+let pickerOpen = false;
+let showAll = false;
+let recent = [];
 
 /**
  * Read which skills the user pinned or unpinned; skills left out keep their default.
@@ -28,7 +29,7 @@ export async function loadPins () {
 }
 
 /**
- * Tell whether a skill sits in the pinned row: the first four built-ins and the user's own skills start pinned.
+ * Tell whether a skill may stand on the row: the first four built-ins and the user's own skills start pinned.
  * @param {import('./skills.js').Skill} skill
  * @returns {boolean}
  */
@@ -46,7 +47,16 @@ function groupOf (skill) {
 }
 
 /**
- * Build a pinned skill button.
+ * Fold text for search, so "doc loi" finds "Đọc lỗi".
+ * @param {string} text
+ * @returns {string}
+ */
+function fold (text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+
+/**
+ * Build the skill button on the row.
  * @param {import('./skills.js').Skill} skill
  * @param {boolean} suggested
  * @returns {HTMLButtonElement}
@@ -64,100 +74,154 @@ function buildPreset (skill, suggested) {
 }
 
 /**
- * Build a group toggle that opens its skills below the row.
- * @param {string} group
- * @param {number} count
+ * Build the button that opens the skill list, showing the slash key it stands for.
  * @returns {HTMLButtonElement}
  */
-function buildGroupToggle (group, count) {
+function buildOpener () {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'preset-group';
-  button.dataset.group = group;
-  button.disabled = isOnboardingLocked();
-  button.setAttribute('aria-expanded', String(group === openGroup));
+  button.className = 'preset-open';
+  button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-controls', TRAY_ID);
-  const label = document.createElement('span');
-  label.textContent = t(`presetGroup.${group}`);
-  const badge = document.createElement('span');
-  badge.className = 'preset-count';
-  badge.textContent = String(count);
-  button.append(label, badge);
-  button.insertAdjacentHTML('beforeend', CHEVRON_ICON);
+  const [before, after] = t('presetPicker.open').split('/');
+  const key = document.createElement('kbd');
+  key.textContent = '/';
+  button.append(before, key, after ?? '');
 
   return button;
 }
 
 /**
- * Build one skill of an open group, with its run button and its pin toggle.
+ * Build one row of the list.
  * @param {import('./skills.js').Skill} skill
  * @param {boolean} suggested
- * @returns {HTMLElement}
+ * @returns {HTMLButtonElement}
  */
-function buildItem (skill, suggested) {
-  const pinned = isPinned(skill);
-  const label = skillLabel(skill);
-  const item = document.createElement('span');
-  item.className = 'preset-item';
-  item.classList.toggle('is-pinned', pinned);
-  item.classList.toggle('is-suggested', suggested);
+function buildRun (skill, suggested) {
   const run = document.createElement('button');
   run.type = 'button';
-  run.className = 'preset-run';
+  run.className = suggested ? 'preset-run is-suggested' : 'preset-run';
   run.dataset.preset = skill.id;
-  run.title = `${label} · /${skill.slash}`;
-  run.innerHTML = `<span class="preset-icon">${skillIcon(skill)}</span><span class="preset-label"></span>`;
-  run.lastElementChild.textContent = label;
+  run.title = `${skillLabel(skill)} · /${skill.slash}`;
+  run.innerHTML = `<span class="preset-icon">${skillIcon(skill)}</span><span class="preset-label"></span><span class="preset-slash"></span>`;
+  run.querySelector('.preset-label').textContent = skillLabel(skill);
+  run.querySelector('.preset-slash').textContent = `/${skill.slash}`;
   run.disabled = Boolean(state.activeRequest);
-  const pin = document.createElement('button');
-  pin.type = 'button';
-  pin.className = 'preset-pin';
-  pin.dataset.pin = skill.id;
-  pin.setAttribute('aria-pressed', String(pinned));
-  pin.setAttribute('aria-label', t(pinned ? 'preset.unpinLabel' : 'preset.pinLabel', { label }));
-  pin.title = t(pinned ? 'preset.unpin' : 'preset.pin');
-  pin.innerHTML = PIN_ICON;
-  item.append(run, pin);
 
-  return item;
+  return run;
 }
 
 /**
- * Return a selector that finds the same control again after the row is rebuilt.
- * @param {Element | null} element
- * @returns {string}
- */
-function focusKey (element) {
-  if (!element || !presetNav.contains(element)) {
-    return '';
-  }
-  const attribute = ['data-group', 'data-pin', 'data-preset'].find((name) => element.hasAttribute(name));
-
-  return attribute ? `.${element.classList[0]}[${attribute}="${element.getAttribute(attribute)}"]` : '';
-}
-
-/**
- * Return the row of the nav with the given class, creating it in its place the first time.
- * @param {string} className
+ * Build the list popover with its search field.
  * @returns {HTMLElement}
  */
-function navRow (className) {
-  let row = presetNav.querySelector(`:scope > .${className}`);
-  if (!row) {
-    row = document.createElement('div');
-    row.className = className;
-    if (className === 'preset-groups') {
-      row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', t('presetGroups.aria'));
-    }
-    presetNav.append(row);
-  }
+function buildPicker () {
+  const tray = document.createElement('div');
+  tray.className = 'preset-tray';
+  tray.id = TRAY_ID;
+  tray.setAttribute('role', 'dialog');
+  tray.setAttribute('aria-label', t('presetPicker.title'));
+  const search = document.createElement('input');
+  search.className = 'preset-search';
+  search.type = 'search';
+  search.autocomplete = 'off';
+  search.spellcheck = false;
+  search.placeholder = t('presetPicker.search');
+  search.setAttribute('aria-label', t('presetPicker.search'));
+  const list = document.createElement('div');
+  list.className = 'preset-list';
+  tray.append(search, list);
 
-  return row;
+  return tray;
 }
 
 /**
- * Return the tray on screen that is not folding away.
+ * Pick the few skills a closed-up list leads with: the suggestion, the recent ones, then the pinned ones, minus the row's.
+ * @param {Array<import('./skills.js').Skill>} enabled
+ * @param {string | null} suggested
+ * @param {string | undefined} leadId
+ * @returns {Array<import('./skills.js').Skill>}
+ */
+function shortList (enabled, suggested, leadId) {
+  const byId = (id) => enabled.find((skill) => skill.id === id);
+  const picks = [byId(suggested), ...recent.map(byId), ...enabled.filter(isPinned)].filter((skill) => skill && skill.id !== leadId);
+
+  return [...new Set(picks)].slice(0, SHORT_LIST);
+}
+
+/**
+ * Build the row that opens every skill, with how many there are.
+ * @param {number} count
+ * @returns {HTMLButtonElement}
+ */
+function buildMore (count) {
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'preset-more';
+  more.innerHTML = '<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  more.firstElementChild.textContent = t('presetPicker.all', { count });
+
+  return more;
+}
+
+/**
+ * Fill the list: a short pick until the user searches or asks for all, else every matching skill by group.
+ * @param {HTMLElement} tray
+ * @param {Array<{ group: string, skills: Array<import('./skills.js').Skill> }>} groups
+ * @param {string | null} suggested
+ * @param {Array<import('./skills.js').Skill>} enabled
+ * @param {string | undefined} leadId
+ */
+function renderList (tray, groups, suggested, enabled, leadId) {
+  const needle = fold(tray.querySelector('.preset-search').value.trim().replace(/^\//, ''));
+  const total = new Set(groups.flatMap(({ skills }) => skills)).size;
+  const short = needle || showAll || total <= SHORT_LIST ? [] : shortList(enabled, suggested, leadId);
+  const key = JSON.stringify([needle, suggested, short.map((skill) => skill.id), groups.map(({ group, skills }) => [group, skills.map((skill) => `${skill.id}:${skillLabel(skill)}:${skill.slash}`)])]);
+  const list = tray.querySelector('.preset-list');
+  if (list.dataset.key === key) {
+    for (const run of list.querySelectorAll('.preset-run')) {
+      run.disabled = Boolean(state.activeRequest);
+    }
+
+    return;
+  }
+  list.dataset.key = key;
+  if (short.length > 0) {
+    const section = document.createElement('div');
+    section.className = 'preset-section is-short';
+    section.setAttribute('role', 'group');
+    section.setAttribute('aria-label', t('presetPicker.quick'));
+    section.append(...short.map((skill) => buildRun(skill, skill.id === suggested)));
+    list.replaceChildren(section, buildMore(total));
+
+    return;
+  }
+  const sections = groups.map(({ group, skills }) => ({ group, hits: skills.filter((skill) => !needle || fold(`${skillLabel(skill)} ${skill.slash}`).includes(needle)) }))
+    .filter(({ hits }) => hits.length > 0)
+    .map(({ group, hits }) => {
+      const section = document.createElement('div');
+      section.className = 'preset-section';
+      section.setAttribute('role', 'group');
+      section.setAttribute('aria-label', t(`presetGroup.${group}`));
+      const heading = document.createElement('div');
+      heading.className = 'preset-tray-heading';
+      heading.setAttribute('aria-hidden', 'true');
+      heading.textContent = t(`presetGroup.${group}`);
+      section.append(heading, ...hits.map((skill) => buildRun(skill, skill.id === suggested)));
+
+      return section;
+    });
+  if (sections.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'preset-empty';
+    empty.textContent = t('presetPicker.empty');
+    sections.push(empty);
+  }
+  list.replaceChildren(...sections);
+}
+
+/**
+ * Return the list on screen that is not folding away.
  * @returns {HTMLElement | null}
  */
 function liveTray () {
@@ -165,130 +229,128 @@ function liveTray () {
 }
 
 /**
- * Bring an open tray's items up to date without rebuilding it, so a refresh never restarts its animation.
- * @param {HTMLElement} tray
- * @param {Array<import('./skills.js').Skill>} skills
- * @param {string | null} suggested
+ * Group the list: every skill of the user's fields and their own, then only the pinned skills of other fields.
+ * @param {Array<import('./skills.js').Skill>} enabled
+ * @returns {Array<{ group: string, skills: Array<import('./skills.js').Skill> }>}
  */
-function syncTray (tray, skills, suggested) {
-  for (const skill of skills) {
-    const fresh = buildItem(skill, skill.id === suggested);
-    const item = tray.querySelector(`.preset-run[data-preset="${skill.id}"]`)?.closest('.preset-item');
-    item.className = fresh.className;
-    item.firstElementChild.disabled = fresh.firstElementChild.disabled;
-    for (const name of ['aria-pressed', 'aria-label', 'title']) {
-      item.lastElementChild.setAttribute(name, fresh.lastElementChild.getAttribute(name));
-    }
-  }
+function listGroups (enabled) {
+  const shown = [...new Set([...(state.roles ?? []).map((role) => ROLE_GROUPS[role]).filter(Boolean), 'mine'])];
+  const others = GROUPS.filter((group) => !shown.includes(group));
+
+  return [...shown, ...others]
+    .map((group) => ({ group, skills: enabled.filter((skill) => groupOf(skill) === group && (shown.includes(group) || isPinned(skill))) }))
+    .filter(({ skills }) => skills.length > 0);
 }
 
 /**
- * Show the open group's tray, keeping the one on screen when it still holds the same skills.
- * @param {{ group: string, skills: Array<import('./skills.js').Skill> } | undefined} open
- * @param {string | null} suggested
- * @param {boolean} animate
+ * Show the row's skill and opener, and the open list above them.
+ * @param {{ animate?: boolean }} [options]
  */
-function renderTray (open, suggested, animate) {
-  const current = liveTray();
-  const same = current && open && current.dataset.group === open.group && current.dataset.ids === open.skills.map((skill) => skill.id).join();
-  if (same) {
-    syncTray(current, open.skills, suggested);
-  } else {
-    current?.remove();
+export function renderPresets ({ animate = false } = {}) {
+  const suggested = suggestedSkill(state.pageTab?.url, state.roles);
+  const enabled = state.skills.filter((skill) => skill.enabled);
+  const lead = enabled.find((skill) => skill.id === suggested) ?? enabled.find(isPinned);
+  const groups = listGroups(enabled);
+  const locked = isOnboardingLocked();
+  pickerOpen &&= !locked && groups.length > 0;
+
+  const chipFocused = presetNav.querySelector('.preset') === document.activeElement;
+  let row = presetNav.querySelector(':scope > .preset-row');
+  if (!row) {
+    row = document.createElement('div');
+    row.className = 'preset-row';
+    row.append(buildOpener());
+    presetNav.append(row);
   }
-  if (!open) {
+  const opener = row.querySelector('.preset-open');
+  row.querySelector('.preset')?.remove();
+  if (lead) {
+    opener.before(buildPreset(lead, lead.id === suggested));
+  }
+  if (chipFocused) {
+    row.querySelector('.preset')?.focus();
+  }
+  opener.disabled = locked;
+  opener.hidden = groups.length === 0;
+  opener.setAttribute('aria-expanded', String(pickerOpen));
+  presetNav.hidden = enabled.length === 0;
+  presetNav.inert = locked;
+  presetNav.classList.toggle('is-inert', locked);
+
+  let tray = liveTray();
+  if (!pickerOpen) {
+    tray?.remove();
+
     return;
   }
-  const toggle = presetNav.querySelector(`.preset-group[data-group="${open.group}"]`);
-  const tray = same ? current : buildTray({ id: TRAY_ID, label: t(`presetGroup.${open.group}`), group: open.group, items: open.skills.map((skill) => buildItem(skill, skill.id === suggested)) });
-  tray.dataset.ids = open.skills.map((skill) => skill.id).join();
-  if (!same) {
+  if (!tray) {
+    tray = buildPicker();
     presetNav.append(tray);
   }
-  placeTray(tray, toggle, presetNav);
-  if (animate && !same) {
+  renderList(tray, groups, suggested, enabled, lead?.id);
+  placeTray(tray, opener, presetNav);
+  if (animate) {
     popIn(tray);
   }
 }
 
 /**
- * Show the pinned skills, the group toggles, and the open group's skills above the thread.
- * @param {{ animate?: boolean }} [options]
- */
-export function renderPresets ({ animate = false } = {}) {
-  const focused = focusKey(document.activeElement);
-  const suggested = suggestedSkill(state.pageTab?.url, state.roles);
-  const enabled = state.skills.filter((skill) => skill.enabled);
-  const pinned = [...enabled.filter((skill) => skill.id === suggested), ...enabled.filter((skill) => skill.id !== suggested && isPinned(skill))];
-  const shown = [...(state.roles ?? []).map((role) => ROLE_GROUPS[role]), 'mine'];
-  const groups = GROUPS.filter((group) => shown.includes(group)).sort((a, b) => shown.indexOf(a) - shown.indexOf(b))
-    .map((group) => ({ group, skills: enabled.filter((skill) => groupOf(skill) === group) }))
-    .filter(({ skills }) => skills.length > 0);
-  const locked = isOnboardingLocked();
-  if (locked || !groups.some(({ group }) => group === openGroup)) {
-    openGroup = '';
-  }
-
-  const pins = navRow('preset-pins');
-  pins.replaceChildren(...pinned.map((skill) => buildPreset(skill, skill.id === suggested)));
-  pins.hidden = pinned.length === 0;
-  navRow('preset-groups').replaceChildren(...groups.map(({ group, skills }) => buildGroupToggle(group, skills.length)));
-  presetNav.hidden = enabled.length === 0;
-  presetNav.inert = locked;
-  presetNav.classList.toggle('is-inert', locked);
-  if (focused) {
-    presetNav.querySelector(focused)?.focus();
-  }
-  renderTray(groups.find(({ group }) => group === openGroup), suggested, animate);
-}
-
-/**
- * Open a group, fold it away when it is already open, or swap one open group for another at once.
- * @param {string} group
- * @param {boolean} [fromKeyboard] moves focus into the opened set
+ * Open the list with its search focused, or fold it away and hand focus back to the opener.
+ * @param {boolean} open
+ * @param {{ refocus?: boolean }} [options]
  * @returns {Promise<void>}
  */
-async function toggleGroup (group, fromKeyboard = false) {
-  const leaving = liveTray();
-  openGroup = openGroup === group ? '' : group;
-  if (leaving && openGroup) {
-    leaving.remove();
+async function setPicker (open, { refocus = false } = {}) {
+  if (open === pickerOpen) {
+    return;
   }
-  const closing = leaving && !openGroup ? foldAway(leaving) : Promise.resolve();
-  for (const toggle of presetNav.querySelectorAll('.preset-group')) {
-    toggle.setAttribute('aria-expanded', String(toggle.dataset.group === openGroup));
-  }
-  if (openGroup) {
+  pickerOpen = open;
+  if (open) {
+    showAll = false;
     renderPresets({ animate: true });
-    if (fromKeyboard) {
-      liveTray()?.querySelector('.preset-run')?.focus();
-    }
+    liveTray()?.querySelector('.preset-search').focus();
+
+    return;
   }
-  await closing;
+  const leaving = liveTray();
+  presetNav.querySelector('.preset-open')?.setAttribute('aria-expanded', 'false');
+  if (refocus) {
+    presetNav.querySelector('.preset-open')?.focus();
+  }
+  if (leaving) {
+    await foldAway(leaving);
+  }
 }
 
 /**
- * Pin a skill to the top row or take it off, and keep the choice.
+ * Move focus between the search and the rows with the arrow keys, wrapping at either end.
+ * @param {KeyboardEvent} event
+ * @param {HTMLElement} tray
+ */
+function moveFocus (event, tray) {
+  const runs = [...tray.querySelectorAll('.preset-run:not(:disabled), .preset-more')];
+  if (runs.length === 0) {
+    return;
+  }
+  event.preventDefault();
+  const at = runs.indexOf(event.target);
+  const step = event.key === 'ArrowDown' ? 1 : -1;
+  runs[at < 0 ? (step > 0 ? 0 : runs.length - 1) : (at + step + runs.length) % runs.length].focus();
+}
+
+/**
+ * Put a skill first among the recent ones, over what any panel saved last.
  * @param {string} id
  * @returns {Promise<void>}
  */
-async function togglePin (id) {
-  const skill = state.skills.find((item) => item.id === id);
-  if (!skill) {
-    return;
-  }
-  const pinned = !isPinned(skill);
-  state.skillPins = { ...state.skillPins, [id]: pinned };
-  renderPresets();
-  const added = pinned && presetNav.querySelector(`.preset[data-preset="${id}"]`);
-  if (added && !reducedMotion()) {
-    added.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: POP_EASING });
-  }
-  await chrome.storage.local.set({ skillPins: state.skillPins });
+export async function noteRecent (id) {
+  const { skillRecent } = await chrome.storage.local.get('skillRecent');
+  recent = [id, ...(Array.isArray(skillRecent) ? skillRecent : recent).filter((item) => item !== id)].slice(0, RECENT_MAX);
+  await chrome.storage.local.set({ skillRecent: recent });
 }
 
 /**
- * Wire the quick skills: run a skill, open a group, pin a skill, and close the open group with Escape or a click outside.
+ * Wire the quick skills: run a skill, open and search the list, and close it with Escape or a click outside.
  * @param {(skill: import('./skills.js').Skill) => void} run
  */
 export function installPresets (run) {
@@ -297,42 +359,53 @@ export function installPresets (run) {
       return;
     }
     const runner = event.target.closest('.preset, .preset-run');
-    const toggle = event.target.closest('.preset-group');
-    const pin = event.target.closest('.preset-pin');
     const skill = runner && state.skills.find((item) => item.id === runner.dataset.preset);
     if (skill && !state.activeRequest) {
-      openGroup = '';
-      renderPresets();
+      setPicker(false);
       run(skill);
-    } else if (toggle) {
-      toggleGroup(toggle.dataset.group, event.detail === 0);
-    } else if (pin) {
-      togglePin(pin.dataset.pin);
+    } else if (event.target.closest('.preset-more')) {
+      showAll = true;
+      renderPresets();
+      liveTray()?.querySelector('.preset-run')?.focus();
+    } else if (event.target.closest('.preset-open')) {
+      setPicker(!pickerOpen);
+    }
+  });
+  presetNav.addEventListener('input', (event) => {
+    if (event.target.matches('.preset-search')) {
+      renderPresets();
     }
   });
   document.addEventListener('pointerdown', (event) => {
-    if (openGroup && !presetNav.contains(event.target)) {
-      toggleGroup(openGroup);
+    if (pickerOpen && !presetNav.contains(event.target)) {
+      setPicker(false);
     }
   });
   presetNav.addEventListener('keydown', (event) => {
     const tray = event.target.closest('.preset-tray');
     if (tray && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      moveFocus(event, tray);
+    } else if (tray && event.key === 'Enter' && !event.isComposing && event.target.matches('.preset-search')) {
       event.preventDefault();
-      const runs = [...tray.querySelectorAll('.preset-run')];
-      const at = runs.indexOf(event.target.closest('.preset-item')?.querySelector('.preset-run'));
-      runs[(at + (event.key === 'ArrowDown' ? 1 : -1) + runs.length) % runs.length]?.focus();
-    } else if (event.key === 'Escape' && openGroup) {
+      tray.querySelector('.preset-run:not(:disabled)')?.click();
+    } else if (event.key === 'Escape' && pickerOpen) {
       event.preventDefault();
-      const group = openGroup;
-      presetNav.querySelector(`.preset-group[data-group="${group}"]`)?.focus();
-      toggleGroup(group);
+      event.stopPropagation();
+      setPicker(false, { refocus: true });
     }
+  });
+  presetNav.addEventListener('focusout', (event) => {
+    if (pickerOpen && event.relatedTarget && !presetNav.contains(event.relatedTarget)) {
+      setPicker(false);
+    }
+  });
+  chrome.storage.local.get('skillRecent').then(({ skillRecent }) => {
+    recent = Array.isArray(skillRecent) ? skillRecent : [];
   });
   new ResizeObserver(() => {
     const tray = liveTray();
     if (tray) {
-      placeTray(tray, presetNav.querySelector(`.preset-group[data-group="${tray.dataset.group}"]`), presetNav);
+      placeTray(tray, presetNav.querySelector('.preset-open'), presetNav);
     }
   }).observe(presetNav);
 }

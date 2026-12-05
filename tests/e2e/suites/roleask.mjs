@@ -1,4 +1,4 @@
-import { setup, ok } from '../harness.mjs';
+import { setup, ok, showAllSkills } from '../harness.mjs';
 
 const { context, sw, panel, server, chats } = await setup();
 await panel.waitForSelector('.preset');
@@ -33,7 +33,9 @@ ok('picked roles show pressed', (await panel.$$eval('#role-ask [aria-pressed="tr
 await panel.click('#role-ask .role-save');
 await panel.waitForSelector('#role-ask', { state: 'hidden' });
 ok('picks saved and question hides', (await sw.evaluate(() => chrome.storage.local.get('role'))).role.join() === 'analyst,designer');
-ok('only the sets of the picked roles show', (await panel.$$eval('.preset-group', (b) => b.map((x) => x.dataset.group))).join() === 'analyst,design');
+await showAllSkills(panel);
+ok('the picked roles lead the list and other fields keep only their pinned skills', (await panel.$$eval('.preset-tray-heading', (b) => b.map((x) => x.textContent))).join() === 'Phân tích,Thiết kế,Đọc hiểu,Lập trình');
+await panel.press('.preset-search', 'Escape');
 const before = chats().length;
 await panel.fill('#prompt', 'tiếp'); await panel.press('#prompt', 'Enter');
 for (let wait = 0; chats().length === before && wait < 100; wait++) await panel.waitForTimeout(100);

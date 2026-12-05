@@ -76,7 +76,8 @@ const base = `http://127.0.0.1:${server.address().port}`;
 for (const shot of shots.filter((s) => !only.length || only.includes(s.name))) {
   const { context, sw } = await launch(await nativeHostProfile(), { providers: [], providerChain: [{ id: 'claude', enabled: true }, { id: 'chatgpt', enabled: false }], browserTools: [], role: 'developer', firstAnswerAt: 1, shortcutUsedAt: 1, barExpanded: false, overlayWidth: 480 });
   const { page, panel } = await openSidebar(context, sw, `${base}/${shot.page}`);
-  await panel.locator('.preset', { hasText: shot.skill }).first().click();
+  await panel.click('.preset-open');
+  await panel.locator('.preset-tray .preset-run', { hasText: shot.skill }).first().click();
   await panel.waitForSelector('.message.assistant .reply-actions, .message.error', { timeout: answerTimeout });
   const error = await panel.$('.message.error');
   if (error) {

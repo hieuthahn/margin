@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { chromium, chromePath, allSitesDir, fixturesDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
-import { panelUrl } from '../harness.mjs';
+import { panelUrl, showAllSkills } from '../harness.mjs';
 const dir = fixturesDir;
 const server = await startMock();
 const port = server.address().port;
@@ -73,10 +73,11 @@ await page.goto(`http://127.0.0.1:${port}/page`);
 await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
 const panel = await (await (await page.waitForSelector('#crest')).contentFrame());
 await panel.waitForSelector('.preset');
-const buttons = () => panel.$$eval('.preset', (b) => b.map((x) => x.textContent));
-ok('panel buttons follow skills', (await buttons()).join() === 'Tóm tắt,Hệ thống thiết kế,Chia việc,Rủi ro,Soát bảo mật,fabric pattern', (await buttons()).join());
+await showAllSkills(panel);
+const buttons = () => panel.evaluate(() => [...document.querySelectorAll('#presets .preset, .preset-section[aria-label="Của bạn"] .preset-label')].map((x) => x.textContent));
+ok('panel buttons follow skills', (await buttons()).join() === 'Tóm tắt,Rủi ro,Soát bảo mật,fabric pattern', (await buttons()).join());
 
-await panel.click('.preset:has-text("Rủi ro")');
+await panel.click('.preset-tray .preset-run:has-text("Rủi ro")');
 await panel.waitForFunction(() => document.querySelectorAll('.message.assistant .reply-actions').length === 1, null, { timeout: 15000 });
 let sent = lastUser();
 ok('skill instruction in user turn only', sent.user.includes('LIST RISKS NOW') && sent.user.includes('page_content') && !sent.system.includes('LIST RISKS'));
@@ -102,7 +103,9 @@ ok('unknown slash is a normal question', lastUser().user.includes('/khongco cau 
 await opt.bringToFront();
 await opt.locator('.skill', { hasText: 'fabric pattern' }).locator('[data-skill-field=enabled]').uncheck();
 await opt.click('.save');
-await panel.waitForFunction(() => ![...document.querySelectorAll('.preset')].some((b) => b.textContent === 'fabric pattern'), null, { timeout: 5000 }).then(() => ok('panel updates live on save', true), () => ok('panel updates live on save', false));
+await showAllSkills(panel);
+await panel.waitForFunction(() => document.querySelector('.preset-tray .preset-run') && ![...document.querySelectorAll('.preset-tray .preset-label')].some((b) => b.textContent === 'fabric pattern'), null, { timeout: 5000 }).then(() => ok('panel updates live on save', true), () => ok('panel updates live on save', false));
+await panel.press('.preset-search', 'Escape');
 await opt.setViewportSize({ width: 760, height: 1300 });
 await opt.locator('.skill', { hasText: 'Rủi ro' }).locator('[data-skill-action=edit]').click();
 await opt.locator('#skills').screenshot({ path: `options-skills.png` });

@@ -126,8 +126,8 @@ export function syncOnboardingLock () {
   presetNav.inert = locked;
   presetNav.classList.toggle('is-inert', locked);
   state.promptInput?.editor.setEditable(!locked, false);
-  for (const button of presetNav.querySelectorAll('.preset, .preset-run, .preset-group')) {
-    button.disabled = locked || (Boolean(state.activeRequest) && !button.classList.contains('preset-group'));
+  for (const button of presetNav.querySelectorAll('.preset, .preset-run, .preset-open')) {
+    button.disabled = locked || (Boolean(state.activeRequest) && !button.classList.contains('preset-open'));
   }
   updateSendState();
   if (locked && (!document.activeElement || document.activeElement === document.body || composer.contains(document.activeElement) || presetNav.contains(document.activeElement))) {

@@ -28,6 +28,19 @@ export async function setup ({ model = 'm-a', userDataDir = '', storage = { barE
 
   return { context, sw, page, panel, server, port, chats, lastUser };
 }
+export async function showAllSkills (panel) {
+  if (await panel.getAttribute('.preset-open', 'aria-expanded') !== 'true') {
+    await panel.click('.preset-open');
+  }
+  await panel.waitForSelector('.preset-tray:not(.is-leaving) .preset-run');
+  if (await panel.$('.preset-tray:not(.is-leaving) .preset-more')) {
+    await panel.click('.preset-tray:not(.is-leaving) .preset-more');
+  }
+}
+export async function runSkill (panel, id) {
+  await showAllSkills(panel);
+  await panel.click(`.preset-tray:not(.is-leaving) .preset-run[data-preset="${id}"]`);
+}
 export async function showPane (page, key) {
   await page.evaluate((k) => { location.hash = k; }, key);
   await page.waitForSelector(`#pane-${key}:not([hidden])`);

@@ -12,27 +12,6 @@ export function reducedMotion () {
 }
 
 /**
- * Build the popover of a skill set, titled with the set's name.
- * @param {{ id: string, label: string, group: string, items: Array<HTMLElement> }} options
- * @returns {HTMLElement}
- */
-export function buildTray ({ id, label, group, items }) {
-  const tray = document.createElement('div');
-  tray.className = 'preset-tray';
-  tray.id = id;
-  tray.dataset.group = group;
-  tray.setAttribute('role', 'group');
-  tray.setAttribute('aria-label', label);
-  const title = document.createElement('div');
-  title.className = 'preset-tray-title';
-  title.setAttribute('aria-hidden', 'true');
-  title.textContent = label;
-  tray.append(title, ...items);
-
-  return tray;
-}
-
-/**
  * Hang the popover above its toggle, inside the window, growing from the toggle's middle.
  * @param {HTMLElement} tray
  * @param {HTMLElement} toggle
