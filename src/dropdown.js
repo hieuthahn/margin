@@ -22,7 +22,7 @@ function normalize (options) {
 
 /**
  * Build a dropdown that looks like the rest of the UI and behaves like a select or, when searchable, a combobox.
- * The root element exposes `value`, `placeholder` and `setOptions`, and fires bubbling `input` and `change` events.
+ * The root element exposes `value`, `placeholder` and `setOptions`, fires bubbling `input` and `change` events, and `pick` on every choice.
  * @param {{
  *   options: ReadonlyArray<string | DropdownOption>,
  *   value?: string,
@@ -258,6 +258,7 @@ export function createDropdown ({ options, value = '', placeholder = '', searcha
     if (changed) {
       emit();
     }
+    root.dispatchEvent(new CustomEvent('pick', { bubbles: true, detail: item.value }));
   };
 
   const typeahead = (key) => {
