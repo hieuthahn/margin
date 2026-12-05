@@ -318,6 +318,11 @@ export function wireBarAndTools () {
       renderShortcutNotice();
     }
   });
+  state.modelPicker.addEventListener('pick', (event) => {
+    if (event.detail === 'auto' && !state.modelOverride) {
+      saveModelOverride(null);
+    }
+  });
   state.modelPicker.addEventListener('change', async () => {
     if (state.modelPicker.value === 'auto') {
       await saveModelOverride(null);

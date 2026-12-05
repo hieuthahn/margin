@@ -21,6 +21,7 @@ export function sendsKeyInClear (baseUrl, key) {
 
 
 const baseUrlEdits = new WeakMap();
+const testRuns = new WeakMap();
 /**
  * Mount the ordered provider list: drag to reorder, switch on or off, and edit or test an API provider.
  * @param {{
@@ -266,7 +267,9 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     const access = requestOrigin(baseUrl).catch(() => undefined);
     const result = item.querySelector('.result');
     const edits = baseUrlEdits.get(provider) ?? 0;
-    const isStale = () => findProvider(id) !== provider || (baseUrlEdits.get(provider) ?? 0) !== edits;
+    const run = (testRuns.get(provider) ?? 0) + 1;
+    testRuns.set(provider, run);
+    const isStale = () => findProvider(id) !== provider || (baseUrlEdits.get(provider) ?? 0) !== edits || testRuns.get(provider) !== run;
     result.className = 'result';
     result.textContent = t('options.testing');
     try {
@@ -300,7 +303,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       }
       refreshModelPickers(id, models);
       let probed = false;
-      if (fastest) {
+      if (fastest && !provider.defaultModel) {
         ({ model: provider.defaultModel, probed } = fastest);
         item.querySelector('[data-field="defaultModel"]').value = provider.defaultModel;
         tasks.applyDefaultModel(id, provider.defaultModel);

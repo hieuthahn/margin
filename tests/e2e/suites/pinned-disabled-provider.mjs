@@ -20,5 +20,14 @@ const models = chats().map((entry) => entry.json.model);
 ok('a model pinned on a disabled provider never runs', !models.includes('pinned-off'), JSON.stringify(models));
 ok('the chat runs on the first enabled provider', models.at(-1) === 'm-a', JSON.stringify(models));
 
+await panel.click('#model-picker .dd-trigger');
+await panel.waitForSelector('.dd-pop:popover-open .dd-opt');
+await panel.click('.dd-pop:popover-open .dd-opt:has-text("Tự động")');
+await panel.waitForTimeout(300);
+await sw.evaluate(() => chrome.storage.local.get('providerChain').then(({ providerChain }) => chrome.storage.local.set({ providerChain: providerChain.map((step) => (step.id === 'off' ? { ...step, enabled: true } : step)) })));
+await panel.waitForTimeout(500);
+const afterEnable = { stored: (await sw.evaluate(() => chrome.storage.local.get('modelOverride'))).modelOverride ?? null, shown: await panel.$eval('#model-picker .dd-text', (text) => text.textContent) };
+ok('choosing Auto while the pin is hidden drops the pin, so enabling its provider keeps Auto', afterEnable.stored === null && afterEnable.shown === 'Tự động', JSON.stringify(afterEnable));
+
 await context.close();
 server.close();
