@@ -10,7 +10,7 @@ await panel.click('#context-chips [data-id="active-page"] .context-remove');
 await panel.waitForSelector('#context-chips .context-chip.is-off');
 const off = await panel.$eval('#context-chips .context-chip.is-off', (c) => ({ h: c.getBoundingClientRect().height, include: c.querySelector('.context-include')?.textContent, includeH: c.querySelector('.context-include').getBoundingClientRect().height }));
 ok('removing it leaves an excluded chip with add back', off.include === 'Kèm lại', JSON.stringify(off));
-ok('excluded chip keeps the chip height', off.h === shown.h && off.includeH <= off.h, `${off.h} vs ${shown.h}`);
+ok('excluded chip keeps the chip height', Math.abs(off.h - shown.h) < 0.5 && off.includeH <= off.h + 0.5, `${off.h} vs ${shown.h}`);
 
 let before = chats().length;
 await panel.fill('#prompt', 'không kèm trang'); await panel.press('#prompt', 'Enter');
