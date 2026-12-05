@@ -49,19 +49,30 @@ export function wireThreadAndComposer () {
   updateSendState();
   state.promptInput.focus();
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
+  const overflows = () => thread.scrollHeight > thread.clientHeight;
   const releaseBottom = () => {
-    if (thread.scrollHeight - thread.clientHeight < STICKY_THRESHOLD_PX) {
+    if (!overflows()) {
       return;
     }
     state.stickToBottom = false;
     jumpButton.classList.add('visible');
   };
-  new MutationObserver(() => {
-    if (jumpButton.classList.contains('visible') && thread.scrollHeight - thread.clientHeight < STICKY_THRESHOLD_PX) {
-      state.stickToBottom = true;
-      jumpButton.classList.remove('visible');
+  let fitCheckQueued = false;
+  const hideJumpWhenAllFits = () => {
+    if (fitCheckQueued || !jumpButton.classList.contains('visible')) {
+      return;
     }
-  }).observe(thread, { childList: true, subtree: true });
+    fitCheckQueued = true;
+    requestAnimationFrame(() => {
+      fitCheckQueued = false;
+      if (thread.clientHeight > 0 && !overflows()) {
+        state.stickToBottom = true;
+        jumpButton.classList.remove('visible');
+      }
+    });
+  };
+  new MutationObserver(hideJumpWhenAllFits).observe(thread, { childList: true, subtree: true, characterData: true });
+  new ResizeObserver(hideJumpWhenAllFits).observe(thread);
   let lastScrollTop = thread.scrollTop;
   let touchY = 0;
   thread.addEventListener('scroll', () => {

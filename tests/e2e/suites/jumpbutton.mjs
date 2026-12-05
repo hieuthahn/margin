@@ -1,6 +1,6 @@
 import { setup, ok } from '../harness.mjs';
 
-const { context, panel, server } = await setup();
+const { context, page, panel, server } = await setup();
 const visible = () => panel.$eval('#jump', (jump) => jump.classList.contains('visible'));
 const scrollUp = () => panel.evaluate(() => {
   const thread = document.getElementById('thread');
@@ -39,5 +39,60 @@ await panel.evaluate(() => document.querySelectorAll('#thread .message.meta').fo
 await panel.waitForTimeout(200);
 const after = await panel.evaluate(() => ({ overflow: document.getElementById('thread').scrollHeight - document.getElementById('thread').clientHeight, visible: document.getElementById('jump').classList.contains('visible') }));
 ok('the jump button hides once the thread no longer overflows', after.overflow <= 0 && !after.visible, JSON.stringify(after));
+const fill = (count, height) => panel.evaluate(({ count, height }) => {
+  const thread = document.getElementById('thread');
+  for (let i = 0; i < count; i += 1) {
+    const filler = document.createElement('div');
+    filler.className = 'message meta';
+    filler.style.cssText = `height:${height}px;margin:0;padding:0`;
+    thread.append(filler);
+  }
+  thread.scrollTop = thread.scrollHeight;
+}, { count, height }).then(() => panel.waitForTimeout(200));
+const clear = () => panel.evaluate(() => document.querySelectorAll('#thread .message.meta').forEach((filler) => filler.remove()));
+
+await panel.evaluate(() => {
+  const thread = document.getElementById('thread');
+  while (thread.scrollHeight <= thread.clientHeight) {
+    const filler = document.createElement('div');
+    filler.className = 'message meta';
+    filler.style.cssText = 'height:10px;margin:0;padding:0';
+    thread.append(filler);
+  }
+  thread.lastElementChild.style.height = '30px';
+  thread.scrollTop = thread.scrollHeight;
+});
+await panel.waitForTimeout(200);
+const slight = await panel.$eval('#thread', (thread) => thread.scrollHeight - thread.clientHeight);
+await scrollUp();
+await panel.waitForTimeout(200);
+ok('scrolling up a thread that overflows by a little still shows the jump button', slight > 0 && slight < 48 && await visible(), String(slight));
+await clear();
+await panel.waitForTimeout(200);
+
+await fill(40, 30);
+await scrollUp();
+await panel.$eval('#thread', (thread) => { thread.scrollTop = 0; });
+await panel.waitForTimeout(200);
+await panel.evaluate(() => { document.getElementById('chat-view').hidden = true; });
+await fill(1, 30);
+await panel.waitForTimeout(200);
+await panel.evaluate(() => { document.getElementById('chat-view').hidden = false; });
+await panel.waitForTimeout(200);
+ok('content added while the chat view is hidden keeps the reader off the bottom', await visible() && await panel.$eval('#thread', (thread) => thread.scrollTop) < 10);
+await clear();
+await panel.waitForTimeout(200);
+
+const frame = await page.$('#crest');
+await frame.evaluate((element) => { element.style.height = '500px'; });
+await fill(12, 30);
+await scrollUp();
+await panel.$eval('#thread', (thread) => { thread.scrollTop = 0; });
+await panel.waitForTimeout(200);
+const before = await visible();
+await frame.evaluate((element) => { element.style.height = '100vh'; });
+await panel.waitForTimeout(300);
+const tall = await panel.evaluate(() => ({ overflow: document.getElementById('thread').scrollHeight - document.getElementById('thread').clientHeight, visible: document.getElementById('jump').classList.contains('visible') }));
+ok('growing the window until nothing scrolls hides the jump button', before && tall.overflow <= 0 && !tall.visible, JSON.stringify({ before, ...tall }));
 await context.close();
 server.close();
