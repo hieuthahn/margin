@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { claudeUsage, codexUsage, describeAccounts, isSpent, runOnAccounts } from './accounts.mjs';
+import { accountQueue, claudeUsage, codexUsage, describeAccounts, isSpent, runOnAccounts } from './accounts.mjs';
 import { approvedTools } from './approval.mjs';
 import { child, CLAUDE_BIN, runCli, startAppServer, WORK_DIR } from './cli.mjs';
 import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
@@ -344,7 +344,8 @@ process.stdin.on('data', (chunk) => {
         .then(send, (error) => send({ type: 'error', message: error.message }))
         .finally(() => process.stdout.write('', () => process.exit(0)));
     } else if (message.type === 'list-accounts') {
-      send({ type: 'accounts', claude: describeAccounts('claude'), chatgpt: describeAccounts('chatgpt') });
+      const next = (provider) => accountQueue(provider, message.sessions?.[provider] ?? null, { order: message.accountOrder?.[provider] ?? [], off: message.accountsOff?.[provider] ?? [] })[0]?.key ?? null;
+      send({ type: 'accounts', claude: describeAccounts('claude'), chatgpt: describeAccounts('chatgpt'), next: { claude: next('claude'), chatgpt: next('chatgpt') } });
     } else if (message.type === 'list-skills') {
       send({ type: 'skills', skills: listLocalSkills() });
     } else if (message.type === 'read-skill') {

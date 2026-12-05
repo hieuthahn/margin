@@ -218,3 +218,7 @@ ok('a weekly limit message without a rate limit event still moves the turn on', 
 const [listed] = await exchange({ type: 'list-accounts' });
 ok('the host lists each provider\'s accounts in scan order', JSON.stringify(listed?.claude?.map((account) => account.key)) === '["a@x","b@x"]' && JSON.stringify(listed?.chatgpt?.map((account) => account.key)) === '["c@x","d@x"]', JSON.stringify(listed));
 ok('a listed account carries its last usage or null', listed?.claude?.[0]?.used === 0.1 && listed?.claude?.[1]?.used === 0.1 && listed?.chatgpt?.[0]?.used === null, JSON.stringify(listed?.claude));
+const [following] = await exchange({ type: 'list-accounts', sessions: { claude: 's-.claude-b' }, accountOrder: { claude: ['a@x', 'b@x'] } });
+const [opening] = await exchange({ type: 'list-accounts', accountOrder: { claude: ['a@x', 'b@x'] }, accountsOff: { chatgpt: ['c@x'] } });
+ok('the host names the account a chat keeps going on', following?.next?.claude === 'b@x', JSON.stringify(following?.next));
+ok('the host names the first account in order for a new chat, past the ones turned off', opening?.next?.claude === 'a@x' && opening?.next?.chatgpt === 'd@x', JSON.stringify(opening?.next));
