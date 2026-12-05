@@ -19,7 +19,7 @@ import { createThinking } from './panel-thinking.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { renderContext } from './panel-composer.js';
 import { markFirstAnswer } from './panel-notices.js';
-import { renderUsage } from './panel-bar.js';
+import { renderUsage } from './panel-usage.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
 import { needsOnboarding } from './onboarding.js';
 import { offerSetup } from './panel-history.js';
@@ -34,7 +34,7 @@ import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
  * @param {Array<{ provider: string }>} chain
  * @returns {Promise<Array<{ provider: string }>>}
  */
-async function reachableChain (chain) {
+export async function reachableChain (chain) {
   const optional = (step) => isNativeProvider(step.provider) && step.provider !== state.modelOverride?.provider;
   if (!chain.some(optional) || chain.every((step) => isNativeProvider(step.provider))) {
     return chain;
@@ -303,7 +303,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       followBottom();
       renderContext();
       markFirstAnswer();
-      renderUsage();
+      renderUsage({ fresh: true });
     }
   } catch (error) {
     let onThread = replyElement.isConnected;

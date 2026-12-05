@@ -4,7 +4,7 @@ import { acquireConversation } from './panel-claim.js';
 import { appendMessage, appendStatus } from './panel-messages.js';
 import { attachUserActions } from './panel-user-actions.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
-import { currentLocale, t } from './i18n.js';
+import { t } from './i18n.js';
 import { beginRequest, cancelPendingSubmits, endRequest, rememberConversation, runExclusive, setPageChip } from './panel-session.js';
 import { gatherMaterial } from './page-context.js';
 import { queryPageTab } from './source-tab.js';
@@ -15,7 +15,7 @@ import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { loadPins, noteRecent, renderPresets } from './panel-presets.js';
-import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageLabel } from './panel-dom.js';
+import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageChip } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
 import { buildChip } from './attachments.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
@@ -24,6 +24,7 @@ import { findEnabledWebhookProblem, loadWebhookTools, saveWebhookTools } from '.
 import { loadMcpServers } from './mcp-tools.js';
 import { BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
 import { state } from './panel-state.js';
+import { renderUsage } from './panel-usage.js';
 
 /**
  * Read the active tab for a skill and start a fresh conversation about it.
@@ -145,25 +146,6 @@ export async function refreshPageTab () {
 }
 
 /**
- * Show the tokens of the last reply and of the whole conversation.
- */
-export function renderUsage () {
-  const replies = (state.conversation?.messages ?? []).filter((message) => message.usage);
-  const last = replies.at(-1)?.usage;
-  if (!last) {
-    usageLabel.textContent = '';
-    usageLabel.title = '';
-    paintBarExpanded();
-
-    return;
-  }
-  const total = replies.reduce((sum, message) => sum + message.usage.input + message.usage.output, 0);
-  usageLabel.textContent = `↑${compactCount(last.input)} ↓${compactCount(last.output)}`;
-  usageLabel.title = t('bar.usage', { input: last.input.toLocaleString(currentLocale()), output: last.output.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) });
-  paintBarExpanded();
-}
-
-/**
  * Keep an effort the CLI model accepts, else use the model's default or its first effort.
  * @param {{ efforts?: Array<string>, defaultEffort?: string } | undefined} model
  * @param {string} wanted
@@ -218,7 +200,7 @@ export async function loadBarExpanded (tools, override) {
  */
 export function paintBarExpanded (expanded = state.barExpanded) {
   state.barExpanded = expanded;
-  const extras = [!state.effortPicker.hidden, true, Boolean(usageLabel.textContent)].filter(Boolean).length;
+  const extras = [!state.effortPicker.hidden, true, !usageChip.hidden].filter(Boolean).length;
   moreChip.hidden = extras < 2;
   composer.classList.toggle('is-compact', !moreChip.hidden && !expanded);
   moreChip.setAttribute('aria-expanded', String(expanded));
@@ -268,6 +250,7 @@ export async function refreshBar () {
   toolsChip.classList.toggle('is-off', enabledNames.length === 0);
   renderToolsPop(tools, webhooks, mcpServers, settings.allowActions);
   paintBarExpanded();
+  renderUsage();
 }
 
 /**

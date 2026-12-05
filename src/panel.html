@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="panel-thinking.css">
   <link rel="stylesheet" href="panel-composer.css">
   <link rel="stylesheet" href="panel-bar.css">
+  <link rel="stylesheet" href="panel-usage.css">
   <link rel="stylesheet" href="panel-history.css">
   <link rel="stylesheet" href="panel-actions.css">
   <link rel="stylesheet" href="panel-menus.css">
@@ -91,7 +92,8 @@
         <div class="bar-slot" id="effort-slot"></div>
         <button class="bar-chip" id="tools-chip" type="button" popovertarget="tools-pop" data-i18n-title="bar.toolsHint"></button>
         <div class="tools-pop" id="tools-pop" popover></div>
-        <span class="bar-usage" id="usage" data-tip-text></span>
+        <button class="bar-chip bar-usage" id="usage" type="button" popovertarget="usage-pop" hidden></button>
+        <div class="tools-pop usage-pop" id="usage-pop" popover></div>
         <button class="bar-chip" id="more-chip" type="button" aria-expanded="false" aria-controls="effort-slot tools-chip usage">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         </button>

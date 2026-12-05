@@ -21,6 +21,7 @@ import { recommendedTool } from './tool-recommendations.js';
 import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
 import { showView } from './panel-history.js';
 import { state } from './panel-state.js';
+import { renderUsage, wireUsagePop } from './panel-usage.js';
 
 /**
  * Wire the thread, queue, quick tasks, slash menu, context chips and file drops.
@@ -278,6 +279,9 @@ export function wireBarAndTools () {
     } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
       refreshBar();
     }
+    if (['accountOrder', 'accountsOff', 'providerKeys'].some((key) => changes[key])) {
+      renderUsage();
+    }
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
       renderToolTips();
     }
@@ -342,6 +346,7 @@ export function wireBarAndTools () {
       await collapseTips();
     }
   });
+  wireUsagePop();
   toolsPop.addEventListener('beforetoggle', (event) => {
     if (event.newState === 'open') {
       const chip = toolsChip.getBoundingClientRect();

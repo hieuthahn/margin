@@ -14,7 +14,8 @@ import { hostOf } from './permissions.js';
 import { createConversation, trackConversation } from './history-store.js';
 import { renderHistory } from './panel-history-list.js';
 import { acquireConversation, applyReadOnly, leaveConversation } from './panel-claim.js';
-import { refreshPageTab, renderUsage } from './panel-bar.js';
+import { refreshPageTab } from './panel-bar.js';
+import { renderUsage } from './panel-usage.js';
 import { youTubeVideoId } from './timestamps.js';
 import { state } from './panel-state.js';
 
@@ -165,6 +166,7 @@ export function resetThread () {
   setPageChip(t('app.newChat'), '');
   state.pageExcluded = false;
   refreshPageTab();
+  renderUsage();
   state.onboarding.refresh();
 }
 
