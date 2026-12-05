@@ -32,7 +32,6 @@ import {
   loadCliModels,
   loadProviderKeys,
   loadSettings,
-  saveProviderKeys,
   saveSettings,
 } from './settings.js';
 import { compactSkills, loadSkills, saveSkills } from './skills.js';
@@ -379,8 +378,7 @@ form.addEventListener('submit', async (event) => {
   }
   const { settings, keys } = readForm();
   const uiLanguageChanged = settings.uiLanguage !== JSON.parse(savedSnapshot).settings.uiLanguage;
-  await saveSettings(settings);
-  await saveProviderKeys(keys);
+  await saveSettings({ ...settings, providerKeys: keys });
   await saveSkills(skillManager.getSkills());
   await saveBrowserTools(toolManager.getTools());
   await saveWebhookTools(webhookManager.getTools());
