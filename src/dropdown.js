@@ -22,7 +22,7 @@ function normalize (options) {
 
 /**
  * Build a dropdown that looks like the rest of the UI and behaves like a select or, when searchable, a combobox.
- * The root element exposes `value`, `placeholder` and `setOptions`, fires bubbling `input` and `change` events, and `pick` on every choice.
+ * The root element exposes `value`, `placeholder` and `setOptions`, fires bubbling `input` and `change` events, and `pick` whenever a value is chosen, even the current one.
  * @param {{
  *   options: ReadonlyArray<string | DropdownOption>,
  *   value?: string,

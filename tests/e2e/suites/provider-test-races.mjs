@@ -47,13 +47,14 @@ const result = async () => ({ text: await row.locator('.result').textContent(), 
 
 await row.locator('[data-action="test"]').click();
 await until(() => parked.unauthorized.length === 1);
+const raced = parked.unauthorized.length === 1;
 await row.locator('[data-field="key"]').fill('right-key');
 await row.locator('[data-action="test"]').click();
 await opt.waitForFunction(() => document.querySelector('.provider[data-id="ds"] .result').classList.contains('ok'), null, { timeout: 8000 }).catch(() => {});
 parked.unauthorized.splice(0).forEach((send) => send());
 await opt.waitForTimeout(600);
 const latest = await result();
-ok('a late 401 from an earlier Test does not replace the newer Connected result', latest.cls.includes('ok') && !latest.cls.includes('fail') && !latest.text.includes('401'), JSON.stringify(latest));
+ok('a late 401 from an earlier Test does not replace the newer Connected result', raced && latest.cls.includes('ok') && !latest.cls.includes('fail') && !latest.text.includes('401'), JSON.stringify({ raced, ...latest }));
 
 await opt.evaluate(async () => {
   const { providers } = await chrome.storage.local.get('providers');
@@ -83,5 +84,5 @@ parked.probes.splice(0).forEach((send) => send());
 await opt.waitForFunction(() => /ok|fail/.test(document.querySelector('.provider[data-id="ds"] .result').className), null, { timeout: 8000 }).catch(() => {});
 await opt.waitForTimeout(400);
 const typed = await opt.$eval('.provider[data-id="ds"] [data-field="defaultModel"]', (field) => field.value);
-ok('a default model typed while the Gemini speed probe runs survives the probe', typed === 'models/my-own-model', JSON.stringify({ typed, probing, ...(await result()) }));
+ok('a default model typed while the Gemini speed probe runs survives the probe', probing.probes > 0 && typed === 'models/my-own-model', JSON.stringify({ typed, probing, ...(await result()) }));
 await context.close(); server.close(); provider.close();
