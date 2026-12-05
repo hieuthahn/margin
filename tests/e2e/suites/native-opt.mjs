@@ -29,6 +29,7 @@ await panel.fill('#prompt', 'chào'); await panel.press('#prompt', 'Enter');
 await panel.waitForSelector('.message.error .error-fix:not([hidden])', { timeout: 10000 });
 const card = await panel.$eval('.message.error', (c) => ({ text: c.querySelector('.error-text').textContent, buttons: [...c.querySelectorAll('.error-action:not([hidden])')].map((b) => b.textContent), setup: Boolean(c.querySelector('.error-setup')) }));
 ok('send shows the native permission card, not host missing', card.text.includes('cần quyền kết nối') && card.buttons[0] === 'Cho phép kết nối Codex và Claude', JSON.stringify(card));
+await panel.hover('#prompt');
 const look = await panel.$eval('.message.error', async (c) => {
   await Promise.all(c.getAnimations({ subtree: true }).map((animation) => animation.finished));
   const probe = (value) => { const element = document.body.appendChild(document.createElement('span')); element.style.color = value; const color = getComputedStyle(element).color; element.remove(); return color; };
