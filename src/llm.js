@@ -369,11 +369,12 @@ export async function hostInstalled () {
 }
 
 /**
- * Ask the native host which ChatGPT and Claude accounts are signed in on this machine, with their last usage.
- * @returns {Promise<{ chatgpt: Array<{ key: string, label: string, used: number | null }>, claude: Array<{ key: string, label: string, used: number | null }> }>}
+ * Ask the native host which ChatGPT and Claude accounts are signed in on this machine, with their last usage and the one a turn would run on next.
+ * @param {{ sessions?: Record<string, string>, accountOrder?: Record<string, Array<string>>, accountsOff?: Record<string, Array<string>> }} [request]
+ * @returns {Promise<{ chatgpt: Array<{ key: string, label: string, used: number | null, resetsAt: number | null }>, claude: Array<{ key: string, label: string, used: number | null, resetsAt: number | null }>, next?: Record<string, string | null> }>}
  */
-export function listCliAccounts () {
-  return requestHost({ type: 'list-accounts' }, 'accounts');
+export function listCliAccounts (request = {}) {
+  return requestHost({ type: 'list-accounts', ...request }, 'accounts');
 }
 
 /**

@@ -1,4 +1,4 @@
-import { currentLocale, t } from './i18n.js';
+import { t } from './i18n.js';
 import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
@@ -6,7 +6,7 @@ import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './p
 import { pickFastGeminiModel } from './gemini-probe.js';
 import { exposesSecret } from './secure-url.js';
 import { cleanKey } from './settings.js';
-import { readBalance } from './provider-balance.js';
+import { formatAmounts, readBalance } from './provider-balance.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
 /**
@@ -221,7 +221,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       }
       const line = name.querySelector('.provider-balance') ?? name.appendChild(document.createElement('span'));
       line.className = 'provider-balance';
-      line.textContent = t(balance.kind === 'left' ? 'options.balanceLeft' : 'options.balanceSpent', { amount: balance.amounts.map(({ value, currency }) => new Intl.NumberFormat(currentLocale(), { style: 'currency', currency }).format(value)).join(' · ') });
+      line.textContent = t(balance.kind === 'left' ? 'options.balanceLeft' : 'options.balanceSpent', { amount: formatAmounts(balance) });
     }).catch(() => {});
   }
 

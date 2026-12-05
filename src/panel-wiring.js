@@ -1,4 +1,4 @@
-import { composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { anchorAbove, composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, trackPendingSubmit, updateSendState } from './panel-session.js';
 import { appendToComposer, runUserAction } from './panel-user-actions.js';
 import { seekVideo } from './timestamps.js';
@@ -21,6 +21,7 @@ import { recommendedTool } from './tool-recommendations.js';
 import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
 import { showView } from './panel-history.js';
 import { state } from './panel-state.js';
+import { renderUsage, wireUsagePop } from './panel-usage.js';
 
 /**
  * Wire the thread, queue, quick tasks, slash menu, context chips and file drops.
@@ -277,6 +278,8 @@ export function wireBarAndTools () {
       refreshSkills().then(refreshBar);
     } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
       refreshBar();
+    } else if (['accountOrder', 'accountsOff', 'providerKeys'].some((key) => changes[key])) {
+      renderUsage();
     }
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
       renderToolTips();
@@ -342,18 +345,8 @@ export function wireBarAndTools () {
       await collapseTips();
     }
   });
-  toolsPop.addEventListener('beforetoggle', (event) => {
-    if (event.newState === 'open') {
-      const chip = toolsChip.getBoundingClientRect();
-      toolsPop.style.left = `${Math.max(8, chip.left)}px`;
-      toolsPop.style.bottom = `${innerHeight - chip.top + 6}px`;
-    }
-  });
-  toolsPop.addEventListener('toggle', (event) => {
-    if (event.newState === 'open') {
-      toolsPop.style.left = `${Math.max(8, Math.min(toolsChip.getBoundingClientRect().left, innerWidth - toolsPop.offsetWidth - 8))}px`;
-    }
-  });
+  wireUsagePop();
+  anchorAbove(toolsPop, toolsChip);
   toolsPop.addEventListener('change', async (event) => {
     if (event.target.dataset.allowActions !== undefined) {
       await saveSettings({ allowActions: event.target.checked });

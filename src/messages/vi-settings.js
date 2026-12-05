@@ -116,6 +116,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.accountUsed': 'Đã dùng {percent}%',
     'options.balanceLeft': 'Còn {amount}',
     'options.balanceSpent': 'Đã dùng {amount}',
+    'options.accountResets': 'đặt lại lúc {time}',
     'options.accountLastOn': 'Cần ít nhất một tài khoản đang bật.',
     'options.remove': 'Xóa',
     'options.removeConfirm': 'Xóa dịch vụ {name} cùng API key của nó?',
