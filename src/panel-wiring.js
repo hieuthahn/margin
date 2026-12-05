@@ -50,9 +50,18 @@ export function wireThreadAndComposer () {
   state.promptInput.focus();
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
   const releaseBottom = () => {
+    if (thread.scrollHeight - thread.clientHeight < STICKY_THRESHOLD_PX) {
+      return;
+    }
     state.stickToBottom = false;
     jumpButton.classList.add('visible');
   };
+  new MutationObserver(() => {
+    if (jumpButton.classList.contains('visible') && thread.scrollHeight - thread.clientHeight < STICKY_THRESHOLD_PX) {
+      state.stickToBottom = true;
+      jumpButton.classList.remove('visible');
+    }
+  }).observe(thread, { childList: true, subtree: true });
   let lastScrollTop = thread.scrollTop;
   let touchY = 0;
   thread.addEventListener('scroll', () => {
