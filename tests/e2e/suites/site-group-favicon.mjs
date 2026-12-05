@@ -15,8 +15,8 @@ await panel.evaluate(() => {
 });
 const now = Date.now();
 await seed(sw, [conv({ title: 'Video', url: 'https://www.video-site.test/watch?v=abc', at: now - 1000 })]);
+await sw.evaluate(() => chrome.storage.local.set({ historyGroupBy: 'site' }));
 await openHistory(panel);
-await panel.click('.history-view-switch [data-view="site"]');
 await panel.waitForSelector('.history-site');
 await panel.waitForTimeout(1200);
 const asked = await panel.evaluate(() => globalThis.requested.filter((href) => href.includes('/_favicon/') && href.includes('video-site')).map((href) => new URL(href).searchParams.get('pageUrl')));
