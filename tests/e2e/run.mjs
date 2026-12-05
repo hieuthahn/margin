@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readdir } from 'node:fs/promises';
 import { buildExtension, prepareAllSites } from './prepare.mjs';
+import { pickShard } from './shard.mjs';
 
 const suitesDir = new URL('./suites/', import.meta.url).pathname;
 const outDir = new URL('./out/', import.meta.url).pathname;
@@ -10,13 +11,14 @@ const running = new Set();
 let stopping = false;
 
 /**
- * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run one suite at a time, and the suites `--skip NAME` leaves out.
+ * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run one suite at a time, the suites `--skip NAME` leaves out, and `--shard i/n`.
  *
- * @returns {{ jobs: number, names: string[], skips: string[] }}
+ * @returns {{ jobs: number, names: string[], skips: string[], shard: string | undefined }}
  */
 function parseArgs () {
   const names = [];
   const skips = [];
+  let shard;
   let requested = process.env.MARGIN_E2E_JOBS;
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--jobs') {
@@ -24,6 +26,11 @@ function parseArgs () {
       i += 1;
     } else if (args[i].startsWith('--jobs=')) {
       requested = args[i].slice('--jobs='.length);
+    } else if (args[i] === '--shard') {
+      shard = args[i + 1] ?? '';
+      i += 1;
+    } else if (args[i].startsWith('--shard=')) {
+      shard = args[i].slice('--shard='.length);
     } else if (args[i] === '--skip') {
       skips.push(args[i + 1] ?? '');
       i += 1;
@@ -35,7 +42,7 @@ function parseArgs () {
     console.error(`--jobs needs a positive whole number, got "${requested}"`);
     process.exit(2);
   }
-  return { jobs: requested === undefined ? 1 : Number(requested), names, skips };
+  return { jobs: requested === undefined ? 1 : Number(requested), names, skips, shard };
 }
 
 /**
@@ -148,13 +155,24 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-const { jobs, names, skips } = parseArgs();
+const { jobs, names, skips, shard } = parseArgs();
 const allFiles = (await readdir(suitesDir)).filter((f) => f.endsWith('.mjs'));
-const files = allFiles.filter((f) => (!names.length || names.includes(f.replace(/\.mjs$/, ''))) && !skips.includes(f.replace(/\.mjs$/, ''))).sort();
+const picked = allFiles.filter((f) => (!names.length || names.includes(f.replace(/\.mjs$/, ''))) && !skips.includes(f.replace(/\.mjs$/, ''))).sort();
 const unknown = [...names, ...skips].filter((name) => !allFiles.includes(`${name}.mjs`));
-if (unknown.length || !files.length) {
+if (unknown.length || !picked.length) {
   console.error(`no suite named: ${unknown.join(', ') || '(none found)'}`);
   process.exit(2);
+}
+let files;
+try {
+  files = pickShard(picked, shard);
+} catch (error) {
+  console.error(error.message);
+  process.exit(2);
+}
+if (!files.length) {
+  console.log(`shard ${shard} has no suites`);
+  process.exit(0);
 }
 if (!args.includes('--no-build')) {
   buildExtension();
@@ -172,7 +190,7 @@ const excerpt = (r) => {
 };
 const report = (r) => console.log(`${r.file} pass=${r.pass} fail=${r.fail} exit=${r.exit}`);
 const workers = Math.min(jobs, files.length);
-console.log(`running ${files.length} suites with ${workers} workers${skips.length ? `, skipped on request: ${skips.join(', ')}` : ''}`);
+console.log(`running ${files.length} suites${shard ? ` (shard ${shard} of ${picked.length})` : ''} with ${workers} workers${skips.length ? `, skipped on request: ${skips.join(', ')}` : ''}`);
 const lost = [];
 let finished = 0;
 await runPool(files, jobs, (r) => {
