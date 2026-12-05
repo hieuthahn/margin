@@ -24,7 +24,7 @@ export function showError (text, { retry, detail = '', action }) {
   } else {
     thread.append(card);
   }
-  if (carried) {
+  if (carried && !card.classList.contains('is-permission')) {
     card.dataset.count = String(carried + 1);
     const badge = card.querySelector('.error-count');
     badge.textContent = `×${carried + 1}`;
@@ -126,7 +126,7 @@ export function setErrorDetail (card, detail) {
 /**
  * Show the card's fix button for this error, or hide it when there is none.
  * @param {HTMLElement} card
- * @param {{ label: string, run: () => unknown } | undefined} action
+ * @param {{ label: string, run: () => unknown, permission?: boolean } | undefined} action permission styles the card as a request for access instead of a failure
  */
 export function setErrorAction (card, action) {
   let button = card.querySelector('.error-fix');
@@ -139,13 +139,14 @@ export function setErrorAction (card, action) {
   }
   button.hidden = !action;
   button.textContent = action?.label ?? '';
+  card.classList.toggle('is-permission', Boolean(action?.permission));
   errorFixes.set(card, action?.run);
 }
 
 /**
  * Offer to let Margin reach the site an error was blocked on, then retry the card.
  * @param {unknown} error
- * @returns {{ label: string, run: (card: HTMLElement) => Promise<void> } | undefined}
+ * @returns {{ permission: true, label: string, run: (card: HTMLElement) => Promise<void> } | undefined}
  */
 export function siteAccessAction (error) {
   if (!error?.siteAccess) {
@@ -153,6 +154,7 @@ export function siteAccessAction (error) {
   }
 
   return {
+    permission: true,
     label: t('permission.allowSite', { host: hostOf(error.siteAccess) }),
     run: async (card) => {
       if (await requestOrigin(error.siteAccess).catch(() => false)) {
@@ -165,11 +167,12 @@ export function siteAccessAction (error) {
 /**
  * Offer the permission an error needs: a blocked site, or native messaging for Codex and Claude.
  * @param {unknown} error
- * @returns {{ label: string, run: (card: HTMLElement) => Promise<void> } | undefined}
+ * @returns {{ permission: true, label: string, run: (card: HTMLElement) => Promise<void> } | undefined}
  */
 export function permissionAction (error) {
   if (error?.allSites) {
     return {
+      permission: true,
       label: t('permission.allowAllSites'),
       run: async (card) => {
         if (await setAllSites(true).catch(() => false)) {
@@ -183,6 +186,7 @@ export function permissionAction (error) {
   }
 
   return {
+    permission: true,
     label: t('permission.allowNative'),
     run: async (card) => {
       if (await requestNative().catch(() => false)) {

@@ -14,6 +14,7 @@ import { createConversation } from './history-store.js';
 import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
+import { hostOf } from './permissions.js';
 import { loadPins, noteRecent, renderPresets } from './panel-presets.js';
 import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
@@ -65,9 +66,10 @@ export async function runSkill (skill, note = '', items = []) {
     return;
   }
 
-  const sourceLine = `${material.title} · ${t('chat.source')}: ${material.source}${material.truncated ? ` · ${t('chat.truncated')}` : ''}`;
+  const pageName = material.title || hostOf(material.url);
+  const sourceLine = `${pageName}${material.truncated ? ` · ${t('chat.truncated')}` : ''}`;
   status.replaceChildren(sourceLine);
-  setPageChip(material.title, material.url);
+  setPageChip(pageName, material.url);
 
   state.conversation = createConversation({ title: material.title, url: material.url, preset: label });
   rememberConversation(state.conversation.id);

@@ -54,7 +54,7 @@ export function toggleDictation () {
       state.voiceErrorCard = showError(t(denied ? 'voice.denied' : event.error === 'network' ? 'voice.network' : 'voice.failed'), {
         detail: [reason && t(reason), t('error.code', { code: event.error })].filter(Boolean).join('\n\n'),
         retry: () => toggleDictation(),
-        ...(denied ? { action: { label: t('voice.grant'), run: () => chrome.tabs.create({ url: chrome.runtime.getURL('options.html#microphone') }) } } : {}),
+        ...(denied ? { action: { permission: true, label: t('voice.grant'), run: () => chrome.tabs.create({ url: chrome.runtime.getURL('options.html#microphone') }) } } : {}),
       });
     }
   });
