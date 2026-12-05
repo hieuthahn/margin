@@ -8,12 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      TZ: Asia/Ho_Chi_Minh
+    timeout-minutes: 10
     steps:
       # ⚠️ Name actions by major tag; .github/workflows/actions.lock pins the commit (gh actions-lock --no-narrow).
       - uses: actions/checkout@v4
@@ -23,11 +25,37 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: node --test tests/e2e/shard.test.mjs
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      TZ: Asia/Ho_Chi_Minh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - run: npx playwright-core install --with-deps chromium
-      - run: npm run test:e2e -- --skip tools --skip motionpolish
+      - run: npm run test:e2e -- --skip tools --skip motionpolish --shard ${{ matrix.shard }}/8
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-out
+          name: e2e-out-${{ matrix.shard }}
           path: tests/e2e/out
           if-no-files-found: ignore
+
+  test:
+    if: always()
+    needs: [lint, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.lint.result }}" = success && test "${{ needs.e2e.result }}" = success
