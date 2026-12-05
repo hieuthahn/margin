@@ -86,12 +86,21 @@ export function isEditedBuiltin (skill) {
 }
 
 /**
+ * Lowercase text and strip its marks, so "Đọc lỗi" becomes "doc loi".
+ * @param {string} text
+ * @returns {string}
+ */
+export function foldText (text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+}
+
+/**
  * Turn any text into a slash command: lowercase letters, digits and hyphens.
  * @param {string} text
  * @returns {string}
  */
 export function toSlash (text) {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+  return foldText(text).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
 }
 
 /**
