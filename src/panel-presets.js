@@ -1,5 +1,5 @@
 import { t } from './i18n.js';
-import { skillLabel } from './skills.js';
+import { foldText as fold, skillLabel } from './skills.js';
 import { suggestedSkill } from './page-suggestions.js';
 import { presetNav } from './panel-dom.js';
 import { isOnboardingLocked } from './panel-session.js';
@@ -44,15 +44,6 @@ function isPinned (skill) {
  */
 function groupOf (skill) {
   return skill.source === 'builtin' && skill.group ? skill.group : 'mine';
-}
-
-/**
- * Fold text for search, so "doc loi" finds "Đọc lỗi".
- * @param {string} text
- * @returns {string}
- */
-function fold (text) {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 }
 
 /**
@@ -150,6 +141,31 @@ function shortList (enabled, suggested, leadId) {
 }
 
 /**
+ * Build a labelled group of skill rows, showing the label as a heading on grouped lists.
+ * @param {string} label
+ * @param {Array<import('./skills.js').Skill>} skills
+ * @param {string | null} suggested
+ * @param {boolean} heading
+ * @returns {HTMLElement}
+ */
+function buildSection (label, skills, suggested, heading) {
+  const section = document.createElement('div');
+  section.className = heading ? 'preset-section' : 'preset-section is-short';
+  section.setAttribute('role', 'group');
+  section.setAttribute('aria-label', label);
+  if (heading) {
+    const title = document.createElement('div');
+    title.className = 'preset-tray-heading';
+    title.setAttribute('aria-hidden', 'true');
+    title.textContent = label;
+    section.append(title);
+  }
+  section.append(...skills.map((skill) => buildRun(skill, skill.id === suggested)));
+
+  return section;
+}
+
+/**
  * Build the row that opens every skill, with how many there are.
  * @param {number} count
  * @returns {HTMLButtonElement}
@@ -174,7 +190,7 @@ function buildMore (count) {
  */
 function renderList (tray, groups, suggested, enabled, leadId) {
   const needle = fold(tray.querySelector('.preset-search').value.trim().replace(/^\//, ''));
-  const total = new Set(groups.flatMap(({ skills }) => skills)).size;
+  const total = groups.reduce((sum, { skills }) => sum + skills.length, 0);
   const short = needle || showAll || total <= SHORT_LIST ? [] : shortList(enabled, suggested, leadId);
   const key = JSON.stringify([needle, suggested, short.map((skill) => skill.id), groups.map(({ group, skills }) => [group, skills.map((skill) => `${skill.id}:${skillLabel(skill)}:${skill.slash}`)])]);
   const list = tray.querySelector('.preset-list');
@@ -187,30 +203,13 @@ function renderList (tray, groups, suggested, enabled, leadId) {
   }
   list.dataset.key = key;
   if (short.length > 0) {
-    const section = document.createElement('div');
-    section.className = 'preset-section is-short';
-    section.setAttribute('role', 'group');
-    section.setAttribute('aria-label', t('presetPicker.quick'));
-    section.append(...short.map((skill) => buildRun(skill, skill.id === suggested)));
-    list.replaceChildren(section, buildMore(total));
+    list.replaceChildren(buildSection(t('presetPicker.quick'), short, suggested, false), buildMore(total));
 
     return;
   }
   const sections = groups.map(({ group, skills }) => ({ group, hits: skills.filter((skill) => !needle || fold(`${skillLabel(skill)} ${skill.slash}`).includes(needle)) }))
     .filter(({ hits }) => hits.length > 0)
-    .map(({ group, hits }) => {
-      const section = document.createElement('div');
-      section.className = 'preset-section';
-      section.setAttribute('role', 'group');
-      section.setAttribute('aria-label', t(`presetGroup.${group}`));
-      const heading = document.createElement('div');
-      heading.className = 'preset-tray-heading';
-      heading.setAttribute('aria-hidden', 'true');
-      heading.textContent = t(`presetGroup.${group}`);
-      section.append(heading, ...hits.map((skill) => buildRun(skill, skill.id === suggested)));
-
-      return section;
-    });
+    .map(({ group, hits }) => buildSection(t(`presetGroup.${group}`), hits, suggested, true));
   if (sections.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'preset-empty';
