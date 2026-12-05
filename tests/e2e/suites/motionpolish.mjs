@@ -11,14 +11,14 @@ const trayAnimations = () => panel.evaluate(() => document.getAnimations()
   .filter((animation) => animation.effect?.target?.classList?.contains('preset-tray'))
   .map((animation) => ({ duration: animation.effect.getComputedTiming().duration, easing: animation.effect.getTiming().easing })));
 
-await panel.waitForSelector('.preset-group[data-group="dev"]');
-await panel.evaluate(() => document.querySelector('.preset-group[data-group="dev"]').click());
+await panel.waitForSelector('.preset-open');
+await panel.evaluate(() => document.querySelector('.preset-open').click());
 const opening = await trayAnimations();
-ok('the set popover opens in 180ms with an ease-out', opening.length === 1 && opening[0].duration === 180 && opening[0].easing === 'cubic-bezier(0.23, 1, 0.32, 1)', JSON.stringify(opening));
+ok('the skill list opens in 180ms with an ease-out', opening.length === 1 && opening[0].duration === 180 && opening[0].easing === 'cubic-bezier(0.23, 1, 0.32, 1)', JSON.stringify(opening));
 await panel.waitForTimeout(400);
-await panel.evaluate(() => document.querySelector('.preset-group[data-group="dev"]').click());
+await panel.evaluate(() => document.querySelector('.preset-open').click());
 const closing = await trayAnimations();
-ok('the set popover closes faster than it opens and eases out', closing.length === 1 && closing[0].duration === 120 && closing[0].easing === 'cubic-bezier(0.23, 1, 0.32, 1)', JSON.stringify(closing));
+ok('the skill list closes faster than it opens and eases out', closing.length === 1 && closing[0].duration === 120 && closing[0].easing === 'cubic-bezier(0.23, 1, 0.32, 1)', JSON.stringify(closing));
 await panel.waitForTimeout(500);
 
 const viewFade = await panel.$eval('#chat-view', (view) => ({ name: getComputedStyle(view).animationName, duration: getComputedStyle(view).animationDuration }));
@@ -83,49 +83,15 @@ const movingPop = await panel.$eval('#tools-pop', (pop) => getComputedStyle(pop)
 ok('tools popover keeps its transform transition when motion is allowed', /transform/.test(movingPop), movingPop);
 await page.keyboard.press('Escape');
 
-const fades = () => panel.$eval('.preset-pins', (pins) => {
-  const style = getComputedStyle(pins);
-
-  return { start: style.getPropertyValue('--pins-fade-start').trim(), end: style.getPropertyValue('--pins-fade-end').trim(), overflow: pins.scrollWidth > pins.clientWidth, mask: style.maskImage };
-});
 const resizeFrame = async (width) => {
   await page.evaluate((px) => {
     document.getElementById('crest').style.width = `${px}px`;
   }, width);
   await panel.waitForTimeout(150);
 };
-await resizeFrame(900);
-const fitting = await fades();
-ok('pinned row has no fade while nothing overflows', !fitting.overflow && fitting.start === '0px' && fitting.end === '0px', JSON.stringify(fitting));
-await resizeFrame(420);
-await panel.evaluate(() => {
-  const pins = document.querySelector('.preset-pins');
-  for (let copy = 0; copy < 8; copy += 1) {
-    const clone = pins.querySelector('.preset').cloneNode(true);
-    clone.classList.add('is-test-clone');
-    pins.append(clone);
-  }
-});
-await panel.waitForTimeout(100);
-const overflowing = await fades();
-ok('pinned row fades its cut-off end when it overflows', overflowing.overflow && overflowing.start === '0px' && overflowing.end === '24px' && overflowing.mask !== 'none', JSON.stringify(overflowing));
-await panel.evaluate(() => {
-  const pins = document.querySelector('.preset-pins');
-  pins.scrollLeft = pins.scrollWidth;
-});
-await panel.waitForTimeout(100);
-const scrolled = await fades();
-ok('pinned row fades its start edge once scrolled to the end', scrolled.start === '24px' && scrolled.end === '0px', JSON.stringify(scrolled));
-await panel.evaluate(() => {
-  for (const clone of document.querySelectorAll('.is-test-clone')) {
-    clone.remove();
-  }
-});
-await resizeFrame(900);
-await panel.waitForFunction(() => getComputedStyle(document.querySelector('.preset-pins')).getPropertyValue('--pins-fade-start').trim() === '0px', null, { timeout: 3000 }).catch(() => {});
-const restored = await fades();
-ok('pinned row fade goes away when the overflow does', !restored.overflow && restored.start === '0px' && restored.end === '0px', JSON.stringify(restored));
-
+await resizeFrame(300);
+const narrowRow = await panel.$eval('.preset-row', (row) => ({ overflow: row.scrollWidth > row.clientWidth, right: Math.max(...[...row.children].map((item) => item.getBoundingClientRect().right)), width: document.documentElement.clientWidth }));
+ok('in a chat the skill row fits a 300px panel without scrolling', !narrowRow.overflow && narrowRow.right <= narrowRow.width, JSON.stringify(narrowRow));
 await resizeFrame(420);
 await panel.click('#toggle-history');
 await panel.waitForSelector('.history-row');

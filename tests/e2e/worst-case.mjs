@@ -25,8 +25,8 @@ const states = {
     await panel.waitForSelector('.message.assistant');
   },
   'skills-worst': async ({ panel }) => {
-    await panel.waitForSelector('.preset-group[data-group="mine"]');
-    await panel.click('.preset-group[data-group="mine"]');
+    await panel.waitForSelector('.preset-open');
+    await panel.click('.preset-open');
   },
   'slash-worst': async ({ panel }) => { await panel.click('#prompt'); await panel.press('#prompt', '/'); await panel.waitForSelector('#slash-menu:not([hidden])'); },
   'error-repeat': async ({ panel, sw }) => {
