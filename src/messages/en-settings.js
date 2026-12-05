@@ -116,6 +116,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.accountUsed': '{percent}% used',
     'options.balanceLeft': '{amount} left',
     'options.balanceSpent': '{amount} spent',
+    'options.accountResets': 'resets {time}',
     'options.accountLastOn': 'At least one account has to stay on.',
     'options.remove': 'Remove',
     'options.removeConfirm': 'Remove {name} and its API key?',

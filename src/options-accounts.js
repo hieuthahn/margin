@@ -1,18 +1,7 @@
+import { orderAccounts, resetTime } from './account-usage.js';
 import { t } from './i18n.js';
 import { listCliAccounts } from './llm.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
-
-/**
- * Put a provider's accounts in the saved order, with accounts the order does not name after it in scan order.
- * @param {Array<{ key: string }>} accounts
- * @param {Array<string>} order
- * @returns {Array<{ key: string, label: string, used: number | null }>}
- */
-export function orderAccounts (accounts, order) {
-  const rank = (account) => (order.includes(account.key) ? order.indexOf(account.key) : order.length + accounts.indexOf(account));
-
-  return [...accounts].sort((first, second) => rank(first) - rank(second));
-}
 
 /**
  * Mount the account priority lists shown under the Claude and ChatGPT rows.
@@ -52,7 +41,7 @@ export function mountAccounts ({ getState, onChange }) {
       name.querySelector('strong').textContent = account.label;
       if (account.used !== null) {
         const used = document.createElement('span');
-        used.textContent = t('options.accountUsed', { percent: Math.round(account.used * 100) });
+        used.textContent = [t('options.accountUsed', { percent: Math.round(account.used * 100) }), account.resetsAt && t('options.accountResets', { time: resetTime(account.resetsAt) })].filter(Boolean).join(' · ');
         name.append(used);
       }
       row.append(buildDragHandle(index, t('options.reorder', { name: account.label })), toggle, name);
