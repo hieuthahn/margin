@@ -49,6 +49,7 @@ export function wireThreadAndComposer () {
   updateSendState();
   state.promptInput.focus();
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
+  let heightWhenReleased = 0;
   const overflows = () => thread.scrollHeight > thread.clientHeight;
   const releaseBottom = () => {
     if (!overflows()) {
@@ -56,6 +57,7 @@ export function wireThreadAndComposer () {
     }
     state.stickToBottom = false;
     jumpButton.classList.add('visible');
+    heightWhenReleased = thread.scrollHeight;
   };
   let fitCheckQueued = false;
   const hideJumpWhenAllFits = () => {
@@ -65,7 +67,9 @@ export function wireThreadAndComposer () {
     fitCheckQueued = true;
     requestAnimationFrame(() => {
       fitCheckQueued = false;
-      if (thread.clientHeight > 0 && !overflows()) {
+      const shrankToBottom = thread.scrollHeight < heightWhenReleased && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 1;
+      heightWhenReleased = thread.scrollHeight;
+      if (thread.clientHeight > 0 && (!overflows() || shrankToBottom)) {
         state.stickToBottom = true;
         jumpButton.classList.remove('visible');
       }

@@ -94,5 +94,27 @@ await frame.evaluate((element) => { element.style.height = '100vh'; });
 await panel.waitForTimeout(300);
 const tall = await panel.evaluate(() => ({ overflow: document.getElementById('thread').scrollHeight - document.getElementById('thread').clientHeight, visible: document.getElementById('jump').classList.contains('visible') }));
 ok('growing the window until nothing scrolls hides the jump button', before && tall.overflow <= 0 && !tall.visible, JSON.stringify({ before, ...tall }));
+await frame.evaluate((element) => { element.style.height = '500px'; });
+await clear();
+await fill(30, 30);
+await panel.$eval('#thread', (thread) => { thread.scrollTop = thread.scrollHeight - thread.clientHeight - 200; });
+await scrollUp();
+await panel.waitForTimeout(200);
+const raised = await visible();
+await panel.evaluate(() => {
+  const thread = document.getElementById('thread');
+  const fillers = [...thread.querySelectorAll('.message.meta')];
+  let index = fillers.length - 1;
+  while (thread.scrollHeight - thread.clientHeight > 20 && index >= 0) {
+    fillers[index].remove();
+    index -= 1;
+  }
+});
+await panel.waitForTimeout(300);
+const collapsed = await panel.evaluate(() => {
+  const thread = document.getElementById('thread');
+  return { overflow: thread.scrollHeight - thread.clientHeight, distance: thread.scrollHeight - thread.scrollTop - thread.clientHeight, visible: document.getElementById('jump').classList.contains('visible') };
+});
+ok('collapsing content until the view sits at the bottom hides the button', raised && collapsed.overflow > 0 && collapsed.overflow <= 20 && !collapsed.visible, JSON.stringify({ raised, ...collapsed }));
 await context.close();
 server.close();
