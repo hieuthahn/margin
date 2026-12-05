@@ -1,3 +1,4 @@
+import { currentLocale } from './i18n.js';
 import { providerFetch } from './providers-http.js';
 
 const BALANCE_PATHS = Object.freeze({ deepseek: 'user/balance', openrouter: 'key', kimi: 'users/me/balance' });
@@ -66,4 +67,13 @@ function balanceOf (kind, pairs) {
     .map(([value, currency]) => ({ value: Number(value), currency: currency.toUpperCase() }));
 
   return amounts.length ? { kind, amounts } : null;
+}
+
+/**
+ * Write a balance's amounts as money in the reader's locale, joined by a middle dot.
+ * @param {Balance} balance
+ * @returns {string}
+ */
+export function formatAmounts (balance) {
+  return balance.amounts.map(({ value, currency }) => new Intl.NumberFormat(currentLocale(), { style: 'currency', currency }).format(value)).join(' · ');
 }
