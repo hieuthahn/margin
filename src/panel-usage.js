@@ -2,7 +2,7 @@ import { isSpentAccount, nextAccount, orderAccounts, resetTime } from './account
 import { currentLocale, t } from './i18n.js';
 import { listCliAccounts } from './llm.js';
 import { compactCount } from './panel-bar.js';
-import { usageChip, usagePop } from './panel-dom.js';
+import { anchorAbove, usageChip, usagePop } from './panel-dom.js';
 import { state } from './panel-state.js';
 import { reachableChain } from './panel-turn.js';
 import { formatAmounts, readBalance } from './provider-balance.js';
@@ -197,18 +197,12 @@ function tokenSection (tokens) {
 }
 
 /**
- * Place the usage popover above its chip, inside the panel, and read the quota again as it opens.
+ * Place the usage popover above its chip and read the quota again as it opens.
  */
 export function wireUsagePop () {
-  usagePop.addEventListener('beforetoggle', (event) => {
-    if (event.newState === 'open') {
-      usagePop.style.bottom = `${innerHeight - usageChip.getBoundingClientRect().top + 6}px`;
-      usagePop.style.left = `${Math.max(8, usageChip.getBoundingClientRect().left)}px`;
-    }
-  });
+  anchorAbove(usagePop, usageChip);
   usagePop.addEventListener('toggle', (event) => {
     if (event.newState === 'open') {
-      usagePop.style.left = `${Math.max(8, Math.min(usageChip.getBoundingClientRect().left, innerWidth - usagePop.offsetWidth - 8))}px`;
       renderUsage();
     }
   });
