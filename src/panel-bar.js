@@ -65,7 +65,7 @@ export async function runSkill (skill, note = '', items = []) {
     return;
   }
 
-  const sourceLine = `${material.title} · ${t('chat.source')}: ${material.source}${material.truncated ? ` · ${t('chat.truncated')}` : ''}`;
+  const sourceLine = `${material.title}${material.truncated ? ` · ${t('chat.truncated')}` : ''}`;
   status.replaceChildren(sourceLine);
   setPageChip(material.title, material.url);
 

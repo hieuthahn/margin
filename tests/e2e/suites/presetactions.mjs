@@ -10,6 +10,8 @@ const sentPast = async (count) => {
 const done = () => panel.waitForFunction(() => !document.body.classList.contains('busy') && document.querySelector('.message.assistant .reply-actions'), null, { timeout: 20000 });
 await panel.click('.preset:has-text("Tóm tắt")');
 await done();
+const sourceLine = await panel.$$eval('.message.meta', (metas) => metas.map((meta) => meta.textContent));
+ok('the page line names the page without the extractor', sourceLine.length === 1 && !/readability|nguồn|source/i.test(sourceLine[0]), JSON.stringify(sourceLine));
 const user = panel.locator('.message.user').first();
 await user.hover(); await panel.waitForTimeout(250);
 ok('preset message shows resend and edit', await user.locator('.user-retry').isVisible() && await user.locator('.user-edit').isVisible());
