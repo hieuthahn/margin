@@ -33,7 +33,7 @@ const look = await panel.$eval('.message.error', (c) => {
   const probe = (value) => { const element = document.body.appendChild(document.createElement('span')); element.style.color = value; const color = getComputedStyle(element).color; element.remove(); return color; };
   return { permission: c.classList.contains('is-permission'), role: c.getAttribute('role'), color: getComputedStyle(c).color, danger: probe('var(--danger)'), fix: getComputedStyle(c.querySelector('.error-fix')).backgroundColor, accent: probe('var(--accent)') };
 });
-ok('a permission request reads as a request, not an error', look.permission && look.role === 'status' && look.color !== look.danger && look.fix === look.accent, JSON.stringify(look));
+ok('a permission request reads as a request, not an error, and is still announced', look.permission && look.role === 'alert' && look.color !== look.danger && look.fix === look.accent, JSON.stringify(look));
 const cardShot = async (name) => { const area = await panel.$('#thread') ?? await panel.$('.message.error'); await area.screenshot({ path: name }); };
 await cardShot('native-opt-permission.png');
 await (panel.page?.() ?? panel).emulateMedia({ colorScheme: 'dark' });

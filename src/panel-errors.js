@@ -140,7 +140,6 @@ export function setErrorAction (card, action) {
   button.hidden = !action;
   button.textContent = action?.label ?? '';
   card.classList.toggle('is-permission', Boolean(action?.permission));
-  card.setAttribute('role', action?.permission ? 'status' : 'alert');
   errorFixes.set(card, action?.run);
 }
 
