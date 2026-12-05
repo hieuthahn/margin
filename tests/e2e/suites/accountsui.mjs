@@ -61,7 +61,7 @@ await claudeRow.locator('.account').nth(1).waitFor({ timeout: 10000 }).catch(() 
 const names = await claudeRow.locator('.account strong').allTextContents();
 ok('the accounts list in scan order with the default first', JSON.stringify(names) === '["me@x","team@x"]', JSON.stringify(names));
 const used = await claudeRow.locator('.account .provider-name span').allTextContents();
-ok('an account with a reading shows its usage and when it resets, and one without shows none', used.length === 1 && /^Đã dùng 43% · đặt lại lúc \d{1,2}:\d{2}( (Thứ \d|Chủ Nhật))?$/.test(used[0]), JSON.stringify(used));
+ok('an account with a reading shows its usage and when it resets, and one without shows none', used.length === 1 && /^Đã dùng 43% · đặt lại lúc \d{1,2}:\d{2}( (Thứ \d|CN))?$/.test(used[0]), JSON.stringify(used));
 ok('the toggle reads Collapse while open', (await toggle.textContent()) === 'Thu gọn' && (await toggle.getAttribute('aria-expanded')) === 'true');
 const before = await opt.evaluate(() => [...document.querySelectorAll('.provider')].map((item) => item.dataset.id).join());
 
@@ -148,7 +148,7 @@ await nextWeek.goto(`chrome-extension://${ext}/options.html#providers`);
 await nextWeek.click('.provider[data-id="claude"] [data-action="accounts"]');
 await nextWeek.locator('.provider[data-id="claude"] .account .provider-name span').first().waitFor({ timeout: 10000 }).catch(() => {});
 const laterUsed = await nextWeek.locator('.provider[data-id="claude"] .account .provider-name span').allTextContents();
-ok('a reset on another day names the weekday', /^Đã dùng 43% · đặt lại lúc \d{1,2}:\d{2} (Thứ \d|Chủ Nhật)$/.test(laterUsed[0] ?? ''), JSON.stringify(laterUsed));
+ok('a reset on another day names the weekday', /^Đã dùng 43% · đặt lại lúc \d{1,2}:\d{2} (Thứ \d|CN)$/.test(laterUsed[0] ?? ''), JSON.stringify(laterUsed));
 const accountShot = await nextWeek.locator('.provider[data-id="claude"]').boundingBox();
 for (const scheme of ['light', 'dark']) {
   await nextWeek.emulateMedia({ colorScheme: scheme });

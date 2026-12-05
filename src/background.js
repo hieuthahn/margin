@@ -82,7 +82,8 @@ async function applyMode () {
     return;
   }
   if (nativePanel) {
-    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: pushMode }).catch((error) => console.error('sidePanel.setPanelBehavior failed', error));
+    // Ardia ignores openPanelOnActionClick and then drops the click, so the worker opens the panel itself.
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch((error) => console.error('sidePanel.setPanelBehavior failed', error));
   }
   await Promise.all((await chrome.tabs.query({})).map((tab) => syncTabPanel(tab, { eager: tab.active && !openPanels.has(panelKey(tab.windowId, tab.id)) })));
   if (pushMode) {
@@ -258,7 +259,7 @@ function returnToNativePanel (panelTabId, sourceId) {
 }
 
 /**
- * Toggle the in-page overlay unless Sidebar mode hands the toolbar click to the browser's side panel.
+ * Toggle the in-page overlay unless the tab is in Sidebar mode, whose panel the click already tried to open.
  * @param {chrome.tabs.Tab} tab
  * @returns {Promise<void>}
  */
@@ -271,7 +272,8 @@ async function toggleOverlay (tab) {
 }
 
 /**
- * Toggle the sidebar for a tab where the browser lets the extension: its own side panel where a page cannot host the overlay, the in-page overlay otherwise.
+ * Toggle the sidebar for a tab: its own side panel in Sidebar mode or where a page cannot host the overlay, the in-page overlay otherwise.
+ * sidePanel.open runs first, before any await, so a cold worker keeps the gesture; a tab whose panel is disabled falls back to the overlay.
  * @param {chrome.tabs.Tab | undefined} tab
  */
 function toggleSidebar (tab) {
@@ -306,6 +308,11 @@ function toggleSidebar (tab) {
   }
   if (nativePanel && !hostable) {
     openTabSidePanel(tab).catch((error) => console.error('sidePanel.open failed', error));
+
+    return;
+  }
+  if (nativePanel && hostable) {
+    chrome.sidePanel.open({ tabId: tab.id }).catch(() => toggleOverlay(tab)).catch((error) => console.error('overlay toggle failed', error));
 
     return;
   }

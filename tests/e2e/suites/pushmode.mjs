@@ -7,6 +7,7 @@ const ok = (label, cond, extra = '') => console.log(cond ? 'PASS' : 'FAIL', labe
 const setStored = (values) => sw.evaluate((v) => chrome.storage.local.set(v), values);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const run = (id, action) => sw.evaluate(`(async () => { ${overlaySource}; const [r] = await chrome.scripting.executeScript({ target: { tabId: ${id} }, func: controlOverlay, args: [${JSON.stringify(action)}, ${id}, await mintPanelToken(${id})] }); return r.result; })()`);
+const openCount = () => sw.evaluate(() => globalThis.openCalls.length);
 const overlayOpen = (page) => page.evaluate(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open') ?? false);
 const margins = (page) => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { left: Math.round(parseFloat(s.marginLeft)), right: Math.round(parseFloat(s.marginRight)) }; });
 const texts = (session) => h.evalIn(session, 'JSON.stringify([...document.querySelectorAll(".message")].map((e) => e.textContent))').then((json) => JSON.parse(json ?? '[]').join('|'));
@@ -21,11 +22,12 @@ const open = async (id) => {
   return target;
 };
 const openNative = async (id) => {
-  const ready = await h.waitFor(async () => { const state = await h.panelState(id); return state.enabled && state.path === `panel.html?tab=${id}` && state.openOnClick && state; });
+  const ready = await h.waitFor(async () => { const state = await h.panelState(id); return state.enabled && state.path === `panel.html?tab=${id}` && !state.openOnClick && state; });
   if (!ready) {
     return undefined;
   }
-  await h.nativeOpen(id);
+  await h.toggle(id);
+  await h.grantOpen(await sw.evaluate(() => globalThis.openCalls.length) - 1);
   const target = await h.waitFor(() => h.sidePanelFor(id));
   if (target) {
     await pause(1500);
@@ -71,7 +73,7 @@ await pause(200);
 await h.toggle(idA);
 await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
 ok('floating mode still opens the overlay', await overlayOpen(page));
-ok('floating mode asks the browser for no side panel', await sw.evaluate(() => globalThis.openCalls.length) === 0);
+ok('floating mode shows no side panel beside the overlay', !(await h.sidePanelFor(idA)));
 ok('floating mode leaves the toolbar click to the worker', (await h.panelState(idA)).openOnClick === false && (await h.panelState(idA)).enabled === false, JSON.stringify(await h.panelState(idA)));
 
 await setStored({ sidebarMode: 'push' });
@@ -80,9 +82,10 @@ ok('Sidebar mode set elsewhere closes the open overlay', !(await overlayOpen(pag
 await h.toggle(idA);
 await pause(600);
 ok('a toolbar click that reaches the worker in Sidebar mode never shows the overlay', !(await overlayOpen(page)) && !(await h.sidePanelFor(idA)));
+const opensBeforeClick = await openCount();
 const emptyPanel = await openNative(idA);
 ok('Sidebar mode readies the tab panel before any gesture and the browser opens it', Boolean(emptyPanel) && new URL(emptyPanel.url).search === `?tab=${idA}`, JSON.stringify(emptyPanel?.url));
-ok('the background never calls sidePanel.open in Sidebar mode', await sw.evaluate(() => globalThis.openCalls.length) === 0);
+ok('one toolbar click in Sidebar mode asks for exactly one side panel open', await openCount() - opensBeforeClick === 1);
 ok('the overlay stays closed', !(await overlayOpen(page)));
 ok('the page keeps a zero html margin and no push style', JSON.stringify(await margins(page)) === '{"left":0,"right":0}' && !(await page.evaluate(() => Boolean(document.getElementById('margin-push-style')))), JSON.stringify(await margins(page)));
 ok('the fixed header ends at the viewport edge', await page.evaluate(() => Math.round(document.getElementById('hd').getBoundingClientRect().right) === innerWidth));
@@ -90,8 +93,9 @@ const emptySession = await h.attach(emptyPanel.targetId);
 ok('a new tab starts with an empty conversation', (await h.evalIn(emptySession, 'document.querySelectorAll(".message").length')) === 0 && await h.evalIn(emptySession, 'Boolean(document.getElementById("mode-switch"))'));
 ok('the switcher shows Sidebar as the mode', (await h.evalIn(emptySession, 'document.querySelector("#mode-switch .dd-text")?.textContent')) === 'Thanh bên');
 
+const opensBeforeClose = await openCount();
 ok('Alt+M inside the side panel closes it', await closeFrom(emptySession, idA));
-ok('a closed side panel asks for no new open', await sw.evaluate(() => globalThis.openCalls.length) === 0);
+ok('a closed side panel asks for no new open', await openCount() === opensBeforeClose);
 
 const now = Date.now();
 await sw.evaluate(({ id, url, now }) => Promise.all([
@@ -143,9 +147,10 @@ await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAt
 await floatFrame.click('#mode-switch .dd-trigger');
 await floatFrame.waitForSelector('#mode-switch .dd-pop:popover-open');
 await page.waitForTimeout(300);
+const opensBeforeSwitch = await openCount();
 await floatFrame.click('#mode-switch .dd-opt:has-text("Thanh bên")');
 const swapped = await h.waitFor(() => h.sidePanelFor(idA));
-ok('the real switcher click opened the panel with no stubbed sidePanel.open', await sw.evaluate(() => globalThis.openCalls.length) === 0);
+ok('the real switcher click opened the panel with no stubbed sidePanel.open', await openCount() === opensBeforeSwitch);
 ok('Floating to Sidebar opens the side panel for the tab', Boolean(swapped) && new URL(swapped.url).search === `?tab=${idA}`, JSON.stringify(swapped?.url));
 await page.waitForFunction(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
 ok('Floating to Sidebar closes the overlay and writes the mode', !(await overlayOpen(page)) && (await sw.evaluate(() => chrome.storage.local.get('sidebarMode'))).sidebarMode === 'push');
@@ -173,12 +178,13 @@ await page.bringToFront();
 await newTab.bringToFront();
 await pause(500);
 ok('reselecting the source tab does not bring the closed side panel back', !(await h.sidePanelFor(idA)), JSON.stringify([(await h.sidePanels()).map((p) => p.url), await h.panelState(idA)]));
+const opensBeforeReturn = await openCount();
 await newTab.keyboard.press('Alt+KeyM');
 const returnedPanel = await h.waitFor(() => h.sidePanelFor(idA));
 ok('Alt+M in the tab panel reopens the native side panel on the source tab', Boolean(returnedPanel) && new URL(returnedPanel.url).search === `?tab=${idA}`, JSON.stringify(returnedPanel?.url));
 await newTab.waitForEvent('close', { timeout: 5000 }).catch(() => {});
 ok('Alt+M in the tab panel closes the tab panel and activates the source tab', !(await h.tabIdOf(`panel.html?source=${idA}`)) && await sw.evaluate((id) => chrome.tabs.get(id).then((tab) => tab.active), idA));
-ok('Alt+M in Sidebar mode opens no overlay and no stubbed sidePanel.open', !(await overlayOpen(page)) && await sw.evaluate(() => globalThis.openCalls.length) === 0);
+ok('Alt+M in Sidebar mode opens no overlay and no stubbed sidePanel.open', !(await overlayOpen(page)) && await openCount() === opensBeforeReturn);
 await pause(1500);
 const returnedSession = await h.attach(returnedPanel.targetId);
 await h.waitFor(async () => (await texts(returnedSession)).includes('trả lời cũ'));
@@ -222,9 +228,26 @@ await closeFrom(await h.attach(plainAgain.targetId), idPlain);
 await page.bringToFront();
 ok('the service worker is stopped', await h.stopWorker());
 const asleep = await h.panelState(idA);
-ok('with the worker asleep the tab keeps its panel options and the click behavior', asleep.enabled && asleep.path === `panel.html?tab=${idA}` && asleep.openOnClick, JSON.stringify(asleep));
-const cold = await openNative(idA);
-ok('the browser opens the tab panel with no worker running', Boolean(cold) && new URL(cold.url).search === `?tab=${idA}`, JSON.stringify(cold?.url));
+ok('with the worker asleep the tab keeps its panel options and leaves the click to the worker', asleep.enabled && asleep.path === `panel.html?tab=${idA}` && !asleep.openOnClick, JSON.stringify(asleep));
+const woke = context.waitForEvent('serviceworker', { timeout: 10000 }).catch(() => null);
+await h.helper.evaluate(() => chrome.runtime.sendMessage({ type: 'wake' }).catch(() => {}));
+const fresh = (await woke) ?? context.serviceWorkers().at(-1);
+const coldCall = await fresh.evaluate(async (tab) => {
+  const calls = [];
+  chrome.sidePanel.open = (options) => {
+    calls.push(options);
+
+    return Promise.resolve();
+  };
+  chrome.action.onClicked.dispatch(await chrome.tabs.get(tab));
+
+  return calls.length === 1 && calls[0].tabId === tab;
+}, idA);
+ok('a click that wakes the worker calls sidePanel.open before any await', coldCall);
+await h.nativeOpen(idA);
+const cold = await h.waitFor(() => h.sidePanelFor(idA));
+await pause(1500);
+ok('the woken worker opens the tab panel', Boolean(cold) && new URL(cold.url).search === `?tab=${idA}`, JSON.stringify(cold?.url));
 await pause(1000);
 ok('waking the worker adds no overlay beside the panel', !(await overlayOpen(page)));
 await h.close();

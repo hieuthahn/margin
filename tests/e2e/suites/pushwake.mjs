@@ -10,7 +10,8 @@ await page.goto(`http://127.0.0.1:${port}/page?wake`);
 await page.bringToFront();
 const id = await h.tabIdOf('/page?wake');
 await h.waitFor(async () => (await h.panelState(id)).enabled);
-await h.nativeOpen(id);
+await h.toggle(id);
+await h.grantOpen(await sw.evaluate(() => globalThis.openCalls.length) - 1);
 ok('the Sidebar mode panel opens', Boolean(await h.waitFor(() => h.sidePanelFor(id))));
 await pause(1500);
 
