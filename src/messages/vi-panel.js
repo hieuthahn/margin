@@ -97,7 +97,7 @@ export const VI_PANEL = Object.freeze({
     'voice.failed': 'Không nhận được giọng nói. Có thể trình duyệt này không hỗ trợ.',
     'bar.model': 'Model cho cuộc chat',
     'bar.effort': 'Effort',
-    'bar.more': 'Thêm tùy chọn: effort, công cụ, mức dùng',
+    'bar.more': 'Thêm tùy chọn: effort, công cụ',
     'bar.less': 'Ẩn bớt tùy chọn',
     'bar.effortHint': 'Model suy nghĩ kỹ đến đâu. Thấp thì nhanh, cao thì kỹ nhưng chậm.',
     'bar.auto': 'Tự động',

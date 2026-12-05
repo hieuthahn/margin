@@ -262,7 +262,7 @@
   color: var(--text);
 }
 
-.composer.is-compact :is(#effort-slot, #tools-chip, #usage) {
+.composer.is-compact :is(#effort-slot, #tools-chip) {
   display: none;
 }
 

@@ -97,7 +97,7 @@ export const EN_PANEL = Object.freeze({
     'voice.failed': 'Could not recognize speech. This browser may not support it.',
     'bar.model': 'Model for this chat',
     'bar.effort': 'Effort',
-    'bar.more': 'More options: effort, tools, usage',
+    'bar.more': 'More options: effort, tools',
     'bar.less': 'Fewer options',
     'bar.effortHint': 'How hard the model thinks. Low is quick, high is careful but slower.',
     'bar.auto': 'Automatic',

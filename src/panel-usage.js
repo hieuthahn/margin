@@ -1,7 +1,7 @@
 import { isSpentAccount, nextAccount, orderAccounts, resetTime } from './account-usage.js';
 import { currentLocale, t } from './i18n.js';
 import { listCliAccounts } from './llm.js';
-import { compactCount, paintBarExpanded } from './panel-bar.js';
+import { compactCount } from './panel-bar.js';
 import { usageChip, usagePop } from './panel-dom.js';
 import { state } from './panel-state.js';
 import { reachableChain } from './panel-turn.js';
@@ -129,7 +129,6 @@ function paint (quota, tokens) {
     usagePop.hidePopover();
   }
   usagePop.replaceChildren(...(quota?.kind === 'plan' ? planSection(quota) : []), ...(balance ? balanceSection(balance) : []), ...(tokens ? tokenSection(tokens) : []));
-  paintBarExpanded();
 }
 
 /**

@@ -43,7 +43,7 @@ const { context, sw, page, panel, server, port } = await setup({ userDataDir: pr
 await sw.evaluate(({ base, billingBase }) => chrome.storage.local.set({
   providers: [
     { id: 'ds', preset: 'deepseek', label: 'DeepSeek', baseUrl: base, defaultModel: 'm-a', models: ['m-a'] },
-    { id: 'bal', preset: 'deepseek', label: 'DeepSeek billing', baseUrl: billingBase, defaultModel: 'm-a', models: ['m-a'] },
+    { id: 'bal', preset: 'deepseek', label: 'DeepSeek billing', baseUrl: billingBase, defaultModel: 'm-a', models: ['m-a', 'think'], modelDetails: { think: { efforts: ['low', 'high'] } } },
     { id: 'or', preset: 'openrouter', label: 'OpenRouter', baseUrl: `${billingBase}/api/v1`, defaultModel: 'm-a', models: ['m-a'] },
   ],
   providerKeys: { ds: 'k', bal: 'k', or: 'k' },
@@ -89,6 +89,20 @@ await pick({ provider: 'bal', model: 'm-a' });
 await waitText(/12,40/);
 const balance = await chip();
 ok('an API key shows the balance it has left', balance.shown && !balance.ring && /^12,40\sUS\$$/.test(balance.text), JSON.stringify(balance));
+await pick({ provider: 'bal', model: 'think' });
+await panel.waitForFunction(() => !document.getElementById('more-chip').hidden, null, { timeout: 5000 }).catch(() => {});
+await panel.click('#more-chip');
+await panel.waitForFunction(() => document.querySelector('.composer').classList.contains('is-compact'), null, { timeout: 3000 }).catch(() => {});
+const compact = await chip();
+ok('a collapsed bar keeps the usage chip in view', compact.shown && /12,40/.test(compact.text), JSON.stringify(compact));
+ok('the More toggle no longer names usage', !/usage|mức dùng/i.test(await panel.$eval('#more-chip', (element) => element.getAttribute('aria-label') ?? '')));
+await frame.screenshot({ path: 'usagering-compact.png' });
+await page.emulateMedia({ colorScheme: 'dark' });
+await panel.waitForTimeout(150);
+await frame.screenshot({ path: 'usagering-compact-dark.png' });
+await page.emulateMedia({ colorScheme: 'light' });
+await panel.click('#more-chip');
+await pick({ provider: 'bal', model: 'm-a' });
 await sw.evaluate(() => chrome.storage.local.set({ providerKeys: { ds: 'k', bal: 'k2', or: 'k' } }));
 await new Promise((resolve) => setTimeout(resolve, 800));
 ok('a new key for the provider in use reads the balance again with that key', hits.some((hit) => hit.auth === 'Bearer k2'), JSON.stringify(hits));

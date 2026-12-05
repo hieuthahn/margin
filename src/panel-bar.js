@@ -15,7 +15,7 @@ import { contextText, imageBlocks, itemSummary } from './context-items.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { loadPins, noteRecent, renderPresets } from './panel-presets.js';
-import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop, usageChip } from './panel-dom.js';
+import { composer, faviconFor, itemsOfMessage, moreChip, PAGE_CHIP_ID, POINTER_ICON, SETTINGS_ICON, TOOL_ICON, toolsChip, toolsPop } from './panel-dom.js';
 import { buildChain, cliModelName, EFFORT_OPTIONS, effortOptions, loadCliModels, loadModelOverride, loadSettings, providerLabel } from './settings.js';
 import { buildChip } from './attachments.js';
 import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
@@ -200,8 +200,7 @@ export async function loadBarExpanded (tools, override) {
  */
 export function paintBarExpanded (expanded = state.barExpanded) {
   state.barExpanded = expanded;
-  const extras = [!state.effortPicker.hidden, true, !usageChip.hidden].filter(Boolean).length;
-  moreChip.hidden = extras < 2;
+  moreChip.hidden = state.effortPicker.hidden;
   composer.classList.toggle('is-compact', !moreChip.hidden && !expanded);
   moreChip.setAttribute('aria-expanded', String(expanded));
   moreChip.title = t(expanded ? 'bar.less' : 'bar.more');
