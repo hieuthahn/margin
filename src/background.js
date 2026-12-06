@@ -85,7 +85,7 @@ async function applyMode () {
     // Ardia ignores openPanelOnActionClick and then drops the click, so the worker opens the panel itself.
     await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch((error) => console.error('sidePanel.setPanelBehavior failed', error));
   }
-  await Promise.all((await chrome.tabs.query({})).map((tab) => syncTabPanel(tab, { eager: tab.active && !openPanels.has(panelKey(tab.windowId, tab.id)) })));
+  await Promise.all((await chrome.tabs.query({})).map((tab) => syncTabPanel(tab, { eager: tab.active && !shownPanel(panelKey(tab.windowId, tab.id)) })));
   if (pushMode) {
     await Promise.all([...await loadOpenTabs()].map((tabId) => runOverlay(tabId, 'close').catch(() => {})));
   }
@@ -120,6 +120,17 @@ if (nativePanel || sidebarAction) {
  */
 function panelKey (windowId, tabId) {
   return Number.isInteger(tabId) ? `tab:${tabId}` : `window:${windowId}`;
+}
+
+/**
+ * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
+ * @param {string} key
+ * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean } | undefined}
+ */
+function shownPanel (key) {
+  const registered = openPanels.get(key);
+
+  return registered?.embedded === false && !registered.visible ? undefined : registered;
 }
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -294,9 +305,7 @@ function toggleSidebar (tab) {
     return;
   }
 
-  const registered = openPanels.get(panelKey(tab.windowId, tab.id)) ?? openPanels.get(panelKey(tab.windowId));
-  // Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
-  const open = registered?.embedded === false && !registered.visible ? undefined : registered;
+  const open = shownPanel(panelKey(tab.windowId, tab.id)) ?? shownPanel(panelKey(tab.windowId));
   if (open?.embedded === false && sidebarAction) {
     sidebarAction.close().catch((error) => console.error('sidebar close failed', error));
 
