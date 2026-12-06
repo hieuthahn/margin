@@ -23,6 +23,7 @@ const SKIPPED = Object.freeze({
   pushmode: 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client, while the Firefox suite pushmode covers sidebarAction',
   'sidepanel-hidden-reopen': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   'sidepanel-hidden-mode': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
+  'floating-after-sidebar': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   heal: 'Chrome only: it reloads the extension through chrome://extensions',
   'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
 });

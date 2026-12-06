@@ -24,7 +24,11 @@ function setPushMode (sidebarMode) {
   }
 }
 
-const modeLoaded = chrome.storage.local.get('sidebarMode').then(({ sidebarMode }) => setPushMode(sidebarMode));
+let modeKnown = false;
+const modeLoaded = chrome.storage.local.get('sidebarMode').then(({ sidebarMode }) => {
+  setPushMode(sidebarMode);
+  modeKnown = true;
+});
 
 installFrameProxy();
 watchTombstones();
@@ -125,7 +129,7 @@ function panelKey (windowId, tabId) {
 /**
  * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
  * @param {string} key
- * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean } | undefined}
+ * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null } | undefined}
  */
 function shownPanel (key) {
   const registered = openPanels.get(key);
@@ -140,7 +144,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
-      openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false, visible: message.visible !== false });
+      openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false, visible: message.visible !== false, tab: message.tab });
     } else if (message?.type === 'panel-visibility') {
       for (const open of openPanels.values()) {
         if (open.port === port) {
@@ -153,6 +157,9 @@ chrome.runtime.onConnect.addListener((port) => {
     for (const [key, open] of openPanels) {
       if (open.port === port) {
         openPanels.delete(key);
+        if (nativePanel && !open.embedded && Number.isInteger(open.tab)) {
+          chrome.tabs.get(open.tab).then((tab) => syncTabPanel(tab), () => {});
+        }
       }
     }
   });
@@ -290,7 +297,7 @@ async function toggleOverlay (tab) {
 
 /**
  * Toggle the sidebar for a tab: its own side panel in Sidebar mode or where a page cannot host the overlay, the in-page overlay otherwise.
- * sidePanel.open runs first, before any await, so a cold worker keeps the gesture; a tab whose panel is disabled falls back to the overlay.
+ * Until Floating mode is known, sidePanel.open runs first, before any await, so a cold worker keeps the gesture; a disabled panel falls back to the overlay.
  * @param {chrome.tabs.Tab | undefined} tab
  */
 function toggleSidebar (tab) {
@@ -325,6 +332,11 @@ function toggleSidebar (tab) {
   }
   if (nativePanel && !hostable) {
     openTabSidePanel(tab).catch((error) => console.error('sidePanel.open failed', error));
+
+    return;
+  }
+  if (nativePanel && hostable && modeKnown && !pushMode) {
+    toggleOverlay(tab).catch((error) => console.error('overlay toggle failed', error));
 
     return;
   }
