@@ -123,13 +123,16 @@ export function leaveConversation (id) {
 
 /**
  * Release a claim queued to leave once no save of it is pending, unless it was reacquired meanwhile.
+ * The release waits a microtask, so reopening the conversation in the same turn keeps its claim.
  * @param {string} id
  */
 function releaseWhenSaved (id) {
   if (!hasPendingSave(id)) {
-    if (leaving.delete(id)) {
-      releaseClaim(id);
-    }
+    queueMicrotask(() => {
+      if (leaving.delete(id)) {
+        releaseClaim(id);
+      }
+    });
 
     return;
   }

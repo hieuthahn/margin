@@ -129,7 +129,13 @@ chrome.runtime.onConnect.addListener((port) => {
 
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
-      openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false });
+      openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false, visible: message.visible !== false });
+    } else if (message?.type === 'panel-visibility') {
+      for (const open of openPanels.values()) {
+        if (open.port === port) {
+          open.visible = message.visible !== false;
+        }
+      }
     }
   });
   port.onDisconnect.addListener(() => {
@@ -288,7 +294,9 @@ function toggleSidebar (tab) {
     return;
   }
 
-  const open = openPanels.get(panelKey(tab.windowId, tab.id)) ?? openPanels.get(panelKey(tab.windowId));
+  const registered = openPanels.get(panelKey(tab.windowId, tab.id)) ?? openPanels.get(panelKey(tab.windowId));
+  // Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
+  const open = registered?.embedded === false && !registered.visible ? undefined : registered;
   if (open?.embedded === false && sidebarAction) {
     sidebarAction.close().catch((error) => console.error('sidebar close failed', error));
 
