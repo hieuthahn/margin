@@ -145,10 +145,17 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
       openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false, visible: message.visible !== false, tab: message.tab });
+    } else if (message?.type === 'panel-closing') {
+      for (const open of openPanels.values()) {
+        if (open.port === port) {
+          open.closing = true;
+        }
+      }
     } else if (message?.type === 'panel-visibility') {
       for (const open of openPanels.values()) {
         if (open.port === port) {
           open.visible = message.visible !== false;
+          open.closing &&= !open.visible;
         }
       }
     }
@@ -157,7 +164,7 @@ chrome.runtime.onConnect.addListener((port) => {
     for (const [key, open] of openPanels) {
       if (open.port === port) {
         openPanels.delete(key);
-        if (nativePanel && !open.embedded && Number.isInteger(open.tab)) {
+        if (nativePanel && open.closing && !open.embedded && Number.isInteger(open.tab)) {
           chrome.tabs.get(open.tab).then((tab) => syncTabPanel(tab), () => {});
         }
       }
