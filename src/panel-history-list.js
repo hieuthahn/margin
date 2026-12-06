@@ -225,7 +225,7 @@ function buildGroupHeading (group, bySite, collapsed) {
     const chevron = document.createElement('span');
     chevron.className = 'history-chevron';
     chevron.innerHTML = CHEVRON_ICON;
-    heading.append(chevron, buildFavicon(group.host ? `https://${group.host}/` : ''));
+    heading.append(chevron, buildFavicon(group.host ? group.items[0].url : ''));
   }
   const name = document.createElement('span');
   name.className = 'history-group-name';
