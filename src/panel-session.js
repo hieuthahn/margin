@@ -12,6 +12,11 @@ import { isRewinding, leaveDeletedChat } from './panel-persist.js';
 import { state } from './panel-state.js';
 
 const pendingSubmits = new Set();
+let backgroundPort = null;
+
+document.addEventListener('visibilitychange', () => {
+  backgroundPort?.postMessage({ type: 'panel-visibility', visible: document.visibilityState === 'visible' });
+});
 
 /**
  * Register this panel with the service worker, reconnecting whenever the worker restarts.
@@ -20,13 +25,15 @@ const pendingSubmits = new Set();
 export async function connectToBackground () {
   const { id: windowId } = await chrome.windows.getCurrent();
   const port = chrome.runtime.connect({ name: 'margin-panel' });
-  port.postMessage({ type: 'panel-ready', windowId, embedded, tab: boundTab });
+  backgroundPort = port;
+  port.postMessage({ type: 'panel-ready', windowId, embedded, tab: boundTab, visible: document.visibilityState === 'visible' });
   port.onMessage.addListener((message) => {
     if (message?.type === 'close') {
       closePanel();
     }
   });
   port.onDisconnect.addListener(() => {
+    backgroundPort = null;
     connectToBackground();
   });
 }
