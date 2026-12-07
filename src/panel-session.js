@@ -339,10 +339,10 @@ export function endRequest (controller) {
 }
 
 /**
- * Scroll the thread to the bottom when the user has not scrolled away.
+ * Scroll the thread to the bottom when the user has not scrolled away, leaving the setup card at its top.
  */
 export function followBottom () {
-  if (state.stickToBottom && !(performance.now() < state.holdScrollUntil)) {
+  if (state.stickToBottom && !isOnboardingLocked() && !(performance.now() < state.holdScrollUntil)) {
     thread.scrollTop = thread.scrollHeight;
   }
 }
