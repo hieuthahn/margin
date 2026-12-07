@@ -51,7 +51,7 @@ export async function sidePanelStatus (key, tabId) {
  * Remember a side panel open until the panel connects, so a click meanwhile closes it instead of opening again.
  * @param {{ windowId: number, id?: number }} tab
  * @param {Promise<void>} opening
- * @returns {Promise<void>}
+ * @returns {Promise<void>} rejects when the browser refused the open, unless a later click already cancelled it
  */
 export function trackOpen (tab, opening) {
   const key = panelKey(tab.windowId, tab.id);
@@ -64,7 +64,9 @@ export function trackOpen (tab, opening) {
     entry.shown = true;
   }, (error) => {
     dropPending(key, entry);
-    throw error;
+    if (!entry.close) {
+      throw error;
+    }
   });
 }
 
