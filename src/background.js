@@ -2,14 +2,15 @@ import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
+import { dropPending, flipPending, openPanels, panelKey, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
 import { watchTombstones } from './tombstone-sweeper.js';
 
 const PANEL_PORT = 'margin-panel';
 const OPEN_TABS_KEY = 'overlayTabs';
 const RELOAD_GRACE_MS = 1500;
+const LOADING_CHECK_MAX_MS = 10000;
 const closeTimers = new Map();
-const openPanels = new Map();
 const sidebarAction = globalThis.browser?.sidebarAction;
 const nativePanel = Boolean(chrome.sidePanel) && !sidebarAction;
 const MODE_MIRROR_KEY = 'sidebarMode';
@@ -57,23 +58,28 @@ function sidebarPanelPath (tab) {
  * Enable a tab's own side panel ahead of any gesture where the browser should show it, and disable it elsewhere.
  * Disabling a tab closes other tabs' open panels in Chrome, so a sweep disables only an active tab without an open panel; showOverlay disables the one that hands over.
  * @param {chrome.tabs.Tab} tab
- * @param {{ force?: boolean, eager?: boolean }} [flags] force enables whatever the mode and the page; eager disables at once
+ * @param {{ force?: boolean, eager?: boolean, unlessOpen?: string }} [flags] force enables whatever the mode and the page; eager disables at once; unlessOpen skips the change while a panel under that key opens and checks again later
  * @returns {Promise<void>}
  */
-async function syncTabPanel (tab, { force = false, eager = true } = {}) {
+async function syncTabPanel (tab, { force = false, eager = true, unlessOpen } = {}) {
   if (sidebarAction) {
     await sidebarAction.setPanel({ tabId: tab.id, panel: sidebarPanelPath(tab) }).catch((error) => console.error('sidebarAction.setPanel failed', error));
 
     return;
   }
   await modeLoaded;
+  const current = await chrome.sidePanel.getOptions({ tabId: tab.id }).catch(() => ({}));
   const wanted = force || (tabPanelSource(tab.url) === null && (pushMode || (tab.url !== undefined && !canHostOverlay(tab.url))));
   if (!wanted && !eager) {
     return;
   }
   const options = wanted ? { tabId: tab.id, path: `panel.html?tab=${tab.id}`, enabled: true } : { tabId: tab.id, enabled: false };
-  const current = await chrome.sidePanel.getOptions({ tabId: tab.id }).catch(() => ({}));
   if (current.enabled === options.enabled && (!wanted || current.path === options.path)) {
+    return;
+  }
+  if (unlessOpen !== undefined && await sidePanelStatus(unlessOpen, tab.id) !== 'gone') {
+    syncClosedPanel(unlessOpen, tab.id);
+
     return;
   }
   await chrome.sidePanel.setOptions(options).catch((error) => console.error('sidePanel.setOptions failed', error));
@@ -119,51 +125,26 @@ if (nativePanel || sidebarAction) {
 }
 
 /**
- * Name a side panel in the registry: a panel bound to a tab by its tab, any other by its window.
- * @param {number} windowId
- * @param {number | null | undefined} tabId
- * @returns {string}
- */
-function panelKey (windowId, tabId) {
-  return Number.isInteger(tabId) ? `tab:${tabId}` : `window:${windowId}`;
-}
-
-/**
- * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
- * @param {string} key
- * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null } | undefined}
- */
-function shownPanel (key) {
-  const registered = openPanels.get(key);
-
-  return registered?.embedded === false && !registered.visible ? undefined : registered;
-}
-
-/**
- * Sync the tab of a side panel that went away, unless it came back; the browser closes a panel without telling it, and a reload returns within the grace.
+ * Sync the tab of a side panel that went away, checking again while it reloads; the browser closes a panel without telling it, even one still loading.
  * @param {string} key
  * @param {number} tabId
+ * @param {number} [delay] how long to wait before this check, doubling while the panel loads
  */
-function syncClosedPanel (key, tabId) {
+function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
   clearTimeout(closeTimers.get(key));
   closeTimers.set(key, setTimeout(() => {
     closeTimers.delete(key);
-    sidePanelGone(key, tabId).then((gone) => gone && chrome.tabs.get(tabId).then((tab) => syncTabPanel(tab, { eager: tab.active }))).catch(() => {});
-  }, RELOAD_GRACE_MS));
+    sidePanelStatus(key, tabId).then((status) => {
+      if ((status === 'loading' || status === 'opening') && !pushMode) {
+        syncClosedPanel(key, tabId, Math.min(delay * 2, LOADING_CHECK_MAX_MS));
+      } else if (status === 'gone') {
+        return chrome.tabs.get(tabId).then((tab) => syncTabPanel(tab, { eager: tab.active, unlessOpen: key }));
+      }
+    }).catch(() => {});
+  }, delay));
 }
 
-/**
- * Tell whether a tab's side panel is gone for good, asking the browser so a panel still reloading counts as there.
- * @param {string} key
- * @param {number} tabId
- * @returns {Promise<boolean>}
- */
-async function sidePanelGone (key, tabId) {
-  const contexts = await chrome.runtime.getContexts?.({ contextTypes: ['SIDE_PANEL'] }).catch(() => undefined);
-  const listed = contexts?.some((context) => new URL(context.documentUrl).searchParams.get('tab') === String(tabId)) ?? false;
-
-  return !listed && !openPanels.has(key);
-}
+watchSidePanels();
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {
@@ -172,11 +153,18 @@ chrome.runtime.onConnect.addListener((port) => {
 
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
-      openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false, visible: message.visible !== false, tab: message.tab });
+      const key = panelKey(message.windowId, message.tab);
+      openPanels.set(key, { port, embedded: message.embedded !== false, visible: message.visible !== false, tab: message.tab });
+      if (dropPending(key)?.close) {
+        port.postMessage({ type: 'close' });
+      }
     } else if (message?.type === 'panel-visibility') {
-      for (const open of openPanels.values()) {
+      for (const [key, open] of openPanels) {
         if (open.port === port) {
           open.visible = message.visible !== false;
+          if (open.visible && dropPending(key)?.close) {
+            port.postMessage({ type: 'close' });
+          }
         }
       }
     }
@@ -275,12 +263,14 @@ async function returnToSource (panelTabId, sourceId, nativeOpened = false) {
 }
 
 /**
- * Open a tab's side panel, which syncTabPanel enabled ahead of time; sidePanel.open must be the first call, to keep the user gesture.
+ * Enable and open a tab's side panel in one tick, so a tab syncTabPanel has not reached yet still opens and the open keeps the user gesture.
  * @param {chrome.tabs.Tab} tab
  * @returns {Promise<void>}
  */
 function openTabSidePanel (tab) {
-  return chrome.sidePanel.open({ tabId: tab.id }).catch(() => syncTabPanel(tab, { force: true }).then(() => chrome.sidePanel.open({ tabId: tab.id })));
+  chrome.sidePanel.setOptions({ tabId: tab.id, path: `panel.html?tab=${tab.id}`, enabled: true }).catch((error) => console.error('sidePanel.setOptions failed', error));
+
+  return chrome.sidePanel.open({ tabId: tab.id });
 }
 
 /**
@@ -351,6 +341,9 @@ function toggleSidebar (tab) {
 
     return;
   }
+  if (flipPending(panelKey(tab.windowId, tab.id))) {
+    return;
+  }
 
   const hostable = canHostOverlay(tab.url) && hostsOverlay();
   if (sidebarAction && (pushMode || !hostable)) {
@@ -358,18 +351,18 @@ function toggleSidebar (tab) {
 
     return;
   }
-  if (nativePanel && !hostable) {
-    openTabSidePanel(tab).catch((error) => console.error('sidePanel.open failed', error));
+  if (nativePanel && (!hostable || (modeKnown && pushMode))) {
+    trackOpen(tab, openTabSidePanel(tab)).catch((error) => console.error('sidePanel.open failed', error));
 
     return;
   }
-  if (nativePanel && hostable && modeKnown && !pushMode) {
+  if (nativePanel && hostable && modeKnown) {
     toggleOverlay(tab).catch((error) => console.error('overlay toggle failed', error));
 
     return;
   }
   if (nativePanel && hostable) {
-    chrome.sidePanel.open({ tabId: tab.id }).catch(() => toggleOverlay(tab)).catch((error) => console.error('overlay toggle failed', error));
+    trackOpen(tab, chrome.sidePanel.open({ tabId: tab.id })).catch(() => toggleOverlay(tab)).catch((error) => console.error('overlay toggle failed', error));
 
     return;
   }

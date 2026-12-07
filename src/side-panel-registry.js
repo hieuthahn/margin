@@ -1,0 +1,112 @@
+const PENDING_OPEN_MS = 3000;
+const DOUBLE_CLICK_MS = 500;
+
+/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null }>} */
+export const openPanels = new Map();
+
+/** @type {Map<string, { at: number, shown: boolean, close: boolean, timer?: ReturnType<typeof setTimeout> }>} */
+const pendingOpens = new Map();
+
+/**
+ * Name a side panel in the registry: a panel bound to a tab by its tab, any other by its window.
+ * @param {number} windowId
+ * @param {number | null | undefined} tabId
+ * @returns {string}
+ */
+export function panelKey (windowId, tabId) {
+  return Number.isInteger(tabId) ? `tab:${tabId}` : `window:${windowId}`;
+}
+
+/**
+ * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
+ * @param {string} key
+ * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null } | undefined}
+ */
+export function shownPanel (key) {
+  const registered = openPanels.get(key);
+
+  return registered?.embedded === false && !registered.visible ? undefined : registered;
+}
+
+/**
+ * Tell whether a tab's side panel is registered, opening, still loading, which the browser lists before it registers, or gone.
+ * @param {string} key
+ * @param {number} tabId
+ * @returns {Promise<'registered' | 'opening' | 'loading' | 'gone'>}
+ */
+export async function sidePanelStatus (key, tabId) {
+  const contexts = await chrome.runtime.getContexts?.({ contextTypes: ['SIDE_PANEL'] }).catch(() => undefined);
+  const listed = contexts?.some((context) => new URL(context.documentUrl).searchParams.get('tab') === String(tabId)) ?? false;
+  if (openPanels.has(key)) {
+    return 'registered';
+  }
+  if (pendingOpens.has(key)) {
+    return 'opening';
+  }
+
+  return listed ? 'loading' : 'gone';
+}
+
+/**
+ * Remember a side panel open until the panel connects, so a click meanwhile closes it instead of opening again.
+ * @param {{ windowId: number, id?: number }} tab
+ * @param {Promise<void>} opening
+ * @returns {Promise<void>}
+ */
+export function trackOpen (tab, opening) {
+  const key = panelKey(tab.windowId, tab.id);
+  clearTimeout(pendingOpens.get(key)?.timer);
+  const entry = { at: Date.now(), shown: false, close: false };
+  entry.timer = setTimeout(() => dropPending(key, entry), PENDING_OPEN_MS);
+  pendingOpens.set(key, entry);
+
+  return opening.then(() => {
+    entry.shown = true;
+  }, (error) => {
+    dropPending(key, entry);
+    throw error;
+  });
+}
+
+/**
+ * Forget a pending open, unless a newer open replaced it.
+ * @param {string} key
+ * @param {object} [entry] the open to forget; any when left out
+ * @returns {{ close: boolean } | undefined} the open forgotten
+ */
+export function dropPending (key, entry = pendingOpens.get(key)) {
+  if (entry === undefined || pendingOpens.get(key) !== entry) {
+    return undefined;
+  }
+  clearTimeout(entry.timer);
+  pendingOpens.delete(key);
+
+  return entry;
+}
+
+/**
+ * Take a click during a pending open as the opposite of the one before, the first as a close.
+ * @param {string} key
+ * @returns {boolean} whether the click belonged to the pending open
+ */
+export function flipPending (key) {
+  const pending = pendingOpens.get(key);
+  if (!pending || (!pending.shown && Date.now() - pending.at >= DOUBLE_CLICK_MS)) {
+    return false;
+  }
+  pending.close = !pending.close;
+
+  return true;
+}
+
+/**
+ * Forget a shown open once the browser reports its panel closed (Chrome 142 on), keeping an open that has not shown yet.
+ */
+export function watchSidePanels () {
+  chrome.sidePanel?.onClosed?.addListener(({ windowId, tabId }) => {
+    const key = panelKey(windowId, tabId);
+    if (pendingOpens.get(key)?.shown) {
+      dropPending(key);
+    }
+  });
+}

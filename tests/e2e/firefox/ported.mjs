@@ -27,6 +27,11 @@ const SKIPPED = Object.freeze({
   'sidepanel-floating-sync': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   'sidepanel-browser-close': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   'sidepanel-slow-reload': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
+  'sidepanel-closed-loading': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
+  'sidepanel-long-loading': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
+  'sidepanel-reopen-during-sync': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
+  'sidepanel-two-windows': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
+  'sidepanel-mode-during-sync': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   heal: 'Chrome only: it reloads the extension through chrome://extensions',
   'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
 });

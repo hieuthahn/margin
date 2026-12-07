@@ -35,5 +35,16 @@ const before = await sw.evaluate(() => globalThis.openCalls.length);
 await h.toggle(id);
 const reopened = await h.waitFor(() => sw.evaluate((count) => globalThis.openCalls.length > count && globalThis.openCalls.at(-1).options.tabId, before), 2000);
 ok('a toolbar click reopens a side panel that its close button only hid, as Ardia does', reopened === id, JSON.stringify(reopened));
+
+await sw.evaluate(() => globalThis.openCalls.at(-1).resolve());
+await showAs('visible');
+await new Promise((resolve) => setTimeout(resolve, 300));
+await h.evalIn(session, `document.getElementById('close-panel').click()`);
+await showAs('hidden');
+await new Promise((resolve) => setTimeout(resolve, 300));
+const beforeAgain = await sw.evaluate(() => globalThis.openCalls.length);
+await h.toggle(id);
+const reopenedAgain = await h.waitFor(() => sw.evaluate((count) => globalThis.openCalls.length > count, beforeAgain), 2000);
+ok('a toolbar click reopens a hidden side panel again right after it showed once more', reopenedAgain === true);
 await h.close();
 process.exit(0);
