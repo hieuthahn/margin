@@ -52,7 +52,6 @@ export function closePanel () {
 
     return;
   }
-  backgroundPort?.postMessage({ type: 'panel-closing' });
   window.close();
 }
 
