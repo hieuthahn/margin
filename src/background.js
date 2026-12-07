@@ -7,6 +7,8 @@ import { watchTombstones } from './tombstone-sweeper.js';
 
 const PANEL_PORT = 'margin-panel';
 const OPEN_TABS_KEY = 'overlayTabs';
+const RELOAD_GRACE_MS = 1500;
+const closeTimers = new Map();
 const openPanels = new Map();
 const sidebarAction = globalThis.browser?.sidebarAction;
 const nativePanel = Boolean(chrome.sidePanel) && !sidebarAction;
@@ -137,6 +139,32 @@ function shownPanel (key) {
   return registered?.embedded === false && !registered.visible ? undefined : registered;
 }
 
+/**
+ * Sync the tab of a side panel that went away, unless it came back; the browser closes a panel without telling it, and a reload returns within the grace.
+ * @param {string} key
+ * @param {number} tabId
+ */
+function syncClosedPanel (key, tabId) {
+  clearTimeout(closeTimers.get(key));
+  closeTimers.set(key, setTimeout(() => {
+    closeTimers.delete(key);
+    sidePanelGone(key, tabId).then((gone) => gone && chrome.tabs.get(tabId).then((tab) => syncTabPanel(tab, { eager: tab.active }))).catch(() => {});
+  }, RELOAD_GRACE_MS));
+}
+
+/**
+ * Tell whether a tab's side panel is gone for good, asking the browser so a panel still reloading counts as there.
+ * @param {string} key
+ * @param {number} tabId
+ * @returns {Promise<boolean>}
+ */
+async function sidePanelGone (key, tabId) {
+  const contexts = await chrome.runtime.getContexts?.({ contextTypes: ['SIDE_PANEL'] }).catch(() => undefined);
+  const listed = contexts?.some((context) => new URL(context.documentUrl).searchParams.get('tab') === String(tabId)) ?? false;
+
+  return !listed && !openPanels.has(key);
+}
+
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {
     return;
@@ -145,17 +173,10 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
       openPanels.set(panelKey(message.windowId, message.tab), { port, embedded: message.embedded !== false, visible: message.visible !== false, tab: message.tab });
-    } else if (message?.type === 'panel-closing') {
-      for (const open of openPanels.values()) {
-        if (open.port === port) {
-          open.closing = true;
-        }
-      }
     } else if (message?.type === 'panel-visibility') {
       for (const open of openPanels.values()) {
         if (open.port === port) {
           open.visible = message.visible !== false;
-          open.closing &&= !open.visible;
         }
       }
     }
@@ -164,8 +185,8 @@ chrome.runtime.onConnect.addListener((port) => {
     for (const [key, open] of openPanels) {
       if (open.port === port) {
         openPanels.delete(key);
-        if (nativePanel && open.closing && !open.embedded && Number.isInteger(open.tab)) {
-          chrome.tabs.get(open.tab).then((tab) => syncTabPanel(tab), () => {});
+        if (nativePanel && !open.embedded && Number.isInteger(open.tab)) {
+          syncClosedPanel(key, open.tab);
         }
       }
     }
