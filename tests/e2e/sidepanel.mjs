@@ -77,12 +77,19 @@ export async function launchSidePanel () {
   /**
    * Replay the background's pending sidePanel.open through a real gesture, since only a page can hold one; only the overlay-mode path on a page that cannot host the overlay still calls it.
    * @param {number} [index]
+   * @param {{ clickAfter?: number }} [flags] clickAfter dispatches a toolbar click on that tab right after the open resolves, before the panel can connect
    */
-  const grantOpen = async (index = 0) => {
+  const grantOpen = async (index = 0, { clickAfter } = {}) => {
     await waitFor(() => sw.evaluate((i) => globalThis.openCalls.length > i, index));
     const options = await sw.evaluate((i) => globalThis.openCalls[i].options, index);
     await helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open(${JSON.stringify(options)})`, userGesture: true, awaitPromise: true });
-    await sw.evaluate((i) => globalThis.openCalls[i].resolve(), index);
+    await sw.evaluate(async ([i, tabId]) => {
+      globalThis.openCalls[i].resolve();
+      if (tabId !== null) {
+        await Promise.resolve();
+        chrome.action.onClicked.dispatch(await chrome.tabs.get(tabId));
+      }
+    }, [index, clickAfter ?? null]);
 
     return options;
   };
