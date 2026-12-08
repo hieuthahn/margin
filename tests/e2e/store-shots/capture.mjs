@@ -57,7 +57,7 @@ export async function capture (shot, lang, path) {
     await page.waitForTimeout(5000);
     await site.tidy?.(page);
     const panel = await openSidebar(page, sw);
-    await panel.fill('#prompt', shot.skill ? `/${shot.skill}` : site.ask);
+    await panel.fill('#prompt', (site.skill ?? shot.skill) ? `/${site.skill ?? shot.skill}` : site.ask);
     await panel.press('#prompt', 'Escape');
     await panel.press('#prompt', 'Enter');
     await panel.waitForSelector('.message.assistant .reply-actions, .message.error', { timeout: answerTimeout });

@@ -2,6 +2,7 @@
  * @typedef {object} Site
  * @property {string} url - Page the browser shows.
  * @property {string} [warmUp] - Page to visit first, so the site serves the real page.
+ * @property {string} [skill] - Slash name of a built-in skill that replaces the shot's own for this set.
  * @property {string} [ask] - Question to type when the shot runs no skill.
  * @property {string} headline - Benefit headline over the screenshot.
  * @property {string} subline - One line under the headline.
@@ -75,6 +76,6 @@ export const shots = [
     name: '4-article',
     skill: 'factcheck',
     en: { url: 'https://en.wikipedia.org/wiki/Four-day_week', headline: 'See which claims in an article hold up', subline: 'Each claim with its source and a rating' },
-    vi: { url: 'https://vnexpress.net/gau-nuoc-co-the-song-1-000-nam-tren-sao-hoa-5152326.html', tidy: (page) => page.evaluate(() => document.querySelector('h1.title-detail, h1')?.scrollIntoView({ block: 'center' })), headline: 'Biết luận điểm nào trong bài có cơ sở', subline: 'Từng luận điểm kèm nguồn và mức độ tin cậy' },
+    vi: { url: 'https://vnexpress.net/gau-nuoc-co-the-song-1-000-nam-tren-sao-hoa-5152326.html', skill: 'summary', tidy: (page) => page.evaluate(() => { const title = document.querySelector('h1.title-detail, h1'); window.scrollTo(0, window.scrollY + title.getBoundingClientRect().top - 96); }), headline: 'Đọc ý chính bài báo không cần lướt hết', subline: 'Margin tóm tắt bài bạn đang mở' },
   },
 ];
