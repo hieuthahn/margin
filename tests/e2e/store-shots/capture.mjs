@@ -48,15 +48,16 @@ export async function capture (shot, lang, path) {
   const { context, sw } = await launch(lang);
   try {
     const page = context.pages()[0] ?? await context.newPage();
-    if (shot.warmUp) {
-      await page.goto(shot.warmUp, { waitUntil: 'domcontentloaded' });
+    const site = shot[lang];
+    if (site.warmUp) {
+      await page.goto(site.warmUp, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(2500);
     }
-    await page.goto(shot.url, { waitUntil: 'domcontentloaded' });
+    await page.goto(site.url, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(5000);
-    await shot.tidy?.(page);
+    await site.tidy?.(page);
     const panel = await openSidebar(page, sw);
-    await panel.fill('#prompt', shot.skill ? `/${shot.skill}` : shot.ask[lang]);
+    await panel.fill('#prompt', shot.skill ? `/${shot.skill}` : site.ask);
     await panel.press('#prompt', 'Escape');
     await panel.press('#prompt', 'Enter');
     await panel.waitForSelector('.message.assistant .reply-actions, .message.error', { timeout: answerTimeout });
@@ -70,7 +71,7 @@ export async function capture (shot, lang, path) {
       document.querySelector('.message.user')?.scrollIntoView({ block: 'start' });
       document.getElementById('jump')?.style.setProperty('visibility', 'hidden');
     });
-    await shot.tidy?.(page);
+    await site.tidy?.(page);
     await page.mouse.move(0, slot.height - 1);
     await page.waitForTimeout(600);
     await page.screenshot({ path });

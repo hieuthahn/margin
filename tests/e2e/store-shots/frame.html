@@ -7,39 +7,38 @@
   html, body { width: 1280px; height: 800px; overflow: hidden; }
   body {
     display: grid;
-    grid-template-rows: 1fr auto;
-    justify-items: center;
-    background: radial-gradient(120% 90% at 50% 0%, oklch(46% 0.2 277), oklch(26% 0.12 280));
-    color: oklch(98% 0.01 277);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    grid-template-rows: 168px 632px;
+    background: #161513;
+    color: #f3efe8;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   }
   header {
-    align-self: center;
     display: grid;
-    gap: 8px;
-    justify-items: center;
-    text-align: center;
-    padding: 0 64px;
+    grid-template-columns: 1fr 360px;
+    grid-template-rows: auto 1fr;
+    column-gap: 64px;
+    padding: 32px 64px 28px;
   }
-  .brand { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: oklch(86% 0.06 277); }
-  .brand img { width: 22px; height: 22px; }
-  h1 { font-size: 44px; line-height: 1.1; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
-  p { font-size: 19px; line-height: 1.35; color: oklch(88% 0.04 277); text-wrap: balance; }
+  .brand { grid-column: 1 / -1; font-size: 15px; font-weight: 500; color: #a39b8e; }
+  .note { align-self: end; border-left: 2px solid #8f8cf7; padding-left: 20px; }
+  h1 { font-family: ui-serif, "New York", Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
+  p { align-self: end; font-size: 17px; line-height: 1.45; color: #a39b8e; padding-bottom: 4px; }
   .window {
+    justify-self: center;
     width: 1152px;
     border-radius: 12px 12px 0 0;
     overflow: hidden;
-    box-shadow: 0 24px 64px oklch(10% 0.05 280 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.12);
+    box-shadow: 0 0 0 1px rgb(243 239 232 / 0.08), 0 16px 48px rgb(0 0 0 / 0.4);
   }
   .window img { display: block; width: 1152px; height: 632px; }
 </style>
 </head>
 <body>
   <header>
-    <div class="brand"><img id="logo" alt="">Margin</div>
-    <h1 id="headline"></h1>
+    <div class="brand">Margin</div>
+    <div class="note"><h1 id="headline"></h1></div>
     <p id="subline"></p>
   </header>
-  <div class="window"><img id="shot" alt=""></div>
+  <div class="window"><img id="shot" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""></div>
 </body>
 </html>

@@ -55,14 +55,16 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > Mã nguồn mở theo Apache License 2.0.
 
-**Screenshots** (1280×800, English in `docs/store/en/`, Vietnamese in `docs/store/vi/`). Each one puts a benefit headline over a real page with Margin's answer beside it.
+**Screenshots** (1280×800, English in `docs/store/en/`, Vietnamese in `docs/store/vi/`). Each one puts a headline over a real page with Margin's answer beside it. Each set uses sites people in that region know.
 
-1. `1-youtube.png`, a Google DeepMind video summarized from its transcript.
-2. `2-github.png`, a Margin pull request reviewed.
-3. `3-amazon.png`, headphone search results compared by rating, battery and noise cancelling.
-4. `4-article.png`, a Wikipedia article fact-checked.
+| File | English set | Vietnamese set | Margin's answer |
+|---|---|---|---|
+| `1-youtube.png` | A Google DeepMind video | The same video | A summary from the transcript |
+| `2-github.png` | A Margin pull request | The same pull request | A review |
+| `3-shopping.png` | Amazon search results | Tiki search results | A comparison from a typed question |
+| `4-article.png` | A Wikipedia article | A VnExpress article | A fact check |
 
-Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages and headlines live in `tests/e2e/store-shots/shots.mjs`. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the Amazon one names real products and prices.
+Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages and headlines live in `tests/e2e/store-shots/shots.mjs`. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
 
 ## Privacy practices
 
