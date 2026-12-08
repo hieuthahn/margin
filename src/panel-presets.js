@@ -55,8 +55,20 @@ function groupOf (skill) {
 function buildPreset (skill, suggested) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = suggested ? 'preset is-suggested' : 'preset';
   button.dataset.preset = skill.id;
+
+  return fillPreset(button, skill, suggested);
+}
+
+/**
+ * Bring the skill button's label, hint and state up to date in place.
+ * @param {HTMLButtonElement} button
+ * @param {import('./skills.js').Skill} skill
+ * @param {boolean} suggested
+ * @returns {HTMLButtonElement}
+ */
+function fillPreset (button, skill, suggested) {
+  button.className = suggested ? 'preset is-suggested' : 'preset';
   button.title = suggested ? `/${skill.slash} · ${t('preset.suggested')}` : `/${skill.slash}`;
   button.textContent = skillLabel(skill);
   button.disabled = Boolean(state.activeRequest) || isOnboardingLocked();
@@ -262,12 +274,17 @@ export function renderPresets ({ animate = false } = {}) {
     presetNav.append(row);
   }
   const opener = row.querySelector('.preset-open');
-  row.querySelector('.preset')?.remove();
-  if (lead) {
-    opener.before(buildPreset(lead, lead.id === suggested));
-  }
-  if (chipFocused) {
-    row.querySelector('.preset')?.focus();
+  const shown = row.querySelector('.preset');
+  if (shown && shown.dataset.preset === lead?.id) {
+    fillPreset(shown, lead, lead.id === suggested);
+  } else {
+    shown?.remove();
+    if (lead) {
+      opener.before(buildPreset(lead, lead.id === suggested));
+    }
+    if (chipFocused) {
+      row.querySelector('.preset')?.focus();
+    }
   }
   opener.disabled = locked;
   opener.hidden = groups.length === 0;
