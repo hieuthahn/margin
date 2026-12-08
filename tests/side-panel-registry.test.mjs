@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { flipPending, panelKey, trackOpen } from '../src/side-panel-registry.js';
+import { closeSidePanelEverywhere, flipPending, openPanels, panelKey, trackOpen } from '../src/side-panel-registry.js';
 
 const refuse = () => {
   let reject;
@@ -38,4 +38,53 @@ test('a refused open with no second click fails, so the caller falls back to the
   const tracked = trackOpen(tab, opening);
   reject();
   await assert.rejects(tracked, /No active side panel/);
+});
+
+/**
+ * Stand in for the browser: session storage, the side panel contexts it lists, and a sidePanel.close that records its calls.
+ * @param {{ listed?: Array<string>, refuse?: Array<number> }} [options]
+ * @returns {{ closed: Array<number>, session: Record<string, unknown> }}
+ */
+function fakeBrowser ({ listed = [], refuse = [] } = {}) {
+  const closed = [];
+  const session = {};
+  globalThis.chrome = {
+    storage: { session: { get: async (key) => ({ [key]: session[key] }), set: async (values) => Object.assign(session, values) } },
+    runtime: { getContexts: async () => listed.map((documentUrl) => ({ documentUrl })) },
+    sidePanel: {
+      close: async ({ tabId }) => {
+        closed.push(tabId);
+        if (refuse.includes(tabId)) {
+          throw new Error('No active side panel');
+        }
+      },
+    },
+  };
+
+  return { closed, session };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test('a close through Margin closes every other tab panel without any close event from the browser', async () => {
+  const { closed } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=23', 'about:blank'] });
+  openPanels.clear();
+  openPanels.set('tab:21', { port: {}, embedded: false, visible: true, tab: 21 });
+  openPanels.set('tab:22', { port: {}, embedded: false, visible: false, tab: 22 });
+  openPanels.set('window:1', { port: {}, embedded: true, visible: true, tab: 24 });
+  await closeSidePanelEverywhere(21);
+  await settle();
+  assert.deepEqual(closed.sort(), [22, 23]);
+  openPanels.clear();
+});
+
+test('a close the browser refuses leaves no own-close mark behind', async () => {
+  const { session } = fakeBrowser({ refuse: [32] });
+  openPanels.clear();
+  openPanels.set('tab:32', { port: {}, embedded: false, visible: false, tab: 32 });
+  openPanels.set('tab:33', { port: {}, embedded: false, visible: false, tab: 33 });
+  await closeSidePanelEverywhere(31);
+  await settle();
+  assert.deepEqual(session.sidePanelOwnCloses.sort(), [31, 33]);
+  openPanels.clear();
 });

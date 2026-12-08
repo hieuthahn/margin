@@ -29,7 +29,7 @@ export async function connectToBackground () {
   port.postMessage({ type: 'panel-ready', windowId, embedded, tab: boundTab, visible: document.visibilityState === 'visible' });
   port.onMessage.addListener((message) => {
     if (message?.type === 'close') {
-      closePanel();
+      closePanel(false);
     }
   });
   port.onDisconnect.addListener(() => {
@@ -40,8 +40,12 @@ export async function connectToBackground () {
 
 /**
  * Close the side panel at once, or ask the page to slide the in-page sidebar away.
+ * @param {boolean | Event} [announce] false when the worker asked for the close, so it already knows
  */
-export function closePanel () {
+export function closePanel (announce) {
+  if (announce !== false) {
+    backgroundPort?.postMessage({ type: 'panel-closing' });
+  }
   if (embedded) {
     postToHost({ type: 'margin:close' });
 
