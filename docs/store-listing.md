@@ -55,14 +55,16 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > Mã nguồn mở theo Apache License 2.0.
 
-**Screenshots** (1280×800, in `docs/store/`).
+**Screenshots** (1280×800, English in `docs/store/en/`, Vietnamese in `docs/store/vi/`). Each one puts a headline over a real page with Margin's answer beside it. Each set uses sites people in that region know.
 
-1. `1-requirements.png`, a client brief with the requirements table in the sidebar.
-2. `2-summary.png`, an article with its key points and takeaways.
-3. `3-design.png`, a website with its palette tokens.
-4. `4-setup.png`, the setup screen with the free Gemini door.
+| File | English set | Vietnamese set | Margin's answer |
+|---|---|---|---|
+| `1-youtube.png` | A Google DeepMind video | The same video | A summary from the transcript |
+| `2-github.png` | A Margin pull request | The same pull request | A review |
+| `3-shopping.png` | Amazon search results | Tiki search results | A comparison from a typed question |
+| `4-article.png` | A Wikipedia article, fact-checked | A VnExpress article, summarized | A fact check or a summary |
 
-Run `npm run store:shots` to retake them, or name one, as in `npm run store:shots -- 2-summary`. The pages are synthetic and live in `tests/e2e/store-pages/`. The first three send real requests to Claude through Claude Code, so it must be signed in, and each answer differs from the last.
+Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages and headlines live in `tests/e2e/store-shots/shots.mjs`. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
 
 ## Privacy practices
 
