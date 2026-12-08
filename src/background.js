@@ -2,7 +2,7 @@ import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
-import { dropPending, flipPending, openPanels, panelKey, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
+import { dropPending, expectSidePanelClose, flipPending, openPanels, panelKey, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
 import { watchTombstones } from './tombstone-sweeper.js';
 
@@ -144,7 +144,7 @@ function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
   }, delay));
 }
 
-watchSidePanels();
+watchSidePanels(() => pushMode);
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {
@@ -395,6 +395,7 @@ chrome.action.onClicked.addListener(toggleSidebar);
  * @returns {Promise<void>}
  */
 async function openInTab (sourceId) {
+  expectSidePanelClose(sourceId);
   const source = await chrome.tabs.get(sourceId);
   await chrome.tabs.create({ url: chrome.runtime.getURL(`panel.html?source=${sourceId}`), index: source.index + 1, windowId: source.windowId });
   if (nativePanel) {
