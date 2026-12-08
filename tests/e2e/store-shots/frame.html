@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; }
+  body {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    justify-items: center;
+    background: radial-gradient(120% 90% at 50% 0%, oklch(46% 0.2 277), oklch(26% 0.12 280));
+    color: oklch(98% 0.01 277);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  }
+  header {
+    align-self: center;
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+    text-align: center;
+    padding: 0 64px;
+  }
+  .brand { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: oklch(86% 0.06 277); }
+  .brand img { width: 22px; height: 22px; }
+  h1 { font-size: 44px; line-height: 1.1; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
+  p { font-size: 19px; line-height: 1.35; color: oklch(88% 0.04 277); text-wrap: balance; }
+  .window {
+    width: 1152px;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    box-shadow: 0 24px 64px oklch(10% 0.05 280 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.12);
+  }
+  .window img { display: block; width: 1152px; height: 632px; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img id="logo" alt="">Margin</div>
+    <h1 id="headline"></h1>
+    <p id="subline"></p>
+  </header>
+  <div class="window"><img id="shot" alt=""></div>
+</body>
+</html>
