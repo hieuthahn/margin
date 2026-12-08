@@ -88,3 +88,14 @@ test('a close the browser refuses leaves no own-close mark behind', async () => 
   assert.deepEqual(session.sidePanelOwnCloses.sort(), [31, 33]);
   openPanels.clear();
 });
+
+test('a refused close keeps the own-close mark an earlier close of the same tab set', async () => {
+  const { session } = fakeBrowser({ refuse: [43] });
+  session.sidePanelOwnCloses = [43];
+  openPanels.clear();
+  openPanels.set('tab:43', { port: {}, embedded: false, visible: false, tab: 43 });
+  await closeSidePanelEverywhere(41);
+  await settle();
+  assert.deepEqual(session.sidePanelOwnCloses.sort(), [41, 43]);
+  openPanels.clear();
+});

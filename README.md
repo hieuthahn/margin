@@ -34,7 +34,7 @@ A fresh install opens on a setup screen with three ways in. None of the first tw
 
 - macOS, because the installer writes to `~/Library/Application Support`. Other systems need a manual setup.
 - Node.js.
-- A Chromium browser, version 116 or later.
+- A Chromium browser, version 142 or later.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) or [Codex CLI](https://github.com/openai/codex), signed in. The installer needs at least one of them.
 
 ## Install
