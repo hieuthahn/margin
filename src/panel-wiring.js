@@ -1,10 +1,11 @@
-import { anchorAbove, composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, STICKY_THRESHOLD_PX, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
-import { connectToBackground, followBottom, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, trackPendingSubmit, updateSendState } from './panel-session.js';
+import { anchorAbove, composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { connectToBackground, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, trackPendingSubmit, updateSendState } from './panel-session.js';
 import { appendToComposer, runUserAction } from './panel-user-actions.js';
 import { seekVideo } from './timestamps.js';
 import { errorDetail, showError } from './panel-errors.js';
 import { t } from './i18n.js';
-import { addFiles, claimContext, closeMenu, pickMenu, renderContext, toggleDictation, updateMenu } from './panel-composer.js';
+import { addFiles, claimContext, closeMenu, pickMenu, renderContext, updateMenu } from './panel-composer.js';
+import { toggleDictation } from './panel-dictation.js';
 import { refreshBar, refreshSkills, runSkill, supportedEffort, switchWebhook } from './panel-bar.js';
 import { installPresets } from './panel-presets.js';
 import { reducedMotion } from './panel-tray.js';
@@ -22,6 +23,7 @@ import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
 import { showView } from './panel-history.js';
 import { state } from './panel-state.js';
 import { renderUsage, wireUsagePop } from './panel-usage.js';
+import { wireThreadScroll } from './panel-thread-scroll.js';
 
 /**
  * Wire the thread, queue, quick tasks, slash menu, context chips and file drops.
@@ -49,72 +51,7 @@ export function wireThreadAndComposer () {
   updateSendState();
   state.promptInput.focus();
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
-  let heightWhenReleased = 0;
-  const overflows = () => thread.scrollHeight > thread.clientHeight;
-  const releaseBottom = () => {
-    if (!overflows()) {
-      return;
-    }
-    state.stickToBottom = false;
-    jumpButton.classList.add('visible');
-    heightWhenReleased = thread.scrollHeight;
-  };
-  let fitCheckQueued = false;
-  const hideJumpWhenAllFits = () => {
-    if (fitCheckQueued || !jumpButton.classList.contains('visible')) {
-      return;
-    }
-    fitCheckQueued = true;
-    requestAnimationFrame(() => {
-      fitCheckQueued = false;
-      const shrankToBottom = thread.scrollHeight < heightWhenReleased && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 1;
-      heightWhenReleased = thread.scrollHeight;
-      if (thread.clientHeight > 0 && (!overflows() || shrankToBottom)) {
-        state.stickToBottom = true;
-        jumpButton.classList.remove('visible');
-      }
-    });
-  };
-  new MutationObserver(hideJumpWhenAllFits).observe(thread, { childList: true, subtree: true, characterData: true });
-  new ResizeObserver(hideJumpWhenAllFits).observe(thread);
-  let lastScrollTop = thread.scrollTop;
-  let touchY = 0;
-  thread.addEventListener('scroll', () => {
-    const distance = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
-    if (distance >= STICKY_THRESHOLD_PX) {
-      releaseBottom();
-    } else if (thread.scrollTop > lastScrollTop) {
-      state.stickToBottom = true;
-      jumpButton.classList.remove('visible');
-    }
-    lastScrollTop = thread.scrollTop;
-  }, { passive: true });
-  // Scroll events land a frame late, after streamed tokens already pulled the view back down.
-  thread.addEventListener('wheel', (event) => {
-    if (event.deltaY < 0) {
-      releaseBottom();
-    }
-  }, { passive: true });
-  thread.addEventListener('touchstart', (event) => {
-    touchY = event.touches[0].clientY;
-  }, { passive: true });
-  thread.addEventListener('touchmove', (event) => {
-    if (event.touches[0].clientY > touchY) {
-      releaseBottom();
-    }
-  }, { passive: true });
-  thread.addEventListener('pointerdown', (event) => {
-    if (event.target === thread && event.offsetX >= thread.clientWidth) {
-      releaseBottom();
-    }
-  });
-  thread.addEventListener('keydown', (event) => {
-    if (['ArrowUp', 'PageUp', 'Home'].includes(event.key) || (event.key === ' ' && event.shiftKey)) {
-      releaseBottom();
-    }
-  });
-  new ResizeObserver(followBottom).observe(thread);
-  new MutationObserver(followBottom).observe(thread, { childList: true, subtree: true, characterData: true });
+  wireThreadScroll();
   thread.addEventListener('click', (event) => {
     const codeExpand = event.target.closest('.code-expand');
     if (codeExpand) {
