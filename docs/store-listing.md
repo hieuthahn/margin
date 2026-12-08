@@ -66,6 +66,8 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages and headlines live in `tests/e2e/store-shots/shots.mjs`. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
 
+**Small promo tile** (440x280, `docs/store/promo-small.png`). Run `node tests/e2e/store-tile.mjs` to render it again from `tests/e2e/store-shots/tile.html`.
+
 ## Privacy practices
 
 **Single purpose.** Margin reads the page you open it on and answers questions about it with the AI provider you choose.
