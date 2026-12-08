@@ -144,7 +144,7 @@ function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
   }, delay));
 }
 
-watchSidePanels();
+watchSidePanels(() => pushMode);
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {

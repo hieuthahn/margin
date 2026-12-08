@@ -149,16 +149,17 @@ export function flipPending (key) {
 
 /**
  * Once the browser reports a panel closed (Chrome 142 on), forget its shown open, keeping one that has not shown yet.
- * A panel closed on a tab that still exists was closed by the user, so every other tab's panel closes with it.
+ * In Sidebar mode a panel the user closed on a tab that still exists closes every other tab's panel with it.
+ * @param {() => boolean} inSidebarMode
  */
-export function watchSidePanels () {
+export function watchSidePanels (inSidebarMode) {
   chrome.sidePanel?.onClosed?.addListener(({ windowId, tabId }) => {
     const key = panelKey(windowId, tabId);
     if (pendingOpens.get(key)?.shown) {
       dropPending(key);
     }
     if (Number.isInteger(tabId)) {
-      markOwnClose(tabId, false).then((own) => own || chrome.tabs.get(tabId).then(() => closeOtherSidePanels(tabId))).catch(() => {});
+      markOwnClose(tabId, false).then((own) => own || !inSidebarMode() || chrome.tabs.get(tabId).then(() => closeOtherSidePanels(tabId))).catch(() => {});
     }
   });
   chrome.sidePanel?.onOpened?.addListener(({ tabId }) => markOwnClose(tabId, false));

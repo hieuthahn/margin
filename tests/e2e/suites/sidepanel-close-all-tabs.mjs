@@ -115,5 +115,30 @@ await pause(2500);
 await second.bringToFront();
 await pause(2000);
 ok('a close reported after the worker restarts leaves the reopened side panel open', await visible(secondId) && !(await visible(firstId)));
+
+const plain = await context.newPage();
+await plain.goto(`chrome-extension://ddagmfenmpnjdoaaanejonjeafdoflka/options.html#closeAll`);
+const plainId = await h.tabIdOf('options.html#closeAll');
+const openNow = async (page, tabId) => {
+  await page.bringToFront();
+  await pause(1000);
+  await h.nativeOpen(tabId);
+  const shown = await h.waitFor(() => visible(tabId));
+  await pause(1500);
+
+  return shown;
+};
+ok('a side panel opens on a page that cannot host the overlay', await openNow(plain, plainId));
+ok('the first side panel opens beside it', await openNow(first, firstId));
+const switcher = await h.attach((await h.sidePanelFor(firstId)).targetId);
+await h.clickIn(switcher, '#mode-switch .dd-trigger');
+await h.waitFor(() => h.evalIn(switcher, 'Boolean(document.querySelector("#mode-switch .dd-pop:popover-open"))'));
+await pause(300);
+const floating = await h.evalIn(switcher, `[...document.querySelectorAll("#mode-switch .dd-opt")].findIndex((e) => e.textContent.includes('Nổi'))`);
+await h.clickIn(switcher, `#mode-switch .dd-opt:nth-child(${floating + 1})`);
+await pause(1500);
+await plain.bringToFront();
+await pause(2500);
+ok('switching one tab to Floating leaves the side panel of a page that cannot host the overlay open', await visible(plainId));
 await h.close();
 process.exit(0);
