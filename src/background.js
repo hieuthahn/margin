@@ -2,7 +2,7 @@ import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
-import { dropPending, expectSidePanelClose, flipPending, openPanels, panelKey, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
+import { closeSidePanelEverywhere, dropPending, expectSidePanelClose, flipPending, openPanels, panelKey, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
 import { watchTombstones } from './tombstone-sweeper.js';
 
@@ -157,13 +157,17 @@ chrome.runtime.onConnect.addListener((port) => {
       openPanels.set(key, { port, embedded: message.embedded !== false, visible: message.visible !== false, tab: message.tab });
       if (dropPending(key)?.close) {
         port.postMessage({ type: 'close' });
+        closeEverywhere(openPanels.get(key));
       }
+    } else if (message?.type === 'panel-closing') {
+      closeEverywhere([...openPanels.values()].find((open) => open.port === port));
     } else if (message?.type === 'panel-visibility') {
       for (const [key, open] of openPanels) {
         if (open.port === port) {
           open.visible = message.visible !== false;
           if (open.visible && dropPending(key)?.close) {
             port.postMessage({ type: 'close' });
+            closeEverywhere(open);
           }
         }
       }
@@ -180,6 +184,16 @@ chrome.runtime.onConnect.addListener((port) => {
     }
   });
 });
+
+/**
+ * In Sidebar mode, close every other tab's side panel along with one the user closes, once a cold worker knows the mode.
+ * @param {{ embedded: boolean, tab: number | null } | undefined} open
+ */
+function closeEverywhere (open) {
+  if (nativePanel && open?.embedded === false && Number.isInteger(open.tab)) {
+    modeLoaded.then(() => pushMode && closeSidePanelEverywhere(open.tab));
+  }
+}
 
 /**
  * Read the ids of tabs whose in-page sidebar is open.
@@ -338,6 +352,7 @@ function toggleSidebar (tab) {
   }
   if (open) {
     open.port.postMessage({ type: 'close' });
+    closeEverywhere(open);
 
     return;
   }

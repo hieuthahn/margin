@@ -7,6 +7,7 @@ let ownClosesSaved = Promise.resolve(false);
 /** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null }>} */
 export const openPanels = new Map();
 
+
 /** @type {Map<string, { at: number, shown: boolean, close: boolean, timer?: ReturnType<typeof setTimeout> }>} */
 const pendingOpens = new Map();
 
@@ -63,15 +64,27 @@ export function expectSidePanelClose (tabId) {
 
 /**
  * Close the side panel of every other tab, so closing the sidebar on one tab closes it on all of them.
- * A panel in a background tab ignores window.close, so the browser closes it.
+ * A panel in a background tab ignores window.close, so the browser closes it; one still loading is only in the browser's list.
  * @param {number} closedTabId the tab whose panel already closed
  */
-function closeOtherSidePanels (closedTabId) {
-  for (const open of openPanels.values()) {
-    if (!open.embedded && Number.isInteger(open.tab) && open.tab !== closedTabId) {
-      expectSidePanelClose(open.tab).then(() => chrome.sidePanel.close({ tabId: open.tab })).catch(() => {});
+async function closeOtherSidePanels (closedTabId) {
+  const contexts = await chrome.runtime.getContexts?.({ contextTypes: ['SIDE_PANEL'] }).catch(() => undefined) ?? [];
+  const listed = contexts.map((context) => new URL(context.documentUrl).searchParams.get('tab')).filter((tab) => tab !== null).map(Number);
+  const registered = [...openPanels.values()].filter((open) => !open.embedded).map((open) => open.tab);
+  for (const tab of new Set([...listed, ...registered])) {
+    if (Number.isInteger(tab) && tab !== closedTabId) {
+      expectSidePanelClose(tab).then(() => chrome.sidePanel.close({ tabId: tab })).catch(() => markOwnClose(tab, false));
     }
   }
+}
+
+/**
+ * Close every other tab's side panel when the user closes one through Margin, since Ardia reports no close for a panel it showed by itself.
+ * @param {number} tabId the tab whose panel the user is closing
+ * @returns {Promise<void>}
+ */
+export function closeSidePanelEverywhere (tabId) {
+  return expectSidePanelClose(tabId).then(() => closeOtherSidePanels(tabId)).catch(() => {});
 }
 
 /**
