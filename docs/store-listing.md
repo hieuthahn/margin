@@ -17,7 +17,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 **Summary** (from `extDescription`, 132 characters at most). Turn client briefs, specs and websites into requirements, summaries and design systems with the AI you already use.
 
-**Keywords.** Name no AI providers or tools in a list. On 2026-12-09 the store rejected a description that listed Claude, OpenAI, DeepSeek, Groq, OpenRouter, ChatGPT, Codex and Claude Code as keyword stuffing (violation "Yellow Argon").
+**Keywords.** Name no AI providers, tools or skills in a list. On 2026-12-09 the store rejected a description that listed Claude, OpenAI, DeepSeek, Groq, OpenRouter, ChatGPT, Codex and Claude Code as keyword stuffing (violation "Yellow Argon").
 
 **Description, English.**
 
@@ -27,7 +27,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > - Requirements turns a brief into a list a developer can estimate from, with priorities, open questions, and a quoted source line for each requirement.
 > - Summary leads with the main point, groups ideas by theme, and keeps the numbers exact, with timestamps for videos.
-> - Review PR, Read an error, User stories, Meeting minutes, UX audit, Estimate a quote, and the rest work the same way: the conclusion first, the details kept exactly as the source gives them.
+> - The other skills work the same way: the conclusion first, the details kept exactly as the source gives them.
 > - Design reads a website's styles and writes a DESIGN.md with its palette, type scale, radius, and spacing.
 >
 > Ask follow-up questions, attach files, add other tabs with @, and write your own skills.
@@ -46,7 +46,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > - Yêu cầu biến brief thành danh sách developer ước lượng được, kèm độ ưu tiên, câu hỏi mở và câu trích nguồn cho từng yêu cầu.
 > - Tóm tắt nêu ý chính trước, gom các ý theo chủ đề và giữ nguyên số liệu, kèm mốc thời gian cho video.
-> - Review PR, Đọc lỗi, User story, Biên bản họp, UX audit, Ước lượng báo giá và nhiều tác vụ khác viết theo cùng một cách: kết luận trước, chi tiết giữ nguyên từ nguồn.
+> - Các tác vụ khác viết theo cùng một cách: kết luận trước, chi tiết giữ nguyên từ nguồn.
 > - Design đọc style của website và viết DESIGN.md gồm bảng màu, thang chữ, bo góc và khoảng cách.
 >
 > Hỏi tiếp trong chat, đính kèm file, thêm tab khác bằng @ và tự viết skill riêng.
