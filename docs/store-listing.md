@@ -55,7 +55,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > Mã nguồn mở theo Apache License 2.0.
 
-**Screenshots** (1280×800, English in `docs/store/en/`, Vietnamese in `docs/store/vi/`). Each one puts a headline over a real page with Margin's answer beside it. Each set uses sites people in that region know.
+**Screenshots** (1280×800, English in `docs/store/en/`, Vietnamese in `docs/store/vi/`). Each one tapes a real page with Margin's answer onto dot-grid paper under a headline, and two handwritten purple notes in the right margin point at lines of the answer. Each set uses sites people in that region know.
 
 | File | English set | Vietnamese set | Margin's answer |
 |---|---|---|---|
@@ -64,9 +64,9 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 | `3-shopping.png` | Amazon search results | Tiki search results | A comparison from a typed question |
 | `4-article.png` | A Wikipedia article, fact-checked | A VnExpress article, summarized | A fact check or a summary |
 
-Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages and headlines live in `tests/e2e/store-shots/shots.mjs`. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
+Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages, headlines and margin notes live in `tests/e2e/store-shots/shots.mjs`; each note's `y` is the pixel row of the answer line it points at, in the 1152x632 capture, so check the arrows after every retake. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines or notes, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
 
-**Promo tiles.** The small tile (440x280, `docs/store/promo-small.png`) comes from `tests/e2e/store-shots/tile.html`, and the marquee (1400x560, `docs/store/promo-marquee.png`) from `marquee.html`, which crops the panel out of `docs/store/en/2-github.png`. Run `node tests/e2e/store-tile.mjs` to render both again.
+**Promo tiles.** The small tile (440x280, `docs/store/promo-small.png`) comes from `tests/e2e/store-shots/tile.html`, and the marquee (1400x560, `docs/store/promo-marquee.png`) from `marquee.html`, which shows the right side of the English GitHub capture `tests/e2e/out/store-raw/en/2-github.png`. Run `node tests/e2e/store-tile.mjs` to render both again, after a capture exists. All three templates share `tests/e2e/store-shots/paper.css` and the fonts in `tests/e2e/store-shots/fonts/` (Bricolage Grotesque and Patrick Hand, SIL Open Font License, with the Vietnamese subset).
 
 **Promo video.** Run `node tests/e2e/store-video.mjs en` (or `vi`) to write a 20-second 1080p slideshow of the marquee and the four screenshots to `tests/e2e/out/promo-video-<lang>.mp4`. The store takes only a YouTube link, so upload the file to YouTube as public or unlisted and paste its URL.
 
