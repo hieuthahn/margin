@@ -19,6 +19,8 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 **Keywords.** Name no AI providers, tools or skills in a list. On 2026-12-09 the store rejected a description that listed Claude, OpenAI, DeepSeek, Groq, OpenRouter, ChatGPT, Codex and Claude Code as keyword stuffing (violation "Yellow Argon").
 
+**Filling the dashboard.** Fill each description from this file with `AGENT_BROWSER_SESSION="$(ardia browse session)" npm run store:description -- en` (or `vi`) after opening the dashboard with `ardia browse open` and choosing that language in the Ngôn ngữ menu. It refuses a description shorter than 500 characters or one that names a flagged provider, checks the menu shows the same language, and reads the field back; then press Lưu bản nháp. The field is locked while a submission waits for review. On 2026-12-09 a hand-written fill blanked both descriptions in the draft, which this script exists to stop.
+
 **Description, English.**
 
 > Margin is a browser sidebar for developers, business analysts, designers, and freelancers who turn client material into work.
