@@ -2,18 +2,33 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromePath, chromium, repoDir } from './paths.mjs';
 
+const tiles = [
+  { page: 'tile.html', out: 'promo-small.png', width: 440, height: 280 },
+  { page: 'marquee.html', out: 'promo-marquee.png', width: 1400, height: 560 },
+];
+
+const dataUrl = async (path) => `data:image/png;base64,${(await readFile(path)).toString('base64')}`;
+const icon = await dataUrl(`${repoDir}/src/icons/icon-128.png`);
+const shot = await dataUrl(`${repoDir}/docs/store/en/2-github.png`);
+
 const browser = await chromium.launch({ executablePath: chromePath, headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 440, height: 280 }, deviceScaleFactor: 1 });
-  await page.goto(pathToFileURL(`${repoDir}/tests/e2e/store-shots/tile.html`).href);
-  const icon = `data:image/png;base64,${(await readFile(`${repoDir}/src/icons/icon-128.png`)).toString('base64')}`;
-  await page.evaluate((src) => {
-    const image = document.getElementById('icon');
-    image.src = src;
+  for (const tile of tiles) {
+    const page = await browser.newPage({ viewport: { width: tile.width, height: tile.height }, deviceScaleFactor: 1 });
+    await page.goto(pathToFileURL(`${repoDir}/tests/e2e/store-shots/${tile.page}`).href);
+    await page.evaluate(([iconSrc, shotSrc]) => {
+      const image = document.getElementById('icon');
+      image.src = iconSrc;
+      const panel = document.getElementById('shot');
+      if (panel) {
+        panel.style.backgroundImage = `url("${shotSrc}")`;
+      }
 
-    return image.decode();
-  }, icon);
-  await page.screenshot({ path: `${repoDir}/docs/store/promo-small.png` });
+      return image.decode();
+    }, [icon, shot]);
+    await page.screenshot({ path: `${repoDir}/docs/store/${tile.out}` });
+    await page.close();
+  }
 } finally {
   await browser.close();
 }
