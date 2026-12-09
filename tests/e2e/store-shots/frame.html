@@ -2,43 +2,52 @@
 <html>
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="paper.css">
 <style>
-  * { box-sizing: border-box; margin: 0; }
-  html, body { width: 1280px; height: 800px; overflow: hidden; }
-  body {
-    display: grid;
-    grid-template-rows: 168px 632px;
-    background: #161513;
-    color: #f3efe8;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-  }
-  header {
-    display: grid;
-    grid-template-columns: 1fr 360px;
-    grid-template-rows: auto 1fr;
-    column-gap: 64px;
-    padding: 32px 64px 28px;
-  }
-  .brand { grid-column: 1 / -1; font-size: 15px; font-weight: 500; color: #a39b8e; }
-  .note { align-self: end; border-left: 2px solid #8f8cf7; padding-left: 20px; }
-  h1 { font-family: ui-serif, "New York", Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 500; letter-spacing: -0.01em; }
-  p { align-self: end; font-size: 17px; line-height: 1.45; color: #a39b8e; padding-bottom: 4px; }
-  .window {
-    justify-self: center;
-    width: 1152px;
-    border-radius: 12px 12px 0 0;
-    overflow: hidden;
-    box-shadow: 0 0 0 1px rgb(243 239 232 / 0.08), 0 16px 48px rgb(0 0 0 / 0.4);
-  }
-  .window img { display: block; width: 1152px; height: 632px; }
+  html, body { width: 1280px; height: 800px; }
+  .brand { left: 64px; top: 32px; gap: 10px; font-size: 20px; }
+  .brand img { width: 32px; height: 32px; }
+  h1 { position: absolute; left: 64px; top: 74px; width: 760px; font-size: 44px; line-height: 1.04; font-weight: 750; letter-spacing: -0.035em; text-wrap: balance; }
+  .sub { position: absolute; left: 860px; top: 80px; width: 356px; font-size: 19px; line-height: 1.35; color: var(--ink-soft); text-wrap: pretty; }
+  .taped { left: 64px; top: 178px; width: 960px; height: 612px; }
+  .t1 { left: 28px; top: 164px; width: 120px; height: 30px; transform: rotate(-24deg); }
+  .t2 { left: 960px; top: 166px; width: 120px; height: 30px; transform: rotate(18deg); }
+  .note { left: 1060px; width: 200px; font-size: 26px; line-height: 1.1; text-wrap: balance; }
+  svg { position: absolute; inset: 0; }
+  .label { position: absolute; left: 1060px; bottom: 40px; font: 500 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink-soft); white-space: pre-line; }
 </style>
 </head>
 <body>
-  <header>
-    <div class="brand">Margin</div>
-    <div class="note"><h1 id="headline"></h1></div>
-    <p id="subline"></p>
-  </header>
-  <div class="window"><img id="shot" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""></div>
+  <div class="brand"><img id="icon" src="" alt="">Margin</div>
+  <h1 id="headline"></h1>
+  <p class="sub" id="subline"></p>
+  <img class="taped" id="shot" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">
+  <div class="tape t1"></div><div class="tape t2"></div>
+  <div id="notes"></div>
+  <svg id="arrows" viewBox="0 0 1280 800" fill="none" stroke="#5a55d6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></svg>
+  <p class="label" id="label"></p>
+  <script>
+    const shotLeft = 64;
+    const shotTop = 178;
+
+    window.drawNotes = (notes, panelRight) => {
+      const box = document.getElementById('notes');
+      const arrows = document.getElementById('arrows');
+      box.replaceChildren();
+      arrows.replaceChildren();
+      for (const { text, y } of notes) {
+        const target = shotTop + y;
+        const note = document.createElement('p');
+        note.className = 'note';
+        note.textContent = text;
+        note.style.top = `${target - 22}px`;
+        box.append(note);
+        const tip = shotLeft + panelRight - 18;
+        const path = `M1054 ${target} C1026 ${target - 4} 1004 ${target - 2} ${tip} ${target}`;
+        const head = `M${tip + 12} ${target - 9} L${tip} ${target} L${tip + 13} ${target + 8}`;
+        arrows.insertAdjacentHTML('beforeend', `<path d="${path}"/><path d="${head}"/>`);
+      }
+    };
+  </script>
 </body>
 </html>

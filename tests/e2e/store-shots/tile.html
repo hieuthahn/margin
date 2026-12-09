@@ -2,26 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="paper.css">
 <style>
-  * { box-sizing: border-box; margin: 0; }
-  html, body { width: 440px; height: 280px; overflow: hidden; }
-  body {
-    display: grid;
-    align-content: center;
-    gap: 20px;
-    padding: 0 40px;
-    background: #161513;
-    color: #f3efe8;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-  }
-  .mark { display: flex; align-items: center; gap: 16px; }
-  .mark img { width: 64px; height: 64px; }
-  h1 { font-family: ui-serif, "New York", Georgia, serif; font-size: 46px; font-weight: 500; letter-spacing: -0.01em; }
-  p { border-left: 2px solid #8f8cf7; padding-left: 16px; font-size: 18px; line-height: 1.4; color: #a39b8e; }
+  html, body { width: 440px; height: 280px; }
+  .brand { left: 40px; top: 64px; gap: 14px; font-size: 46px; letter-spacing: -0.035em; font-weight: 750; }
+  .brand img { width: 56px; height: 56px; }
+  p { position: absolute; left: 40px; top: 152px; width: 340px; font-size: 21px; line-height: 1.3; color: var(--ink-soft); }
+  .underline { position: absolute; left: 110px; top: 122px; }
+  .tape { right: -18px; top: 18px; width: 110px; height: 28px; transform: rotate(32deg); }
 </style>
 </head>
 <body>
-  <div class="mark"><img id="icon" src="" alt=""><h1>Margin</h1></div>
+  <div class="brand"><img id="icon" src="" alt="">Margin</div>
+  <svg class="underline" width="176" height="14" viewBox="0 0 176 14" fill="none" stroke="#5a55d6" stroke-width="3" stroke-linecap="round"><path d="M3 9 C40 4 96 3 173 7"/></svg>
   <p>Ask the page you are reading, with the AI you already use</p>
+  <div class="tape"></div>
 </body>
 </html>

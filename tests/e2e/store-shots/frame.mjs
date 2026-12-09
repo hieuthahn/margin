@@ -18,20 +18,37 @@ export async function frameAll (shots, lang, rawDir, outDir) {
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: lang === 'vi' ? 'vi-VN' : 'en-US' });
     await page.goto(framePage);
+    const icon = `data:image/png;base64,${(await readFile(new URL('../../../src/icons/icon-128.png', import.meta.url))).toString('base64')}`;
     for (const shot of shots) {
       const raw = `${rawDir}/${lang}/${shot.name}.png`;
       if (!existsSync(raw)) {
         continue;
       }
       const image = `data:image/png;base64,${(await readFile(raw)).toString('base64')}`;
-      await page.evaluate(({ headline, subline, image, lang }) => {
+      const site = shot[lang];
+      const meta = JSON.parse(await readFile(raw.replace(/\.png$/, '.json'), 'utf8'));
+      const notes = site.notes
+        .map((note, index) => ({ text: note.text, y: meta.anchors[index] }))
+        .filter((note, index, all) => note.y !== null && note.y < meta.thread.bottom - 40 && (index === 0 || all[index - 1].y === null || note.y - all[index - 1].y > 64));
+      const panelRight = meta.panel.left + meta.panel.width;
+      const skill = site.skill ?? shot.skill;
+      const label = [skill && `/${skill}`, new URL(site.url).hostname.replace(/^www\./, '')].filter(Boolean).join('\n');
+      await page.evaluate(({ headline, subline, notes, panelRight, label, image, icon, lang }) => {
         document.documentElement.lang = lang;
-        document.getElementById('headline').textContent = headline;
+        const title = document.getElementById('headline');
+        title.textContent = headline;
+        title.style.fontSize = '';
+        for (let size = 44; size > 34 && title.getBoundingClientRect().height > size * 1.3; size--) {
+          title.style.fontSize = `${size - 1}px`;
+        }
         document.getElementById('subline').textContent = subline;
+        document.getElementById('label').textContent = label;
         document.getElementById('shot').src = image;
+        document.getElementById('icon').src = icon;
+        window.drawNotes(notes, panelRight);
 
-        return Promise.all([...document.images].map((img) => img.decode()));
-      }, { headline: shot[lang].headline, subline: shot[lang].subline, image, lang });
+        return Promise.all([document.fonts.ready, ...[...document.images].map((img) => img.decode())]);
+      }, { headline: site.headline, subline: site.subline, notes, panelRight, label, image, icon, lang });
       await page.screenshot({ path: `${outDir}/${shot.name}.png`, omitBackground: false });
       console.log(shot.name, lang, 'framed');
     }

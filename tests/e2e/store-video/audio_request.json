@@ -1,0 +1,45 @@
+{
+ "lines": [
+  {
+   "id": "cut",
+   "text": "",
+   "sfx": [
+    "whoosh",
+    "swoosh"
+   ]
+  },
+  {
+   "id": "tape",
+   "text": "",
+   "sfx": [
+    "pop",
+    "tape tear"
+   ]
+  },
+  {
+   "id": "pen",
+   "text": "",
+   "sfx": [
+    "pencil writing"
+   ]
+  },
+  {
+   "id": "stream",
+   "text": "",
+   "sfx": [
+    "typing"
+   ]
+  },
+  {
+   "id": "mark",
+   "text": "",
+   "sfx": [
+    "impact-bass-1"
+   ]
+  }
+ ],
+ "bgm": {
+  "mode": "retrieve",
+  "query": "upbeat minimal electronic launch"
+ }
+}

@@ -17,6 +17,10 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 **Summary** (from `extDescription`, 132 characters at most). Turn client briefs, specs and websites into requirements, summaries and design systems with the AI you already use.
 
+**Keywords.** Name no AI providers, tools or skills in a list. On 2026-12-09 the store rejected a description that listed Claude, OpenAI, DeepSeek, Groq, OpenRouter, ChatGPT, Codex and Claude Code as keyword stuffing (violation "Yellow Argon").
+
+**Filling the dashboard.** Fill each description from this file with `AGENT_BROWSER_SESSION="$(ardia browse session)" npm run store:description -- en` (or `vi`) after opening the dashboard with `ardia browse open` and choosing that language in the Ngôn ngữ menu. It refuses a description shorter than 500 characters or one that names a flagged provider, checks the menu shows the same language, and reads the field back; then press Lưu bản nháp. The field is locked while a submission waits for review. On 2026-12-09 a hand-written fill blanked both descriptions in the draft, which this script exists to stop.
+
 **Description, English.**
 
 > Margin is a browser sidebar for developers, business analysts, designers, and freelancers who turn client material into work.
@@ -25,12 +29,12 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > - Requirements turns a brief into a list a developer can estimate from, with priorities, open questions, and a quoted source line for each requirement.
 > - Summary leads with the main point, groups ideas by theme, and keeps the numbers exact, with timestamps for videos.
-> - Review PR, Read an error, User stories, Meeting minutes, UX audit, Estimate a quote, and the rest work the same way: the conclusion first, the details kept exactly as the source gives them.
+> - The other skills work the same way: the conclusion first, the details kept exactly as the source gives them.
 > - Design reads a website's styles and writes a DESIGN.md with its palette, type scale, radius, and spacing.
 >
 > Ask follow-up questions, attach files, add other tabs with @, and write your own skills.
 >
-> Margin has no server and no account. Use a free Gemini key, Chrome's on-device AI, your own API key for Claude, OpenAI, DeepSeek, Groq, OpenRouter and others, or your ChatGPT and Claude subscriptions through Codex and Claude Code on your Mac.
+> Margin has no server and no account. Use a free Gemini key, Chrome's on-device AI, an API key from the provider you choose, or the AI subscription you already pay for, through a coding agent on your Mac.
 >
 > Margin asks for no site access at install. It reads the page you open it on, and asks before it reads anything else.
 >
@@ -44,18 +48,18 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > - Yêu cầu biến brief thành danh sách developer ước lượng được, kèm độ ưu tiên, câu hỏi mở và câu trích nguồn cho từng yêu cầu.
 > - Tóm tắt nêu ý chính trước, gom các ý theo chủ đề và giữ nguyên số liệu, kèm mốc thời gian cho video.
-> - Review PR, Đọc lỗi, User story, Biên bản họp, UX audit, Ước lượng báo giá và nhiều tác vụ khác viết theo cùng một cách: kết luận trước, chi tiết giữ nguyên từ nguồn.
+> - Các tác vụ khác viết theo cùng một cách: kết luận trước, chi tiết giữ nguyên từ nguồn.
 > - Design đọc style của website và viết DESIGN.md gồm bảng màu, thang chữ, bo góc và khoảng cách.
 >
 > Hỏi tiếp trong chat, đính kèm file, thêm tab khác bằng @ và tự viết skill riêng.
 >
-> Margin không có server và không cần tài khoản. Dùng key Gemini miễn phí, AI chạy trên máy của Chrome, API key của bạn cho Claude, OpenAI, DeepSeek, Groq, OpenRouter và nhiều provider khác, hoặc gói ChatGPT và Claude qua Codex và Claude Code trên máy Mac.
+> Margin không có server và không cần tài khoản. Dùng key Gemini miễn phí, AI chạy trên máy của Chrome, API key của provider bạn chọn, hoặc gói AI bạn đang trả phí qua coding agent trên máy Mac.
 >
 > Margin không xin quyền site nào lúc cài. Nó đọc trang bạn mở nó lên, và hỏi trước khi đọc bất cứ trang nào khác.
 >
 > Mã nguồn mở theo Apache License 2.0.
 
-**Screenshots** (1280×800, English in `docs/store/en/`, Vietnamese in `docs/store/vi/`). Each one puts a headline over a real page with Margin's answer beside it. Each set uses sites people in that region know.
+**Screenshots** (1280×800, English in `docs/store/en/`, Vietnamese in `docs/store/vi/`). Each one tapes a real page with Margin's answer onto dot-grid paper under a headline, and two handwritten purple notes in the right margin point at lines of the answer. Each set uses sites people in that region know.
 
 | File | English set | Vietnamese set | Margin's answer |
 |---|---|---|---|
@@ -64,9 +68,15 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 | `3-shopping.png` | Amazon search results | Tiki search results | A comparison from a typed question |
 | `4-article.png` | A Wikipedia article, fact-checked | A VnExpress article, summarized | A fact check or a summary |
 
-Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages and headlines live in `tests/e2e/store-shots/shots.mjs`. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
+Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. Each capture runs at 960x612 and three device pixels per CSS pixel, and also records the answer arriving and the scroll back to the question as `tests/e2e/out/store-raw/<lang>/<name>.mp4`, with the panel and note positions measured into `<name>.json`. The pages, headlines and margin notes live in `tests/e2e/store-shots/shots.mjs`; each note's `at` is a CSS selector inside the answer, and a note whose line sits below the visible thread is left out. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines or notes, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
 
-**Small promo tile** (440x280, `docs/store/promo-small.png`). Run `node tests/e2e/store-tile.mjs` to render it again from `tests/e2e/store-shots/tile.html`.
+**Promo tiles.** The small tile (440x280, `docs/store/promo-small.png`) comes from `tests/e2e/store-shots/tile.html`, and the marquee (1400x560, `docs/store/promo-marquee.png`) from `marquee.html`, which shows the right side of the English GitHub capture `tests/e2e/out/store-raw/en/2-github.png`. Run `node tests/e2e/store-tile.mjs` to render both again, after a capture exists. All three templates share `tests/e2e/store-shots/paper.css` and the fonts in `tests/e2e/store-shots/fonts/` (Bricolage Grotesque and Patrick Hand, SIL Open Font License, with the Vietnamese subset).
+
+**Promo video.** `tests/e2e/store-video/` is a HyperFrames project (`SPEC.md` holds the shot list): three giant lines (review a diff, read a video, pick a product) each land on the real recording, the camera frames the panel at one source pixel per screen pixel while the answer arrives and the thread scrolls back up, and a margin note points at the answer; then the claim and the end card. `node build.mjs en` (or `vi`) copies the recordings from `tests/e2e/out/store-raw/`, squeezes a slow answer's arrival to 3.3 s, and writes `index.html` and `film-data.js` for that language, so run `npm run store:shots` first. The music is not committed: sign in with `npx hyperframes auth login`, then run `node <media-use skill>/audio/scripts/audio.mjs --request audio_request.json --out audio_meta.json --only bgm` from that folder to fetch it into `assets/bgm/track.mp3` (the film starts at 16.015 s of the track). Render with `npx hyperframes render --quality delivery --resolution landscape-1440p -o ../out/promo-video-en.mp4` after `node build.mjs en`, and the same for `vi`. The store takes only a YouTube link, so upload the file to YouTube as public or unlisted and paste its URL, and put the credits from `assets/sfx/CREDITS.md` in the YouTube description, because three of the sounds are CC BY.
+
+**Homepage URL.** https://github.com/hieuthahn/margin
+
+**Support URL.** https://github.com/hieuthahn/margin/issues
 
 ## Privacy practices
 

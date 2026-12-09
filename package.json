@@ -14,6 +14,7 @@
     "test:firefox": "node tests/e2e/firefox/run.mjs",
     "test:firefox:ported": "node tests/e2e/firefox/ported.mjs",
     "store:shots": "node tests/e2e/store-shots.mjs",
+    "store:description": "node tests/e2e/store-listing/fill.mjs",
     "lint": "eslint ."
   },
   "dependencies": {
