@@ -66,7 +66,13 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 Run `npm run store:shots` to retake them all, or narrow it, as in `npm run store:shots -- 2-github vi`. The pages and headlines live in `tests/e2e/store-shots/shots.mjs`. Each shot sends a real request to Claude through Claude Code, so it must be signed in, and each answer differs from the last. Chrome opens a visible window, because Amazon refuses headless browsers. To change only the headlines, run `npm run store:shots -- --frame-only`, which reuses the captures in `tests/e2e/out/store-raw/`. Read every answer before uploading, because the shopping and article ones name real products, prices and people.
 
-**Small promo tile** (440x280, `docs/store/promo-small.png`). Run `node tests/e2e/store-tile.mjs` to render it again from `tests/e2e/store-shots/tile.html`.
+**Promo tiles.** The small tile (440x280, `docs/store/promo-small.png`) comes from `tests/e2e/store-shots/tile.html`, and the marquee (1400x560, `docs/store/promo-marquee.png`) from `marquee.html`, which crops the panel out of `docs/store/en/2-github.png`. Run `node tests/e2e/store-tile.mjs` to render both again.
+
+**Promo video.** Run `node tests/e2e/store-video.mjs en` (or `vi`) to write a 20-second 1080p slideshow of the marquee and the four screenshots to `tests/e2e/out/promo-video-<lang>.mp4`. The store takes only a YouTube link, so upload the file to YouTube as public or unlisted and paste its URL.
+
+**Homepage URL.** https://github.com/hieuthahn/margin
+
+**Support URL.** https://github.com/hieuthahn/margin/issues
 
 ## Privacy practices
 
