@@ -17,6 +17,8 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 
 **Summary** (from `extDescription`, 132 characters at most). Turn client briefs, specs and websites into requirements, summaries and design systems with the AI you already use.
 
+**Keywords.** Name no AI providers or tools in a list. On 2026-12-09 the store rejected a description that listed Claude, OpenAI, DeepSeek, Groq, OpenRouter, ChatGPT, Codex and Claude Code as keyword stuffing (violation "Yellow Argon").
+
 **Description, English.**
 
 > Margin is a browser sidebar for developers, business analysts, designers, and freelancers who turn client material into work.
@@ -30,7 +32,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > Ask follow-up questions, attach files, add other tabs with @, and write your own skills.
 >
-> Margin has no server and no account. Use a free Gemini key, Chrome's on-device AI, your own API key for Claude, OpenAI, DeepSeek, Groq, OpenRouter and others, or your ChatGPT and Claude subscriptions through Codex and Claude Code on your Mac.
+> Margin has no server and no account. Use a free Gemini key, Chrome's on-device AI, an API key from the provider you choose, or the AI subscription you already pay for, through a coding agent on your Mac.
 >
 > Margin asks for no site access at install. It reads the page you open it on, and asks before it reads anything else.
 >
@@ -49,7 +51,7 @@ Draft answers for the Chrome Web Store developer dashboard. Build the upload wit
 >
 > Hỏi tiếp trong chat, đính kèm file, thêm tab khác bằng @ và tự viết skill riêng.
 >
-> Margin không có server và không cần tài khoản. Dùng key Gemini miễn phí, AI chạy trên máy của Chrome, API key của bạn cho Claude, OpenAI, DeepSeek, Groq, OpenRouter và nhiều provider khác, hoặc gói ChatGPT và Claude qua Codex và Claude Code trên máy Mac.
+> Margin không có server và không cần tài khoản. Dùng key Gemini miễn phí, AI chạy trên máy của Chrome, API key của provider bạn chọn, hoặc gói AI bạn đang trả phí qua coding agent trên máy Mac.
 >
 > Margin không xin quyền site nào lúc cài. Nó đọc trang bạn mở nó lên, và hỏi trước khi đọc bất cứ trang nào khác.
 >
