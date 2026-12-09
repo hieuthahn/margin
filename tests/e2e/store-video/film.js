@@ -1,39 +1,12 @@
 /* global gsap */
-const COPY = {
-  en: {
-    sections: [
-      { words: ['Review', 'this', 'diff'], accent: 2, note: 'verdict first, in one line', noteY: 179, cover: [165, 420] },
-      { words: ['Read', 'this', 'video'], accent: 2, note: 'the main point comes first', noteY: 220, cover: [140, 400] },
-      { words: ['Which', 'one', 'to', 'buy?'], accent: 3, note: 'a pick, with the reason', noteY: 171, cover: [160, 420] },
-    ],
-    claim: { words: ['With', 'the', 'AI', 'you', 'already', 'use'], accent: 2 },
-    tagline: ['Ask', 'the', 'page', 'you', 'are', 'reading'],
-    cta: 'Add to Chrome',
-  },
-  vi: {
-    sections: [
-      { words: ['Review', 'diff', 'này'], accent: 1, note: 'kết luận ngay dòng đầu', noteY: 179, cover: [165, 420] },
-      { words: ['Tóm', 'tắt', 'video'], accent: 2, note: 'ý chính nằm ngay đầu', noteY: 220, cover: [140, 400] },
-      { words: ['Nên', 'mua', 'cái', 'nào?'], accent: 1, note: 'chọn một, kèm lý do', noteY: 170, cover: [160, 420] },
-    ],
-    claim: { words: ['Với', 'AI', 'bạn', 'đang', 'dùng'], accent: 1 },
-    tagline: ['Hỏi', 'thẳng', 'trang', 'bạn', 'đang', 'đọc'],
-    cta: 'Thêm vào Chrome',
-  },
-};
-
-const CAPTURE = { left: 96, top: 250, scale: 1.25 };
-const PUSH = 1.76;
+const { copy, claimStart, endStart } = window.FILM;
+const CAPTURE = { left: 96, top: 180, scale: 1.5 };
+const PUSH = 1920 / 1440;
+const PANEL_CENTER = { x: 1180, y: 540 };
+const NOTE_X = 1690;
 const MAX_LINE_WIDTH = 1728;
-const ids = ['s1', 's2', 's3'];
 
-const lang = window.__hyperframes?.getVariables?.().lang === 'vi' ? 'vi' : 'en';
-const copy = COPY[lang];
-const root = document.getElementById('root');
-root.classList.replace('lang-en', `lang-${lang}`);
-document.documentElement.lang = lang;
-
-const worldY = (rawY) => CAPTURE.top + rawY * CAPTURE.scale;
+const toWorld = (x, y) => ({ x: CAPTURE.left + x * CAPTURE.scale, y: CAPTURE.top + y * CAPTURE.scale });
 
 function fillLine (lineEl, { words, accent }) {
   const heading = lineEl.querySelector('.words');
@@ -46,63 +19,75 @@ function fillLine (lineEl, { words, accent }) {
 
     return index === 0 ? [span] : [document.createTextNode(' '), span];
   }));
-}
-
-function fitLine (lineEl) {
-  const heading = lineEl.querySelector('.words');
   const base = parseFloat(getComputedStyle(heading).fontSize);
   const width = heading.getBoundingClientRect().width;
   if (width > MAX_LINE_WIDTH) {
     heading.style.fontSize = `${Math.floor(base * MAX_LINE_WIDTH / width)}px`;
   }
-  const accent = heading.querySelector('.accent');
+  const accentSpan = heading.querySelector('.accent');
   const underline = lineEl.querySelector('.underline');
-  underline.style.left = `${accent.offsetLeft}px`;
-  underline.style.top = `${accent.offsetTop + accent.offsetHeight * 0.92}px`;
-  underline.style.width = `${accent.offsetWidth}px`;
-}
-
-function layoutSection (id, section) {
-  const line = document.getElementById(`${id}-line`);
-  fillLine(line, section);
-  fitLine(line);
-  const cover = document.getElementById(`${id}-cover`);
-  const [top, bottom] = section.cover;
-  Object.assign(cover.style, { left: `${688 * CAPTURE.scale}px`, top: `${top * CAPTURE.scale}px`, width: `${434 * CAPTURE.scale}px`, height: `${(bottom - top) * CAPTURE.scale}px` });
-  const note = document.getElementById(`${id}-note`);
-  note.textContent = section.note;
-  const target = worldY(section.noteY);
-  note.style.top = `${target - 28}px`;
-  const tip = 1488;
-  const arrow = document.getElementById(`${id}-arrow`);
-  arrow.querySelector('.arrow-line').setAttribute('d', `M1562 ${target} C1534 ${target - 6} 1510 ${target - 3} ${tip} ${target}`);
-  arrow.querySelector('.arrow-head').setAttribute('d', `M${tip + 18} ${target - 13} L${tip} ${target} L${tip + 19} ${target + 12}`);
-  arrow.querySelectorAll('path').forEach((path) => {
-    path.setAttribute('pathLength', '1');
-    path.style.strokeDasharray = '1';
-  });
-}
-
-function layoutEnd () {
-  const word = document.getElementById('end-word');
-  word.replaceChildren(...[...'Margin'].map((letter) => Object.assign(document.createElement('span'), { textContent: letter })));
-  const tagline = document.getElementById('end-tagline');
-  tagline.replaceChildren(...copy.tagline.map((text) => Object.assign(document.createElement('span'), { textContent: text })));
-  document.getElementById('end-cta').textContent = copy.cta;
+  Object.assign(underline.style, { left: `${accentSpan.offsetLeft}px`, top: `${accentSpan.offsetTop + accentSpan.offsetHeight * 0.92}px`, width: `${accentSpan.offsetWidth}px` });
 }
 
 /**
- * Add one section's ritual: the line lands, the capture is taped down, the note points, the camera pushes in and the answer streams.
+ * Work out the camera that frames the whole panel at one source pixel per screen pixel.
+ * @param {{ left: number, top: number, width: number, height: number }} panel
+ */
+function cameraFor (panel) {
+  const center = toWorld(panel.left + panel.width / 2, panel.top + panel.height / 2);
+
+  return { scale: PUSH, x: PANEL_CENTER.x - center.x * PUSH, y: PANEL_CENTER.y - center.y * PUSH };
+}
+
+function layoutSection (section) {
+  const { id, meta } = section;
+  fillLine(document.getElementById(`${id}-line`), section);
+  const camera = cameraFor(meta.panel);
+  const anchor = meta.anchors[0];
+  const note = document.getElementById(`${id}-note`);
+  const arrow = document.getElementById(`${id}-arrow`);
+  if (anchor === null || anchor === undefined || anchor > meta.thread.bottom - 12) {
+    note.remove();
+    arrow.remove();
+
+    return { camera, hasNote: false };
+  }
+  const target = toWorld(meta.panel.left + meta.panel.width - 14, anchor);
+  const noteLeft = (NOTE_X - camera.x) / camera.scale;
+  note.textContent = section.note;
+  Object.assign(note.style, { left: `${noteLeft}px`, top: `${target.y - 20}px` });
+  const tail = noteLeft - 8;
+  arrow.querySelector('.arrow-line').setAttribute('d', `M${tail} ${target.y} C${tail - 14} ${target.y - 4} ${target.x + 18} ${target.y - 3} ${target.x} ${target.y}`);
+  arrow.querySelector('.arrow-head').setAttribute('d', `M${target.x + 12} ${target.y - 9} L${target.x} ${target.y} L${target.x + 13} ${target.y + 8}`);
+
+  return { camera, hasNote: true };
+}
+
+function layoutEnd () {
+  fillLine(document.getElementById('claim-line'), copy.claim);
+  document.getElementById('end-word').replaceChildren(...[...'Margin'].map((letter) => Object.assign(document.createElement('span'), { textContent: letter })));
+  document.getElementById('end-tagline').replaceChildren(...copy.tagline.map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+  document.getElementById('end-cta').textContent = copy.cta;
+}
+
+const drawOn = { strokeDashoffset: 0, opacity: 1 };
+const drawOff = { strokeDashoffset: 1, opacity: 0 };
+
+/**
+ * Add one section: the line lands, the recording is taped down, the camera frames the panel while the answer arrives and scrolls, then a note points at it.
  * @param {gsap.core.Timeline} tl
- * @param {string} id
- * @param {number} t0
  * @param {object} section
+ * @param {{ camera: object, hasNote: boolean }} layout
  * @param {'words' | 'whip' | 'ink'} entrance
  */
-function addSection (tl, id, t0, section, entrance) {
+function addSection (tl, section, { camera, hasNote }, entrance) {
+  const { id, timing } = section;
+  const t0 = timing.start;
   const world = `#${id}-world`;
   const line = `#${id}-line`;
   const words = `${line} .words span`;
+  tl.set(`#${id}`, { autoAlpha: 1 }, t0);
+  tl.set(`#${id}`, { autoAlpha: 0 }, t0 + timing.length);
   tl.set(world, { x: 0, y: 0, scale: 1, opacity: 1, filter: 'blur(0px)' }, t0);
   tl.set(line, { x: 0, y: 0, scale: 1 }, t0);
   if (entrance === 'words') {
@@ -112,54 +97,50 @@ function addSection (tl, id, t0, section, entrance) {
   } else {
     tl.fromTo(words, { color: '#cfc8ba' }, { color: (index, el) => (el.classList.contains('accent') ? '#5a55d6' : '#1d1b18'), duration: 0.12, ease: 'none', stagger: 0.09 }, t0 + 0.1);
   }
-  tl.fromTo(`${line} .underline path`, { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, t0 + 0.45);
-  tl.to(line, { y: 72 - 300, scale: 0.32, duration: 0.5, ease: 'power3.inOut' }, t0 + 1.0);
+  tl.fromTo(`${line} .underline path`, drawOff, { ...drawOn, duration: 0.35, ease: 'power3.out' }, t0 + 0.45);
+  tl.to(line, { y: 48 - 300, scale: 0.32, duration: 0.5, ease: 'power3.inOut' }, t0 + 1.0);
   tl.fromTo(`#${id}-capture`, { y: 90, scale: 1.04, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.55, ease: 'expo.out' }, t0 + 1.1);
-  tl.fromTo(`#${id}-tape-a`, { scale: 1.6, opacity: 0, rotation: -24 }, { scale: 1, opacity: 1, rotation: -24, duration: 0.28, ease: 'back.out(1.6)' }, t0 + 1.5);
-  tl.fromTo(`#${id}-tape-b`, { scale: 1.6, opacity: 0, rotation: 18 }, { scale: 1, opacity: 1, rotation: 18, duration: 0.28, ease: 'back.out(1.6)' }, t0 + 1.58);
-  tl.fromTo(`#${id}-note`, { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power1.inOut' }, t0 + 2.0);
-  tl.fromTo(`#${id}-arrow .arrow-line`, { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.25, ease: 'power2.out' }, t0 + 2.45);
-  tl.fromTo(`#${id}-arrow .arrow-head`, { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.12, ease: 'power2.out' }, t0 + 2.66);
-  const panelLeft = CAPTURE.left + 685 * CAPTURE.scale;
-  const focusY = worldY(section.cover[0] - 45);
-  tl.to(world, { x: 860 - panelLeft * PUSH, y: 60 - focusY * PUSH, scale: PUSH, duration: 0.6, ease: 'power2.inOut' }, t0 + 2.75);
-  tl.fromTo(`#${id}-cover`, { clipPath: 'inset(0% 0% 0% 0%)' }, { clipPath: 'inset(100% 0% 0% 0%)', duration: 1.6, ease: 'steps(9)' }, t0 + 3.35);
+  tl.fromTo(`#${id}-tape-a`, { scale: 1.6, opacity: 0, rotation: -24 }, { scale: 1, opacity: 1, rotation: -24, duration: 0.28, ease: 'back.out(1.6)' }, t0 + 1.45);
+  tl.fromTo(`#${id}-tape-b`, { scale: 1.6, opacity: 0, rotation: 18 }, { scale: 1, opacity: 1, rotation: 18, duration: 0.28, ease: 'back.out(1.6)' }, t0 + 1.53);
+  tl.to(world, { ...camera, duration: 0.65, ease: 'power2.inOut' }, t0 + timing.push);
+  if (hasNote) {
+    tl.fromTo(`#${id}-note`, { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.45, ease: 'power1.inOut' }, t0 + timing.note);
+    tl.fromTo(`#${id}-arrow .arrow-line`, drawOff, { ...drawOn, duration: 0.25, ease: 'power2.out' }, t0 + timing.note + 0.4);
+    tl.fromTo(`#${id}-arrow .arrow-head`, drawOff, { ...drawOn, duration: 0.12, ease: 'power2.out' }, t0 + timing.note + 0.62);
+  }
 }
 
 function build () {
-  ids.forEach((id, index) => layoutSection(id, copy.sections[index]));
-  const claimLine = document.getElementById('claim-line');
-  fillLine(claimLine, copy.claim);
-  fitLine(claimLine);
+  const layouts = copy.sections.map(layoutSection);
   layoutEnd();
-
+  const [s1, s2, s3] = copy.sections;
   const tl = gsap.timeline({ paused: true });
-  addSection(tl, 's1', 0, copy.sections[0], 'words');
-  tl.to('#s1-world', { x: '-=1500', filter: 'blur(18px)', duration: 0.3, ease: 'power3.in' }, 5.7);
+  addSection(tl, s1, layouts[0], 'words');
+  tl.to('#s1-world', { x: '-=1500', filter: 'blur(18px)', duration: 0.3, ease: 'power3.in' }, s2.timing.start - 0.3);
 
-  addSection(tl, 's2', 6, copy.sections[1], 'whip');
-  tl.fromTo('#flood', { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.4, ease: 'power2.inOut' }, 11.5);
-  tl.set('#flood', { transformOrigin: '100% 50%' }, 12.0);
-  tl.to('#flood', { scaleX: 0, duration: 0.4, ease: 'power2.inOut' }, 12.02);
+  addSection(tl, s2, layouts[1], 'whip');
+  tl.fromTo('#flood', { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.4, ease: 'power2.inOut' }, s3.timing.start - 0.5);
+  tl.set('#flood', { transformOrigin: '100% 50%' }, s3.timing.start);
+  tl.to('#flood', { scaleX: 0, duration: 0.4, ease: 'power2.inOut' }, s3.timing.start + 0.02);
 
-  addSection(tl, 's3', 12, copy.sections[2], 'ink');
-  tl.to('#s3-world', { x: 960 - 960 * 0.55, y: 540 - 540 * 0.55, scale: 0.55, opacity: 0, filter: 'blur(10px)', duration: 0.45, ease: 'power3.in' }, 17.55);
+  addSection(tl, s3, layouts[2], 'ink');
+  tl.to('#s3-world', { scale: '*=0.55', x: '+=420', y: '+=240', opacity: 0, filter: 'blur(10px)', duration: 0.45, ease: 'power3.in' }, claimStart - 0.45);
 
-  tl.fromTo('#claim-line .words span', { opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.14, ease: 'power4.out', stagger: 0.08 }, 18.05);
-  tl.fromTo('#claim-line .underline path', { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 18.6);
-  tl.to('#claim-line .words span', { opacity: 0, filter: 'blur(8px)', duration: 0.15, ease: 'power2.in', stagger: 0.03 }, 20.2);
-  tl.to('#claim-line .underline path', { opacity: 0, duration: 0.15 }, 20.3);
+  tl.fromTo('#claim-line .words span', { opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.14, ease: 'power4.out', stagger: 0.08 }, claimStart + 0.05);
+  tl.fromTo('#claim-line .underline path', drawOff, { ...drawOn, duration: 0.35, ease: 'power3.out' }, claimStart + 0.6);
+  tl.to('#claim-line .words span', { opacity: 0, filter: 'blur(8px)', duration: 0.15, ease: 'power2.in', stagger: 0.03 }, claimStart + 2.2);
+  tl.to('#claim-line .underline path', { opacity: 0, duration: 0.15 }, claimStart + 2.3);
 
-  tl.fromTo('#end-underline path', { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 20.55);
-  tl.fromTo('#end-icon', { y: -260, opacity: 0, rotation: -12 }, { y: 0, opacity: 1, rotation: 0, duration: 0.5, ease: 'back.out(1.3)' }, 20.6);
-  tl.fromTo('#end-word span', { opacity: 0.0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.14, ease: 'power3.out', stagger: 0.06 }, 20.95);
-  tl.fromTo('#end-tagline span', { opacity: 0, color: '#cfc8ba' }, { opacity: 1, color: '#5b554c', duration: 0.12, stagger: 0.07 }, 21.4);
-  tl.fromTo('#end-cta', { scale: 0.92, opacity: 0, filter: 'blur(6px)' }, { scale: 1, opacity: 1, filter: 'blur(0px)', duration: 0.45, ease: 'expo.out' }, 21.85);
+  tl.fromTo('#end-underline path', drawOff, { ...drawOn, duration: 0.4, ease: 'power3.out' }, endStart + 0.05);
+  tl.fromTo('#end-icon', { y: -260, opacity: 0, rotation: -12 }, { y: 0, opacity: 1, rotation: 0, duration: 0.5, ease: 'back.out(1.3)' }, endStart + 0.1);
+  tl.fromTo('#end-word span', { opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.14, ease: 'power3.out', stagger: 0.06 }, endStart + 0.45);
+  tl.fromTo('#end-tagline span', { opacity: 0, color: '#cfc8ba' }, { opacity: 1, color: '#5b554c', duration: 0.12, stagger: 0.07 }, endStart + 0.9);
+  tl.fromTo('#end-cta', { scale: 0.92, opacity: 0, filter: 'blur(6px)' }, { scale: 1, opacity: 1, filter: 'blur(0px)', duration: 0.45, ease: 'expo.out' }, endStart + 1.35);
 
   window.__timelines.main = tl;
 }
 
 Promise.all([
   document.fonts.load('750 270px "Bricolage Grotesque"', 'Review ỹ'),
-  document.fonts.load('400 46px "Patrick Hand"', 'verdict ỹ'),
+  document.fonts.load('400 33px "Patrick Hand"', 'verdict ỹ'),
 ]).then(build);
