@@ -4,6 +4,9 @@ import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
 import { describePreset, PROVIDER_PRESETS, providerKind } from './providers/catalog.js';
 import { fetchModels } from './providers.js';
+import { discardDetachedKey, editKeyDestination } from './providers/key-draft.js';
+import { planFor } from './providers/plan-access.js';
+import { canSignIn, creditsLink, signIn } from './providers/plans.js';
 import { suggestModel } from './providers/defaults.js';
 import { exposesSecret } from './secure-url.js';
 import { cleanKey } from './settings.js';
@@ -106,6 +109,15 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       test,
     );
 
+    if (preset && canSignIn(preset)) {
+      const login = document.createElement('button');
+      login.type = 'button';
+      login.className = 'ghost plan-signin';
+      login.textContent = t('plan.signin');
+      login.hidden = !canSignIn(provider) || Boolean(getState().keys[provider.id]);
+      login.addEventListener('click', () => testProvider(provider.id, body.closest('.provider'), login));
+      test.before(login);
+    }
     const presetHint = preset ? describePreset(preset).hint : '';
     if (presetHint || preset?.keyUrl) {
       const hint = document.createElement('span');
@@ -119,6 +131,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         link.textContent = t('options.getKey');
         hint.append(presetHint ? ' ' : '', link);
       }
+      if (provider.preset === 'gemini') hint.append(' · ', creditsLink());
       body.append(hint);
     }
 
@@ -256,21 +269,26 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
    * Fetch the model list of an API provider and show the outcome.
    * @param {string} id
    * @param {HTMLElement} item
+   * @param {HTMLButtonElement} [login]
    * @returns {Promise<void>}
    */
-  async function testProvider (id, item) {
+  async function testProvider (id, item, login) {
     const provider = findProvider(id);
     const { baseUrl } = provider;
-    const apiKey = getState().keys[id] ?? '';
-    const access = requestOrigin(baseUrl).catch(() => false);
+    let apiKey = getState().keys[id] ?? '';
+    if (login && (!canSignIn(provider) || apiKey || login.disabled)) return;
     const result = item.querySelector('.result');
     const run = (testRuns.get(provider) ?? 0) + 1;
     testRuns.set(provider, run);
     const isStale = () => findProvider(id) !== provider || testRuns.get(provider) !== run;
     result.className = 'result';
-    result.textContent = t('options.testing');
+    result.textContent = t(login ? 'plan.signing' : 'options.testing');
     try {
-      const granted = await access;
+      if (login) {
+        login.disabled = true;
+        apiKey = await signIn(() => !isStale() && item.isConnected);
+      }
+      const granted = login || await requestOrigin(baseUrl).catch(() => false);
       if (isStale()) {
         return;
       }
@@ -280,6 +298,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
 
         return;
       }
+      if (planFor(baseUrl)) clearBalance(item);
       const { ids: models, details } = await fetchModels({ baseUrl, apiKey, kind: providerKind(provider) });
       if (isStale()) {
         return;
@@ -292,6 +311,15 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (isStale()) {
         return;
       }
+      if (login) {
+        if (!item.isConnected) return;
+        discardDetachedKey(provider);
+        provider.browserLogin = true;
+        getState().keys[id] = apiKey;
+        item.querySelector('[data-field="key"]').value = apiKey;
+        login.hidden = true;
+      }
+      if (planFor(baseUrl)) showBalances([item]);
       provider.models = models;
       if (Object.keys(details).length) {
         provider.modelDetails = details;
@@ -318,7 +346,9 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         return;
       }
       result.classList.add('fail');
-      result.textContent = error.message;
+      result.textContent = login ? t('plan.failed') : apiKey ? error.message.replaceAll(apiKey, '•••') : error.message;
+    } finally {
+      if (login) login.disabled = false;
     }
     onChange();
   }
@@ -369,8 +399,18 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     if (field === 'baseUrl' || field === 'key') {
       const provider = findProvider(id);
       testRuns.set(provider, (testRuns.get(provider) ?? 0) + 1);
+      if (field === 'baseUrl') {
+        item.querySelector('[data-field="key"]').value = editKeyDestination(provider, event.target.value.trim(), getState().keys, isSaved);
+      } else {
+        discardDetachedKey(provider);
+      }
       item.querySelector('.result').className = 'result';
       item.querySelector('.result').textContent = '';
+    }
+    const login = item.querySelector('.plan-signin');
+    if (login && (field === 'baseUrl' || field === 'key')) {
+      login.hidden = planFor(item.querySelector('[data-field="baseUrl"]').value.trim())?.preset !== 'openrouter'
+        || Boolean(item.querySelector('[data-field="key"]').value.trim());
     }
     if (field === 'enabled') {
       const body = item.querySelector('.accounts');

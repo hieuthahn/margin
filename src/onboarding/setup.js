@@ -6,7 +6,8 @@ import { fetchModels } from '../providers.js';
 import { isNativeProvider } from '../providers/catalog.js';
 import { suggestModel } from '../providers/defaults.js';
 import { buildChain, loadSettings } from '../settings.js';
-import { withProviderLock } from '../providers/storage.js';
+import { signIn } from '../providers/plans.js';
+import { providerSnapshot, withProviderLock } from '../providers/storage.js';
 
 export async function inspectSetup () {
   const settings = await loadSettings();
@@ -25,13 +26,14 @@ export async function needsOnboarding () {
   return Boolean(await inspectSetup());
 }
 
-export function activateProvider (id, { provider, apiKey, automatic } = {}) {
+export function activateProvider (id, { provider, apiKey, automatic, snapshot } = {}) {
   return withProviderLock(async () => {
+    if (snapshot && await providerSnapshot() !== snapshot) throw Error(t('plan.changed'));
     const [settings, saved] = await Promise.all([
       loadSettings(),
-      chrome.storage.local.get(['providerKeys', 'modelOverride', 'providerChain', 'providerMode']),
+      chrome.storage.local.get(['providerKeys', 'modelOverride', 'providerChain', 'providerMode', 'firstAnswerAt']),
     ]);
-    if (automatic && (saved.providerChain || saved.providerMode || saved.modelOverride || settings.providers.length
+    if (automatic && (saved.providerChain || saved.firstAnswerAt || saved.providerMode || saved.modelOverride || settings.providers.length
       || !builtinSpeaks(settings.language) || !automatic())) return false;
 
     const rest = settings.providerChain.filter((step) => step.id !== id);
@@ -55,6 +57,20 @@ export async function connectApi (preset, apiKey, onTiming) {
   if (!await requestOrigin(preset.baseUrl).catch(() => false)) {
     throw Error(t('onboard.denied', { host: new URL(preset.baseUrl).host }));
   }
+  await saveApi(preset, apiKey, onTiming);
+}
+
+export async function connectRouter (preset) {
+  const before = providerSnapshot();
+  const current = async () => (await before) === await providerSnapshot();
+  const [snapshot, apiKey] = await Promise.all([before, signIn(current)]).catch(async (error) => {
+    if (!await current()) throw Error(t('plan.changed'));
+    throw error;
+  });
+  await saveApi(preset, apiKey, null, snapshot);
+}
+
+async function saveApi (preset, apiKey, onTiming, snapshot) {
   let baseUrl = preset.baseUrl;
   if (preset.preset === 'gemini') {
     const { devGeminiBase } = await chrome.storage.local.get('devGeminiBase');
@@ -70,5 +86,6 @@ export async function connectApi (preset, apiKey, onTiming) {
   const id = `${preset.preset}-${crypto.randomUUID()}`;
   const provider = { id, preset: preset.preset, label: gemini ? 'Gemini' : preset.label, baseUrl, defaultModel, models };
   if (Object.keys(details).length) provider.modelDetails = details;
-  await activateProvider(id, { provider, apiKey });
+  if (snapshot) provider.browserLogin = true;
+  await activateProvider(id, { provider, apiKey, snapshot });
 }

@@ -4,7 +4,9 @@ import { PROVIDER_PRESETS } from '../providers/catalog.js';
 import { detectPreset } from '../providers/defaults.js';
 import { cleanKey } from '../settings.js';
 import { element, step } from './elements.js';
-import { connectApi } from './setup.js';
+import { canSignIn, creditsLink } from '../providers/plans.js';
+import { suggestFromTab } from './suggestion.js';
+import { connectApi, connectRouter } from './setup.js';
 
 const GEMINI_KEY = /^AIza[\w-]{30,}$/;
 const presets = PROVIDER_PRESETS.filter((item) => item.keyUrl).sort((a, b) =>
@@ -46,7 +48,13 @@ export function apiCard (run) {
   const note = element('span', '');
   privacy.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   privacy.append(note);
-  card.append(picker, steps, privacy);
+  const plan = element('div', 'plan-help');
+  const google = element('details', 'plan-info');
+  google.append(element('summary', '', 'Google AI Pro / Ultra'), element('p', 'onboard-door-body', t('plan.google')), creditsLink());
+  const login = element('button', 'onboard-secondary plan-signin', t('plan.signin'));
+  login.type = 'button';
+  card.append(picker, plan, login, steps, privacy);
+  void suggestFromTab(card, picker, presets, input);
 
   const clearError = () => {
     input.removeAttribute('aria-invalid');
@@ -64,23 +72,41 @@ export function apiCard (run) {
   };
   const update = () => {
     const preset = selected();
+    login.hidden = !canSignIn(preset) || Boolean(input.value.trim());
+    plan.hidden = !preset.hintKey?.startsWith('plan.');
+    plan.replaceChildren();
+    if (preset.preset === 'gemini') {
+      plan.append(google);
+    } else if (!plan.hidden) {
+      plan.append(element('p', 'onboard-door-body', t(preset.hintKey)));
+    }
     open.href = preset.keyUrl;
     linkText.textContent = t('onboard.open', { name: label(preset) });
     note.textContent = preset.preset === 'gemini' ? t('onboard.gemini.privacy') : t('onboard.privacy', { host: new URL(preset.baseUrl).host });
   };
   update();
   let manual = false;
-  let inferred = false;
   picker.addEventListener('pick', () => {
     manual = true;
     clearError();
     update();
   });
+  login.addEventListener('click', () => {
+    if (!canSignIn(selected()) || input.value.trim()) return;
+    clearError();
+    status.textContent = t('plan.signing');
+    run(() => connectRouter(selected()), (error) => {
+      status.classList.add('is-error');
+      status.textContent = [t('plan.changed'), t('plan.denied'), t('onboard.noModel'), t('onboard.denied', { host: 'openrouter.ai' })].includes(error.message)
+        ? error.message : t('plan.failed');
+      login.focus();
+    });
+  });
   const detect = () => {
+    login.hidden = !canSignIn(selected()) || Boolean(input.value.trim());
     clearError();
     const match = detectPreset(input.value) ?? detectPreset(cleanKey(input.value));
     if (match && !manual) {
-      inferred = true;
       picker.value = match;
       update();
       status.textContent = t('onboard.detected', { name: label(selected()) });
@@ -91,7 +117,7 @@ export function apiCard (run) {
     const detected = detectPreset(key);
     const declared = detectPreset(input.value);
     const ambiguous = !detected && key.startsWith('sk-') && (!declared || declared === 'gemini');
-    const unknown = !detected && !declared && (inferred || /_API_KEY\s*=/.test(input.value));
+    const unknown = !detected && !declared;
     if (!key) return showError(t('onboard.needKey'));
     if (detected && declared && detected !== declared) return showError(t('onboard.keyConflict'));
     if ([detected, declared].some((name) => name && name !== picker.value)

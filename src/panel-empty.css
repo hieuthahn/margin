@@ -791,3 +791,26 @@
   color: var(--text-muted);
   font-size: 11px;
 }
+
+.plan-help {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.plan-info summary {
+  cursor: pointer;
+  color: var(--text);
+}
+
+.plan-info .onboard-door-body {
+  margin-block: 6px;
+}
+
+.plan-credits {
+  color: var(--accent);
+}
+
+.onboard .plan-signin[hidden] {
+  display: none;
+}

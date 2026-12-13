@@ -131,3 +131,19 @@ assert.match(refused.reason, /selected accounts.*available/i);
 assert.equal(refused.sessionId, 'previous');
 assert.equal(existsSync(join(home, 'Library')), false);
 console.log('PASS Losing the selected login prevents sending the conversation to a new account or the default');
+
+const agy = write('.local/bin/agy', fakeCli);
+chmodSync(agy, 0o644);
+assert.equal(accounts().installed?.antigravity, false);
+chmodSync(agy, 0o755);
+const suggested = accounts();
+assert.equal(suggested.installed.antigravity, true);
+assert.equal(suggested.gemini, undefined);
+assert.ok(!existsSync(join(home, 'calls')));
+console.log('PASS An installed Google app suggests setup without running it or claiming a subscription');
+
+write('.codex/auth.json', { auth_mode: 'apikey', ...codexAuth('three@example.org', 'plus') });
+const duplicate = accounts({}, { chatgpt: ['three@example.org'] });
+assert.equal(duplicate.next.chatgpt, 'three@example.org');
+assert.equal(duplicate.chatgpt.find(({ key }) => key === 'three@example.org').plan, 'Team');
+console.log('PASS An old API profile cannot hide a selected login for the same email');

@@ -33,7 +33,7 @@ export async function discoverSubscriptions () {
 
   const outdated = Object.keys(NATIVE_PROVIDERS).some((id) => accounts[id]?.some((profile) => profile.login === undefined));
 
-  return { snapshot, groups, settings, outdated };
+  return { snapshot, groups, settings, outdated, antigravity: accounts.installed?.antigravity === true };
 }
 
 export async function connectSubscriptions ({ snapshot }, selection) {

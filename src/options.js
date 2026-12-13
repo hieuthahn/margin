@@ -364,7 +364,8 @@ form.addEventListener('submit', async (event) => {
 
     return;
   }
-  const { settings, keys } = readForm();
+  const submitted = JSON.stringify(readForm());
+  const { settings, keys } = JSON.parse(submitted);
   const uiLanguageChanged = settings.uiLanguage !== saved.settings.uiLanguage;
   const result = await settingsForm.save({ ...settings, providerKeys: keys }, { ...saved.settings, providerKeys: saved.keys });
   if (result === 'conflict') {
@@ -389,11 +390,12 @@ form.addEventListener('submit', async (event) => {
   await pruneApprovedTools(mcpManager.getServers().map((server) => server.id));
   await pruneMcpAuth(mcpManager.getServers().map((server) => server.id));
   await originAccess;
-  savedSnapshot = JSON.stringify(readForm());
-  updateSaveState();
+  savedSnapshot = submitted;
   providerList.showBalances();
   status.classList.remove('is-error');
-  status.textContent = t('options.saved');
+  status.textContent = '';
+  updateSaveState();
+  if (saveButton.disabled) status.textContent = t('options.saved');
   if (uiLanguageChanged) {
     window.parent.postMessage({ type: 'margin:ui-language' }, location.origin);
   }

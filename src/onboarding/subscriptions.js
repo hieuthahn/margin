@@ -77,6 +77,7 @@ export function cliCard (run, api, intro) {
   }
 
   function clear () {
+    api.querySelector('.plan-installed')?.remove();
     discovery = null;
     groups = [];
     card.classList.remove('subscription-offer');
@@ -108,6 +109,12 @@ export function cliCard (run, api, intro) {
       if (current !== version) return;
       const choices = discovery?.snapshot === result.snapshot ? Object.fromEntries(groups.map(({ choices }) => choices())) : {};
       discovery = result;
+      api.querySelector('.plan-installed')?.remove();
+      const google = api.querySelector('.plan-info');
+      if (result.antigravity && google && !api.querySelector('.onboard-key').value) {
+        google.querySelector('summary').after(element('p', 'onboard-door-body plan-installed', t('plan.installed')));
+        if (!result.groups.length && !card.open) google.open = true;
+      }
       groups = result.groups.map((group) => profileGroup(group, result.settings, choices[group.id]));
       const found = groups.length > 0;
       card.classList.toggle('subscription-offer', found);

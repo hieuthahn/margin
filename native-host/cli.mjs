@@ -12,7 +12,14 @@ export const WORK_DIR = existsSync(LEGACY_WORK_DIR) ? LEGACY_WORK_DIR : join(hom
 export let child = null;
 
 export function cliAvailable (provider) {
-  const command = provider === 'claude' ? CLAUDE_BIN : CODEX_BIN;
+  return executable(provider === 'claude' ? CLAUDE_BIN : CODEX_BIN);
+}
+
+export function installedApps () {
+  return { antigravity: executable(join(homedir(), '.local/bin/agy')) || executable('agy') };
+}
+
+function executable (command) {
   const folders = command.includes('/') ? [''] : (process.env.PATH ?? '/usr/bin:/bin').split(delimiter);
 
   return folders.some((folder) => {

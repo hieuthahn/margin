@@ -3,6 +3,7 @@ import { PROVIDER_PRESETS } from './catalog.js';
 
 const KEY_PREFIXES = [
   ['AIza', 'gemini'],
+  ['AQ.', 'gemini'],
   ['sk-ant-', 'anthropic'],
   ['sk-proj-', 'openai'],
   ['sk-or-v1-', 'openrouter'],
@@ -26,6 +27,8 @@ const PREFERRED = {
   anthropic: [/^claude-.*haiku/, /^claude-.*sonnet/, /^claude-.*opus/],
   deepseek: [/^deepseek-chat$/, /^deepseek-.*flash/, /^deepseek-/],
   groq: [/^llama-.*instant/, /^llama-/, /^openai\/gpt-oss/],
+  poe: [/^gemini-[\d.]+-flash-lite$/, /^gpt-[\d.]+-mini$/, /^assistant$/],
+  venice: [/^gemini-[\d-]+-flash-lite$/, /^qwen-.*flash$/, /^llama-3\.3-70b$/],
   openrouter: [/^openai\/gpt-[\d.]+-mini$/, /^openai\/gpt-4o-mini$/],
   xai: [/^grok-.*fast/, /^grok-/],
   mistral: [/^mistral-small-latest$/, /^mistral-.*latest$/],

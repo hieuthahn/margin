@@ -60,3 +60,11 @@ import { launch } from '../subscription-fixture.mjs';
   ok('a failed rescan removes old account choices without writing settings', !(await page.locator('.subscription-profile').count()) && !(await read()).accountSelection);
   await context.close();
 }
+
+{
+  const { context, open, read } = await launch({ storage: { firstAnswerAt: Date.now(), language: 'English' }, granted: false, device: true });
+  const page = await open();
+  const offered = await page.waitForSelector('#onboard-builtin-title', { timeout: 1500 }).then(() => true, () => false);
+  ok('a lost native permission cannot replace a legacy route with on-device AI', offered && !(await read()).providerChain);
+  await context.close();
+}

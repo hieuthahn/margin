@@ -1,6 +1,8 @@
 import { t } from './i18n.js';
 import { anthropicDetails, streamAnthropic } from './providers-anthropic.js';
 import { providerFetch, responseError } from './providers-http.js';
+import { planFor } from './providers/plan-access.js';
+import { checkPlan } from './provider-balance.js';
 import { runToolLoop } from './tool-loop.js';
 
 const GEMINI_SKIPPED = /embed|image|tts|audio|live|vision|aqa|learnlm|gemma|transcribe|translate|customtools/i;
@@ -85,15 +87,24 @@ export function resolveEffort (efforts, wanted) {
  * @returns {Promise<{ ids: Array<string>, details: Record<string, ModelDetails> }>}
  */
 export async function fetchModels ({ baseUrl, apiKey = '', kind = 'openai-compat', signal }) {
+  const plan = planFor(baseUrl);
+  if (plan) {
+    await checkPlan(plan, baseUrl, apiKey, signal);
+  }
   const response = await providerFetch(baseUrl, kind === 'anthropic' ? 'models?limit=1000' : 'models', { apiKey, kind, signal });
   if (!response.ok) {
     throw await responseError(response, baseUrl);
   }
   const payload = await response.json();
-  const models = payload.data ?? payload.models ?? [];
+  const catalog = payload.data ?? payload.models ?? [];
+  const models = plan ? catalog.filter(plan.chat) : catalog;
+  const ids = models.map((model) => model?.id ?? model?.name).filter((id) => typeof id === 'string' && id.trim()).sort();
+  if (plan && !ids.length) {
+    throw new Error(t('plan.denied'));
+  }
 
   return {
-    ids: models.map((model) => model?.id ?? model?.name).filter((id) => typeof id === 'string' && id.trim()).sort(),
+    ids,
     details: kind === 'anthropic' ? anthropicDetails(models) : {},
   };
 }

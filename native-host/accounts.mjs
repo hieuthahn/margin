@@ -78,14 +78,15 @@ function codexProfile (dir) {
   }
 }
 
-function scanProfiles (provider) {
+function scanProfiles (provider, preferLogin = true) {
   const found = provider === 'claude'
     ? [null, ...foldersStartingWith(HOME, '.claude-')].map(claudeProfile)
     : [null, ...foldersStartingWith(HOME, '.codex-'), ...foldersStartingWith(join(HOME, '.codex-t3'), '')].map(codexProfile);
+  const logins = new Set(found.filter((profile) => profile.login).map((profile) => profile.key));
   const seen = new Set();
 
-  return found.filter(({ dir, key }) => {
-    if ((dir && !key) || seen.has(key)) {
+  return found.filter(({ dir, key, login }) => {
+    if ((dir && !key) || seen.has(key) || (preferLogin && !login && logins.has(key))) {
       return false;
     }
     seen.add(key);
@@ -100,7 +101,7 @@ export function scanAccounts (provider, selected) {
     return [];
   }
 
-  return scanProfiles(provider)
+  return scanProfiles(provider, Boolean(allowed))
     .filter(({ key, login }) => !allowed || (login && allowed.has(key)))
     .map(({ key, dir }) => ({ key, label: key, dir }));
 }

@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { accountQueue, claudeUsage, codexUsage, describeAccounts, isSpent, runOnAccounts } from './accounts.mjs';
 import { approvedTools } from './approval.mjs';
-import { child, CLAUDE_BIN, runCli, startAppServer, WORK_DIR } from './cli.mjs';
+import { child, CLAUDE_BIN, installedApps, runCli, startAppServer, WORK_DIR } from './cli.mjs';
 import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
 import { MAX_OUTGOING_BYTES, prependText, splitContent, withTranscript } from './content.mjs';
 import { inspectDesignMd } from './design-md.mjs';
@@ -345,7 +345,7 @@ process.stdin.on('data', (chunk) => {
         .finally(() => process.stdout.write('', () => process.exit(0)));
     } else if (message.type === 'list-accounts') {
       const next = (provider) => accountQueue(provider, message.sessions?.[provider] ?? null, { order: message.accountOrder?.[provider] ?? [], off: message.accountsOff?.[provider] ?? [], selected: message.accountSelection?.[provider] })[0]?.key ?? null;
-      send({ type: 'accounts', claude: describeAccounts('claude'), chatgpt: describeAccounts('chatgpt'), next: { claude: next('claude'), chatgpt: next('chatgpt') } });
+      send({ type: 'accounts', installed: installedApps(), claude: describeAccounts('claude'), chatgpt: describeAccounts('chatgpt'), next: { claude: next('claude'), chatgpt: next('chatgpt') } });
     } else if (message.type === 'list-skills') {
       send({ type: 'skills', skills: listLocalSkills() });
     } else if (message.type === 'read-skill') {

@@ -78,6 +78,8 @@ async function open ({ stub }) {
   ok('B: empty chat header names a new chat', (await panel.textContent('#page-chip-label')) === 'Cuộc trò chuyện mới');
   await panel.click('.onboard-primary:has-text("Kết nối")');
   ok('B: empty key asks for a key', (await panel.textContent('.onboard-door:has(.onboard-key) .onboard-status')).includes('dán mã'));
+  await panel.click('#onboard-provider .dd-trigger');
+  await panel.locator('#onboard-provider .dd-opt').filter({ hasText: 'Gemini' }).click();
   await panel.fill('.onboard-key', 'bad'); await panel.click('.onboard-primary:has-text("Kết nối")');
   await panel.waitForFunction(() => document.querySelector('.onboard-door:has(.onboard-key) .onboard-status')?.textContent.includes('Chưa kết nối'));
   ok('B: bad key shows the reason', (await panel.textContent('.onboard-door:has(.onboard-key) .onboard-status')).includes('Invalid API key'));

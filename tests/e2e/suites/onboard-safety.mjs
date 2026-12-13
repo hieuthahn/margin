@@ -20,12 +20,17 @@ for (const failure of ['denied', 'write', 'empty', 'ambiguous']) {
       return Response.json({ data: failure === 'empty' ? [] : [{ id: 'm-a' }] });
     };
   }, failure);
+  if (failure !== 'ambiguous') {
+    await panel.click('#onboard-provider .dd-trigger');
+    await panel.locator('#onboard-provider .dd-opt').filter({ hasText: 'Gemini' }).click();
+  }
   await panel.fill('.onboard-key', failure === 'ambiguous' ? 'sk-ambiguous' : 'fixture');
   await panel.press('.onboard-key', 'Enter');
   await panel.waitForFunction(() => document.querySelector('.onboard-key[aria-invalid=true]') || document.getElementById('onboard').hidden);
   const calls = await panel.evaluate(() => globalThis.calls);
   ok(`${failure} keeps setup open with an error`, await panel.isVisible('.onboard-status.is-error'));
   ok(`${failure} leaves keys and providers unchanged`, JSON.stringify(await read()) === JSON.stringify(before));
+  if (failure === 'write' || failure === 'empty') ok(failure + ' reached the provider', calls === 1);
   if (failure === 'denied' || failure === 'ambiguous') ok(`${failure} sends no credentials`, calls === 0, calls);
   await panel.close();
   await sw.evaluate((snapshot) => chrome.storage.local.set(snapshot), before);

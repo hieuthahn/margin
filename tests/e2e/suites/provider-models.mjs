@@ -10,7 +10,7 @@ for (const [key, models, preferred] of [
   await page.waitForSelector('.onboard-key');
   await page.evaluate((models) => {
     chrome.permissions.request = async () => true;
-    globalThis.fetch = async () => Response.json({ data: models.map((id) => ({ id })) });
+    globalThis.fetch = async (url) => Response.json({ data: url.endsWith('/key') ? { usage: 0 } : models.map((id) => ({ id })) });
   }, models);
   await page.fill('.onboard-key', key);
   await page.press('.onboard-key', 'Enter');
