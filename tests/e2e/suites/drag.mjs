@@ -4,6 +4,9 @@ const ext = 'ddagmfenmpnjdoaaanejonjeafdoflka';
 const context = await chromium.launchPersistentContext('', { executablePath: chromePath, headless: true, locale: 'vi-VN', viewport: { width: 760, height: 1000 }, args: ['--lang=vi-VN', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
 let [sw] = context.serviceWorkers(); sw ??= await context.waitForEvent('serviceworker');
 const ok = (l, c, x = '') => console.log(c ? 'PASS' : 'FAIL', l, x);
+await sw.evaluate(() => chrome.storage.local.set({
+  providerChain: [{ id: 'chatgpt', enabled: true }, { id: 'claude', enabled: true }],
+}));
 const opt = await context.newPage();
 await opt.goto(`chrome-extension://${ext}/options.html#skills`); await opt.waitForSelector('.skill');
 const order = (sel) => opt.$$eval(sel, (items) => items.map((i) => i.querySelector('.drag-index').textContent + i.querySelector('.provider-name strong').textContent));
@@ -13,6 +16,7 @@ const drag = async (from, to, frac = 0.8) => { await from.scrollIntoViewIfNeeded
 await drag(opt.locator('.skill').nth(0).locator('[data-drag-handle]'), opt.locator('.skill').nth(2));
 ok('mouse drag moves skill to end', (await order('.skill')).slice(0, 4).join() === '1Yêu cầu khách hàng,2Hệ thống thiết kế,3Tóm tắt,4Chia việc', (await order('.skill')).join());
 await showPane(opt, 'providers');
+ok('task table starts in saved provider order', (await opt.locator('.task[data-task="summary"] .route-provider').allTextContents()).join() === 'ChatGPT,Claude');
 await drag(opt.locator('.provider').nth(1).locator('[data-drag-handle]'), opt.locator('.provider').nth(0).locator('.provider-row'), 0.2);
 const provOrder = await order('.provider');
 ok('mouse drag moves provider up', provOrder.join() === '1Claude,2ChatGPT', provOrder.join());
