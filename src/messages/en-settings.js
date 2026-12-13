@@ -112,6 +112,7 @@ export const EN_SETTINGS = Object.freeze({
     'options.accounts': 'Accounts',
     'options.accountsHint': 'New chats start on the first account that is on and under 90% of its limit. Near the limit, Margin moves to the next one.',
     'options.accountsSingle': 'Only one account is signed in on this computer. Sign in to another in a ~/.claude-* or ~/.codex-* folder and Margin switches when one nears its limit.',
+    'options.waitForAccounts': 'Wait for the account scan to finish, then save again.',
     'options.accountsLoading': 'Finding accounts…',
     'options.accountUsed': '{percent}% used',
     'options.balanceLeft': '{amount} left',

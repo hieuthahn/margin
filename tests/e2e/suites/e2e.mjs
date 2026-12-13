@@ -1,3 +1,4 @@
+import { mockSubscriptions, profiles } from '../subscription-fixture.mjs';
 import { panelUrl, showPane } from '../harness.mjs';
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock, log } from '../mock.mjs';
@@ -130,6 +131,12 @@ ok('stop shows Đã dừng', last.includes('Đã dừng'), JSON.stringify(last.s
 await page.screenshot({ path: 'panel.png' });
 await opt.bringToFront(); await opt.setViewportSize({ width: 760, height: 1100 }); await showPane(opt, 'providers'); await opt.locator('.provider').last().locator('[data-action=edit]').click();
 await opt.click('#provider-preset-slot input'); await opt.waitForTimeout(250); await opt.screenshot({ path: 'dd-preset.png' }); await opt.keyboard.press('Escape');
+const chatgpt = opt.locator('.provider[data-id="chatgpt"]');
+ok('a disabled CLI stays unavailable after reload until a login is detected', await chatgpt.locator('[data-field=enabled]').isDisabled());
+await opt.evaluate(mockSubscriptions, { granted: true, reply: profiles });
+await chatgpt.locator('[data-action="accounts"]').click();
+await chatgpt.locator('.accounts .ghost').click();
+await chatgpt.locator('.account').first().waitFor();
 await opt.locator('.provider', { hasText: 'ChatGPT' }).locator('[data-field=enabled]').check(); await opt.waitForTimeout(250); await showPane(opt, 'tasks'); await opt.locator('.task').first().screenshot({ path: 'dd-effort.png' });
 await opt.emulateMedia({ colorScheme: 'dark' }); await opt.locator('.dd[data-provider][data-models-of]').first().locator('input').click(); await opt.waitForTimeout(250); await opt.screenshot({ path: 'dd-model-dark.png' });
 await context.close(); server.close();

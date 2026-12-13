@@ -313,6 +313,12 @@ document.getElementById('add-provider').addEventListener('click', () => provider
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const saved = JSON.parse(savedSnapshot);
+  const accountProblem = accountLists.saveProblem();
+  if (accountProblem) {
+    showProblem(accountProblem);
+    showPaneOf(providerRoot);
+    return;
+  }
   const savedTools = JSON.stringify(saved.browserTools);
   const toolsChanged = JSON.stringify(toolManager.getTools()) !== savedTools && toolManager.getTools().some((tool) => tool.enabled);
   const originAccess = requestOrigins([
@@ -373,6 +379,7 @@ form.addEventListener('submit', async (event) => {
     status.append(' ', reload);
     return;
   }
+  accountLists.saved(settings.providerChain);
   await saveSkills(skillManager.getSkills());
   await saveBrowserTools(toolManager.getTools());
   await saveWebhookTools(webhookManager.getTools());

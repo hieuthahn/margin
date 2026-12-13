@@ -13,6 +13,32 @@ export const profiles = {
   claude: [account('work@example.test', 'Max')],
 };
 
+export function mockSubscriptions ({ granted, reply, device }) {
+  globalThis.allowed = granted;
+  globalThis.reply = reply;
+  globalThis.requests = [];
+  globalThis.grants = 0;
+  globalThis.LanguageModel = { availability: async () => device ? 'available' : 'unavailable' };
+  chrome.permissions.contains = async (request) => request.permissions?.includes('nativeMessaging') && globalThis.allowed;
+  chrome.permissions.request = async () => { globalThis.grants++; return globalThis.allowed; };
+  chrome.runtime.connectNative = () => {
+    let answer;
+    return {
+      onMessage: { addListener (fn) { answer = fn; } },
+      onDisconnect: { addListener () {} },
+      disconnect () {},
+      postMessage (request) {
+        globalThis.requests.push(request.type);
+        if (request.type === 'ping') return queueMicrotask(() => answer({ type: 'pong' }));
+        if (request.type !== 'list-accounts') throw Error('unexpected ' + request.type);
+        if (globalThis.reply === 'hang') return;
+        const result = globalThis.reply === 'error' ? { type: 'error', message: 'unavailable' } : { type: 'accounts', ...globalThis.reply };
+        queueMicrotask(() => answer(result));
+      },
+    };
+  };
+}
+
 export async function launch ({ granted = true, reply = profiles, storage = {}, device = false } = {}) {
   const context = await chromium.launchPersistentContext('', {
     executablePath: chromePath, headless: true, locale: 'vi-VN',
@@ -21,31 +47,7 @@ export async function launch ({ granted = true, reply = profiles, storage = {}, 
   });
   const sw = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
   await sw.evaluate((stored) => chrome.storage.local.set({ browserTools: [], cliModels: { fetchedAt: Date.now() }, ...stored }), storage);
-  await context.addInitScript(({ granted, reply, device }) => {
-    globalThis.allowed = granted;
-    globalThis.reply = reply;
-    globalThis.requests = [];
-    globalThis.grants = 0;
-    globalThis.LanguageModel = { availability: async () => device ? 'available' : 'unavailable' };
-    chrome.permissions.contains = async (request) => request.permissions?.includes('nativeMessaging') && globalThis.allowed;
-    chrome.permissions.request = async () => { globalThis.grants++; return globalThis.allowed; };
-    chrome.runtime.connectNative = () => {
-      let answer;
-      return {
-        onMessage: { addListener (fn) { answer = fn; } },
-        onDisconnect: { addListener () {} },
-        disconnect () {},
-        postMessage (request) {
-          globalThis.requests.push(request.type);
-          if (request.type === 'ping') return queueMicrotask(() => answer({ type: 'pong' }));
-          if (request.type !== 'list-accounts') throw Error('unexpected ' + request.type);
-          if (globalThis.reply === 'hang') return;
-          const result = globalThis.reply === 'error' ? { type: 'error', message: 'unavailable' } : { type: 'accounts', ...globalThis.reply };
-          queueMicrotask(() => answer(result));
-        },
-      };
-    };
-  }, { granted, reply, device });
+  await context.addInitScript(mockSubscriptions, { granted, reply, device });
   const open = async (path = 'panel.html') => {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${ext}/${path}`);

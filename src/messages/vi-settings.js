@@ -112,6 +112,7 @@ export const VI_SETTINGS = Object.freeze({
     'options.accounts': 'Tài khoản',
     'options.accountsHint': 'Chat mới bắt đầu ở tài khoản đang bật đầu tiên còn dưới 90% limit. Gần hết limit thì Margin chuyển xuống tài khoản kế tiếp.',
     'options.accountsSingle': 'Máy này chỉ có một tài khoản đã đăng nhập. Đăng nhập thêm vào thư mục ~/.claude-* hoặc ~/.codex-* để Margin tự chuyển khi gần hết limit.',
+    'options.waitForAccounts': 'Hãy chờ quét xong tài khoản rồi lưu lại.',
     'options.accountsLoading': 'Đang tìm tài khoản…',
     'options.accountUsed': 'Đã dùng {percent}%',
     'options.balanceLeft': 'Còn {amount}',

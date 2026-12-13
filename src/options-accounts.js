@@ -1,6 +1,7 @@
 import { orderAccounts, resetTime } from './account-usage.js';
 import { t } from './i18n.js';
 import { hasNative, requestNative } from './permissions.js';
+import { isNativeProvider } from './providers/catalog.js';
 import { enabledAccount, readAccounts } from './providers/subscriptions.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
@@ -54,9 +55,9 @@ export function mountAccounts ({ getState, onChange }) {
 
       return item;
     }));
-    body.querySelector('.hint').textContent = accounts.some(({ login }) => login !== false)
-      ? t(accounts.length > 1 ? 'options.accountsHint' : 'options.accountsSingle')
-      : t('onboard.cli.empty');
+    const outdated = known[providerId]?.some(({ login }) => login === undefined);
+    const hint = accounts.length > 1 ? 'options.accountsHint' : 'options.accountsSingle';
+    body.querySelector('.hint').textContent = t(outdated ? 'onboard.cli.upgrade' : accounts.length ? hint : 'onboard.cli.empty');
   }
 
   function build (providerId) {
@@ -83,7 +84,7 @@ export function mountAccounts ({ getState, onChange }) {
       if (selected) {
         getState().accountSelection[providerId] = event.target.checked ? [...selected, key] : selected.filter((item) => item !== key);
       }
-      renderList(body, visible(providerId));
+      load(body);
       list.querySelector(`.account[data-id="${CSS.escape(key)}"] input`)?.focus();
       onChange();
     });
@@ -103,19 +104,49 @@ export function mountAccounts ({ getState, onChange }) {
     return body;
   }
 
+  function legacy (id) {
+    const state = getState();
+
+    return state.alreadyEnabled.has(id) && !state.accountSelection[id];
+  }
+
   function visible (id) {
     const accounts = known[id] ?? [];
-    const profiles = accounts.filter(({ login }) => login);
-    const { accountSelection, alreadyEnabled } = getState();
 
-    return accountSelection[id] || (!alreadyEnabled.has(id) && profiles.length) ? profiles : accounts;
+    return legacy(id) ? accounts : accounts.filter(({ login }) => login === true);
+  }
+
+  function selectedKeys (id) {
+    if (pending) return [];
+    const state = getState();
+
+    return visible(id).filter((row) => enabledAccount(state, id, row)).map(({ key }) => key);
   }
 
   function enable (id) {
+    if (getState().alreadyEnabled.has(id)) return true;
+    const keys = selectedKeys(id);
+    if (!keys.length) return false;
+    getState().accountSelection[id] = keys;
+
+    return true;
+  }
+
+  function saveProblem () {
     const state = getState();
-    const profiles = visible(id);
-    if (state.alreadyEnabled.has(id) || state.accountSelection[id] || !profiles.some(({ login }) => login)) return;
-    state.accountSelection[id] = profiles.filter((row) => row.login && enabledAccount(state, id, row)).map(({ key }) => key);
+    for (const { id, enabled } of state.chain) {
+      if (!enabled || !isNativeProvider(id) || state.alreadyEnabled.has(id)) continue;
+      if (pending) return t('options.waitForAccounts');
+      if (!state.accountSelection[id]?.length || !selectedKeys(id).length) return t('onboard.cli.changed');
+    }
+
+    return '';
+  }
+
+  function saved (chain) {
+    const state = getState();
+    state.alreadyEnabled = new Set(chain.filter((step) => step.enabled).map((step) => step.id));
+    document.querySelectorAll('.accounts').forEach(load);
   }
 
   function load (body) {
@@ -123,7 +154,7 @@ export function mountAccounts ({ getState, onChange }) {
     const count = known[id]?.filter(({ login }) => login).length;
     const provider = body.closest('.provider');
     const toggle = provider.querySelector('[data-field="enabled"]');
-    toggle.disabled = Boolean(pending) && !toggle.checked;
+    toggle.disabled = !toggle.checked && !getState().alreadyEnabled.has(id) && !selectedKeys(id).length;
     const meta = provider.querySelector('.provider-name span');
     meta.textContent = count ? t('onboard.cli.count', { count }) : t('options.cliMeta');
     const scan = body.querySelector('.ghost');
@@ -156,5 +187,5 @@ export function mountAccounts ({ getState, onChange }) {
     document.querySelectorAll('.accounts').forEach(load);
   }
 
-  return { build, load, refresh, enable };
+  return { build, load, refresh, enable, saveProblem, saved };
 }
