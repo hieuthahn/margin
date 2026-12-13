@@ -31,7 +31,7 @@ await options.click('#role .role-option:has(input[value="analyst"])');
 await options.click('#role .role-option:has(input[value="developer"])');
 ok('picking roles enables save', await options.$eval('.save', (button) => !button.disabled));
 await options.click('.save');
-await options.waitForFunction(() => document.getElementById('status').textContent.trim());
+await options.waitForFunction(() => document.getElementById('status').textContent === 'Đã lưu.');
 ok('roles saved as a list', (await sw.evaluate(() => chrome.storage.local.get('role'))).role.join() === 'analyst');
 
 const second = await send('hai');
