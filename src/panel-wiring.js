@@ -16,7 +16,8 @@ import { isClaiming, reclaimOnShow } from './panel-claim.js';
 import { selectionItem } from './context-items.js';
 import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
-import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
+import { isNativeProvider } from './providers/catalog.js';
+import { modelEfforts, resolveEffort } from './providers.js';
 import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { recommendedTool } from './tool-recommendations.js';
 import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
@@ -245,7 +246,7 @@ export function wireBarAndTools () {
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
       renderToolTips();
     }
-    if (['providers', 'providerChain', 'providerMode', 'language', 'cliModels'].some((key) => changes[key])) {
+    if (['providers', 'providerChain', 'providerMode', 'taskModels', 'language', 'cliModels'].some((key) => changes[key])) {
       state.onboarding.refresh();
     }
     if (changes.role || changes.firstAnswerAt) {

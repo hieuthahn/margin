@@ -1,7 +1,8 @@
 import { t } from './i18n.js';
 import { ATTACHMENT_TOOL_NAME, ATTACHMENT_TOOL_RULE } from './page-attachments.js';
 import { isBuiltinProvider, streamBuiltin } from './builtin-ai.js';
-import { isNativeProvider, modelEfforts, providerKind, resolveEffort, streamChat } from './providers.js';
+import { isNativeProvider, providerKind } from './providers/catalog.js';
+import { modelEfforts, resolveEffort, streamChat } from './providers.js';
 import { loadCliModels, saveCliModels } from './settings.js';
 import { closeReason, connectHost, hasNative, hasOrigin, hostOf, siteAccessError } from './permissions.js';
 import { declaresPermission } from './platform.js';

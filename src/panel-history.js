@@ -1,5 +1,5 @@
 import { buildChain, loadSettings, taskLabel } from './settings.js';
-import { isNativeProvider } from './providers.js';
+import { isNativeProvider } from './providers/catalog.js';
 import { addReplyActions, appendMessage, saveMessage } from './panel-messages.js';
 import { appendToComposer, attachUserActions } from './panel-user-actions.js';
 import { renderContext, showMessageContext } from './panel-composer.js';

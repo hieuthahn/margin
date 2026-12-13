@@ -2,8 +2,9 @@ import { t } from './i18n.js';
 import { linkDisclosure, setDisclosure } from './options-disclosure.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
-import { describePreset, fetchModels, PROVIDER_PRESETS, providerKind } from './providers.js';
-import { pickFastGeminiModel } from './gemini-probe.js';
+import { describePreset, PROVIDER_PRESETS, providerKind } from './providers/catalog.js';
+import { fetchModels } from './providers.js';
+import { suggestModel } from './providers/defaults.js';
 import { exposesSecret } from './secure-url.js';
 import { cleanKey } from './settings.js';
 import { formatAmounts, readBalance } from './provider-balance.js';
@@ -19,9 +20,8 @@ export function sendsKeyInClear (baseUrl, key) {
   return Boolean(key?.trim()) && exposesSecret(baseUrl);
 }
 
-
-const baseUrlEdits = new WeakMap();
 const testRuns = new WeakMap();
+
 /**
  * Mount the ordered provider list: drag to reorder, switch on or off, and edit or test an API provider.
  * @param {{
@@ -264,12 +264,11 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     const provider = findProvider(id);
     const { baseUrl } = provider;
     const apiKey = getState().keys[id] ?? '';
-    const access = requestOrigin(baseUrl).catch(() => undefined);
+    const access = requestOrigin(baseUrl).catch(() => false);
     const result = item.querySelector('.result');
-    const edits = baseUrlEdits.get(provider) ?? 0;
     const run = (testRuns.get(provider) ?? 0) + 1;
     testRuns.set(provider, run);
-    const isStale = () => findProvider(id) !== provider || (baseUrlEdits.get(provider) ?? 0) !== edits || testRuns.get(provider) !== run;
+    const isStale = () => findProvider(id) !== provider || testRuns.get(provider) !== run;
     result.className = 'result';
     result.textContent = t('options.testing');
     try {
@@ -277,7 +276,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (isStale()) {
         return;
       }
-      if (granted === false && URL.canParse(baseUrl)) {
+      if (!granted && URL.canParse(baseUrl)) {
         result.classList.add('fail');
         result.textContent = t('options.testNoAccess', { host: new URL(baseUrl).host });
 
@@ -287,10 +286,10 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       if (isStale()) {
         return;
       }
-      let fastest;
-      if (!provider.defaultModel && provider.preset === 'gemini') {
-        result.textContent = t('options.testingSpeed');
-        fastest = await pickFastGeminiModel({ baseUrl, apiKey, models });
+      let suggestion;
+      if (!provider.defaultModel) {
+        if (provider.preset === 'gemini') result.textContent = t('options.testingSpeed');
+        suggestion = await suggestModel({ preset: provider.preset, baseUrl, apiKey, models });
       }
       if (isStale()) {
         return;
@@ -303,8 +302,8 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       }
       refreshModelPickers(id, models);
       let probed = false;
-      if (fastest && !provider.defaultModel) {
-        ({ model: provider.defaultModel, probed } = fastest);
+      if (suggestion?.model && !provider.defaultModel) {
+        ({ model: provider.defaultModel, probed } = suggestion);
         item.querySelector('[data-field="defaultModel"]').value = provider.defaultModel;
         tasks.applyDefaultModel(id, provider.defaultModel);
       }
@@ -369,6 +368,12 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     }
     const id = item.dataset.id;
     event.target.removeAttribute('aria-invalid');
+    if (field === 'baseUrl' || field === 'key') {
+      const provider = findProvider(id);
+      testRuns.set(provider, (testRuns.get(provider) ?? 0) + 1);
+      item.querySelector('.result').className = 'result';
+      item.querySelector('.result').textContent = '';
+    }
     if (field === 'enabled') {
       getState().chain.find((step) => step.id === id).enabled = event.target.checked;
       tasks.render();
@@ -383,12 +388,9 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         item.querySelector('.provider-name strong').textContent = provider.label || id;
         tasks.render();
       } else if (field === 'baseUrl') {
-        baseUrlEdits.set(provider, (baseUrlEdits.get(provider) ?? 0) + 1);
         clearBalance(item);
         showBalances([item]);
         item.querySelector('.provider-name span').textContent = provider.baseUrl || t('options.noBaseUrl');
-        item.querySelector('.result').className = 'result';
-        item.querySelector('.result').textContent = '';
       } else if (field === 'defaultModel') {
         tasks.applyDefaultModel(id, provider.defaultModel);
       }

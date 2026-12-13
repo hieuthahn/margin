@@ -1,6 +1,6 @@
 import { preferredLanguages, t } from './i18n.js';
 import { BUILTIN_ID, BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
-import { NATIVE_PROVIDERS } from './providers.js';
+import { NATIVE_PROVIDERS } from './providers/catalog.js';
 import { DEFAULT_ROLE, knownRoles } from './prompts.js';
 
 export const TASKS = Object.freeze({
@@ -253,15 +253,6 @@ export async function loadProviderKeys () {
   const { providerKeys } = await chrome.storage.local.get('providerKeys');
 
   return providerKeys ?? {};
-}
-
-/**
- * Persist API keys by provider id.
- * @param {Record<string, string>} providerKeys
- * @returns {Promise<void>}
- */
-export async function saveProviderKeys (providerKeys) {
-  await chrome.storage.local.set({ providerKeys });
 }
 
 /**

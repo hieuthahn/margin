@@ -1,3 +1,5 @@
+import { VI_ONBOARDING } from './messages/vi-onboarding.js';
+import { EN_ONBOARDING } from './messages/en-onboarding.js';
 import { VI_PANEL } from './messages/vi-panel.js';
 import { VI_SETTINGS } from './messages/vi-settings.js';
 import { EN_PANEL } from './messages/en-panel.js';
@@ -14,8 +16,8 @@ import { EN_TIPS } from './messages/en-tips.js';
 import { VI_TIPS } from './messages/vi-tips.js';
 
 const MESSAGES = Object.freeze({
-  vi: { ...VI_PANEL, ...VI_ERRORS, ...VI_TIPS, ...VI_NOTICES, ...VI_HISTORY, ...VI_SETTINGS, ...VI_PRESETS },
-  en: { ...EN_PANEL, ...EN_ERRORS, ...EN_TIPS, ...EN_NOTICES, ...EN_HISTORY, ...EN_SETTINGS, ...EN_PRESETS },
+  vi: { ...VI_PANEL, ...VI_ONBOARDING, ...VI_ERRORS, ...VI_TIPS, ...VI_NOTICES, ...VI_HISTORY, ...VI_SETTINGS, ...VI_PRESETS },
+  en: { ...EN_PANEL, ...EN_ONBOARDING, ...EN_ERRORS, ...EN_TIPS, ...EN_NOTICES, ...EN_HISTORY, ...EN_SETTINGS, ...EN_PRESETS },
 });
 
 export const UI_LANGUAGES = Object.freeze([

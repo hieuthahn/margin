@@ -6,7 +6,7 @@ import { anchorAbove, usageChip, usagePop } from './panel-dom.js';
 import { state } from './panel-state.js';
 import { reachableChain } from './panel-turn.js';
 import { formatAmounts, readBalance } from './provider-balance.js';
-import { isNativeProvider } from './providers.js';
+import { isNativeProvider } from './providers/catalog.js';
 import { buildChain, loadProviderKeys, loadSettings, providerLabel } from './settings.js';
 
 const ACCOUNTS_TTL_MS = 30_000;

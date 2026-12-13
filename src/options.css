@@ -181,6 +181,7 @@ input[type="password"], input[type="url"], input[type="number"] { padding: 6px 8
 .tool-body textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; resize: vertical; }
 #status { color: var(--text-muted); font-size: 13px; }
 #status.is-error { color: var(--danger); }
+#status.is-error a { color: var(--text); text-decoration: underline; }
 input[aria-invalid="true"] { border-color: var(--danger); }
 .provider-list:empty { margin-block: 6px 0; }
 .provider-list:empty + .skill-tools { margin-block-start: 10px; }
