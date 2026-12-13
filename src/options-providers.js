@@ -4,6 +4,7 @@ import { isBuiltinProvider } from './builtin-ai.js';
 import { requestOrigin } from './permissions.js';
 import { describePreset, PROVIDER_PRESETS, providerKind } from './providers/catalog.js';
 import { fetchModels } from './providers.js';
+import { providerErrorMessage } from './providers-http.js';
 import { discardDetachedKey, editKeyDestination } from './providers/key-draft.js';
 import { planFor } from './providers/plan-access.js';
 import { canSignIn, creditsLink, signIn } from './providers/plans.js';
@@ -346,7 +347,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         return;
       }
       result.classList.add('fail');
-      result.textContent = login ? t('plan.failed') : apiKey ? error.message.replaceAll(apiKey, '•••') : error.message;
+      result.textContent = login ? t('plan.failed') : providerErrorMessage(error, apiKey);
     } finally {
       if (login) login.disabled = false;
     }

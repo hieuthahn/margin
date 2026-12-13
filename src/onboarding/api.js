@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { PROVIDER_PRESETS } from '../providers/catalog.js';
 import { detectPreset } from '../providers/defaults.js';
 import { cleanKey } from '../settings.js';
+import { providerErrorMessage } from '../providers-http.js';
 import { element, step } from './elements.js';
 import { canSignIn, creditsLink } from '../providers/plans.js';
 import { suggestFromTab } from './suggestion.js';
@@ -135,7 +136,7 @@ export function apiCard (run) {
       } finally {
         field.classList.remove('is-busy');
       }
-    }, (error) => showError(t('onboard.failed', { error: error.message.replaceAll(key, '•••') })));
+    }, (error) => showError(t('onboard.failed', { error: providerErrorMessage(error, key) })));
   };
   connect.addEventListener('click', submit);
   input.addEventListener('keydown', (event) => {

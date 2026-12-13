@@ -93,6 +93,17 @@ export function networkError (error, baseUrl) {
     : t('error.connect', { url: baseUrl, error: error.message })), { network: true });
 }
 
+function refusal (message, baseUrl, apiKey) {
+  const host = hostOf(baseUrl);
+  const safeHost = apiKey ? host.replaceAll(apiKey, '•••') : host;
+
+  return Object.assign(new Error(t(message, { host: safeHost })), { refused: true });
+}
+
+export function providerErrorMessage (error, apiKey) {
+  return error.refused || !apiKey ? error.message : error.message.replaceAll(apiKey, '•••');
+}
+
 /**
  * Send one provider request, refusing to put a key on a link others can read or to follow a redirect.
  * @param {string} baseUrl
@@ -102,7 +113,7 @@ export function networkError (error, baseUrl) {
  */
 export async function providerFetch (baseUrl, path, { apiKey = '', kind = 'openai-compat', ...init }) {
   if (apiKey && exposesSecret(baseUrl)) {
-    throw Object.assign(new Error(t('error.insecureKey', { host: hostOf(baseUrl) })), { refused: true });
+    throw refusal('error.insecureKey', baseUrl, apiKey);
   }
   let response;
   try {
@@ -111,7 +122,7 @@ export async function providerFetch (baseUrl, path, { apiKey = '', kind = 'opena
     throw networkError(error, baseUrl);
   }
   if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
-    throw Object.assign(new Error(t('error.redirected', { host: hostOf(baseUrl) })), { refused: true });
+    throw refusal('error.redirected', baseUrl, apiKey);
   }
 
   return response;
