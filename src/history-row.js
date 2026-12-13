@@ -81,6 +81,12 @@ function buildAction (className, icon, tip, label, onClick) {
   return button;
 }
 
+export function updateHistoryMatch (row, stored, query) {
+  const title = row.querySelector('.history-title');
+  fillHighlighted(title, title.title, query);
+  fillHighlighted(row.querySelector('.history-excerpt'), (query && snippetAround(stored, query)) || lastQuestion(stored), query);
+}
+
 /**
  * Build one history row: site icon, title, last question, time, and pin and delete buttons that appear on hover or focus.
  * @param {import('./history-store.js').Conversation} stored
@@ -104,13 +110,13 @@ export function buildHistoryRow (stored, { query, bySite, current, onOpen, onPin
     lead.className = 'history-lead';
     lead.innerHTML = stored.pinned ? PIN_ICON : '';
   }
-  const title = fillHighlighted(document.createElement('span'), name, query);
+  const title = document.createElement('span');
   title.className = 'history-title';
   title.title = name;
   const time = document.createElement('span');
   time.className = 'history-time';
   time.textContent = rowTime(stored.updatedAt);
-  const excerpt = fillHighlighted(document.createElement('span'), (query && snippetAround(stored, query)) || lastQuestion(stored), query);
+  const excerpt = document.createElement('span');
   excerpt.className = 'history-excerpt';
   item.append(lead, title, time, excerpt);
   item.addEventListener('click', onOpen);
@@ -123,6 +129,7 @@ export function buildHistoryRow (stored, { query, bySite, current, onOpen, onPin
   );
   actions.firstElementChild.setAttribute('aria-pressed', String(Boolean(stored.pinned)));
   row.append(item, actions);
+  updateHistoryMatch(row, stored, query);
 
   return row;
 }

@@ -3,8 +3,8 @@ import { chatBack, historyList, historySearch, historyView } from './panel-dom.j
 import { clearQueue } from './panel-session.js';
 import { openConversation, resetThread } from './panel-history.js';
 import { deletedConversation, listConversations, pruneExpiredTombstones, removeConversation, restoreConversation, setPinned, UNDO_WINDOW_MS } from './history-store.js';
-import { matchesQuery, siteGroups, timeGroups } from './history-groups.js';
-import { buildFavicon, buildHistoryRow, CHEVRON_ICON } from './history-row.js';
+import { createHistorySearch, siteGroups, timeGroups } from './history-groups.js';
+import { buildFavicon, buildHistoryRow, CHEVRON_ICON, updateHistoryMatch } from './history-row.js';
 import { state } from './panel-state.js';
 
 const SITE_PREVIEW_ROWS = 3;
@@ -14,6 +14,15 @@ const expandedSites = new Set();
 const pendingUndo = new Map();
 let groupBy = null;
 let latestRender = 0;
+let search;
+let previousResults;
+let revision = 0;
+
+export function clearHistorySearch () {
+  revision++;
+  search = null;
+  previousResults = null;
+}
 
 /**
  * Read the remembered way of grouping, time by default.
@@ -258,25 +267,50 @@ function buildMoreButton (key, hidden) {
   return more;
 }
 
-/**
- * Render the history list in the remembered grouping, filtered by the search box.
- * @returns {Promise<void>}
- */
-export async function renderHistory () {
-  const thisRender = ++latestRender;
-  const query = historySearch.value.trim();
-  const [stored, mode] = await Promise.all([listConversations(), loadGroupBy()]);
-  if (thisRender !== latestRender) {
-    return;
-  }
+async function loadSearch (render) {
+  const version = revision;
+  const stored = await listConversations();
+  if (render !== latestRender || historyView.hidden) return null;
+  if (version !== revision) return loadSearch(render);
   for (const id of pendingUndo.keys()) {
     if (stored.some((conversation) => conversation.id === id)) {
       clearTimeout(pendingUndo.get(id).timer);
       pendingUndo.delete(id);
     }
   }
-  const shown = [...stored, ...[...pendingUndo.values()].map((entry) => entry.stored)].sort((left, right) => right.updatedAt - left.updatedAt);
-  const conversations = query ? shown.filter((conversation) => matchesQuery(conversation, query)) : shown;
+  const pending = [...pendingUndo.values()].map((entry) => entry.stored);
+  const shown = pending.length ? [...stored, ...pending].sort((left, right) => right.updatedAt - left.updatedAt) : stored;
+
+  return createHistorySearch(shown);
+}
+
+export async function renderHistory () {
+  clearHistorySearch();
+  await filterHistory();
+}
+
+async function filterHistory () {
+  const thisRender = ++latestRender;
+  const query = historySearch.value.trim();
+  const [filter, mode] = await Promise.all([search ?? loadSearch(thisRender), loadGroupBy()]);
+  if (thisRender !== latestRender || historyView.hidden) {
+    return;
+  }
+  search = filter;
+  const conversations = filter(query);
+  const previous = previousResults;
+  previousResults = query && !pendingUndo.size && conversations.length
+    ? { conversations, day: new Date().toDateString(), mode }
+    : null;
+  if (previous && previousResults && previous.mode === mode && previous.day === previousResults.day
+    && previous.conversations.length === conversations.length
+    && conversations.every((item, index) => item === previous.conversations[index])) {
+    const matches = new Map(conversations.map((item) => [item.id, item]));
+    for (const row of historyList.querySelectorAll('.history-row')) {
+      updateHistoryMatch(row, matches.get(row.dataset.id), query);
+    }
+    return;
+  }
   for (const button of historyView.querySelectorAll('.history-view-switch button')) {
     button.setAttribute('aria-pressed', String(button.dataset.view === mode));
   }
@@ -313,7 +347,7 @@ export async function renderHistory () {
  */
 export function wireHistoryList () {
   prunePendingTombstones();
-  historySearch.addEventListener('input', () => renderHistory());
+  historySearch.addEventListener('input', filterHistory);
   historyView.querySelector('.history-view-switch').addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-view]');
     if (!button || button.dataset.view === groupBy) {
@@ -325,6 +359,7 @@ export function wireHistoryList () {
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.conversations) {
+      clearHistorySearch();
       dropReappearedUndos(changes.conversations);
     }
   });

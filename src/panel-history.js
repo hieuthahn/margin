@@ -12,7 +12,7 @@ import { t } from './i18n.js';
 import { gatherMaterial } from './page-context.js';
 import { hostOf } from './permissions.js';
 import { createConversation, trackConversation } from './history-store.js';
-import { renderHistory } from './panel-history-list.js';
+import { clearHistorySearch, renderHistory } from './panel-history-list.js';
 import { acquireConversation, applyReadOnly, leaveConversation } from './panel-claim.js';
 import { refreshPageTab } from './panel-bar.js';
 import { renderUsage } from './panel-usage.js';
@@ -264,6 +264,9 @@ export async function openConversation (stored) {
  */
 export function showView (view, pane = '', focusTarget = null) {
   historyView.hidden = view !== 'history';
+  if (historyView.hidden) {
+    clearHistorySearch();
+  }
   settingsView.hidden = view !== 'settings';
   chatView.hidden = view !== 'chat';
   historyToggle.setAttribute('aria-pressed', String(view === 'history'));

@@ -38,18 +38,24 @@ export function hostOfUrl (url) {
   }
 }
 
-/**
- * Tell whether a conversation matches a search in its title, address or any message.
- * @param {import('./history-store.js').Conversation} stored
- * @param {string} query
- * @returns {boolean}
- */
-export function matchesQuery (stored, query) {
-  const needle = oneLine(query).toLowerCase();
+export function createHistorySearch (conversations) {
+  let previous = '';
+  let matches = conversations;
 
-  return oneLine(stored.title).toLowerCase().includes(needle)
-    || stored.url.toLowerCase().includes(needle)
-    || stored.messages.some((message) => oneLine(message.text).toLowerCase().includes(needle));
+  return (query) => {
+    const needle = oneLine(query).toLowerCase();
+    const candidates = needle.startsWith(previous) ? matches : conversations;
+    const phrase = needle.includes(' ');
+    const contains = (text) => (phrase ? oneLine(text) : text).toLowerCase().includes(needle);
+    matches = needle ? candidates.filter((stored) =>
+      contains(stored.title)
+      || stored.url.toLowerCase().includes(needle)
+      || stored.messages.some((message) => contains(message.text)),
+    ) : conversations;
+    previous = needle;
+
+    return matches;
+  };
 }
 
 /**
@@ -89,13 +95,18 @@ function locateMatch (lower, needle, words) {
  */
 export function snippetAround (stored, query) {
   const needle = oneLine(query).toLowerCase();
+  const phrase = needle.includes(' ');
   const words = [...new Set(needle.split(' '))];
   let best = null;
   for (const message of stored.messages.toReversed()) {
+    if (!phrase && !message.text.toLowerCase().includes(needle)) continue;
     const text = oneLine(message.text);
     const match = locateMatch(text.toLowerCase(), needle, words);
     if (match && (!best || match.score > best.match.score)) {
       best = { text, match };
+      if (match.score === Infinity) {
+        break;
+      }
     }
   }
   if (!best) {
