@@ -1,0 +1,118 @@
+import { t } from './i18n.js';
+import { closeReason, connectHost } from './permissions.js';
+
+/**
+ * Send one request to the native host and wait for its reply of the expected type.
+ * @param {object} message
+ * @param {string} replyType
+ * @returns {Promise<object>}
+ */
+export function requestHost (message, replyType) {
+  return new Promise((resolve, reject) => {
+    const port = connectHost();
+    const timer = ['ping', 'list-accounts'].includes(message.type) && setTimeout(() => {
+      reject(new DOMException(t('onboard.cli.timeout'), 'TimeoutError'));
+      port.disconnect();
+    }, 4000);
+    port.onMessage.addListener((reply) => {
+      clearTimeout(timer);
+      port.disconnect();
+      if (reply.type === replyType) {
+        resolve(reply);
+      } else {
+        reject(new Error(reply.message ?? t('error.hostBadReply')));
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      clearTimeout(timer);
+      reject(new Error(closeReason(port, { answered: false }) ?? t('error.hostDisconnected')));
+    });
+    port.postMessage(message);
+  });
+}
+
+/**
+ * Show a browser action a CLI wants to run with its exact input, resolving true only when the user allows it.
+ * @param {{ name: unknown, input: unknown }} message
+ * @param {{ confirmTool?: Function, signal: AbortSignal }} context
+ * @returns {Promise<boolean>}
+ */
+async function confirmNativeTool ({ name, input }, { confirmTool, signal }) {
+  const label = String(name);
+  const request = { method: 'MCP', url: label, headers: {}, body: JSON.stringify(input ?? {}, null, 2) };
+
+  return Boolean(confirmTool) && await confirmTool({ tool: { name: label }, request, signal });
+}
+
+/**
+ * Stream one reply from a CLI provider through the native host.
+ * @param {{ provider: string, model: string, effort?: string }} step
+ * @param {object} request
+ * @returns {Promise<{ provider: string, model: string, sessionId: string }>}
+ */
+export function streamNative (step, { system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, allowActions, browserTools, confirmTool, signal, onText, onEvent }) {
+  return new Promise((resolve, reject) => {
+    const port = connectHost();
+    let checking = Array.isArray(accountSelection?.[step.provider]);
+    let timer;
+    let settled = false;
+    let answered = false;
+    const settle = (callback) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        signal.removeEventListener('abort', abort);
+        callback();
+      }
+    };
+    const abort = () => {
+      port.disconnect();
+      settle(() => reject(new DOMException('Aborted', 'AbortError')));
+    };
+    signal.addEventListener('abort', abort);
+
+    const send = () => port.postMessage({ type: 'run', chain: [step], system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, askActions: Boolean(allowActions && confirmTool), browserTools });
+    const fail = (message) => {
+      port.disconnect();
+      settle(() => reject(new Error(message)));
+    };
+    port.onMessage.addListener((message) => {
+      if (settled) return;
+      if (checking) {
+        checking = false;
+        clearTimeout(timer);
+        if (message.type !== 'pong' || message.accountSelection !== true) return fail(t('onboard.cli.upgrade'));
+        send();
+        return;
+      }
+      answered = true;
+      if (message.type === 'delta') {
+        onText(message.text);
+      } else if (message.type === 'done') {
+        port.disconnect();
+        settle(() => resolve({ provider: message.provider, model: message.model, sessionId: message.sessionId }));
+      } else if (message.type === 'error') {
+        port.disconnect();
+        settle(() => reject(new Error(message.message.replace(/^\w+: /, ''))));
+      } else if (message.type === 'confirm-tool') {
+        confirmNativeTool(message, { confirmTool, signal }).then((allowed) => {
+          if (!settled) {
+            port.postMessage({ type: 'tool-answer', id: message.id, allowed });
+          }
+        });
+      } else if (message.type !== 'provider') {
+        onEvent(message);
+      }
+    });
+
+    port.onDisconnect.addListener(() => {
+      const reason = closeReason(port, { answered }) ?? t('error.hostDisconnected');
+      settle(() => reject(new Error(reason)));
+    });
+
+    if (checking) {
+      timer = setTimeout(() => fail(t('onboard.cli.timeout')), 4000);
+      port.postMessage({ type: 'ping' });
+    } else send();
+  });
+}

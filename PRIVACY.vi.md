@@ -1,6 +1,6 @@
 # Chính sách quyền riêng tư của Margin
 
-Cập nhật ngày 4 tháng 12 năm 2026. [English](PRIVACY.md)
+Cập nhật ngày 13 tháng 12 năm 2026. [English](PRIVACY.md)
 
 Margin không có server và không cần tài khoản. Nhóm tác giả không thu thập gì cả, kể cả số liệu phân tích, báo cáo lỗi hay số lần dùng. Margin chỉ gửi những gì bạn chia sẻ tới provider AI bạn chọn.
 
@@ -15,6 +15,8 @@ Margin lưu những thứ sau trong bộ nhớ cục bộ của extension:
 Xóa một cuộc chat trong danh sách lịch sử, hoặc gỡ extension để xóa toàn bộ dữ liệu nó đã lưu.
 
 Khi bạn dùng ChatGPT hoặc Claude qua native host, Margin giữ một thư mục làm việc ở `~/Library/Application Support/Margin/sessions`. Codex và Claude Code cũng lưu file phiên riêng theo quy định của từng công cụ.
+
+Khi thiết lập, Margin có thể đối chiếu địa chỉ trang đang mở với danh sách dịch vụ ngay trên máy. Margin không đọc cookie đăng nhập hay gửi địa chỉ đó để xác minh gói. Cầu nối có thể kiểm tra máy đã cài Antigravity chưa mà không chạy ứng dụng. Margin liên hệ dịch vụ API đã chọn để kiểm tra mã, tải danh sách model và hiển thị số dư. Việc kiểm tra model Gemini gửi tin nhắn ngắn và có thể tính vào hạn mức.
 
 ## Dữ liệu rời khỏi máy bạn
 
@@ -49,7 +51,7 @@ Khi bạn bật tool của trang, provider API bạn chọn có thể xin chạy
 | Quyền site (tùy chọn) | `http://*/*`, `https://*/*` | Chỉ đọc site khác hoặc gọi API của provider sau khi bạn cho phép site đó, hoặc sau khi bạn bật Cho phép đọc mọi trang. |
 | Nhóm tab (tùy chọn) | `tabGroups` | Liệt kê nhóm tab cho `@`, được hỏi cùng lúc với Cho phép đọc mọi trang. Margin chỉ thấy địa chỉ và tiêu đề của tab trên các site bạn đã cho phép. |
 | Native messaging (tùy chọn) | `nativeMessaging` | Giao tiếp với native host chạy Codex, Claude Code và công cụ trình duyệt của bạn, chỉ sau khi bạn cho phép. |
-| Cửa sổ đăng nhập (tùy chọn trên Chrome) | `identity` | Mở trang đăng nhập của MCP server dùng OAuth khi bạn bấm **Kiểm tra tool**. Firefox cấp quyền này ngay lúc cài, vì Firefox không cho xin nó như quyền tùy chọn. Margin giữ token trên máy bạn, tách khỏi danh sách server, và chỉ gửi token cho đúng server đó. |
+| Cửa sổ đăng nhập (tùy chọn trên Chrome) | `identity` | Mở OpenRouter khi bạn chọn đăng nhập. Margin lưu mã API nhận được trên máy. Mở trang đăng nhập của MCP server dùng OAuth khi bạn bấm **Kiểm tra tool**. Firefox cấp quyền này ngay lúc cài, vì Firefox không cho xin nó như quyền tùy chọn. Margin giữ token trên máy bạn, tách khỏi danh sách server, và chỉ gửi token cho đúng server đó. |
 | Lưu trữ và side panel | `storage`, `unlimitedStorage`, `sidePanel` (chỉ Chrome) | Lưu dữ liệu nêu trên và hiện sidebar. Firefox hiện sidebar bằng thanh bên của chính nó, không cần quyền này. |
 | Icon tab đã lưu đệm | `favicon` | Đọc icon của tab từ bộ nhớ đệm `/_favicon/` cục bộ của trình duyệt cho thẻ trang và danh sách `@`, không gọi tới site. |
 

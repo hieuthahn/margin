@@ -77,7 +77,7 @@ const onboardSizes = await panel.evaluate(() => ({
 }));
 ok('onboarding step badge and note are at least 12px', onboardSizes.step >= 12 && onboardSizes.note >= 12, JSON.stringify(onboardSizes));
 
-await panel.fill('.onboard-key', 'good-key');
+await panel.fill('.onboard-key', 'GEMINI_API_KEY=good-key');
 await panel.click('.onboard-primary:has-text("Kết nối")');
 await panel.waitForSelector('.message.meta:has-text("Xong. Hỏi gì đó")', { timeout: 6000 });
 

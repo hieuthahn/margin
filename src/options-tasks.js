@@ -1,7 +1,8 @@
 import { createDropdown } from './dropdown.js';
 import { t } from './i18n.js';
 import { isBuiltinProvider } from './builtin-ai.js';
-import { isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
+import { isNativeProvider } from './providers/catalog.js';
+import { modelEfforts, resolveEffort } from './providers.js';
 import { cliModelName, EFFORT_OPTIONS, effortLabel, listTasks } from './settings.js';
 
 const EFFORT_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];

@@ -1,12 +1,30 @@
-import { currentLocale } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { providerFetch } from './providers-http.js';
+import { planFor, readPlan } from './providers/plan-access.js';
 
 const BALANCE_PATHS = Object.freeze({ deepseek: 'user/balance', openrouter: 'key', kimi: 'users/me/balance' });
 const readings = new Map();
 const READING_TTL_MS = 60_000;
 
+function cacheReading (key, reading) {
+  const entry = { reading, at: Date.now() };
+  readings.set(key, entry);
+  const forget = () => {
+    if (readings.get(key) === entry) readings.delete(key);
+  };
+  reading.catch(forget);
+  setTimeout(forget, READING_TTL_MS).unref?.();
+}
+
+export function checkPlan (plan, baseUrl, apiKey, signal) {
+  const reading = readPlan(plan, apiKey, signal).then((body) => parseBalance(plan.preset, body, baseUrl));
+  cacheReading(`${plan.preset}|${baseUrl}|${apiKey}`, reading);
+
+  return reading;
+}
+
 /**
- * @typedef {{ kind: 'left' | 'spent', amounts: Array<{ value: number, currency: string }> }} Balance
+ * @typedef {{ kind: 'left' | 'spent', included?: boolean, amounts: Array<{ value: number, currency: string }> }} Balance
  */
 
 /**
@@ -17,17 +35,17 @@ const READING_TTL_MS = 60_000;
  */
 export function readBalance ({ preset, baseUrl, apiKey }) {
   const path = BALANCE_PATHS[preset];
-  if (!path || !apiKey || !URL.canParse(baseUrl)) {
+  const plan = planFor(baseUrl);
+  if (!apiKey || !URL.canParse(baseUrl) || (!path && (!plan || plan.preset !== preset))) {
     return Promise.resolve(null);
   }
   const key = `${preset}|${baseUrl}|${apiKey}`;
   if (Date.now() - (readings.get(key)?.at ?? -Infinity) > READING_TTL_MS) {
-    const reading = providerFetch(baseUrl, path, { apiKey })
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-      .then((body) => parseBalance(preset, body, baseUrl) ?? Promise.reject(new Error('no balance')));
-    const entry = { reading, at: Date.now() };
-    readings.set(key, entry);
-    reading.catch(() => readings.get(key) === entry && readings.delete(key));
+    const request = path
+      ? providerFetch(baseUrl, path, { apiKey }).then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      : readPlan(plan, apiKey);
+    const reading = request.then((body) => parseBalance(preset, body, baseUrl) ?? Promise.reject(new Error('no balance')));
+    cacheReading(key, reading);
   }
 
   return readings.get(key).reading.catch(() => null);
@@ -41,6 +59,16 @@ export function readBalance ({ preset, baseUrl, apiKey }) {
  * @returns {Balance | null}
  */
 export function parseBalance (preset, body, baseUrl) {
+  if (preset === 'poe') {
+    const value = body.current_point_balance;
+
+    return Number.isSafeInteger(value) ? { kind: 'left', amounts: [{ value, currency: 'points' }] } : null;
+  }
+  if (preset === 'venice') {
+    const value = body.data?.balances?.BUNDLED_CREDITS;
+
+    return Number.isFinite(value) && value > 0 ? { kind: 'left', included: true, amounts: [{ value, currency: 'USD' }] } : null;
+  }
   if (preset === 'deepseek') {
     const infos = body.balance_infos ?? [];
     const funded = infos.filter((entry) => Number(entry.total_balance) > 0);
@@ -70,10 +98,17 @@ function balanceOf (kind, pairs) {
 }
 
 /**
- * Write a balance's amounts as money in the reader's locale, joined by a middle dot.
+ * Format the balance in the reader's locale.
  * @param {Balance} balance
  * @returns {string}
  */
 export function formatAmounts (balance) {
-  return balance.amounts.map(({ value, currency }) => new Intl.NumberFormat(currentLocale(), { style: 'currency', currency }).format(value)).join(' · ');
+  return balance.amounts.map(({ value, currency }) => {
+    if (currency === 'points') {
+      return t('plan.points', { count: value.toLocaleString(currentLocale()) });
+    }
+    const amount = new Intl.NumberFormat(currentLocale(), { style: 'currency', currency }).format(value);
+
+    return balance.included ? t('plan.included', { amount }) : amount;
+  }).join(' · ');
 }

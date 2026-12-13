@@ -8,6 +8,7 @@ const tryBase = async (url) => {
     await options.click('.provider[data-id="ds"] [data-action="edit"]');
   }
   await options.fill('.provider[data-id="ds"] [data-field="baseUrl"]', url);
+  await options.fill('.provider[data-id="ds"] [data-field="key"]', 'test-key');
   await showPane(options, 'general');
   await options.click('.save');
   await options.waitForTimeout(300);

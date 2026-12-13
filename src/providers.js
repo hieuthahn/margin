@@ -1,32 +1,9 @@
 import { t } from './i18n.js';
 import { anthropicDetails, streamAnthropic } from './providers-anthropic.js';
 import { providerFetch, responseError } from './providers-http.js';
+import { planFor } from './providers/plan-access.js';
+import { checkPlan } from './provider-balance.js';
 import { runToolLoop } from './tool-loop.js';
-import { declaresPermission } from './platform.js';
-
-const CLI_PROVIDERS = Object.freeze({
-  chatgpt: { id: 'chatgpt', kind: 'native-cli', label: 'ChatGPT' },
-  claude: { id: 'claude', kind: 'native-cli', label: 'Claude' },
-});
-
-export const NATIVE_PROVIDERS = declaresPermission('nativeMessaging') ? CLI_PROVIDERS : Object.freeze({});
-
-export const PROVIDER_PRESETS = Object.freeze([
-  { preset: 'xai', label: 'Grok (xAI)', baseUrl: 'https://api.x.ai/v1', keyUrl: 'https://console.x.ai' },
-  { preset: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com', keyUrl: 'https://platform.deepseek.com/api_keys' },
-  { preset: 'kimi', label: 'Kimi (Moonshot)', baseUrl: 'https://api.moonshot.ai/v1', keyUrl: 'https://platform.kimi.ai' },
-  { preset: 'qwen', label: 'Qwen (Alibaba Model Studio)', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', keyUrl: 'https://modelstudio.console.alibabacloud.com', hintKey: 'preset.qwenHint' },
-  { preset: 'groq', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys' },
-  { preset: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', keyUrl: 'https://console.mistral.ai/api-keys' },
-  { preset: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys' },
-  { preset: 'together', label: 'Together AI', baseUrl: 'https://api.together.ai/v1', keyUrl: 'https://api.together.ai/settings/api-keys' },
-  { preset: 'gemini', label: 'Gemini (OpenAI-compatible, beta)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', keyUrl: 'https://aistudio.google.com/apikey' },
-  { preset: 'anthropic', label: 'Anthropic API (Claude)', baseUrl: 'https://api.anthropic.com/v1', keyUrl: 'https://console.anthropic.com/settings/keys', kind: 'anthropic' },
-  { preset: 'openai', label: 'OpenAI API', baseUrl: 'https://api.openai.com/v1', keyUrl: 'https://platform.openai.com/api-keys' },
-  { preset: 'ollama', labelKey: 'preset.ollama', baseUrl: 'http://localhost:11434/v1', local: true, hintKey: 'preset.ollamaHint' },
-  { preset: 'lmstudio', labelKey: 'preset.lmstudio', baseUrl: 'http://localhost:1234/v1', local: true, hintKey: 'preset.lmstudioHint' },
-  { preset: 'custom', labelKey: 'preset.custom', baseUrl: '' },
-]);
 
 const GEMINI_SKIPPED = /embed|image|tts|audio|live|vision|aqa|learnlm|gemma|transcribe|translate|customtools/i;
 
@@ -48,7 +25,7 @@ export function pickGeminiModel (models) {
   const chat = models.filter((model) => !GEMINI_SKIPPED.test(model)).sort((a, b) => geminiVersion(b) - geminiVersion(a));
   const flash = chat.filter((model) => /flash/i.test(model));
 
-  return flash.find((model) => !/lite|preview|exp/i.test(model)) ?? flash[0] ?? chat[0] ?? models[0] ?? '';
+  return flash.find((model) => !/lite|preview|exp/i.test(model)) ?? flash[0] ?? chat[0] ?? '';
 }
 
 /**
@@ -74,41 +51,11 @@ export function fasterGeminiModel (models, current) {
   return [...lite, ...older].find((model) => model !== current) ?? '';
 }
 
-/**
- * Return the translated label and setup hint of a provider preset.
- * @param {{ label?: string, labelKey?: string, hintKey?: string }} preset
- * @returns {{ label: string, hint: string }}
- */
-export function describePreset (preset) {
-  return {
-    label: preset.labelKey ? t(preset.labelKey) : preset.label,
-    hint: preset.hintKey ? t(preset.hintKey, { WorkspaceId: '{WorkspaceId}' }) : '',
-  };
-}
-
-/**
- * Tell whether a provider id belongs to a CLI provider run by the native host.
- * @param {string} providerId
- * @returns {boolean}
- */
-export function isNativeProvider (providerId) {
-  return Object.hasOwn(NATIVE_PROVIDERS, providerId);
-}
-
 const DEFAULT_API_EFFORT = 'medium';
 
 /**
  * @typedef {{ maxTokens?: number, efforts?: Array<string> }} ModelDetails
  */
-
-/**
- * Tell which wire format a stored provider speaks, from the preset it was made from.
- * @param {{ preset?: string }} provider
- * @returns {'openai-compat' | 'anthropic'}
- */
-export function providerKind (provider) {
-  return PROVIDER_PRESETS.find((preset) => preset.preset === provider.preset)?.kind ?? 'openai-compat';
-}
 
 /**
  * Return the efforts an API provider's model accepts, empty when the provider reported none.
@@ -135,29 +82,29 @@ export function resolveEffort (efforts, wanted) {
 }
 
 /**
- * List the model ids a provider serves.
- * @param {{ baseUrl: string, apiKey?: string, kind?: 'openai-compat' | 'anthropic', signal?: AbortSignal }} params
- * @returns {Promise<Array<string>>}
- */
-export async function listModels (params) {
-  return (await fetchModels(params)).ids;
-}
-
-/**
  * List the model ids a provider serves, with the output cap and efforts of each model when the provider reports them.
  * @param {{ baseUrl: string, apiKey?: string, kind?: 'openai-compat' | 'anthropic', signal?: AbortSignal }} params
  * @returns {Promise<{ ids: Array<string>, details: Record<string, ModelDetails> }>}
  */
 export async function fetchModels ({ baseUrl, apiKey = '', kind = 'openai-compat', signal }) {
+  const plan = planFor(baseUrl);
+  if (plan) {
+    await checkPlan(plan, baseUrl, apiKey, signal);
+  }
   const response = await providerFetch(baseUrl, kind === 'anthropic' ? 'models?limit=1000' : 'models', { apiKey, kind, signal });
   if (!response.ok) {
     throw await responseError(response, baseUrl);
   }
   const payload = await response.json();
-  const models = payload.data ?? payload.models ?? [];
+  const catalog = payload.data ?? payload.models ?? [];
+  const models = plan ? catalog.filter(plan.chat) : catalog;
+  const ids = models.map((model) => model?.id ?? model?.name).filter((id) => typeof id === 'string' && id.trim()).sort();
+  if (plan && !ids.length) {
+    throw new Error(t('plan.denied'));
+  }
 
   return {
-    ids: models.map((model) => model.id ?? model.name).filter(Boolean).sort(),
+    ids,
     details: kind === 'anthropic' ? anthropicDetails(models) : {},
   };
 }

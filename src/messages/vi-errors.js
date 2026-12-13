@@ -2,6 +2,8 @@ export const VI_ERRORS = Object.freeze({
     'error.badKey': 'API key sai hoặc không thuộc dịch vụ này (HTTP 401).',
     'error.notFound': 'Không tìm thấy (HTTP 404). Kiểm tra base URL (thường kết thúc bằng /v1) và tên model.',
     'error.rateLimited': 'Đã hết hạn mức hoặc gửi quá nhanh (HTTP 429). Đợi một lát, hoặc chọn model hay dịch vụ khác.',
+    'error.providerConflict': 'Dịch vụ AI đã thay đổi ở cửa sổ khác.',
+    'error.providerReload': 'Bỏ thay đổi chưa lưu và tải lại',
     'error.providerRemoved': 'Dịch vụ AI này đã bị xóa khỏi cài đặt.',
     'error.noProvider': 'Chưa bật dịch vụ AI nào có model cho tác vụ này. Mở Cài đặt để thêm hoặc bật một dịch vụ.',
     'error.noAnswer': 'Không dịch vụ AI nào trả lời.',

@@ -16,12 +16,13 @@ import { loadMcpHeaders, loadMcpServers, pruneApprovedTools, saveMcpHeaders, sav
 import { pruneMcpAuth } from './mcp-auth.js';
 import { loadWebhookHeaders, loadWebhookTools, saveWebhookHeaders, saveWebhookTools } from './webhook-tools.js';
 import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
-import { isBuiltinProvider } from './builtin-ai.js';
+import { openSettingsForm } from './providers/storage.js';
 import { installTooltips } from './tooltip.js';
-import { hasAllSites, requestNative, requestOrigins, setAllSites } from './permissions.js';
+import { mountPermissions } from './options-permissions.js';
+import { requestNative, requestOrigins } from './permissions.js';
 import { mountRolePicker } from './options-roles.js';
 import { hostsOverlay } from './platform.js';
-import { describePreset, isNativeProvider, NATIVE_PROVIDERS, PROVIDER_PRESETS } from './providers.js';
+import { describePreset, isNativeProvider, NATIVE_PROVIDERS, PROVIDER_PRESETS } from './providers/catalog.js';
 import {
   DEFAULT_CHAIN,
   DEFAULT_SETTINGS,
@@ -30,9 +31,7 @@ import {
   LANGUAGE_OPTIONS,
   listTasks,
   loadCliModels,
-  loadProviderKeys,
-  loadSettings,
-  saveSettings,
+  providerLabel,
 } from './settings.js';
 import { compactSkills, loadSkills, saveSkills } from './skills.js';
 
@@ -136,17 +135,8 @@ function findProvider (id) {
   return state.providers.find((provider) => provider.id === id);
 }
 
-/**
- * Return the display label of any provider id.
- * @param {string} id
- * @returns {string}
- */
 function labelOf (id) {
-  if (isBuiltinProvider(id)) {
-    return t('provider.builtin');
-  }
-
-  return NATIVE_PROVIDERS[id]?.label ?? findProvider(id)?.label ?? id;
+  return providerLabel(state, id);
 }
 
 /**
@@ -160,7 +150,7 @@ function showModelsFetched () {
 
 /**
  * Load settings, keys and skills into the working state and render the whole form.
- * @param {Awaited<ReturnType<typeof loadSettings>>} settings
+ * @param {Awaited<ReturnType<typeof openSettingsForm>>['settings']} settings
  * @param {Record<string, string>} keys
  * @param {Array<import('./skills.js').Skill>} skills
  * @param {Array<import('./browser-tools.js').BrowserTool>} tools
@@ -173,8 +163,10 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   state = {
     providers: structuredClone(settings.providers),
     chain: structuredClone(settings.providerChain),
+    alreadyEnabled: new Set(settings.providerChain.filter((step) => step.enabled).map((step) => step.id)),
     accountOrder: structuredClone(settings.accountOrder),
     accountsOff: structuredClone(settings.accountsOff),
+    accountSelection: structuredClone(settings.accountSelection),
     keys: { ...keys },
     taskModels: structuredClone(settings.taskModels),
     customTasks: structuredClone(settings.customTasks),
@@ -235,6 +227,7 @@ function readForm () {
       providerChain: state.chain,
       accountOrder: state.accountOrder,
       accountsOff: state.accountsOff,
+      accountSelection: state.accountSelection,
       taskModels,
       customTasks: state.customTasks.map((task) => ({ id: task.id, label: task.label.trim() })),
     },
@@ -309,18 +302,6 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   }
 });
 
-/**
- * Mirror the every-site grant in its checkbox and change the grant straight away, apart from Save.
- */
-async function setUpAllSites () {
-  const box = document.getElementById('allSites');
-  box.checked = await hasAllSites();
-  box.addEventListener('input', (event) => event.stopPropagation());
-  box.addEventListener('change', async () => {
-    box.checked = await setAllSites(box.checked).catch(() => hasAllSites());
-  });
-}
-
 form.addEventListener('input', (event) => {
   if (!providerRoot.contains(event.target) && !taskList.contains(event.target) && !document.getElementById('skills').contains(event.target) && !document.getElementById('tools').contains(event.target)) {
     changed();
@@ -331,7 +312,14 @@ document.getElementById('add-provider').addEventListener('click', () => provider
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const savedTools = JSON.stringify(JSON.parse(savedSnapshot).browserTools);
+  const saved = JSON.parse(savedSnapshot);
+  const accountProblem = accountLists.saveProblem();
+  if (accountProblem) {
+    showProblem(accountProblem);
+    showPaneOf(providerRoot);
+    return;
+  }
+  const savedTools = JSON.stringify(saved.browserTools);
   const toolsChanged = JSON.stringify(toolManager.getTools()) !== savedTools && toolManager.getTools().some((tool) => tool.enabled);
   const originAccess = requestOrigins([
     ...webhookManager.getTools().filter((tool) => tool.enabled && URL.canParse(tool.url)).map((tool) => tool.url),
@@ -376,9 +364,23 @@ form.addEventListener('submit', async (event) => {
 
     return;
   }
-  const { settings, keys } = readForm();
-  const uiLanguageChanged = settings.uiLanguage !== JSON.parse(savedSnapshot).settings.uiLanguage;
-  await saveSettings({ ...settings, providerKeys: keys });
+  const submitted = JSON.stringify(readForm());
+  const { settings, keys } = JSON.parse(submitted);
+  const uiLanguageChanged = settings.uiLanguage !== saved.settings.uiLanguage;
+  const result = await settingsForm.save({ ...settings, providerKeys: keys }, { ...saved.settings, providerKeys: saved.keys });
+  if (result === 'conflict') {
+    showProblem(t('error.providerConflict'));
+    const reload = document.createElement('a');
+    reload.href = location.href;
+    reload.textContent = t('error.providerReload');
+    reload.onclick = (event) => {
+      event.preventDefault();
+      location.reload();
+    };
+    status.append(' ', reload);
+    return;
+  }
+  accountLists.saved(settings.providerChain);
   await saveSkills(skillManager.getSkills());
   await saveBrowserTools(toolManager.getTools());
   await saveWebhookTools(webhookManager.getTools());
@@ -388,23 +390,26 @@ form.addEventListener('submit', async (event) => {
   await pruneApprovedTools(mcpManager.getServers().map((server) => server.id));
   await pruneMcpAuth(mcpManager.getServers().map((server) => server.id));
   await originAccess;
-  savedSnapshot = JSON.stringify(readForm());
-  updateSaveState();
+  savedSnapshot = submitted;
   providerList.showBalances();
   status.classList.remove('is-error');
-  status.textContent = t('options.saved');
+  status.textContent = '';
+  updateSaveState();
+  if (saveButton.disabled) status.textContent = t('options.saved');
   if (uiLanguageChanged) {
     window.parent.postMessage({ type: 'margin:ui-language' }, location.origin);
-    location.reload();
   }
+  if (uiLanguageChanged || result === 'refresh') location.reload();
 });
 
 document.getElementById('reset').addEventListener('click', () => {
-  const nativeDefaults = DEFAULT_CHAIN.map((step) => ({ ...step }));
+  const nativeDefaults = structuredClone(DEFAULT_CHAIN);
+  state.alreadyEnabled.clear();
   const apiSteps = state.chain.filter((step) => !isNativeProvider(step.id));
   state.chain = [...nativeDefaults, ...apiSteps];
   state.accountOrder = {};
   state.accountsOff = {};
+  state.accountSelection = {};
   for (const task of Object.keys(state.taskModels)) {
     state.taskModels[task] = {
       ...state.taskModels[task],
@@ -427,7 +432,8 @@ document.getElementById('reset').addEventListener('click', () => {
   status.textContent = saveButton.disabled ? t('options.resetDefault') : t('options.resetPending');
 });
 
-fillForm(await loadSettings(), await loadProviderKeys(), await loadSkills(), await loadBrowserTools(), await loadWebhookTools(), await loadWebhookHeaders(), await loadMcpServers(), await loadMcpHeaders());
+const settingsForm = await openSettingsForm();
+fillForm(settingsForm.settings, settingsForm.keys, await loadSkills(), await loadBrowserTools(), await loadWebhookTools(), await loadWebhookHeaders(), await loadMcpServers(), await loadMcpHeaders());
 savedSnapshot = JSON.stringify(readForm());
 updateSaveState();
 providerList.showBalances();
@@ -436,31 +442,4 @@ syncCliModels().catch(() => {});
 installTooltips();
 mountShortcutRow();
 mountLessonList();
-setUpMicPermission();
-setUpAllSites();
-
-/**
- * Show the microphone request card when the panel sent the user here to grant it.
- */
-function setUpMicPermission () {
-  const card = document.getElementById('mic-permission');
-  if (location.hash !== '#microphone') {
-    return;
-  }
-  card.hidden = false;
-  card.scrollIntoView({ block: 'start' });
-  const status = document.getElementById('mic-status');
-  document.getElementById('mic-allow').addEventListener('click', async () => {
-    let granted = false;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((track) => track.stop());
-      granted = true;
-    } catch {
-      granted = false;
-    }
-    status.hidden = false;
-    status.textContent = t(granted ? 'voice.permissionGranted' : 'voice.permissionBlocked');
-    status.classList.toggle('is-blocked', !granted);
-  });
-}
+mountPermissions();

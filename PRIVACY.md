@@ -1,6 +1,6 @@
 # Margin privacy policy
 
-Updated on 4 December 2026. [Tiếng Việt](PRIVACY.vi.md)
+Updated on 13 December 2026. [Tiếng Việt](PRIVACY.vi.md)
 
 Margin has no server and no account. Its authors collect nothing: no analytics, no crash reports, no usage counts. Margin sends what you share only to the AI provider you choose.
 
@@ -15,6 +15,8 @@ Margin keeps these in the browser's local extension storage:
 Delete a chat from the history list, or remove the extension to delete everything it stored.
 
 When you use ChatGPT or Claude through the native host, Margin keeps a working folder at `~/Library/Application Support/Margin/sessions`. Codex and Claude Code also keep their own session files under their own rules.
+
+During setup, Margin can match the current site's address to a service on your device. It does not read login cookies or send the address to check a subscription. The optional native host can check for Antigravity without running it. Margin contacts a selected API service to check a key, load models and display available balances. Gemini model checks send a short test message that may count toward usage.
 
 ## What leaves your device
 
@@ -49,7 +51,7 @@ When you turn on page tools, the API provider you picked may ask to run a tool t
 | Site access (optional) | `http://*/*`, `https://*/*` | Reads another site or calls a provider's API only after you allow that site, or after you turn on Read every site. |
 | Tab groups (optional) | `tabGroups` | Lists your tab groups for `@`, asked together with Read every site. Margin sees the address and title of a tab only on sites you allowed. |
 | Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex, Claude Code, and your browser tools, only after you allow it. |
-| Sign-in window (optional in Chrome) | `identity` | Opens the sign-in page of an MCP server that uses OAuth when you press **Check tools**. Firefox grants it at install, because it does not allow it as an optional permission. Margin keeps the tokens on your device, apart from the server list, and sends them only to that server. |
+| Sign-in window (optional in Chrome) | `identity` | Opens OpenRouter when you choose to sign in. Margin stores the resulting API key locally. Opens the sign-in page of an MCP server that uses OAuth when you press **Check tools**. Firefox grants it at install, because it does not allow it as an optional permission. Margin keeps the tokens on your device, apart from the server list, and sends them only to that server. |
 | Storage and side panel | `storage`, `unlimitedStorage`, `sidePanel` (Chrome only) | Stores the data above and shows the sidebar. Firefox shows it through its own sidebar without a permission. |
 | Cached tab icons | `favicon` | Reads tab icons from the browser's local `/_favicon/` cache for the page chip and `@` list without contacting the site. |
 

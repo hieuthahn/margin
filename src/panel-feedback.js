@@ -23,7 +23,7 @@ async function askQuietly ({ system, content }) {
     content,
     sessions: {},
     accountOrder: settings.accountOrder,
-    accountsOff: settings.accountsOff,
+    accountsOff: settings.accountsOff, accountSelection: settings.accountSelection,
     transcript: [],
     allowActions: false,
     browserTools: [],

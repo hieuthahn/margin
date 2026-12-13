@@ -13,7 +13,8 @@ import { youTubeVideoId } from './timestamps.js';
 import { buildSystemPrompt, withLanguage } from './prompts.js';
 import { openPageTools } from './webmcp.js';
 import { openPageAttachments } from './page-attachments.js';
-import { fasterGeminiModel, isNativeProvider, modelEfforts, resolveEffort } from './providers.js';
+import { isNativeProvider } from './providers/catalog.js';
+import { fasterGeminiModel, modelEfforts, resolveEffort } from './providers.js';
 import { watchWait } from './panel-wait.js';
 import { createThinking } from './panel-thinking.js';
 import { isBuiltinProvider } from './builtin-ai.js';
@@ -21,7 +22,7 @@ import { renderContext } from './panel-composer.js';
 import { markFirstAnswer } from './panel-notices.js';
 import { renderUsage } from './panel-usage.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
-import { needsOnboarding } from './onboarding.js';
+import { needsOnboarding } from './onboarding/setup.js';
 import { offerSetup } from './panel-history.js';
 import { leaveIfDeleted } from './panel-persist.js';
 import { getActiveTab } from './page-context.js';
@@ -203,7 +204,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       content: withLanguage(content, settings.language),
       sessions: conversation?.sessions ?? {},
       accountOrder: settings.accountOrder,
-      accountsOff: settings.accountsOff,
+      accountsOff: settings.accountsOff, accountSelection: settings.accountSelection,
       transcript: priorTranscript(conversation),
       allowActions: settings.allowActions,
       browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],

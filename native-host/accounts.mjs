@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { WORK_DIR } from './cli.mjs';
+import { cliAvailable, WORK_DIR } from './cli.mjs';
 
 const HOME = process.env.MARGIN_ACCOUNTS_HOME || homedir();
 const STATE_FILE = join(WORK_DIR, 'accounts.json');
@@ -39,60 +39,71 @@ function foldersStartingWith (parent, prefix) {
   }
 }
 
-/**
- * Return the email of a Claude Code login, or null when the file holds no login.
- * @param {string} path
- * @returns {string | null}
- */
-function claudeEmail (path) {
-  return readJson(path)?.oauthAccount?.emailAddress ?? null;
+function validEmail (value) {
+  return typeof value === 'string' && /^[^\s@/\\]+@[^\s@/\\]+$/u.test(value);
 }
 
-/**
- * Return the email of a Codex login, its folder name for an API key login, or null when there is none.
- * @param {string} dir
- * @returns {string | null}
- */
-function codexEmail (dir) {
-  const auth = readJson(join(dir, 'auth.json'));
-  if (!auth) {
-    return null;
+function planLabel (value, plans) {
+  return typeof value === 'string' ? plans.find((plan) => plan.toLowerCase() === value.toLowerCase()) : undefined;
+}
+
+function claudeProfile (dir) {
+  const account = readJson(join(dir ?? HOME, '.claude.json'))?.oauthAccount;
+  const email = account?.emailAddress;
+  const login = validEmail(email);
+  const plan = planLabel(account?.subscriptionType, ['Free', 'Pro', 'Max', 'Team', 'Enterprise']);
+
+  return { dir, key: login ? email : null, login, plan };
+}
+
+function codexProfile (dir) {
+  const folder = dir ?? join(HOME, '.codex');
+  const auth = readJson(join(folder, 'auth.json'));
+  const fallback = { dir, key: auth ? basename(folder) : null, login: false };
+  const token = auth?.tokens?.id_token;
+  if (typeof token !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
+    return fallback;
   }
   try {
-    return JSON.parse(Buffer.from(auth.tokens.id_token.split('.')[1], 'base64url').toString('utf8')).email || basename(dir);
+    const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    if (!validEmail(claims.email)) {
+      return fallback;
+    }
+    const login = auth.auth_mode !== 'apikey' && !auth.OPENAI_API_KEY;
+    const plan = planLabel(claims['https://api.openai.com/auth']?.chatgpt_plan_type, ['Free', 'Go', 'Plus', 'Pro', 'Team', 'Business', 'Enterprise', 'Edu']);
+
+    return { dir, key: claims.email, login, plan };
   } catch {
-    return basename(dir);
+    return fallback;
   }
 }
 
-/**
- * Find the logged-in accounts of a provider, the default config folder first and each email once.
- * @param {string} provider
- * @returns {Array<{ key: string, label: string, dir: string | null }>}
- */
-export function scanAccounts (provider) {
+function scanProfiles (provider, preferLogin = true) {
   const found = provider === 'claude'
-    ? [
-        { dir: null, email: claudeEmail(join(HOME, '.claude.json')) },
-        ...foldersStartingWith(HOME, '.claude-').map((dir) => ({ dir, email: claudeEmail(join(dir, '.claude.json')) })),
-      ]
-    : [
-        { dir: null, email: codexEmail(join(HOME, '.codex')) },
-        ...[...foldersStartingWith(HOME, '.codex-'), ...foldersStartingWith(join(HOME, '.codex-t3'), '')].map((dir) => ({ dir, email: codexEmail(dir) })),
-      ];
+    ? [null, ...foldersStartingWith(HOME, '.claude-')].map(claudeProfile)
+    : [null, ...foldersStartingWith(HOME, '.codex-'), ...foldersStartingWith(join(HOME, '.codex-t3'), '')].map(codexProfile);
+  const logins = new Set(found.filter((profile) => profile.login).map((profile) => profile.key));
   const seen = new Set();
 
-  return found.filter(({ dir, email }) => {
-    if (dir && !email) {
+  return found.filter(({ dir, key, login }) => {
+    if ((dir && !key) || seen.has(key) || (preferLogin && !login && logins.has(key))) {
       return false;
     }
-    if (email && seen.has(email)) {
-      return false;
-    }
-    seen.add(email);
+    seen.add(key);
 
     return true;
-  }).map(({ dir, email }) => ({ key: email ?? 'default', label: email ?? 'default', dir }));
+  }).map((profile) => ({ ...profile, key: profile.key ?? 'default' }));
+}
+
+export function scanAccounts (provider, selected) {
+  const allowed = Array.isArray(selected) ? new Set(selected) : null;
+  if (allowed && (!allowed.size || !cliAvailable(provider))) {
+    return [];
+  }
+
+  return scanProfiles(provider, Boolean(allowed))
+    .filter(({ key, login }) => !allowed || (login && allowed.has(key)))
+    .map(({ key, dir }) => ({ key, label: key, dir }));
 }
 
 /**
@@ -133,13 +144,14 @@ export function isSpent (usage) {
  * Accounts the user turned off are left out.
  * @param {string} provider
  * @param {string | null} sessionId
- * @param {{ order?: Array<string>, off?: Array<string> }} [preferences]
+ * @param {{ order?: Array<string>, off?: Array<string>, selected?: Array<string> }} [preferences]
  * @returns {Array<{ key: string, label: string, env: object, sessionId: string | null, last: boolean }>}
  */
-export function accountQueue (provider, sessionId, { order = [], off = [] } = {}) {
+export function accountQueue (provider, sessionId, { order = [], off = [], selected } = {}) {
   const { usage, owners } = loadState();
-  const all = scanAccounts(provider);
-  const owner = sessionId ? owners[sessionId] ?? all[0]?.key : null;
+  const all = scanAccounts(provider, selected);
+  const legacyOwner = Array.isArray(selected) ? null : all[0]?.key;
+  const owner = sessionId ? owners[sessionId] ?? legacyOwner : null;
   const scanned = all.filter((account) => !off.includes(account.key));
   const keys = scanned.map((account) => account.key);
   const priority = [...order.filter((key) => keys.includes(key)), ...keys.filter((key) => !order.includes(key))];
@@ -168,13 +180,16 @@ export function accountQueue (provider, sessionId, { order = [], off = [] } = {}
  * Run a turn on each account in order until one is not out of quota, remembering usage and the session's account.
  * @param {string} provider
  * @param {string | null} sessionId
- * @param {{ order?: Array<string>, off?: Array<string> }} preferences
+ * @param {{ order?: Array<string>, off?: Array<string>, selected?: Array<string> }} preferences
  * @param {(account: object) => Promise<{ ok: boolean, sessionId: string | null, limited?: boolean, usage?: { used: number, resetsAt: number } }>} run
  * @param {(label: string) => void} onSwitch
  * @returns {Promise<object>}
  */
 export async function runOnAccounts (provider, sessionId, preferences, run, onSwitch) {
-  let result = { ok: false, sessionId, reason: 'Every account is turned off in Settings → Providers → Accounts.' };
+  const reason = Array.isArray(preferences?.selected)
+    ? 'None of the selected accounts are available. Check Settings → Providers → Accounts.'
+    : 'Every account is turned off in Settings → Providers → Accounts.';
+  let result = { ok: false, sessionId, reason };
   for (const [index, account] of accountQueue(provider, sessionId, preferences).entries()) {
     if (index > 0 || (sessionId && !account.sessionId)) {
       onSwitch(account.label);
@@ -230,15 +245,21 @@ export function claudeUsage (info) {
 /**
  * List a provider's accounts in scan order with the usage last read for each, or null when none is current.
  * @param {string} provider
- * @returns {Array<{ key: string, label: string, used: number | null, resetsAt: number | null }>}
+ * @returns {Array<{ key: string, label: string, login: boolean, plan?: string, used: number | null, resetsAt: number | null }>}
  */
 export function describeAccounts (provider) {
   const { usage } = loadState();
+  const available = cliAvailable(provider);
 
-  return scanAccounts(provider).map(({ key, label }) => {
+  return scanProfiles(provider).map(({ key, login, plan }) => {
     const current = usage[`${provider}|${key}`];
     const fresh = current?.resetsAt > Date.now();
 
-    return { key, label, used: fresh ? current.used : null, resetsAt: fresh ? current.resetsAt : null };
+    const description = { key, label: key, login: available && login, used: fresh ? current.used : null, resetsAt: fresh ? current.resetsAt : null };
+    if (description.login && plan) {
+      description.plan = plan;
+    }
+
+    return description;
   });
 }

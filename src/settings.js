@@ -1,6 +1,6 @@
 import { preferredLanguages, t } from './i18n.js';
 import { BUILTIN_ID, BUILTIN_MODEL, isBuiltinProvider } from './builtin-ai.js';
-import { NATIVE_PROVIDERS } from './providers.js';
+import { NATIVE_PROVIDERS } from './providers/catalog.js';
 import { DEFAULT_ROLE, knownRoles } from './prompts.js';
 
 export const TASKS = Object.freeze({
@@ -134,8 +134,8 @@ export const DEFAULT_TASK_MODELS = Object.freeze({
 });
 
 export const DEFAULT_CHAIN = Object.freeze([
-  { id: 'chatgpt', enabled: true },
-  { id: 'claude', enabled: true },
+  { id: 'chatgpt', enabled: false },
+  { id: 'claude', enabled: false },
 ]);
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -154,6 +154,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   providerChain: DEFAULT_CHAIN,
   accountOrder: {},
   accountsOff: {},
+  accountSelection: {},
 });
 
 /**
@@ -169,7 +170,7 @@ function chainFromMode (providerMode) {
     return [{ id: 'claude', enabled: true }, { id: 'chatgpt', enabled: false }];
   }
 
-  return structuredClone(DEFAULT_CHAIN);
+  return DEFAULT_CHAIN.map(({ id }) => ({ id, enabled: true }));
 }
 
 /**
@@ -192,7 +193,7 @@ function normalizeChain (chain, providers) {
  * @returns {Promise<typeof DEFAULT_SETTINGS>}
  */
 export async function loadSettings () {
-  const stored = await chrome.storage.local.get([...Object.keys(DEFAULT_SETTINGS), 'role', 'providerMode']);
+  const stored = await chrome.storage.local.get([...Object.keys(DEFAULT_SETTINGS), 'role', 'providerMode', 'firstAnswerAt', 'modelOverride']);
   const providers = stored.providers ?? [];
   const customTasks = (stored.customTasks ?? []).filter((task) => isTaskId(task?.id) && !TASKS[task.id])
     .map((task) => ({ id: task.id, label: String(task.label ?? '') }));
@@ -204,7 +205,8 @@ export async function loadSettings () {
       effort: stored.taskModels?.[task]?.[provider.id]?.effort ?? (DEFAULT_TASK_MODELS[task] ?? DEFAULT_TASK_MODELS.chat).claude.effort,
     }])),
   }]));
-  const providerChain = normalizeChain(stored.providerChain ?? chainFromMode(stored.providerMode), providers);
+  const legacy = stored.providerMode || stored.firstAnswerAt || stored.modelOverride;
+  const providerChain = normalizeChain(stored.providerChain ?? (legacy ? chainFromMode(stored.providerMode) : DEFAULT_CHAIN), providers);
 
   return {
     allowActions: stored.allowActions ?? DEFAULT_SETTINGS.allowActions,
@@ -223,6 +225,7 @@ export async function loadSettings () {
     providerChain,
     accountOrder: keyLists(stored.accountOrder),
     accountsOff: keyLists(stored.accountsOff),
+    accountSelection: Object.fromEntries(Object.entries(keyLists(stored.accountSelection)).filter(([id]) => Array.isArray(stored.accountSelection?.[id]))),
   };
 }
 
@@ -253,15 +256,6 @@ export async function loadProviderKeys () {
   const { providerKeys } = await chrome.storage.local.get('providerKeys');
 
   return providerKeys ?? {};
-}
-
-/**
- * Persist API keys by provider id.
- * @param {Record<string, string>} providerKeys
- * @returns {Promise<void>}
- */
-export async function saveProviderKeys (providerKeys) {
-  await chrome.storage.local.set({ providerKeys });
 }
 
 /**

@@ -17,3 +17,18 @@ npm run test:e2e
 `npm run lint` checks the code with ESLint's recommended rules.
 
 Two suites reach past the mock through the native host. `local` lists the skills in `~/.claude/skills`, and `tools` sends one message to Claude Haiku through Claude Code and reads the model list from Codex, so it needs both CLIs signed in and spends a little of the subscription.
+
+## Panel benchmark
+
+Build the base revision in its worktree, then build the candidate and run the benchmark from the candidate worktree.
+
+```sh
+npm run build
+node tests/e2e/bench-panel.mjs /path/to/base/dist dist
+```
+
+The script alternates builds in fresh Chromium profiles for five runs per condition. Each line reports the median, minimum and maximum in milliseconds. Run it separately from other browser tests.
+
+- `load` measures navigation to the first layout of the API key form. `probeToForm` starts at the device availability check. The second condition leaves that check pending.
+- History holds 300 synthetic conversations of 20 messages. `first` types `k`. `typing` takes the median of seven further inputs through `keyboard` that keep the same four results. `backspace` removes the last letter.
+- `broad` replaces the query with `report` and returns 300 rows. `phrase` extends it to `report covers`. Each input checks result order, snippets and highlights, and reads row heights to force layout. The timings exclude screen painting and network requests.

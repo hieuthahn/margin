@@ -350,6 +350,35 @@
   padding-inline: 0;
 }
 
+.onboard-guide {
+  display: flex;
+  justify-content: center;
+  color: var(--accent);
+}
+
+.onboard-guide svg {
+  width: 168px;
+  height: 44px;
+}
+
+.guide-path {
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+}
+
+.onboard .dd-trigger {
+  height: 30px;
+  min-height: 30px;
+  border-color: var(--border-strong);
+  font-size: 12px;
+}
+
+.onboard button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.empty.onboarding .empty-logo,
 .empty.onboarding .empty-title,
 .empty.onboarding .empty-body {
   display: none;
@@ -586,11 +615,6 @@
   transform: scale(0.97);
 }
 
-.onboard-primary:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .onboard-field.is-busy .onboard-primary::before {
   content: "";
   width: 10px;
@@ -599,12 +623,6 @@
   border-inline-end-color: transparent;
   border-radius: 50%;
   animation: onboard-spin 700ms linear infinite;
-}
-
-.onboard-field.is-done .onboard-primary {
-  background: var(--success);
-  color: oklch(100% 0 none);
-  opacity: 1;
 }
 
 .onboard-field.is-shaking {
@@ -679,8 +697,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .onboard > * {
-    animation: onboard-enter 280ms var(--ease-out) both;
-    animation-delay: calc(var(--enter, 0) * 50ms);
+    animation: onboard-enter 150ms var(--ease-out);
   }
 
   .onboard-advanced[open] .onboard-advanced-body {
@@ -739,4 +756,61 @@
 
 .role-save:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+.subscription-group {
+  display: grid;
+  gap: 4px;
+}
+
+.subscription-profile,
+.subscription-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.subscription-profile {
+  min-height: 26px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.subscription-profile input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.subscription-label {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.subscription-first {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.plan-help {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.plan-info summary {
+  cursor: pointer;
+  color: var(--text);
+}
+
+.plan-info .onboard-door-body {
+  margin-block: 6px;
+}
+
+.plan-credits {
+  color: var(--accent);
+}
+
+.onboard .plan-signin[hidden] {
+  display: none;
 }

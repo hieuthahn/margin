@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 
 export const CLAUDE_BIN = process.env.MARGIN_CLAUDE_BIN || process.env.CREST_AI_CLAUDE_BIN || join(homedir(), '.local/bin/claude');
 const CODEX_BIN = process.env.MARGIN_CODEX_BIN || process.env.CREST_AI_CODEX_BIN || 'codex';
@@ -10,6 +10,28 @@ const LEGACY_WORK_DIR = join(homedir(), 'Library/Application Support/CrestAISide
 export const WORK_DIR = existsSync(LEGACY_WORK_DIR) ? LEGACY_WORK_DIR : join(homedir(), 'Library/Application Support/Margin/sessions');
 
 export let child = null;
+
+export function cliAvailable (provider) {
+  return executable(provider === 'claude' ? CLAUDE_BIN : CODEX_BIN);
+}
+
+export function installedApps () {
+  return { antigravity: executable(join(homedir(), '.local/bin/agy')) || executable('agy') };
+}
+
+function executable (command) {
+  const folders = command.includes('/') ? [''] : (process.env.PATH ?? '/usr/bin:/bin').split(delimiter);
+
+  return folders.some((folder) => {
+    const path = resolve(WORK_DIR, folder, command);
+    try {
+      accessSync(path, constants.X_OK);
+      return statSync(path).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
 
 /**
  * Spawn a CLI, feed it stdin, and hand each stdout JSON line to onEvent; with holdInput, stdin stays open until onEvent ends it.

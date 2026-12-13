@@ -24,11 +24,11 @@ Pick one or more roles under **Settings → General**: developer, business analy
 
 ## Start with nothing installed
 
-A fresh install opens on a setup screen with three ways in. None of the first two needs a terminal.
+You can use an API key or on-device AI without opening a terminal.
 
 - **Free Gemini.** Open Google AI Studio, copy a key, and paste it. A pasted key that looks like a Gemini key connects on its own, and Enter or Connect works for any other. Margin picks a Flash model. On the free tier, Google may use what you send and human reviewers may read it, so the screen warns against sensitive content.
 - **On-device AI.** Chrome's built-in Gemini Nano runs on your machine after a one-time download. It needs 22 GB free, a GPU with more than 4 GB of VRAM or 16 GB of RAM and 4 CPU cores, and it answers only in English, Spanish, Japanese, German, or French. Margin cuts the middle of pages too long for it.
-- **ChatGPT Plus or Claude.** Follow the requirements and install steps below.
+- **ChatGPT or Claude.** Install the native host below. Allow access, choose your local logins, then select **Connect**.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ The installer writes one manifest into each Chromium browser data folder it find
 
 When Claude Code or Codex lives somewhere unusual, set `MARGIN_CLAUDE_BIN` or `MARGIN_CODEX_BIN` before you run the installer. The native host accepts every extension ID listed in `native-host/extension-id.txt`, one per line.
 
-Signed in to more than one account? The native host finds each Claude Code login in `~/.claude` and `~/.claude-*` folders, and each Codex login in `~/.codex`, `~/.codex-*` and `~/.codex-t3/*`, counting every email once. A new chat starts on your own account, the one in `~/.claude` or `~/.codex`. Open **Settings → Providers → Accounts** under Claude or ChatGPT to put the accounts in another order, or switch one off so Margin never uses it. One account always stays on. Margin remembers how much of its 5-hour and weekly limits each account has used, and moves a turn to the next account in that order once the current one passes 90% or refuses the turn. Codex reports its usage before a turn starts, so Margin skips a full account without asking it. Claude Code reports usage only after a turn, so the switch comes on the next one. A switch starts a new session on the new account and sends it the chat so far, and the chat says which account took over. The usage and the account behind each session live in `accounts.json` in the sessions folder.
+Open **Settings → Providers → Accounts** to scan again, change the order, or turn off a login. When Margin switches accounts, it sends the chat so far to the next account. See [Choosing accounts](docs/accounts.md) or [アカウントの選択](docs/accounts.ja.md).
 
 Press <kbd>Alt</kbd>+<kbd>M</kbd> (<kbd>⌥</kbd><kbd>M</kbd> on macOS) in Chrome and Firefox alike, or click the toolbar icon, to open and close the sidebar. It opens on the right of web pages, or on the left if you pick that under **Settings → General → Sidebar position**.
 

@@ -122,8 +122,8 @@ state.onboarding = mountOnboarding({
     emptyHint.classList.remove('onboarding');
     syncOnboardingLock();
     state.onboarding.refresh();
+    state.promptInput.editor.view.focus();
     appendMessage('meta', t('onboard.ready'));
-    state.promptInput.focus();
   },
 });
 wireThreadAndComposer();
