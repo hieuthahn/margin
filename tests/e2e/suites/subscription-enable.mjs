@@ -119,3 +119,24 @@ for (const [name, setup] of [
   ok('undoing an unsaved toggle after scan failure keeps the existing restricted login', saved.providerChain.find(({ id }) => id === 'chatgpt')?.enabled && saved.accountSelection?.chatgpt?.join() === 'team@example.test', saved);
   await context.close();
 }
+
+for (const original of [undefined, ['team@example.test', 'offline@example.test']]) {
+  const storage = original ? { accountSelection: { chatgpt: original } } : {};
+  const { context, open, read } = await launch({ storage });
+  const page = await open('options.html#providers');
+  const row = page.locator(provider);
+  await row.locator('[data-action="accounts"]').click();
+  await row.locator('.account').first().waitFor();
+  const toggle = row.locator(service);
+  await toggle.check();
+  await toggle.uncheck();
+  ok('canceling activation restores the clean form', await page.locator('button.save').isDisabled(), original);
+  await page.evaluate(() => {
+    document.getElementById('showTips').click();
+    document.getElementById('options').requestSubmit();
+  });
+  await page.waitForFunction(() => document.querySelector('.save').disabled);
+  const saved = await read();
+  ok('an unrelated save preserves the exact prior account choice after undo', !saved.providerChain.some(({ enabled }) => enabled) && JSON.stringify(saved.accountSelection?.chatgpt) === JSON.stringify(original), saved.accountSelection);
+  await context.close();
+}

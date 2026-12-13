@@ -9,6 +9,7 @@ import { buildDragHandle, makeSortable } from './sortable.js';
  * Mount the account priority lists shown under the Claude and ChatGPT rows.
  */
 export function mountAccounts ({ getState, onChange }) {
+  const beforeActivation = new Map();
   let pending = null;
   let granted = false;
   let known = { message: '' };
@@ -82,6 +83,7 @@ export function mountAccounts ({ getState, onChange }) {
       getState().accountsOff[providerId] = event.target.checked ? off : [...off, key];
       const selected = getState().accountSelection[providerId];
       if (selected) {
+        beforeActivation.delete(providerId);
         getState().accountSelection[providerId] = event.target.checked ? [...selected, key] : selected.filter((item) => item !== key);
       }
       load(body);
@@ -123,11 +125,23 @@ export function mountAccounts ({ getState, onChange }) {
     return visible(id).filter((row) => enabledAccount(state, id, row)).map(({ key }) => key);
   }
 
-  function enable (id) {
-    if (getState().alreadyEnabled.has(id)) return true;
+  function setEnabled (id, enabled) {
+    const { alreadyEnabled, accountSelection } = getState();
+    if (alreadyEnabled.has(id)) return enabled;
+    if (!enabled) {
+      if (beforeActivation.has(id)) {
+        const previous = beforeActivation.get(id);
+        if (previous) accountSelection[id] = previous;
+        else delete accountSelection[id];
+        beforeActivation.delete(id);
+      }
+
+      return false;
+    }
     const keys = selectedKeys(id);
     if (!keys.length) return false;
-    getState().accountSelection[id] = keys;
+    beforeActivation.set(id, accountSelection[id]);
+    accountSelection[id] = keys;
 
     return true;
   }
@@ -144,6 +158,7 @@ export function mountAccounts ({ getState, onChange }) {
   }
 
   function saved (chain) {
+    beforeActivation.clear();
     const state = getState();
     state.alreadyEnabled = new Set(chain.filter((step) => step.enabled).map((step) => step.id));
     document.querySelectorAll('.accounts').forEach(load);
@@ -187,5 +202,5 @@ export function mountAccounts ({ getState, onChange }) {
     document.querySelectorAll('.accounts').forEach(load);
   }
 
-  return { build, load, refresh, enable, saveProblem, saved };
+  return { build, load, refresh, setEnabled, saveProblem, saved };
 }

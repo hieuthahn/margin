@@ -374,7 +374,7 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
     }
     if (field === 'enabled') {
       const body = item.querySelector('.accounts');
-      if (body && event.target.checked) event.target.checked = accounts.enable(id);
+      if (body) event.target.checked = accounts.setEnabled(id, event.target.checked);
       getState().chain.find((step) => step.id === id).enabled = event.target.checked;
       if (body) accounts.load(body);
       tasks.render();
