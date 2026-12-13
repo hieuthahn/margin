@@ -1,16 +1,16 @@
 import { orderAccounts, resetTime } from './account-usage.js';
 import { t } from './i18n.js';
-import { listCliAccounts } from './llm.js';
+import { hasNative, requestNative } from './permissions.js';
+import { enabledAccount, readAccounts } from './providers/subscriptions.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 
 /**
  * Mount the account priority lists shown under the Claude and ChatGPT rows.
- * @param {{ getState: () => { accountOrder: Record<string, Array<string>>, accountsOff: Record<string, Array<string>> }, onChange: () => void }} params
- * @returns {{ build: (providerId: string) => HTMLElement, load: (body: HTMLElement) => void }}
  */
 export function mountAccounts ({ getState, onChange }) {
-  let listing = null;
-  let known = {};
+  let pending = null;
+  let granted = false;
+  let known = { message: '' };
 
   /**
    * Render one provider's accounts into its list, in the working order.
@@ -20,8 +20,8 @@ export function mountAccounts ({ getState, onChange }) {
   function renderList (body, accounts) {
     const providerId = body.dataset.provider;
     const ordered = orderAccounts(accounts, getState().accountOrder[providerId] ?? []);
-    const off = getState().accountsOff[providerId] ?? [];
-    const onCount = accounts.filter((account) => !off.includes(account.key)).length;
+    const active = (account) => enabledAccount(getState(), providerId, account);
+    const onCount = accounts.filter(active).length;
     const list = body.querySelector('.account-list');
     list.replaceChildren(...ordered.map((account, index) => {
       const item = document.createElement('li');
@@ -31,7 +31,7 @@ export function mountAccounts ({ getState, onChange }) {
       row.className = 'provider-row';
       const toggle = document.createElement('input');
       toggle.type = 'checkbox';
-      toggle.checked = !off.includes(account.key);
+      toggle.checked = active(account);
       toggle.disabled = toggle.checked && onCount === 1;
       toggle.title = toggle.disabled ? t('options.accountLastOn') : '';
       toggle.setAttribute('aria-label', t('options.enable', { name: account.label }));
@@ -39,7 +39,12 @@ export function mountAccounts ({ getState, onChange }) {
       name.className = 'provider-name';
       name.innerHTML = '<strong></strong>';
       name.querySelector('strong').textContent = account.label;
-      if (account.used !== null) {
+      if (account.plan || account.login === false) {
+        const plan = document.createElement('span');
+        plan.textContent = account.plan ?? t('onboard.cli.manual');
+        name.append(plan);
+      }
+      if (Number.isFinite(account.used)) {
         const used = document.createElement('span');
         used.textContent = [t('options.accountUsed', { percent: Math.round(account.used * 100) }), account.resetsAt && t('options.accountResets', { time: resetTime(account.resetsAt) })].filter(Boolean).join(' · ');
         name.append(used);
@@ -49,14 +54,11 @@ export function mountAccounts ({ getState, onChange }) {
 
       return item;
     }));
-    body.querySelector('.hint').textContent = t(accounts.length > 1 ? 'options.accountsHint' : 'options.accountsSingle');
+    body.querySelector('.hint').textContent = accounts.some(({ login }) => login !== false)
+      ? t(accounts.length > 1 ? 'options.accountsHint' : 'options.accountsSingle')
+      : t('onboard.cli.empty');
   }
 
-  /**
-   * Build the empty account body for a provider; its accounts arrive when it first opens.
-   * @param {string} providerId
-   * @returns {HTMLElement}
-   */
   function build (providerId) {
     const body = document.createElement('div');
     body.className = 'provider-body accounts';
@@ -64,6 +66,12 @@ export function mountAccounts ({ getState, onChange }) {
     body.hidden = true;
     body.innerHTML = '<span class="hint"></span><ul class="account-list"></ul>';
     const list = body.querySelector('.account-list');
+    const scan = document.createElement('button');
+    scan.type = 'button';
+    scan.className = 'ghost';
+    scan.textContent = t('onboard.cli.rescan');
+    scan.addEventListener('click', () => refresh(true));
+    body.append(scan);
     list.addEventListener('change', (event) => {
       const key = event.target.closest('.account')?.dataset.id;
       if (!key) {
@@ -71,14 +79,18 @@ export function mountAccounts ({ getState, onChange }) {
       }
       const off = (getState().accountsOff[providerId] ?? []).filter((item) => item !== key);
       getState().accountsOff[providerId] = event.target.checked ? off : [...off, key];
-      renderList(body, known[providerId] ?? []);
+      const selected = getState().accountSelection[providerId];
+      if (selected) {
+        getState().accountSelection[providerId] = event.target.checked ? [...selected, key] : selected.filter((item) => item !== key);
+      }
+      renderList(body, visible(providerId));
       list.querySelector(`.account[data-id="${CSS.escape(key)}"] input`)?.focus();
       onChange();
     });
     makeSortable(list, {
       itemSelector: '.account',
       onMove: (from, to) => {
-        const accounts = known[providerId] ?? [];
+        const accounts = visible(providerId);
         const keys = orderAccounts(accounts, getState().accountOrder[providerId] ?? []).map((account) => account.key);
         const [key] = keys.splice(from, 1);
         keys.splice(to, 0, key);
@@ -91,27 +103,58 @@ export function mountAccounts ({ getState, onChange }) {
     return body;
   }
 
-  /**
-   * Ask the native host for the accounts once, then fill the opened body.
-   * @param {HTMLElement} body
-   */
-  function load (body) {
-    if (!listing) {
-      listing = listCliAccounts();
-      listing.then((accounts) => {
-        known = accounts;
-      }, () => {
-        listing = null;
-      });
-    }
-    const hint = body.querySelector('.hint');
-    if (!body.querySelector('.account')) {
-      hint.textContent = t('options.accountsLoading');
-    }
-    listing.then((accounts) => renderList(body, accounts[body.dataset.provider] ?? []), (error) => {
-      hint.textContent = error.message;
-    });
+  function visible (id) {
+    const accounts = known[id] ?? [];
+    const profiles = accounts.filter(({ login }) => login);
+    const { accountSelection, alreadyEnabled } = getState();
+
+    return accountSelection[id] || (!alreadyEnabled.has(id) && profiles.length) ? profiles : accounts;
   }
 
-  return { build, load };
+  function enable (id) {
+    const state = getState();
+    const profiles = visible(id);
+    if (state.alreadyEnabled.has(id) || state.accountSelection[id] || !profiles.some(({ login }) => login)) return;
+    state.accountSelection[id] = profiles.filter((row) => row.login && enabledAccount(state, id, row)).map(({ key }) => key);
+  }
+
+  function load (body) {
+    const id = body.dataset.provider;
+    const count = known[id]?.filter(({ login }) => login).length;
+    const provider = body.closest('.provider');
+    const toggle = provider.querySelector('[data-field="enabled"]');
+    toggle.disabled = Boolean(pending) && !toggle.checked;
+    const meta = provider.querySelector('.provider-name span');
+    meta.textContent = count ? t('onboard.cli.count', { count }) : t('options.cliMeta');
+    const scan = body.querySelector('.ghost');
+    scan.textContent = t(granted ? 'onboard.cli.rescan' : 'permission.allowNative');
+    scan.disabled = Boolean(pending);
+    if (known[id]) renderList(body, visible(id));
+    else {
+      body.querySelector('.account-list').replaceChildren();
+      body.querySelector('.hint').textContent = pending ? t('options.accountsLoading') : known.message;
+    }
+  }
+
+  function refresh (manual = false) {
+    if (!document.querySelector('.accounts')) return;
+    if (!pending) {
+      const permission = manual && !granted ? requestNative() : hasNative();
+      pending = permission.catch(() => false).then((allowed) => {
+        granted = allowed;
+        if (!allowed) throw Error(t('error.nativeAccess'));
+        return readAccounts();
+      }).then((accounts) => {
+        known = accounts;
+      }).catch((error) => {
+        known = { message: error.message };
+      }).finally(() => {
+        pending = null;
+        document.querySelectorAll('.accounts').forEach(load);
+      });
+    }
+    document.querySelectorAll('.accounts').forEach(load);
+  }
+
+  return { build, load, refresh, enable };
 }

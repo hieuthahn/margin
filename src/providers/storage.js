@@ -5,9 +5,9 @@ export function withProviderLock (work) {
   return withStorageLock('providers', work);
 }
 
-const providerFields = ['providers', 'providerChain', 'providerKeys', 'taskModels', 'providerMode'];
+const providerFields = ['providers', 'providerChain', 'providerKeys', 'taskModels', 'providerMode', 'accountOrder', 'accountsOff', 'accountSelection'];
 
-async function providerSnapshot () {
+export async function providerSnapshot () {
   const stored = await chrome.storage.local.get(providerFields);
 
   return JSON.stringify(providerFields.map((field) => stored[field]));

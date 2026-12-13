@@ -178,14 +178,12 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
         item.append(body);
         linkDisclosure(row.querySelector('[data-action="accounts"]'), body, name.querySelector('strong'));
         setDisclosure(row.querySelector('[data-action="accounts"]'), body, openEditors.has(step.id), 'options.accounts');
-        if (openEditors.has(step.id)) {
-          accounts.load(body);
-        }
       }
 
       return item;
     });
     root.replaceChildren(...items);
+    accounts.refresh();
     showBalances();
   }
 
@@ -375,7 +373,10 @@ export function mountProviderList ({ root, getState, findProvider, labelOf, buil
       item.querySelector('.result').textContent = '';
     }
     if (field === 'enabled') {
+      const body = item.querySelector('.accounts');
+      if (body && event.target.checked) accounts.enable(id);
       getState().chain.find((step) => step.id === id).enabled = event.target.checked;
+      if (body) accounts.load(body);
       tasks.render();
     } else if (field === 'key') {
       getState().keys[id] = cleanKey(event.target.value);

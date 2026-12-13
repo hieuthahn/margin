@@ -204,7 +204,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       content: withLanguage(content, settings.language),
       sessions: conversation?.sessions ?? {},
       accountOrder: settings.accountOrder,
-      accountsOff: settings.accountsOff,
+      accountsOff: settings.accountsOff, accountSelection: settings.accountSelection,
       transcript: priorTranscript(conversation),
       allowActions: settings.allowActions,
       browserTools: useBrowserTools ? hostBrowserTools(browserTools) : [],

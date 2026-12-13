@@ -6,6 +6,7 @@ import { anchorAbove, usageChip, usagePop } from './panel-dom.js';
 import { state } from './panel-state.js';
 import { reachableChain } from './panel-turn.js';
 import { formatAmounts, readBalance } from './provider-balance.js';
+import { enabledAccount } from './providers/subscriptions.js';
 import { isNativeProvider } from './providers/catalog.js';
 import { buildChain, loadProviderKeys, loadSettings, providerLabel } from './settings.js';
 
@@ -45,10 +46,9 @@ function cliAccounts (request, fresh) {
  */
 async function readQuota (settings, provider, fresh) {
   if (isNativeProvider(provider)) {
-    const off = settings.accountsOff[provider] ?? [];
-    const reply = await cliAccounts({ sessions: state.conversation?.sessions ?? {}, accountOrder: settings.accountOrder, accountsOff: settings.accountsOff }, fresh);
+    const reply = await cliAccounts({ sessions: state.conversation?.sessions ?? {}, accountOrder: settings.accountOrder, accountsOff: settings.accountsOff, accountSelection: settings.accountSelection }, fresh);
     const current = (account) => ((account.resetsAt ?? 0) > Date.now() ? account : { ...account, used: null, resetsAt: null });
-    const accounts = orderAccounts(reply?.[provider] ?? [], settings.accountOrder[provider] ?? []).filter((account) => !off.includes(account.key)).map(current);
+    const accounts = orderAccounts(reply?.[provider] ?? [], settings.accountOrder[provider] ?? []).filter((account) => enabledAccount(settings, provider, account)).map(current);
     const next = accounts.find((account) => account.key === reply?.next?.[provider]) ?? nextAccount(accounts);
 
     return accounts.length ? { kind: 'plan', label: providerLabel(settings, provider), accounts, next } : null;

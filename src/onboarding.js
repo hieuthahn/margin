@@ -1,12 +1,14 @@
 import { BUILTIN_ID, builtinSpeaks } from './builtin-ai.js';
 import { t } from './i18n.js';
 import { apiCard } from './onboarding/api.js';
-import { cliCard, deviceCard } from './onboarding/device.js';
+import { cliCard } from './onboarding/subscriptions.js';
+import { deviceCard } from './onboarding/device.js';
 import { element } from './onboarding/elements.js';
 import { activateProvider, inspectSetup } from './onboarding/setup.js';
 import { NATIVE_PROVIDERS } from './providers/catalog.js';
 
 export function mountOnboarding ({ root, onChange, onReady }) {
+  let subscriptions;
   let busy = false;
   let stale = false;
   let generation = 0;
@@ -17,7 +19,8 @@ export function mountOnboarding ({ root, onChange, onReady }) {
 
   function lock (active) {
     busy = active;
-    for (const button of root.querySelectorAll('button')) button.disabled = active;
+    root.inert = active;
+    for (const button of root.querySelectorAll('button:not(.onboard-advanced button)')) button.disabled = active;
     root.querySelector('.onboard-key').readOnly = active;
   }
 
@@ -43,7 +46,7 @@ export function mountOnboarding ({ root, onChange, onReady }) {
     if (!current() || availability === 'unavailable') return;
     const available = availability === 'available';
     const speaks = builtinSpeaks(language);
-    if (available && speaks && !touched) {
+    if (available && speaks && !touched && !subscriptions?.found()) {
       const automatic = () => current() && !touched && !busy;
       const activated = await activateProvider(BUILTIN_ID, { automatic }).catch(() => false);
       if (activated || !current()) return;
@@ -76,6 +79,7 @@ export function mountOnboarding ({ root, onChange, onReady }) {
     if (!setup) {
       root.hidden = true;
       root.replaceChildren();
+      subscriptions = null;
       touched = false;
       onChange(false);
       return false;
@@ -90,19 +94,25 @@ export function mountOnboarding ({ root, onChange, onReady }) {
         <path d="M140 10h18a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-11l-8 6v-6a4 4 0 0 1-3-4V14a4 4 0 0 1 4-4Z"/>
         <path d="m144 20 3 3 7-7"/>
       </svg>`;
+      const intro = element('p', 'onboard-body', t('onboard.body'));
+      const api = apiCard(run);
       const parts = [
         guide,
         element('p', 'onboard-title', t('onboard.title')),
-        element('p', 'onboard-body', t('onboard.body')),
-        apiCard(run),
+        intro,
+        api,
       ];
-      if (Object.keys(NATIVE_PROVIDERS).length) parts.push(cliCard(run));
+      if (Object.keys(NATIVE_PROVIDERS).length) {
+        subscriptions = cliCard(run, api, intro);
+        parts.push(subscriptions.card);
+      }
       root.replaceChildren(...parts);
       root.hidden = false;
       onChange(true);
     }
     root.querySelector('#onboard-builtin-title')?.closest('.onboard-door').remove();
-    void offerDevice(setup, current);
+    if (subscriptions) void subscriptions.search().then(() => offerDevice(setup, current));
+    else void offerDevice(setup, current);
     return true;
   }
 

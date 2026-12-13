@@ -163,8 +163,10 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   state = {
     providers: structuredClone(settings.providers),
     chain: structuredClone(settings.providerChain),
+    alreadyEnabled: new Set(settings.providerChain.filter((step) => step.enabled).map((step) => step.id)),
     accountOrder: structuredClone(settings.accountOrder),
     accountsOff: structuredClone(settings.accountsOff),
+    accountSelection: structuredClone(settings.accountSelection),
     keys: { ...keys },
     taskModels: structuredClone(settings.taskModels),
     customTasks: structuredClone(settings.customTasks),
@@ -225,6 +227,7 @@ function readForm () {
       providerChain: state.chain,
       accountOrder: state.accountOrder,
       accountsOff: state.accountsOff,
+      accountSelection: state.accountSelection,
       taskModels,
       customTasks: state.customTasks.map((task) => ({ id: task.id, label: task.label.trim() })),
     },
@@ -391,11 +394,13 @@ form.addEventListener('submit', async (event) => {
 });
 
 document.getElementById('reset').addEventListener('click', () => {
-  const nativeDefaults = DEFAULT_CHAIN.map((step) => ({ ...step }));
+  const nativeDefaults = structuredClone(DEFAULT_CHAIN);
+  state.alreadyEnabled.clear();
   const apiSteps = state.chain.filter((step) => !isNativeProvider(step.id));
   state.chain = [...nativeDefaults, ...apiSteps];
   state.accountOrder = {};
   state.accountsOff = {};
+  state.accountSelection = {};
   for (const task of Object.keys(state.taskModels)) {
     state.taskModels[task] = {
       ...state.taskModels[task],

@@ -240,7 +240,7 @@ export function wireBarAndTools () {
       refreshSkills().then(refreshBar);
     } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
       refreshBar();
-    } else if (['accountOrder', 'accountsOff', 'providerKeys'].some((key) => changes[key])) {
+    } else if (['accountOrder', 'accountsOff', 'accountSelection', 'providerKeys'].some((key) => changes[key])) {
       renderUsage();
     }
     if (changes.browserTools || changes.toolTipsHidden || changes.firstAnswerAt) {
