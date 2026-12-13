@@ -1,3 +1,4 @@
+import { agyButton } from './agy-dialog.js';
 import { BUILTIN_ID, builtinSpeaks } from './builtin-ai.js';
 import { t } from './i18n.js';
 import { apiCard } from './onboarding/api.js';
@@ -103,8 +104,9 @@ export function mountOnboarding ({ root, onChange, onReady }) {
         api,
       ];
       if (Object.keys(NATIVE_PROVIDERS).length) {
-        subscriptions = cliCard(run, api, intro);
-        parts.push(subscriptions.card);
+        const agent = agyButton();
+        subscriptions = cliCard(run, api, intro, agent);
+        parts.push(agent, subscriptions.card);
       }
       root.replaceChildren(...parts);
       root.hidden = false;

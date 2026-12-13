@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
 
 export const CLAUDE_BIN = process.env.MARGIN_CLAUDE_BIN || process.env.CREST_AI_CLAUDE_BIN || join(homedir(), '.local/bin/claude');
 const CODEX_BIN = process.env.MARGIN_CODEX_BIN || process.env.CREST_AI_CODEX_BIN || 'codex';
@@ -16,7 +16,13 @@ export function cliAvailable (provider) {
 }
 
 export function installedApps () {
-  return { antigravity: executable(join(homedir(), '.local/bin/agy')) || executable('agy') };
+  return { antigravity: Boolean(agyBinary()) };
+}
+
+export function agyBinary () {
+  const folders = [join(homedir(), '.local/bin'), ...(process.env.PATH ?? '/usr/bin:/bin').split(delimiter)];
+
+  return folders.filter(isAbsolute).map((folder) => join(folder, 'agy')).find(executable);
 }
 
 function executable (command) {

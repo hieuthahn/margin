@@ -20,6 +20,8 @@ Khi thiết lập, Margin có thể đối chiếu địa chỉ trang đang mở
 
 ## Dữ liệu rời khỏi máy bạn
 
+Khi bạn kết nối Google Antigravity hoặc cập nhật hạn mức, ứng dụng `agy` trên máy sẽ liên hệ với Google. Khi bạn bấm chạy, Margin chỉ chuyển nội dung bạn nhập trong ô yêu cầu cho `agy`. Margin không đính kèm trang, tệp hoặc lịch sử chat. Khi bạn đóng hộp thoại, Margin bỏ yêu cầu và câu trả lời. CLI có thể lưu phiên riêng và chạy các lệnh tự động hoặc tiện ích bạn đã cấu hình. [Điều khoản Antigravity của Google](https://antigravity.google/terms/) áp dụng cho các lượt dùng này.
+
 Khi bạn hỏi, Margin gửi cho provider AI những gì câu hỏi đó cần:
 
 - tin nhắn của bạn và các tin trước đó trong cuộc chat,
@@ -50,7 +52,7 @@ Khi bạn bật tool của trang, provider API bạn chọn có thể xin chạy
 | Đọc trang hiện tại | `activeTab`, `scripting` | Đọc trang bạn mở Margin. |
 | Quyền site (tùy chọn) | `http://*/*`, `https://*/*` | Chỉ đọc site khác hoặc gọi API của provider sau khi bạn cho phép site đó, hoặc sau khi bạn bật Cho phép đọc mọi trang. |
 | Nhóm tab (tùy chọn) | `tabGroups` | Liệt kê nhóm tab cho `@`, được hỏi cùng lúc với Cho phép đọc mọi trang. Margin chỉ thấy địa chỉ và tiêu đề của tab trên các site bạn đã cho phép. |
-| Native messaging (tùy chọn) | `nativeMessaging` | Giao tiếp với native host chạy Codex, Claude Code và công cụ trình duyệt của bạn, chỉ sau khi bạn cho phép. |
+| Native messaging (tùy chọn) | `nativeMessaging` | Giao tiếp với native host chạy Codex, Claude Code, Antigravity và công cụ trình duyệt của bạn, chỉ sau khi bạn cho phép. |
 | Cửa sổ đăng nhập (tùy chọn trên Chrome) | `identity` | Mở OpenRouter khi bạn chọn đăng nhập. Margin lưu mã API nhận được trên máy. Mở trang đăng nhập của MCP server dùng OAuth khi bạn bấm **Kiểm tra tool**. Firefox cấp quyền này ngay lúc cài, vì Firefox không cho xin nó như quyền tùy chọn. Margin giữ token trên máy bạn, tách khỏi danh sách server, và chỉ gửi token cho đúng server đó. |
 | Lưu trữ và side panel | `storage`, `unlimitedStorage`, `sidePanel` (chỉ Chrome) | Lưu dữ liệu nêu trên và hiện sidebar. Firefox hiện sidebar bằng thanh bên của chính nó, không cần quyền này. |
 | Icon tab đã lưu đệm | `favicon` | Đọc icon của tab từ bộ nhớ đệm `/_favicon/` cục bộ của trình duyệt cho thẻ trang và danh sách `@`, không gọi tới site. |

@@ -20,6 +20,8 @@ During setup, Margin can match the current site's address to a service on your d
 
 ## What leaves your device
 
+When you connect to Google Antigravity or refresh its quota, the local `agy` app contacts Google. When you run a task, Margin passes only the text in the task box to `agy`. It adds no page content, attachments or chat history. Margin discards the task and response when you close the dialog. The CLI can keep its own sessions and run your configured hooks and plugins. [Google’s Antigravity terms](https://antigravity.google/terms/) apply.
+
 When you ask Margin something, it sends the AI provider the material that question needs:
 
 - your message and the earlier messages of that chat,
@@ -50,7 +52,7 @@ When you turn on page tools, the API provider you picked may ask to run a tool t
 | Read the current page | `activeTab`, `scripting` | Reads the page you opened Margin on. |
 | Site access (optional) | `http://*/*`, `https://*/*` | Reads another site or calls a provider's API only after you allow that site, or after you turn on Read every site. |
 | Tab groups (optional) | `tabGroups` | Lists your tab groups for `@`, asked together with Read every site. Margin sees the address and title of a tab only on sites you allowed. |
-| Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex, Claude Code, and your browser tools, only after you allow it. |
+| Native messaging (optional) | `nativeMessaging` | Talks to the optional native host that runs Codex, Claude Code, Antigravity and your browser tools, only after you allow it. |
 | Sign-in window (optional in Chrome) | `identity` | Opens OpenRouter when you choose to sign in. Margin stores the resulting API key locally. Opens the sign-in page of an MCP server that uses OAuth when you press **Check tools**. Firefox grants it at install, because it does not allow it as an optional permission. Margin keeps the tokens on your device, apart from the server list, and sends them only to that server. |
 | Storage and side panel | `storage`, `unlimitedStorage`, `sidePanel` (Chrome only) | Stores the data above and shows the sidebar. Firefox shows it through its own sidebar without a permission. |
 | Cached tab icons | `favicon` | Reads tab icons from the browser's local `/_favicon/` cache for the page chip and `@` list without contacting the site. |

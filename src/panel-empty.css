@@ -814,3 +814,90 @@
 .onboard .plan-signin[hidden] {
   display: none;
 }
+
+.agy {
+  width: min(440px, calc(100% - 32px));
+  padding: 16px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.agy::backdrop {
+  background: rgb(0 0 0 / 32%);
+}
+
+.agy > :not(:first-child, :empty),
+.agy .onboard-key,
+.agy-group {
+  margin-block-start: 12px;
+}
+
+.agy-actions,
+.agy-quota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.agy-title {
+  font-size: 15px;
+}
+
+.agy-note,
+.agy-reset,
+.agy-status {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.agy-status.is-error {
+  color: var(--danger);
+}
+
+.agy-group {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--accent);
+}
+
+.agy-quota {
+  justify-content: flex-start;
+  font-size: 12px;
+}
+
+.agy-reset {
+  margin-inline-start: auto;
+}
+
+.agy .onboard-key {
+  display: block;
+  padding: 10px;
+  height: 96px;
+  width: 100%;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.agy button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.agy-result {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 12px;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.agy-result:empty {
+  display: none;
+}
