@@ -291,11 +291,13 @@ export async function renderHistory () {
 
 async function filterHistory () {
   const thisRender = ++latestRender;
+  const version = revision;
   const query = historySearch.value.trim();
   const [filter, mode] = await Promise.all([search ?? loadSearch(thisRender), loadGroupBy()]);
   if (thisRender !== latestRender || historyView.hidden) {
     return;
   }
+  if (version !== revision) return filterHistory();
   search = filter;
   const conversations = filter(query);
   const previous = previousResults;
