@@ -1,3 +1,4 @@
+import { agyButton } from './agy-dialog.js';
 import './frame-shim.js';
 import { createDropdown } from './dropdown.js';
 import { applyI18n, currentLocale, initI18n, t, UI_LANGUAGES } from './i18n.js';
@@ -42,6 +43,7 @@ if (!isTrustedFrame()) {
 await initI18n();
 applyI18n();
 mountSectionNav();
+document.getElementById('pane-providers').append(agyButton('ghost'));
 
 const form = document.getElementById('options');
 const status = document.getElementById('status');

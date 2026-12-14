@@ -42,7 +42,7 @@ function profileGroup ({ id, profiles }, settings, previous) {
   return { group, update, choices: () => [id, new Map(rows.map(({ box }) => [box.value, box.checked]))] };
 }
 
-export function cliCard (run, api, intro) {
+export function cliCard (run, api, intro, agent) {
   const card = element('details', 'onboard-door onboard-advanced');
   const summary = element('summary', 'onboard-door-title');
   const title = element('span', '', t('onboard.cli.title'));
@@ -78,6 +78,7 @@ export function cliCard (run, api, intro) {
 
   function clear () {
     api.querySelector('.plan-installed')?.remove();
+    api.after(agent);
     discovery = null;
     groups = [];
     card.classList.remove('subscription-offer');
@@ -110,8 +111,11 @@ export function cliCard (run, api, intro) {
       const choices = discovery?.snapshot === result.snapshot ? Object.fromEntries(groups.map(({ choices }) => choices())) : {};
       discovery = result;
       api.querySelector('.plan-installed')?.remove();
+      const suggestAgent = result.antigravity && !api.querySelector('.onboard-key').value;
+      if (suggestAgent) api.before(agent);
+      else api.after(agent);
       const google = api.querySelector('.plan-info');
-      if (result.antigravity && google && !api.querySelector('.onboard-key').value) {
+      if (suggestAgent && google) {
         google.querySelector('summary').after(element('p', 'onboard-door-body plan-installed', t('plan.installed')));
         if (!result.groups.length && !card.open) google.open = true;
       }

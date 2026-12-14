@@ -1,3 +1,4 @@
+import { agyButton } from './agy-dialog.js';
 import { loadSkills, skillLabel } from './skills.js';
 import { resetThread } from './panel-history.js';
 import { acquireConversation } from './panel-claim.js';
@@ -294,7 +295,9 @@ export function renderToolsPop (tools, webhooks, mcpServers, allowActions) {
   manage.className = 'tools-row tools-manage';
   manage.innerHTML = `${SETTINGS_ICON}<span class="tools-label"></span>`;
   manage.querySelector('.tools-label').textContent = t('bar.manageTools');
-  toolsPop.replaceChildren(title, ...(rows.length ? rows : [empty]), ...webhookGroup, ...mcpGroup, divider(), actions, divider(), manage);
+  const agent = agyButton('tools-row');
+  agent.insertAdjacentHTML('afterbegin', TOOL_ICON);
+  toolsPop.replaceChildren(title, ...(rows.length ? rows : [empty]), ...webhookGroup, ...mcpGroup, divider(), actions, divider(), agent, manage);
 }
 
 /**

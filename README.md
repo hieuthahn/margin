@@ -29,6 +29,7 @@ You can use an API key or on-device AI without opening a terminal.
 - **Free Gemini.** Open Google AI Studio, copy a key, and paste it. A pasted key that looks like a Gemini key connects on its own, and Enter or Connect works for any other. Margin picks a Flash model. On the free tier, Google may use what you send and human reviewers may read it, so the screen warns against sensitive content.
 - **On-device AI.** Chrome's built-in Gemini Nano runs on your machine after a one-time download. It needs 22 GB free, a GPU with more than 4 GB of VRAM or 16 GB of RAM and 4 CPU cores, and it answers only in English, Spanish, Japanese, German, or French. Margin cuts the middle of pages too long for it.
 - **ChatGPT or Claude.** Install the native host below. Allow access, choose your local logins, then select **Connect**.
+- **Google Antigravity.** Install the native host, sign in with Google in `agy`, then [run a separate task](docs/accounts.md#run-a-task-with-google-antigravity) from the tools menu.
 
 ## Requirements
 

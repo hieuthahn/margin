@@ -16,6 +16,16 @@ Drag accounts in **Settings → Providers** to change their order. A new chat st
 
 Margin counts each email once per service. It checks `~/.claude.json` and `~/.claude-*/.claude.json` for Claude Code. For Codex it checks `auth.json` in `~/.codex`, `~/.codex-*` and `~/.codex-t3/*`.
 
+## Run a task with Google Antigravity
+
+1. Install the [Antigravity CLI](https://antigravity.google/docs/cli/) and [Margin’s native host](../README.md#install). Open `agy` and sign in with Google. Checking your quota requires a recent CLI with `agy usage --json`.
+2. Choose **Open Google Antigravity** during setup, in the chat tools menu or in **Settings → Providers**. Choose **Connect via agy** to check the current account’s limits with Google. A Gemini API key cannot provide this check.
+3. Enter a task such as “Explain this error message” and include the text you want to share. Select **Run task**. Copy the answer before closing the window. Select **Refresh quota** before another task.
+
+Margin starts each task separately. It leaves your page, chat, attachments and provider order alone. The task uses the account and model active in the CLI when you run it. If that model has no quota left, another group's remaining quota may not help. Change accounts or models in `agy` and check again. Margin does not switch accounts or request extra AI credits. Canceling a task may still use quota.
+
+Margin uses plan mode in a temporary folder and requests strict tool restrictions. Your global CLI hooks and plugins can still run. Only send tasks you trust. The CLI may keep its own session history.
+
 ## Use a plan without installing a command-line app
 
 Choose a service during setup or add it in **Settings → Providers**. If the browser shares the open tab's address, Margin can suggest a service from its site. A suggestion does not confirm a sign-in or an active subscription. Margin never reads sign-in cookies for suggestions.

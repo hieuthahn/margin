@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { accountQueue, claudeUsage, codexUsage, describeAccounts, isSpent, runOnAccounts } from './accounts.mjs';
+import { runAgy } from './agy.mjs';
 import { approvedTools } from './approval.mjs';
 import { child, CLAUDE_BIN, installedApps, runCli, startAppServer, WORK_DIR } from './cli.mjs';
 import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
@@ -11,6 +12,7 @@ import { answerClaudeControl, answerTool } from './tool-gate.mjs';
 import { resolveBrowserTools, toolActivity, userCodexServerOverrides, withToolInstructions } from './turn-tools.mjs';
 
 let aborted = false;
+let agy = null;
 let pending = Buffer.alloc(0);
 
 /**
@@ -337,8 +339,16 @@ process.stdin.on('data', (chunk) => {
     const message = JSON.parse(pending.subarray(4, 4 + length).toString('utf8'));
     pending = pending.subarray(4 + length);
 
+    if (agy) continue;
     if (message.type === 'ping') {
-      send({ type: 'pong', accountSelection: true });
+      send({ type: 'pong', accountSelection: true, agy: true });
+    } else if ((message.type === 'agy-usage' || message.type === 'agy-run') && !child && !relaying()) {
+      agy = new AbortController();
+      process.once('SIGTERM', () => agy.abort());
+      runAgy(message, agy.signal).then((result) => {
+        if (!agy.signal.aborted) send({ type: 'agy', ...result });
+        process.stdout.write('', () => process.exit(0));
+      });
     } else if (message.type === 'list-models') {
       listCliModels()
         .then(send, (error) => send({ type: 'error', message: error.message }))
@@ -374,6 +384,7 @@ process.stdin.on('data', (chunk) => {
 
 process.stdin.on('end', () => {
   aborted = true;
+  if (agy) return agy.abort();
   child?.kill('SIGTERM');
   stopRelay();
   process.exit(0);
