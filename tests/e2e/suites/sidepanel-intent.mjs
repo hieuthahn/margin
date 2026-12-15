@@ -65,6 +65,7 @@ await b.page.bringToFront();
 await pause(650);
 ok('cancelling a slow open leaves that panel closed', !(await h.sidePanelFor(a.id)));
 ok('a late cancellation dismisses its own document without closing the Ardia window sidebar', await sw.evaluate((id) => !globalThis.nativeCloses.includes(id), a.id));
+ok('a late cancellation never closes an older sibling through the window-wide Ardia API', await sw.evaluate(() => globalThis.nativeCloses.length === 0));
 ok('a late registration respects the earlier cancellation time', await visible(b.id));
 
 const source = await tab('return');

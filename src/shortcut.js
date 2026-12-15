@@ -102,7 +102,7 @@ export async function openShortcutSettings () {
   await chrome.tabs.create({ url: SHORTCUTS_URL });
 }
 
-const SYMBOL_KEYS = Object.freeze({ '⌘': 'Command', '⌃': 'MacCtrl', '⌥': 'Alt', '⇧': 'Shift', '↑': 'Up', '↓': 'Down', '←': 'Left', '→': 'Right', ',': 'Comma', '.': 'Period', '␣': 'Space' });
+const SYMBOL_KEYS = Object.freeze({ '⌘': 'Command', '⌃': 'MacCtrl', '⌥': 'Alt', '⇧': 'Shift', '↑': 'Up', '↓': 'Down', '←': 'Left', '→': 'Right', ',': 'Comma', '.': 'Period', '␣': 'Space', '⇞': 'PageUp', '⇟': 'PageDown', '↖': 'Home', '↘': 'End', Del: 'Delete', Ins: 'Insert', PgUp: 'PageUp', PgDn: 'PageDown' });
 const MODIFIER_ORDER = Object.freeze(['Command', 'MacCtrl', 'Ctrl', 'Alt', 'Shift']);
 
 /**

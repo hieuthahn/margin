@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { closeSidePanelEverywhere, flipPending, openPanels, panelKey, trackOpen, watchSidePanels, dropPending } from '../src/side-panel-registry.js';
+import { closeRegisteredPanel, noteOpen, registerPanel, shownPanel, closeSidePanelEverywhere, flipPending, openPanels, panelKey, trackOpen, watchSidePanels, dropPending } from '../src/side-panel-registry.js';
 
 const refuse = () => {
   let reject;
@@ -234,4 +234,87 @@ test('a new open during the session write leaves a sibling open and unmarked', a
   dropPending('tab:142');
   assert.deepEqual(closed, []);
   assert.deepEqual(session.sidePanelOwnCloses, [141]);
+});
+
+test('a newer open protects the whole Ardia window, even when the close targets an older sibling', async () => {
+  const { closed } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=152'] });
+  const closing = closeSidePanelEverywhere(151);
+  await trackOpen({ id: 153, windowId: 1 }, Promise.resolve());
+  await closing;
+  dropPending('tab:153');
+  assert.deepEqual(closed, []);
+});
+
+test('an open in another window does not cancel a requested close', async () => {
+  const { closed } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=162'] });
+  const closing = closeSidePanelEverywhere(161);
+  await trackOpen({ id: 163, windowId: 2 }, Promise.resolve());
+  await closing;
+  dropPending('tab:163');
+  assert.deepEqual(closed, [162]);
+});
+
+test('Floating closes only the requested document on pages that require a native panel', async () => {
+  const { closed } = fakeBrowser();
+  const messages = [];
+  const open = registerPanel({ postMessage: (message) => messages.push(message.type) }, { tab: 171, windowId: 1, embedded: false });
+  closeRegisteredPanel(open, () => false);
+  await settle();
+  openPanels.clear();
+  assert.deepEqual(closed, []);
+  assert.deepEqual(messages, ['close']);
+});
+
+test('a refused close after a reopen keeps the live document toggleable', async () => {
+  fakeBrowser();
+  const closing = Promise.withResolvers();
+  chrome.sidePanel.close = () => closing.promise;
+  const messages = [];
+  const open = registerPanel({ postMessage: (message) => messages.push(message.type) }, { tab: 181, windowId: 1, embedded: false });
+  closeRegisteredPanel(open, () => true);
+  await trackOpen({ id: 181, windowId: 1 }, Promise.resolve());
+  closing.reject(new Error('refused'));
+  await settle();
+  const current = shownPanel('tab:181');
+  const pending = dropPending('tab:181');
+  openPanels.clear();
+  assert.deepEqual(messages, []);
+  assert.equal(current, open);
+  assert.equal(pending, undefined);
+});
+
+test('returning from a chat supersedes a pending cancellation for its source', async () => {
+  await trackOpen({ id: 191, windowId: 1 }, Promise.resolve());
+  assert.equal(flipPending('tab:191'), true);
+  noteOpen(191, 1);
+  assert.equal(dropPending('tab:191')?.close ?? false, false);
+});
+
+test('a cancelled open still closes when it finally connects after the pending timeout', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const opening = Promise.withResolvers();
+  const tracked = trackOpen({ id: 201, windowId: 1 }, opening.promise);
+  assert.equal(flipPending('tab:201'), true);
+  t.mock.timers.tick(3200);
+  opening.resolve();
+  await tracked;
+  assert.equal(dropPending('tab:201')?.close, true);
+});
+
+test('a late rejection cannot reverse a newer close of the same live document', async () => {
+  fakeBrowser();
+  const closing = Promise.withResolvers();
+  chrome.sidePanel.close = () => closing.promise;
+  const messages = [];
+  const open = registerPanel({ postMessage: (message) => messages.push(message.type) }, { tab: 211, windowId: 1, embedded: false });
+  closeRegisteredPanel(open, () => true);
+  noteOpen(211, 1);
+  open.visible = true;
+  closeRegisteredPanel(open, () => true, { announced: true });
+  closing.reject(new Error('refused'));
+  await settle();
+  const current = shownPanel('tab:211');
+  openPanels.clear();
+  assert.deepEqual(messages, []);
+  assert.equal(current, undefined);
 });

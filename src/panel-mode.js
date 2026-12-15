@@ -43,19 +43,18 @@ async function openSidePanel (tabId) {
  * @returns {Promise<void>}
  */
 export async function returnToNativePanel () {
-  let nativeOpened = false;
+  let result = 'overlay';
   if (storedMode === 'push' && sourceTabId !== null) {
     if (firefoxSidebar) {
       const { sidebarAction } = globalThis.browser;
       sidebarAction.setPanel({ tabId: sourceTabId, panel: `panel.html?tab=${sourceTabId}` }).catch(() => {});
       sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
-      nativeOpened = true;
+      result = 'opened';
     } else if (chrome.sidePanel?.open) {
-      nativeOpened = await openSidePanel(sourceTabId)
-        .then(() => true, () => false);
+      result = await openSidePanel(sourceTabId).then(() => 'opened', () => 'failed');
     }
   }
-  await chrome.runtime.sendMessage({ type: 'return-to-source', nativeOpened }).catch(() => {});
+  await chrome.runtime.sendMessage({ type: 'return-to-source', result }).catch(() => {});
 }
 
 /**

@@ -59,6 +59,26 @@ test('macOS symbols and manifest spellings normalise to one form', () => {
   assert.equal(normalizeShortcut(''), '');
 });
 
+test('special key labels normalise to the key names the manifest uses', () => {
+  assert.equal(normalizeShortcut('⌥⇧⇞'), 'Alt+Shift+PageUp');
+  assert.equal(normalizeShortcut('⌥⇧⇟'), 'Alt+Shift+PageDown');
+  assert.equal(normalizeShortcut('⌥⇧↖'), 'Alt+Shift+Home');
+  assert.equal(normalizeShortcut('⌥⇧↘'), 'Alt+Shift+End');
+  assert.equal(normalizeShortcut('⌥⇧Del'), 'Alt+Shift+Delete');
+  assert.equal(normalizeShortcut('⌥⇧Ins'), 'Alt+Shift+Insert');
+  assert.equal(normalizeShortcut('Alt+PageUp'), 'Alt+PageUp');
+});
+
+test('a macOS special-key binding fires on its key press', async () => {
+  const cases = [['⌥⇧⇞', 'PageUp'], ['⌥⇧⇟', 'PageDown'], ['⌥⇧↖', 'Home'], ['⌥⇧↘', 'End'], ['⌥⇧Del', 'Delete']];
+
+  for (const [shortcut, code] of cases) {
+    commands = [{ name: '_execute_action', shortcut }];
+    await refreshToggleShortcut();
+    assert.equal(toggleShortcutMatches(press(code, { altKey: true, shiftKey: true })), true, shortcut);
+  }
+});
+
 test('a focus refresh reads macOS function keys and punctuation as whole keys', async () => {
   commands = [{ name: '_execute_action', shortcut: '⌥F10' }];
   await refreshToggleShortcut();

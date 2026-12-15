@@ -144,7 +144,7 @@ function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
   }, delay));
 }
 
-const inSidebarMode = () => modeLoaded.then(() => pushMode);
+const inSidebarMode = () => modeKnown ? pushMode : modeLoaded.then(() => pushMode);
 watchSidePanels(inSidebarMode);
 
 function finishOpening (key, open) {
@@ -171,6 +171,7 @@ chrome.runtime.onConnect.addListener((port) => {
         if (message.type === 'panel-closing') {
           closeRegisteredPanel(open, inSidebarMode, { announced: true });
         } else {
+          open.closing = undefined;
           open.visible = message.visible !== false;
           if (open.visible) {
             finishOpening(key, open);
@@ -221,14 +222,16 @@ async function markTab (tabId, open) {
  * Run an overlay action in a tab, arming a fresh token in case the action frames a new panel.
  * @param {number} tabId
  * @param {Parameters<typeof controlOverlay>[0]} action
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>}
  */
 async function runOverlay (tabId, action) {
   if (!hostsOverlay()) {
-    return;
+    return false;
   }
   const token = await mintPanelToken(tabId);
-  await chrome.scripting.executeScript({ target: { tabId }, func: controlOverlay, args: [action, tabId, token] });
+  const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: controlOverlay, args: [action, tabId, token] });
+
+  return frame?.result === true;
 }
 
 /**
@@ -253,25 +256,30 @@ function tabPanelSource (url) {
   return source !== null && Number.isInteger(Number(source)) ? Number(source) : null;
 }
 
-/**
- * Close a tab panel and continue its chat in the source tab, in the native panel the caller already opened or else the overlay; a missing source leaves the panel alone.
- * @param {number} panelTabId
- * @param {number} sourceId
- * @param {boolean} [nativeOpened] whether the native panel was opened for the source already
- * @returns {Promise<void>}
- */
-async function returnToSource (panelTabId, sourceId, nativeOpened = false) {
-  const source = await chrome.tabs.get(sourceId).catch(() => undefined);
-  if (!source) {
+async function returnToSource (panelTabId, sourceId, result) {
+  if (result === 'overlay' || (sidebarAction && result === 'opened')) {
+    const source = await chrome.tabs.get(sourceId).catch(() => undefined);
+    if (!source || (result === 'overlay' && !canHostOverlay(source.url))) {
+      return;
+    }
+    const chat = await chrome.tabs.get(panelTabId);
+    if (!chat.active) {
+      return;
+    }
+    await chrome.tabs.update(sourceId, { active: true });
+    if (result === 'overlay' && !await runOverlay(sourceId, 'open').catch(() => false)) {
+      result = 'failed';
+    }
+  }
+  const current = await chrome.tabs.get(sourceId).catch(() => undefined);
+  if (!current?.active) {
     return;
   }
-  if (!source.active) {
-    await chrome.tabs.update(sourceId, { active: true });
+  if (result === 'opened' || result === 'overlay') {
+    await chrome.tabs.remove(panelTabId);
+  } else if (result === 'failed') {
+    await chrome.tabs.update(panelTabId, { active: true });
   }
-  if (!nativeOpened && canHostOverlay(source.url)) {
-    await runOverlay(sourceId, 'open');
-  }
-  await chrome.tabs.remove(panelTabId);
 }
 
 /**
@@ -298,19 +306,24 @@ function openSidebar (tab) {
  * Reopen the native panel on a tab panel's source for Sidebar mode, from the toolbar or shortcut; Firefox needs the call before any await, and a cold Chrome worker may lose the gesture while the mode loads.
  * @param {number} panelTabId
  * @param {number} sourceId
+ * @param {number} windowId
  */
-function returnToNativePanel (panelTabId, sourceId) {
+function returnToNativePanel (panelTabId, sourceId, windowId) {
   if (sidebarAction && pushMode) {
     openSidebar({ id: sourceId });
-    returnToSource(panelTabId, sourceId, true).catch((error) => console.error('return to source failed', error));
+    returnToSource(panelTabId, sourceId, 'opened').catch((error) => console.error('return to source failed', error));
 
     return;
   }
-  noteOpen(sourceId);
-  const reopened = nativePanel
-    ? modeLoaded.then(() => pushMode && chrome.tabs.update(sourceId, { active: true }).then(openTabSidePanel).then(() => true, () => false))
-    : Promise.resolve(false);
-  reopened.then((opened) => returnToSource(panelTabId, sourceId, opened)).catch((error) => console.error('return to source failed', error));
+  modeLoaded.then(async () => {
+    if (!nativePanel || !pushMode) {
+      return returnToSource(panelTabId, sourceId, 'overlay');
+    }
+    noteOpen(sourceId, windowId);
+    const result = await chrome.tabs.update(sourceId, { active: true }).then(openTabSidePanel).then(() => 'opened', () => 'failed');
+
+    return returnToSource(panelTabId, sourceId, result);
+  }).catch((error) => console.error('return to source failed', error));
 }
 
 /**
@@ -338,7 +351,7 @@ function toggleSidebar (tab) {
 
   const sourceId = tabPanelSource(tab.url);
   if (sourceId !== null) {
-    returnToNativePanel(tab.id, sourceId);
+    returnToNativePanel(tab.id, sourceId, tab.windowId);
 
     return;
   }
@@ -445,13 +458,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === 'opening-side-panel' && sender.url?.startsWith(chrome.runtime.getURL('panel.html?'))) {
     const params = new URL(sender.url).searchParams;
-    noteOpen(Number(params.get('source') ?? params.get('tab')));
+    const target = params.get('source') ?? params.get('tab');
+    if (target) {
+      noteOpen(Number(target), sender.tab?.windowId);
+    }
   } else if (message?.type === 'overlay-state' && sender.tab?.id !== undefined) {
     markTab(sender.tab.id, message.open);
   } else if (message?.type === 'open-in-tab' && Number.isInteger(message.tabId)) {
     openInTab(message.tabId).catch((error) => console.error('open in tab failed', error));
   } else if (message?.type === 'return-to-source' && sender.tab?.id !== undefined && tabPanelSource(sender.url) !== null) {
-    returnToSource(sender.tab.id, tabPanelSource(sender.url), message.nativeOpened === true).catch((error) => console.error('return to source failed', error));
+    returnToSource(sender.tab.id, tabPanelSource(sender.url), message.result).catch((error) => console.error('return to source failed', error));
   }
 });
 

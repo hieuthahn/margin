@@ -5,12 +5,12 @@ const OWN_CLOSES_KEY = 'sidePanelOwnCloses';
 let ownClosesSaved = Promise.resolve(false);
 let openSequence = 0;
 const lastOpen = new Map();
+const windowOpens = new Map();
 
-/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null, windowId: number }>} */
+/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: symbol, tab: number | null, windowId: number }>} */
 export const openPanels = new Map();
 
-
-/** @type {Map<string, { at: number, tabId: number, shown: boolean, close: boolean, sequence: number, timer?: ReturnType<typeof setTimeout> }>} */
+/** @type {Map<string, { at: number, tabId: number, windowId: number, shown: boolean, close: boolean, sequence: number, timer?: ReturnType<typeof setTimeout> }>} */
 const pendingOpens = new Map();
 
 /**
@@ -26,7 +26,7 @@ export function panelKey (windowId, tabId) {
 /**
  * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
  * @param {string} key
- * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null, windowId: number } | undefined}
+ * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: symbol, tab: number | null, windowId: number } | undefined}
  */
 export function shownPanel (key) {
   const registered = openPanels.get(key);
@@ -66,7 +66,7 @@ export function expectSidePanelClose (tabId) {
 
 async function closeSibling (tabId, windowId, sequence) {
   const tab = await chrome.tabs.get(tabId).catch(() => undefined);
-  const reopened = () => lastOpen.get(tabId) > sequence;
+  const reopened = () => windowOpens.get(windowId) > sequence || lastOpen.get(tabId) > sequence;
   if (tab?.windowId !== windowId || reopened()) {
     return;
   }
@@ -91,6 +91,9 @@ async function listedPanels () {
 }
 
 async function closeOtherSidePanels (source, sequence) {
+  if (windowOpens.get(source.windowId) > sequence) {
+    return;
+  }
   const tabs = await listedPanels();
   for (const open of openPanels.values()) {
     if (!open.embedded && Number.isInteger(open.tab)) {
@@ -101,18 +104,26 @@ async function closeOtherSidePanels (source, sequence) {
   await Promise.all([...tabs].map((id) => closeSibling(id, source.windowId, sequence)));
 }
 
-export async function closeSidePanelEverywhere (tabId, { sequence = openSequence, inSidebarMode = () => true, windowId } = {}) {
+export async function closeSidePanelEverywhere (tabId, { sequence = openSequence, sidebar = true, windowId } = {}) {
   const marking = expectSidePanelClose(tabId);
   const source = await chrome.tabs.get(tabId).catch(() => undefined);
   await marking;
-  if ((source || Number.isInteger(windowId)) && await inSidebarMode()) {
+  if ((source || Number.isInteger(windowId)) && await sidebar) {
     await closeOtherSidePanels(source ?? { id: tabId, windowId }, sequence);
   }
 }
 
-export function noteOpen (tabId) {
+function recordOpen (tabId, windowId) {
+  lastOpen.set(tabId, ++openSequence);
+  if (Number.isInteger(windowId)) {
+    windowOpens.set(windowId, openSequence);
+  }
+}
+
+export function noteOpen (tabId, windowId) {
   if (Number.isInteger(tabId)) {
-    lastOpen.set(tabId, ++openSequence);
+    dropPending(panelKey(windowId, tabId));
+    recordOpen(tabId, windowId);
   }
 }
 
@@ -133,19 +144,31 @@ export function closeRegisteredPanel (open, inSidebarMode, { announced = false, 
 
     return;
   }
+  const sidebar = inSidebarMode();
   open.visible = false;
-  closeSidePanelEverywhere(open.tab, { sequence, inSidebarMode, windowId: open.windowId });
+  open.closing = undefined;
+  closeSidePanelEverywhere(open.tab, { sequence, sidebar, windowId: open.windowId });
   if (announced) {
     return;
   }
-  if (pending) {
-    // Ardia closes the whole window's sidebar on a native close, including newer panels.
+  // Ardia's native close affects the whole window. Only an immediate Sidebar toggle owns that scope.
+  if (pending || sidebar !== true) {
     dismiss(open);
 
     return;
   }
+  const closing = Symbol();
+  open.closing = closing;
   chrome.sidePanel.close({ tabId: open.tab }).catch(() => {
-    if ((lastOpen.get(open.tab) ?? 0) <= sequence) {
+    const key = panelKey(open.windowId, open.tab);
+    if (openPanels.get(key) !== open || open.closing !== closing) {
+      return;
+    }
+    open.closing = undefined;
+    if (lastOpen.get(open.tab) > sequence && !dropPending(key)?.close) {
+      open.visible = true;
+      markOwnClose(open.tab, false);
+    } else {
       dismiss(open);
     }
   });
@@ -180,7 +203,8 @@ export async function sidePanelStatus (key, tabId) {
   if (openPanels.has(key)) {
     return 'registered';
   }
-  if (pendingOpens.has(key)) {
+  const pending = pendingOpens.get(key);
+  if (pending && !pending.close) {
     return 'opening';
   }
 
@@ -195,10 +219,13 @@ export async function sidePanelStatus (key, tabId) {
  */
 export function trackOpen (tab, opening) {
   const key = panelKey(tab.windowId, tab.id);
-  noteOpen(tab.id);
-  clearTimeout(pendingOpens.get(key)?.timer);
-  const entry = { at: Date.now(), tabId: tab.id, shown: false, close: false, sequence: openSequence };
-  entry.timer = setTimeout(() => dropPending(key, entry), PENDING_OPEN_MS);
+  noteOpen(tab.id, tab.windowId);
+  const entry = { at: Date.now(), tabId: tab.id, windowId: tab.windowId, shown: false, close: false, sequence: openSequence };
+  entry.timer = setTimeout(() => {
+    if (!entry.close) {
+      dropPending(key, entry);
+    }
+  }, PENDING_OPEN_MS);
   pendingOpens.set(key, entry);
 
   return opening.then(() => {
@@ -234,14 +261,14 @@ export function dropPending (key, entry = pendingOpens.get(key)) {
  */
 export function flipPending (key) {
   const pending = pendingOpens.get(key);
-  if (!pending || (!pending.shown && Date.now() - pending.at >= DOUBLE_CLICK_MS)) {
+  if (!pending || Date.now() - pending.at >= (pending.shown ? PENDING_OPEN_MS : DOUBLE_CLICK_MS)) {
     return false;
   }
   pending.close = !pending.close;
   if (pending.close) {
     pending.sequence = openSequence;
   } else {
-    noteOpen(pending.tabId);
+    recordOpen(pending.tabId, pending.windowId);
   }
 
   return true;
@@ -287,9 +314,10 @@ export function watchSidePanels (inSidebarMode) {
       return;
     }
     if (!pendingOpens.has(panelKey(windowId, tabId))) {
-      noteOpen(tabId);
+      noteOpen(tabId, windowId);
     }
     return markOwnClose(tabId, false);
   });
   chrome.tabs.onRemoved.addListener(retireTabPanel);
+  chrome.windows?.onRemoved.addListener((windowId) => windowOpens.delete(windowId));
 }
