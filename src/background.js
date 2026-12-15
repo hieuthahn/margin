@@ -1,8 +1,9 @@
+import { returnChat, tabPanelSource } from './chat-return.js';
 import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
-import { closeRegisteredPanel, dropPending, expectSidePanelClose, flipPending, noteOpen, openPanels, panelKey, registerPanel, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
+import { closeRegisteredPanel, confirmPanelClose, finishOpening, expectSidePanelClose, flipPending, noteOpen, openPanels, panelKey, panelRevision, registerPanel, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
 import { watchTombstones } from './tombstone-sweeper.js';
 
@@ -58,10 +59,10 @@ function sidebarPanelPath (tab) {
  * Enable a tab's own side panel ahead of any gesture where the browser should show it, and disable it elsewhere.
  * Disabling a tab closes other tabs' open panels in Chrome, so a sweep disables only an active tab without an open panel; showOverlay disables the one that hands over.
  * @param {chrome.tabs.Tab} tab
- * @param {{ force?: boolean, eager?: boolean, unlessOpen?: string }} [flags] force enables whatever the mode and the page; eager disables at once; unlessOpen skips the change while a panel under that key opens and checks again later
+ * @param {{ eager?: boolean, unlessOpen?: { key: string, revision?: number } }} [flags] Skip stale disconnect checks and defer changes while a panel opens.
  * @returns {Promise<void>}
  */
-async function syncTabPanel (tab, { force = false, eager = true, unlessOpen } = {}) {
+async function syncTabPanel (tab, { eager = true, unlessOpen } = {}) {
   if (sidebarAction) {
     await sidebarAction.setPanel({ tabId: tab.id, panel: sidebarPanelPath(tab) }).catch((error) => console.error('sidebarAction.setPanel failed', error));
 
@@ -69,7 +70,7 @@ async function syncTabPanel (tab, { force = false, eager = true, unlessOpen } = 
   }
   await modeLoaded;
   const current = await chrome.sidePanel.getOptions({ tabId: tab.id }).catch(() => ({}));
-  const wanted = force || (tabPanelSource(tab.url) === null && (pushMode || (tab.url !== undefined && !canHostOverlay(tab.url))));
+  const wanted = sidebarPanelPath(tab) !== null;
   if (!wanted && !eager) {
     return;
   }
@@ -77,10 +78,16 @@ async function syncTabPanel (tab, { force = false, eager = true, unlessOpen } = 
   if (current.enabled === options.enabled && (!wanted || current.path === options.path)) {
     return;
   }
-  if (unlessOpen !== undefined && await sidePanelStatus(unlessOpen, tab.id) !== 'gone') {
-    syncClosedPanel(unlessOpen, tab.id);
+  if (unlessOpen) {
+    const status = await sidePanelStatus(unlessOpen.key, tab.id);
+    if (panelRevision(tab.id) !== unlessOpen.revision) {
+      return;
+    }
+    if (status !== 'gone') {
+      syncClosedPanel(unlessOpen.key, tab.id);
 
-    return;
+      return;
+    }
   }
   await chrome.sidePanel.setOptions(options).catch((error) => console.error('sidePanel.setOptions failed', error));
 }
@@ -120,7 +127,11 @@ if (nativePanel || sidebarAction) {
     }
   });
   chrome.tabs.onActivated.addListener(({ tabId }) => {
-    chrome.tabs.get(tabId).then((tab) => syncTabPanel(tab), () => {});
+    chrome.tabs.get(tabId).then((tab) => {
+      if (tab.url !== undefined || pushMode || sidebarAction) {
+        return syncTabPanel(tab);
+      }
+    }, () => {});
   });
 }
 
@@ -131,14 +142,18 @@ if (nativePanel || sidebarAction) {
  * @param {number} [delay] how long to wait before this check, doubling while the panel loads
  */
 function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
+  const revision = panelRevision(tabId);
   clearTimeout(closeTimers.get(key));
   closeTimers.set(key, setTimeout(() => {
     closeTimers.delete(key);
     sidePanelStatus(key, tabId).then((status) => {
+      if (panelRevision(tabId) !== revision) {
+        return;
+      }
       if ((status === 'loading' || status === 'opening') && !pushMode) {
         syncClosedPanel(key, tabId, Math.min(delay * 2, LOADING_CHECK_MAX_MS));
       } else if (status === 'gone') {
-        return chrome.tabs.get(tabId).then((tab) => syncTabPanel(tab, { eager: tab.active, unlessOpen: key }));
+        return chrome.tabs.get(tabId).then((tab) => syncTabPanel(tab, { eager: tab.active, unlessOpen: { key, revision } }));
       }
     }).catch(() => {});
   }, delay));
@@ -146,13 +161,6 @@ function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
 
 const inSidebarMode = () => modeKnown ? pushMode : modeLoaded.then(() => pushMode);
 watchSidePanels(inSidebarMode);
-
-function finishOpening (key, open) {
-  const pending = dropPending(key);
-  if (pending?.close) {
-    closeRegisteredPanel(open, inSidebarMode, { pending });
-  }
-}
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {
@@ -162,19 +170,20 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
       const key = panelKey(message.windowId, message.tab);
-      finishOpening(key, registerPanel(port, message));
-    } else if (message?.type === 'panel-closing' || message?.type === 'panel-visibility') {
+      finishOpening(key, registerPanel(port, message), inSidebarMode);
+    } else if (message?.type === 'panel-closing' || message?.type === 'panel-visibility' || message?.type === 'confirm-close') {
       for (const [key, open] of openPanels) {
         if (open.port !== port) {
           continue;
         }
         if (message.type === 'panel-closing') {
           closeRegisteredPanel(open, inSidebarMode, { announced: true });
+        } else if (message.type === 'confirm-close') {
+          confirmPanelClose(open, message.confirm, message.visible);
         } else {
-          open.closing = undefined;
           open.visible = message.visible !== false;
           if (open.visible) {
-            finishOpening(key, open);
+            finishOpening(key, open, inSidebarMode);
           }
         }
       }
@@ -244,45 +253,6 @@ async function healOpenSidebars () {
 }
 
 /**
- * Read the source tab id from a Margin tab panel URL.
- * @param {string | undefined} url
- * @returns {number | null} null when the URL is not a tab panel
- */
-function tabPanelSource (url) {
-  const panel = new URL(chrome.runtime.getURL('panel.html'));
-  const parsed = URL.canParse(url ?? '') ? new URL(url) : null;
-  const source = parsed?.origin === panel.origin && parsed.pathname === panel.pathname ? parsed.searchParams.get('source') : null;
-
-  return source !== null && Number.isInteger(Number(source)) ? Number(source) : null;
-}
-
-async function returnToSource (panelTabId, sourceId, result) {
-  if (result === 'overlay' || (sidebarAction && result === 'opened')) {
-    const source = await chrome.tabs.get(sourceId).catch(() => undefined);
-    if (!source || (result === 'overlay' && !canHostOverlay(source.url))) {
-      return;
-    }
-    const chat = await chrome.tabs.get(panelTabId);
-    if (!chat.active) {
-      return;
-    }
-    await chrome.tabs.update(sourceId, { active: true });
-    if (result === 'overlay' && !await runOverlay(sourceId, 'open').catch(() => false)) {
-      result = 'failed';
-    }
-  }
-  const current = await chrome.tabs.get(sourceId).catch(() => undefined);
-  if (!current?.active) {
-    return;
-  }
-  if (result === 'opened' || result === 'overlay') {
-    await chrome.tabs.remove(panelTabId);
-  } else if (result === 'failed') {
-    await chrome.tabs.update(panelTabId, { active: true });
-  }
-}
-
-/**
  * Enable and open a tab's side panel in one tick, so a tab syncTabPanel has not reached yet still opens and the open keeps the user gesture.
  * @param {chrome.tabs.Tab} tab
  * @returns {Promise<void>}
@@ -299,31 +269,21 @@ function openTabSidePanel (tab) {
  */
 function openSidebar (tab) {
   sidebarAction.setPanel({ tabId: tab.id, panel: `panel.html?tab=${tab.id}` }).catch((error) => console.error('sidebarAction.setPanel failed', error));
-  sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
+  return sidebarAction.open().then(() => true, (error) => {
+    console.error('sidebar open failed', error);
+
+    return false;
+  });
 }
 
-/**
- * Reopen the native panel on a tab panel's source for Sidebar mode, from the toolbar or shortcut; Firefox needs the call before any await, and a cold Chrome worker may lose the gesture while the mode loads.
- * @param {number} panelTabId
- * @param {number} sourceId
- * @param {number} windowId
- */
-function returnToNativePanel (panelTabId, sourceId, windowId) {
-  if (sidebarAction && pushMode) {
-    openSidebar({ id: sourceId });
-    returnToSource(panelTabId, sourceId, 'opened').catch((error) => console.error('return to source failed', error));
-
-    return;
-  }
-  modeLoaded.then(async () => {
-    if (!nativePanel || !pushMode) {
-      return returnToSource(panelTabId, sourceId, 'overlay');
-    }
-    noteOpen(sourceId, windowId);
-    const result = await chrome.tabs.update(sourceId, { active: true }).then(openTabSidePanel).then(() => 'opened', () => 'failed');
-
-    return returnToSource(panelTabId, sourceId, result);
-  }).catch((error) => console.error('return to source failed', error));
+function returnToNativePanel (panelTabId, sourceId) {
+  const firefoxOpen = sidebarAction && pushMode ? openSidebar({ id: sourceId }) : undefined;
+  modeLoaded.then(() => returnChat(panelTabId, sourceId, {
+    sidebar: pushMode,
+    prepare: (source) => noteOpen(source.id, source.windowId),
+    openNative: async (source) => firefoxOpen ?? (nativePanel && openTabSidePanel(source).then(() => true)),
+    openOverlay: (id) => runOverlay(id, 'open'),
+  })).catch((error) => console.error('return to source failed', error));
 }
 
 /**
@@ -351,7 +311,7 @@ function toggleSidebar (tab) {
 
   const sourceId = tabPanelSource(tab.url);
   if (sourceId !== null) {
-    returnToNativePanel(tab.id, sourceId, tab.windowId);
+    returnToNativePanel(tab.id, sourceId);
 
     return;
   }
@@ -442,7 +402,9 @@ async function showOverlay (tabId) {
   if (!tab || !canHostOverlay(tab.url) || !hostsOverlay()) {
     return false;
   }
-  await runOverlay(tabId, 'open');
+  if (!await runOverlay(tabId, 'open')) {
+    return false;
+  }
   if (nativePanel) {
     await syncTabPanel(tab);
   }
@@ -460,14 +422,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const params = new URL(sender.url).searchParams;
     const target = params.get('source') ?? params.get('tab');
     if (target) {
-      noteOpen(Number(target), sender.tab?.windowId);
+      noteOpen(Number(target), message.sourceWindowId ?? sender.tab?.windowId);
     }
   } else if (message?.type === 'overlay-state' && sender.tab?.id !== undefined) {
     markTab(sender.tab.id, message.open);
   } else if (message?.type === 'open-in-tab' && Number.isInteger(message.tabId)) {
     openInTab(message.tabId).catch((error) => console.error('open in tab failed', error));
-  } else if (message?.type === 'return-to-source' && sender.tab?.id !== undefined && tabPanelSource(sender.url) !== null) {
-    returnToSource(sender.tab.id, tabPanelSource(sender.url), message.result).catch((error) => console.error('return to source failed', error));
   }
 });
 

@@ -1,3 +1,4 @@
+import { returnChat } from './chat-return.js';
 import { t } from './i18n.js';
 import { createDropdown } from './dropdown.js';
 import { boundTab, embedded, postToHost, sidePanel } from './panel-dom.js';
@@ -30,31 +31,28 @@ chrome.storage.onChanged.addListener((changes) => {
  * @returns {Promise<void>}
  */
 async function openSidePanel (tabId) {
-  chrome.runtime.sendMessage({ type: 'opening-side-panel' }).catch(() => {});
-  if (sourceTabId !== null) {
-    await chrome.tabs.update(tabId, { active: true });
-  }
   await chrome.sidePanel.setOptions({ tabId, path: `panel.html?tab=${tabId}`, enabled: true });
   await chrome.sidePanel.open({ tabId });
 }
 
 /**
- * Reopen the browser's native panel on a tab panel's source tab in Sidebar mode and tell the background to hand over; the call must run inside the key or click that asked for it, and on Firefox before any await.
+ * Start Firefox's sidebar inside the key gesture before looking up the chat tab.
  * @returns {Promise<void>}
  */
 export async function returnToNativePanel () {
-  let result = 'overlay';
-  if (storedMode === 'push' && sourceTabId !== null) {
-    if (firefoxSidebar) {
-      const { sidebarAction } = globalThis.browser;
-      sidebarAction.setPanel({ tabId: sourceTabId, panel: `panel.html?tab=${sourceTabId}` }).catch(() => {});
-      sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
-      result = 'opened';
-    } else if (chrome.sidePanel?.open) {
-      result = await openSidePanel(sourceTabId).then(() => 'opened', () => 'failed');
-    }
+  let firefoxOpen;
+  if (storedMode === 'push' && firefoxSidebar) {
+    const { sidebarAction } = globalThis.browser;
+    sidebarAction.setPanel({ tabId: sourceTabId, panel: `panel.html?tab=${sourceTabId}` }).catch(() => {});
+    firefoxOpen = sidebarAction.open().then(() => true, () => false);
   }
-  await chrome.runtime.sendMessage({ type: 'return-to-source', result }).catch(() => {});
+  const chat = await chrome.tabs.getCurrent();
+  await returnChat(chat.id, sourceTabId, {
+    sidebar: storedMode === 'push',
+    prepare: (source) => chrome.runtime.sendMessage({ type: 'opening-side-panel', sourceWindowId: source.windowId }).catch(() => {}),
+    openNative: async (source) => firefoxOpen ?? (Boolean(chrome.sidePanel) && openSidePanel(source.id).then(() => true)),
+    openOverlay: (tabId) => chrome.runtime.sendMessage({ type: 'show-overlay', tabId }),
+  }).catch((error) => console.error('return to source failed', error));
 }
 
 /**
@@ -100,6 +98,7 @@ export async function mountModeSwitcher () {
       postToHost({ type: 'margin:close' });
     } else if (mode === 'push' && embedded && chrome.sidePanel?.open) {
       try {
+        chrome.runtime.sendMessage({ type: 'opening-side-panel' }).catch(() => {});
         await openSidePanel(boundTab);
         postToHost({ type: 'margin:close' });
       } catch (error) {

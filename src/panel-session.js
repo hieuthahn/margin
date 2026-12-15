@@ -28,7 +28,9 @@ export async function connectToBackground () {
   backgroundPort = port;
   port.postMessage({ type: 'panel-ready', windowId, embedded, tab: boundTab, visible: document.visibilityState === 'visible' });
   port.onMessage.addListener((message) => {
-    if (message?.type === 'close') {
+    if (message?.type === 'close' && message.confirm !== undefined) {
+      port.postMessage({ type: 'confirm-close', confirm: message.confirm, visible: document.visibilityState === 'visible' });
+    } else if (message?.type === 'close') {
       closePanel(false);
     }
   });

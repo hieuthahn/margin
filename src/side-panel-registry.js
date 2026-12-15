@@ -4,13 +4,14 @@ const DOUBLE_CLICK_MS = 500;
 const OWN_CLOSES_KEY = 'sidePanelOwnCloses';
 let ownClosesSaved = Promise.resolve(false);
 let openSequence = 0;
+let closeSequence = 0;
 const lastOpen = new Map();
 const windowOpens = new Map();
 
-/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: symbol, tab: number | null, windowId: number }>} */
+/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: number, closeAt?: number, tab: number | null, windowId: number }>} */
 export const openPanels = new Map();
 
-/** @type {Map<string, { at: number, tabId: number, windowId: number, shown: boolean, close: boolean, sequence: number, timer?: ReturnType<typeof setTimeout> }>} */
+/** @type {Map<string, { at: number, tabId: number, windowId: number, shown: boolean, close: boolean, sequence: number, documentId?: string, timer?: ReturnType<typeof setTimeout> }>} */
 const pendingOpens = new Map();
 
 /**
@@ -26,7 +27,7 @@ export function panelKey (windowId, tabId) {
 /**
  * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
  * @param {string} key
- * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: symbol, tab: number | null, windowId: number } | undefined}
+ * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: number, closeAt?: number, tab: number | null, windowId: number } | undefined}
  */
 export function shownPanel (key) {
   const registered = openPanels.get(key);
@@ -79,11 +80,11 @@ async function closeSibling (tabId, windowId, sequence) {
 
 async function listedPanels () {
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] }).catch(() => []);
-  const tabs = new Set();
-  for (const { documentUrl } of contexts) {
+  const tabs = new Map();
+  for (const { documentUrl, documentId } of contexts) {
     const tab = documentUrl && new URL(documentUrl).searchParams.get('tab');
     if (tab && Number.isInteger(Number(tab))) {
-      tabs.add(Number(tab));
+      tabs.set(Number(tab), documentId);
     }
   }
 
@@ -94,7 +95,7 @@ async function closeOtherSidePanels (source, sequence) {
   if (windowOpens.get(source.windowId) > sequence) {
     return;
   }
-  const tabs = await listedPanels();
+  const tabs = new Set((await listedPanels()).keys());
   for (const open of openPanels.values()) {
     if (!open.embedded && Number.isInteger(open.tab)) {
       tabs.add(open.tab);
@@ -120,6 +121,10 @@ function recordOpen (tabId, windowId) {
   }
 }
 
+export function panelRevision (tabId) {
+  return lastOpen.get(tabId);
+}
+
 export function noteOpen (tabId, windowId) {
   if (Number.isInteger(tabId)) {
     dropPending(panelKey(windowId, tabId));
@@ -127,9 +132,9 @@ export function noteOpen (tabId, windowId) {
   }
 }
 
-function dismiss (open) {
+function dismiss (open, confirm) {
   try {
-    open.port.postMessage({ type: 'close' });
+    open.port.postMessage({ type: 'close', confirm });
   } catch {
     // noop
   }
@@ -151,27 +156,41 @@ export function closeRegisteredPanel (open, inSidebarMode, { announced = false, 
   if (announced) {
     return;
   }
+  const closing = ++closeSequence;
+  open.closing = closing;
+  open.closeAt = sequence;
   // Ardia's native close affects the whole window. Only an immediate Sidebar toggle owns that scope.
   if (pending || sidebar !== true) {
-    dismiss(open);
+    dismiss(open, closing);
 
     return;
   }
-  const closing = Symbol();
-  open.closing = closing;
-  chrome.sidePanel.close({ tabId: open.tab }).catch(() => {
-    const key = panelKey(open.windowId, open.tab);
-    if (openPanels.get(key) !== open || open.closing !== closing) {
-      return;
-    }
-    open.closing = undefined;
-    if (lastOpen.get(open.tab) > sequence && !dropPending(key)?.close) {
+  chrome.sidePanel.close({ tabId: open.tab }).catch(() => confirmPanelClose(open, closing));
+}
+
+export function confirmPanelClose (open, closing, visible = true) {
+  const key = panelKey(open.windowId, open.tab);
+  if (openPanels.get(key) !== open || open.closing !== closing) {
+    return;
+  }
+  open.closing = undefined;
+  if (lastOpen.get(open.tab) > open.closeAt && !pendingOpens.get(key)?.close) {
+    if (visible) {
+      dropPending(key);
       open.visible = true;
       markOwnClose(open.tab, false);
-    } else {
-      dismiss(open);
     }
-  });
+  } else {
+    open.visible = false;
+    dismiss(open);
+  }
+}
+
+export function finishOpening (key, open, inSidebarMode) {
+  const pending = dropPending(key);
+  if (pending?.close && (!pending.documentId || pending.documentId === open.port.sender?.documentId)) {
+    closeRegisteredPanel(open, inSidebarMode, { pending });
+  }
 }
 
 export function registerPanel (port, message) {
@@ -211,6 +230,20 @@ export async function sidePanelStatus (key, tabId) {
   return listed ? 'loading' : 'gone';
 }
 
+async function checkPending (key, entry) {
+  entry.timer = undefined;
+  if (!entry.close) {
+    dropPending(key, entry);
+  } else if (entry.shown) {
+    const panels = await listedPanels();
+    if (!panels.has(entry.tabId) || openPanels.has(key)) {
+      dropPending(key, entry);
+    } else {
+      entry.documentId = panels.get(entry.tabId);
+    }
+  }
+}
+
 /**
  * Remember a side panel open until the panel connects, so a click meanwhile closes it instead of opening again.
  * @param {{ windowId: number, id?: number }} tab
@@ -221,15 +254,14 @@ export function trackOpen (tab, opening) {
   const key = panelKey(tab.windowId, tab.id);
   noteOpen(tab.id, tab.windowId);
   const entry = { at: Date.now(), tabId: tab.id, windowId: tab.windowId, shown: false, close: false, sequence: openSequence };
-  entry.timer = setTimeout(() => {
-    if (!entry.close) {
-      dropPending(key, entry);
-    }
-  }, PENDING_OPEN_MS);
+  entry.timer = setTimeout(() => checkPending(key, entry), PENDING_OPEN_MS);
   pendingOpens.set(key, entry);
 
   return opening.then(() => {
     entry.shown = true;
+    if (entry.close && !entry.timer && pendingOpens.get(key) === entry) {
+      entry.timer = setTimeout(() => checkPending(key, entry), PENDING_OPEN_MS);
+    }
   }, (error) => {
     dropPending(key, entry);
     if (!entry.close) {
