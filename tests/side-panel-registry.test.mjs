@@ -57,7 +57,7 @@ function fakeBrowser ({ listed = [], refuse = [] } = {}) {
     runtime: { getContexts: async () => listed.map((documentUrl) => ({ documentUrl })) },
     sidePanel: {
       onClosed: { addListener: (listener) => { chrome.sidePanel.reportClose = listener; } },
-      onOpened: { addListener: () => {} },
+      onOpened: { addListener: (listener) => { chrome.sidePanel.reportOpen = listener; } },
       close: async ({ tabId }) => {
         closed.push(tabId);
         if (refuse.includes(tabId)) {
@@ -144,4 +144,94 @@ test('removing a tab forgets an unfinished open even when the browser never repl
   await trackOpen({ id: 71, windowId: 1 }, Promise.resolve());
   chrome.tabs.removeTab(71, { windowId: 1 });
   assert.equal(flipPending('tab:71'), false);
+});
+
+test('a browser reopen during a close wins even without a toolbar click', async () => {
+  const { closed } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=82'] });
+  watchSidePanels(() => true);
+  const closing = closeSidePanelEverywhere(81);
+  await chrome.sidePanel.reportOpen({ windowId: 1, tabId: 82 });
+  await closing;
+  assert.deepEqual(closed, []);
+});
+
+test('an own close reported before the source lookup finishes runs once and consumes its mark', async () => {
+  const { closed, session } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=92'] });
+  watchSidePanels(() => true);
+  const closing = closeSidePanelEverywhere(91);
+  await chrome.sidePanel.reportClose({ tabId: 91, windowId: 1 });
+  await closing;
+  assert.deepEqual(closed, [92]);
+  assert.deepEqual(session.sidePanelOwnCloses, [92]);
+});
+
+test('a native close reads the tab before the user switches and stays in its window', async () => {
+  const { closed } = fakeBrowser({ listed: [102, 103].map((id) => 'chrome-extension://id/panel.html?tab=' + id) });
+  watchSidePanels(() => true);
+  let active = true;
+  chrome.tabs.get = async (id) => ({ id, windowId: id === 103 ? 2 : 1, active, discarded: id === 102 });
+  const closing = chrome.sidePanel.reportClose({ tabId: 101, windowId: 1 });
+  active = false;
+  await closing;
+  assert.deepEqual(closed, [102]);
+});
+
+test('a cold worker waits for the saved mode before propagating a native close', async () => {
+  const { closed, session } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=112'] });
+  const mode = Promise.withResolvers();
+  watchSidePanels(() => mode.promise);
+  const closing = chrome.sidePanel.reportClose({ tabId: 111, windowId: 1 });
+  await settle();
+  mode.resolve(false);
+  await closing;
+  assert.deepEqual(closed, []);
+  assert.deepEqual(session, {});
+});
+
+test('a rejected close for a removed tab only dismisses its own surviving port', async () => {
+  const { closed } = fakeBrowser({ refuse: [121] });
+  watchSidePanels(() => true);
+  const messages = [];
+  for (const tab of [121, 122]) {
+    const port = { postMessage: (message) => messages.push([tab, message.type]) };
+    openPanels.set('tab:' + tab, { tab, embedded: false, visible: true, port });
+  }
+  await chrome.tabs.removeTab(121, { windowId: 1 });
+  assert.deepEqual(closed, [121]);
+  assert.deepEqual(messages, [[121, 'close']]);
+  assert.deepEqual([...openPanels.keys()], ['tab:122']);
+  openPanels.clear();
+});
+
+test('removing a tab before the browser answers cannot leave a phantom toggle', async () => {
+  fakeBrowser();
+  watchSidePanels(() => true);
+  const opening = Promise.withResolvers();
+  const tracked = trackOpen({ id: 131, windowId: 1 }, opening.promise);
+  await chrome.tabs.removeTab(131, { windowId: 1 });
+  assert.equal(flipPending('tab:131'), false);
+  opening.resolve();
+  await tracked;
+  assert.equal(flipPending('tab:131'), false);
+});
+
+test('a new open during the session write leaves a sibling open and unmarked', async () => {
+  const { closed, session } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=142'] });
+  const writing = Promise.withResolvers();
+  const saved = Promise.withResolvers();
+  chrome.storage.session.set = async (values) => {
+    if (values.sidePanelOwnCloses.includes(142)) {
+      writing.resolve();
+      await saved.promise;
+    }
+    Object.assign(session, values);
+  };
+  const closing = closeSidePanelEverywhere(141);
+  await writing.promise;
+  await trackOpen({ id: 142, windowId: 1 }, Promise.resolve());
+  saved.resolve();
+  await closing;
+  dropPending('tab:142');
+  assert.deepEqual(closed, []);
+  assert.deepEqual(session.sidePanelOwnCloses, [141]);
 });

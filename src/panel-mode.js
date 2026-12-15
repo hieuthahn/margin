@@ -26,11 +26,16 @@ chrome.storage.onChanged.addListener((changes) => {
 
 /**
  * Bind the browser's side panel to this tab and open it; the call must run inside the click that asked for it.
+ * @param {number} tabId
  * @returns {Promise<void>}
  */
-async function openSidePanel () {
-  await chrome.sidePanel.setOptions({ tabId: boundTab, path: `panel.html?tab=${boundTab}`, enabled: true });
-  await chrome.sidePanel.open({ tabId: boundTab });
+async function openSidePanel (tabId) {
+  chrome.runtime.sendMessage({ type: 'opening-side-panel' }).catch(() => {});
+  if (sourceTabId !== null) {
+    await chrome.tabs.update(tabId, { active: true });
+  }
+  await chrome.sidePanel.setOptions({ tabId, path: `panel.html?tab=${tabId}`, enabled: true });
+  await chrome.sidePanel.open({ tabId });
 }
 
 /**
@@ -46,8 +51,7 @@ export async function returnToNativePanel () {
       sidebarAction.open().catch((error) => console.error('sidebar open failed', error));
       nativeOpened = true;
     } else if (chrome.sidePanel?.open) {
-      nativeOpened = await chrome.sidePanel.setOptions({ tabId: sourceTabId, path: `panel.html?tab=${sourceTabId}`, enabled: true })
-        .then(() => chrome.sidePanel.open({ tabId: sourceTabId }))
+      nativeOpened = await openSidePanel(sourceTabId)
         .then(() => true, () => false);
     }
   }
@@ -97,7 +101,7 @@ export async function mountModeSwitcher () {
       postToHost({ type: 'margin:close' });
     } else if (mode === 'push' && embedded && chrome.sidePanel?.open) {
       try {
-        await openSidePanel();
+        await openSidePanel(boundTab);
         postToHost({ type: 'margin:close' });
       } catch (error) {
         console.error('side panel failed to open', error);

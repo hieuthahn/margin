@@ -2,7 +2,7 @@ import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
-import { closeSidePanelEverywhere, dropPending, expectSidePanelClose, flipPending, openPanels, panelKey, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
+import { closeRegisteredPanel, dropPending, expectSidePanelClose, flipPending, noteOpen, openPanels, panelKey, registerPanel, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
 import { watchTombstones } from './tombstone-sweeper.js';
 
@@ -144,7 +144,15 @@ function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
   }, delay));
 }
 
-watchSidePanels(() => pushMode);
+const inSidebarMode = () => modeLoaded.then(() => pushMode);
+watchSidePanels(inSidebarMode);
+
+function finishOpening (key, open) {
+  const pending = dropPending(key);
+  if (pending?.close) {
+    closeRegisteredPanel(open, inSidebarMode, { pending });
+  }
+}
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {
@@ -154,20 +162,18 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
       const key = panelKey(message.windowId, message.tab);
-      openPanels.set(key, { port, embedded: message.embedded !== false, visible: message.visible !== false, tab: message.tab });
-      if (dropPending(key)?.close) {
-        port.postMessage({ type: 'close' });
-        closeEverywhere(openPanels.get(key));
-      }
-    } else if (message?.type === 'panel-closing') {
-      closeEverywhere([...openPanels.values()].find((open) => open.port === port));
-    } else if (message?.type === 'panel-visibility') {
+      finishOpening(key, registerPanel(port, message));
+    } else if (message?.type === 'panel-closing' || message?.type === 'panel-visibility') {
       for (const [key, open] of openPanels) {
-        if (open.port === port) {
+        if (open.port !== port) {
+          continue;
+        }
+        if (message.type === 'panel-closing') {
+          closeRegisteredPanel(open, inSidebarMode, { announced: true });
+        } else {
           open.visible = message.visible !== false;
-          if (open.visible && dropPending(key)?.close) {
-            port.postMessage({ type: 'close' });
-            closeEverywhere(open);
+          if (open.visible) {
+            finishOpening(key, open);
           }
         }
       }
@@ -184,17 +190,6 @@ chrome.runtime.onConnect.addListener((port) => {
     }
   });
 });
-
-/**
- * In Sidebar mode, close every other tab's side panel along with one the user closes, once a cold worker knows the mode.
- * @param {{ embedded: boolean, tab: number | null } | undefined} open
- */
-function closeEverywhere (open) {
-  if (nativePanel && open?.embedded === false && Number.isInteger(open.tab)) {
-    open.visible = false;
-    modeLoaded.then(() => pushMode && closeSidePanelEverywhere(open.tab));
-  }
-}
 
 /**
  * Read the ids of tabs whose in-page sidebar is open.
@@ -270,7 +265,9 @@ async function returnToSource (panelTabId, sourceId, nativeOpened = false) {
   if (!source) {
     return;
   }
-  await chrome.tabs.update(sourceId, { active: true });
+  if (!source.active) {
+    await chrome.tabs.update(sourceId, { active: true });
+  }
   if (!nativeOpened && canHostOverlay(source.url)) {
     await runOverlay(sourceId, 'open');
   }
@@ -309,8 +306,9 @@ function returnToNativePanel (panelTabId, sourceId) {
 
     return;
   }
+  noteOpen(sourceId);
   const reopened = nativePanel
-    ? modeLoaded.then(() => pushMode && chrome.tabs.get(sourceId).then(openTabSidePanel).then(() => true, () => false))
+    ? modeLoaded.then(() => pushMode && chrome.tabs.update(sourceId, { active: true }).then(openTabSidePanel).then(() => true, () => false))
     : Promise.resolve(false);
   reopened.then((opened) => returnToSource(panelTabId, sourceId, opened)).catch((error) => console.error('return to source failed', error));
 }
@@ -352,8 +350,7 @@ function toggleSidebar (tab) {
     return;
   }
   if (open) {
-    open.port.postMessage({ type: 'close' });
-    closeEverywhere(open);
+    closeRegisteredPanel(open, inSidebarMode);
 
     return;
   }
@@ -446,7 +443,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     return true;
   }
-  if (message?.type === 'overlay-state' && sender.tab?.id !== undefined) {
+  if (message?.type === 'opening-side-panel' && sender.url?.startsWith(chrome.runtime.getURL('panel.html?'))) {
+    const params = new URL(sender.url).searchParams;
+    noteOpen(Number(params.get('source') ?? params.get('tab')));
+  } else if (message?.type === 'overlay-state' && sender.tab?.id !== undefined) {
     markTab(sender.tab.id, message.open);
   } else if (message?.type === 'open-in-tab' && Number.isInteger(message.tabId)) {
     openInTab(message.tabId).catch((error) => console.error('open in tab failed', error));

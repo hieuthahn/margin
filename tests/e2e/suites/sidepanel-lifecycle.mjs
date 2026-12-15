@@ -42,7 +42,8 @@ ok('an icon click followed immediately by the shortcut requests one reopen', ope
 if (opens === 1) {
   await h.grantOpen(0);
   await pause(500);
-  ok('the reopened panel stays visible', Boolean(await h.sidePanelFor(id)));
+  const reopened = await h.sidePanelFor(id);
+  ok('the reopened panel stays visible', reopened && await visible(await h.attach(reopened.targetId)));
 }
 
 const orphan = await openPanel(id);
@@ -51,5 +52,19 @@ await sw.evaluate(async (tabId) => {
   chrome.tabs.onRemoved.dispatch(tabId, { windowId, isWindowClosing: false });
 }, id);
 ok('a panel that outlives its removed tab closes itself', await h.waitFor(async () => !(await visible(orphan)), 2000));
+const late = await sw.evaluate(async (tabId) => {
+  const { windowId } = await chrome.tabs.get(tabId);
+  await chrome.tabs.remove(tabId);
+
+  return { windowId, tab: tabId };
+}, id);
+const dismissed = await h.helper.evaluate((source) => new Promise((resolve) => {
+  const port = chrome.runtime.connect({ name: 'margin-panel' });
+  port.onMessage.addListener((message) => resolve(message.type === 'close'));
+  port.postMessage({ type: 'panel-ready', ...source, embedded: false, visible: true });
+  setTimeout(resolve, 1500, false);
+}), late);
+ok('a ready message delivered after the tab was removed is dismissed', dismissed);
+ok('an orphan registration leaves the other window open', await visible(second));
 await h.close();
 process.exit(0);

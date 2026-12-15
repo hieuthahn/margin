@@ -6,11 +6,11 @@ let ownClosesSaved = Promise.resolve(false);
 let openSequence = 0;
 const lastOpen = new Map();
 
-/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null }>} */
+/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null, windowId: number }>} */
 export const openPanels = new Map();
 
 
-/** @type {Map<string, { at: number, shown: boolean, close: boolean, timer?: ReturnType<typeof setTimeout> }>} */
+/** @type {Map<string, { at: number, tabId: number, shown: boolean, close: boolean, sequence: number, timer?: ReturnType<typeof setTimeout> }>} */
 const pendingOpens = new Map();
 
 /**
@@ -26,7 +26,7 @@ export function panelKey (windowId, tabId) {
 /**
  * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
  * @param {string} key
- * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null } | undefined}
+ * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, tab: number | null, windowId: number } | undefined}
  */
 export function shownPanel (key) {
   const registered = openPanels.get(key);
@@ -77,31 +77,96 @@ async function closeSibling (tabId, windowId, sequence) {
   }
 }
 
-async function closeOtherSidePanels (source, sequence) {
+async function listedPanels () {
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] }).catch(() => []);
   const tabs = new Set();
   for (const { documentUrl } of contexts) {
     const tab = documentUrl && new URL(documentUrl).searchParams.get('tab');
-    if (tab) {
+    if (tab && Number.isInteger(Number(tab))) {
       tabs.add(Number(tab));
     }
   }
+
+  return tabs;
+}
+
+async function closeOtherSidePanels (source, sequence) {
+  const tabs = await listedPanels();
   for (const open of openPanels.values()) {
-    if (!open.embedded) {
+    if (!open.embedded && Number.isInteger(open.tab)) {
       tabs.add(open.tab);
     }
   }
   tabs.delete(source.id);
-  await Promise.all([...tabs].filter(Number.isInteger).map((id) => closeSibling(id, source.windowId, sequence)));
+  await Promise.all([...tabs].map((id) => closeSibling(id, source.windowId, sequence)));
 }
 
-export async function closeSidePanelEverywhere (tabId) {
-  const sequence = openSequence;
+export async function closeSidePanelEverywhere (tabId, { sequence = openSequence, inSidebarMode = () => true, windowId } = {}) {
+  const marking = expectSidePanelClose(tabId);
   const source = await chrome.tabs.get(tabId).catch(() => undefined);
-  if (source) {
-    await expectSidePanelClose(tabId);
-    await closeOtherSidePanels(source, sequence);
+  await marking;
+  if ((source || Number.isInteger(windowId)) && await inSidebarMode()) {
+    await closeOtherSidePanels(source ?? { id: tabId, windowId }, sequence);
   }
+}
+
+export function noteOpen (tabId) {
+  if (Number.isInteger(tabId)) {
+    lastOpen.set(tabId, ++openSequence);
+  }
+}
+
+function dismiss (open) {
+  try {
+    open.port.postMessage({ type: 'close' });
+  } catch {
+    // noop
+  }
+}
+
+export function closeRegisteredPanel (open, inSidebarMode, { announced = false, pending } = {}) {
+  const sequence = pending?.sequence ?? openSequence;
+  if (!chrome.sidePanel || open.embedded || !Number.isInteger(open.tab)) {
+    if (!announced) {
+      dismiss(open);
+    }
+
+    return;
+  }
+  open.visible = false;
+  closeSidePanelEverywhere(open.tab, { sequence, inSidebarMode, windowId: open.windowId });
+  if (announced) {
+    return;
+  }
+  if (pending) {
+    // Ardia closes the whole window's sidebar on a native close, including newer panels.
+    dismiss(open);
+
+    return;
+  }
+  chrome.sidePanel.close({ tabId: open.tab }).catch(() => {
+    if ((lastOpen.get(open.tab) ?? 0) <= sequence) {
+      dismiss(open);
+    }
+  });
+}
+
+export function registerPanel (port, message) {
+  const { windowId, tab } = message;
+  const key = panelKey(windowId, tab);
+  const open = { port, windowId, tab, embedded: message.embedded !== false, visible: message.visible !== false };
+  openPanels.set(key, open);
+  if (!open.embedded && chrome.sidePanel && Number.isInteger(tab)) {
+    chrome.tabs.get(tab).catch(() => {
+      if (openPanels.get(key) === open) {
+        openPanels.delete(key);
+        dropPending(key);
+        dismiss(open);
+      }
+    });
+  }
+
+  return open;
 }
 
 /**
@@ -111,8 +176,7 @@ export async function closeSidePanelEverywhere (tabId) {
  * @returns {Promise<'registered' | 'opening' | 'loading' | 'gone'>}
  */
 export async function sidePanelStatus (key, tabId) {
-  const contexts = await chrome.runtime.getContexts?.({ contextTypes: ['SIDE_PANEL'] }).catch(() => undefined);
-  const listed = contexts?.some((context) => new URL(context.documentUrl).searchParams.get('tab') === String(tabId)) ?? false;
+  const listed = (await listedPanels()).has(tabId);
   if (openPanels.has(key)) {
     return 'registered';
   }
@@ -131,9 +195,9 @@ export async function sidePanelStatus (key, tabId) {
  */
 export function trackOpen (tab, opening) {
   const key = panelKey(tab.windowId, tab.id);
-  lastOpen.set(tab.id, ++openSequence);
+  noteOpen(tab.id);
   clearTimeout(pendingOpens.get(key)?.timer);
-  const entry = { at: Date.now(), shown: false, close: false };
+  const entry = { at: Date.now(), tabId: tab.id, shown: false, close: false, sequence: openSequence };
   entry.timer = setTimeout(() => dropPending(key, entry), PENDING_OPEN_MS);
   pendingOpens.set(key, entry);
 
@@ -151,7 +215,7 @@ export function trackOpen (tab, opening) {
  * Forget a pending open, unless a newer open replaced it.
  * @param {string} key
  * @param {object} [entry] the open to forget; any when left out
- * @returns {{ close: boolean } | undefined} the open forgotten
+ * @returns {{ close: boolean, sequence: number } | undefined} the open forgotten
  */
 export function dropPending (key, entry = pendingOpens.get(key)) {
   if (entry === undefined || pendingOpens.get(key) !== entry) {
@@ -174,6 +238,11 @@ export function flipPending (key) {
     return false;
   }
   pending.close = !pending.close;
+  if (pending.close) {
+    pending.sequence = openSequence;
+  } else {
+    noteOpen(pending.tabId);
+  }
 
   return true;
 }
@@ -191,12 +260,7 @@ async function retireTabPanel (tabId, { windowId }) {
   try {
     await chrome.sidePanel.close({ tabId });
   } catch {
-    // Ardia can keep the panel visible after the browser no longer accepts its tab ID.
-    try {
-      open.port.postMessage({ type: 'close' });
-    } catch {
-      // noop
-    }
+    dismiss(open);
   }
 }
 
@@ -210,14 +274,22 @@ export function watchSidePanels (inSidebarMode) {
     if (pendingOpens.get(key)?.shown) {
       dropPending(key);
     }
-    if (await markOwnClose(tabId, false) || !inSidebarMode()) {
-      return;
-    }
-    const source = await chrome.tabs.get(tabId).catch(() => undefined);
-    if (source?.active && !source.discarded && !source.frozen && source.windowId === windowId) {
+    const [source, own] = await Promise.all([
+      chrome.tabs.get(tabId).catch(() => undefined),
+      markOwnClose(tabId, false),
+    ]);
+    if (!own && source?.active && !source.discarded && !source.frozen && source.windowId === windowId && await inSidebarMode()) {
       await closeOtherSidePanels(source, sequence);
     }
   });
-  chrome.sidePanel?.onOpened.addListener(({ tabId }) => markOwnClose(tabId, false));
+  chrome.sidePanel?.onOpened.addListener(({ windowId, tabId }) => {
+    if (!Number.isInteger(tabId)) {
+      return;
+    }
+    if (!pendingOpens.has(panelKey(windowId, tabId))) {
+      noteOpen(tabId);
+    }
+    return markOwnClose(tabId, false);
+  });
   chrome.tabs.onRemoved.addListener(retireTabPanel);
 }

@@ -35,13 +35,12 @@ export function suggestedShortcut () {
  * @returns {Promise<{ shortcut: string, usedAt: number, noticeHidden: boolean }>}
  */
 export async function readShortcut () {
-  const [commands, stored] = await Promise.all([
-    chrome.commands.getAll(),
+  const [shortcut, stored] = await Promise.all([
+    refreshToggleShortcut(),
     chrome.storage.local.get(['shortcutUsedAt', 'shortcutNoticeHidden']),
   ]);
-  const toggle = commands.find((command) => command.name === TOGGLE_COMMAND);
 
-  return { shortcut: formatShortcut(toggle?.shortcut ?? ''), usedAt: stored.shortcutUsedAt ?? 0, noticeHidden: Boolean(stored.shortcutNoticeHidden) };
+  return { shortcut: formatShortcut(shortcut), usedAt: stored.shortcutUsedAt ?? 0, noticeHidden: Boolean(stored.shortcutNoticeHidden) };
 }
 
 /**
@@ -101,4 +100,40 @@ export async function openShortcutSettings () {
     return;
   }
   await chrome.tabs.create({ url: SHORTCUTS_URL });
+}
+
+const SYMBOL_KEYS = Object.freeze({ '⌘': 'Command', '⌃': 'MacCtrl', '⌥': 'Alt', '⇧': 'Shift', '↑': 'Up', '↓': 'Down', '←': 'Left', '→': 'Right', ',': 'Comma', '.': 'Period', '␣': 'Space' });
+const MODIFIER_ORDER = Object.freeze(['Command', 'MacCtrl', 'Ctrl', 'Alt', 'Shift']);
+
+/**
+ * Rewrite a shortcut from the manifest or the browser's macOS symbols into one comparable form.
+ * @param {string} shortcut
+ * @returns {string}
+ */
+export function normalizeShortcut (shortcut) {
+  const tokens = shortcut.replace(/[⌘⌃⌥⇧]/gu, (symbol) => SYMBOL_KEYS[symbol] + '+').split('+');
+  const named = tokens.filter(Boolean).map((token) => (isMac() && token === 'Ctrl' ? 'Command' : SYMBOL_KEYS[token] ?? token));
+  const modifiers = MODIFIER_ORDER.filter((modifier) => named.includes(modifier));
+  const keys = named.filter((token) => !MODIFIER_ORDER.includes(token));
+
+  return [...modifiers, ...keys].join('+');
+}
+
+let toggleShortcut = suggestedShortcut();
+let assignedCombo = normalizeShortcut(toggleShortcut);
+
+export async function refreshToggleShortcut () {
+  try {
+    const toggle = (await chrome.commands.getAll()).find((command) => command.name === TOGGLE_COMMAND);
+    toggleShortcut = toggle?.shortcut ?? '';
+    assignedCombo = normalizeShortcut(toggleShortcut);
+  } catch {
+    // noop
+  }
+
+  return toggleShortcut;
+}
+
+export function toggleShortcutMatches (event) {
+  return assignedCombo !== '' && comboFromKeyEvent(event) === assignedCombo;
 }
