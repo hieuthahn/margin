@@ -191,6 +191,7 @@ chrome.runtime.onConnect.addListener((port) => {
  */
 function closeEverywhere (open) {
   if (nativePanel && open?.embedded === false && Number.isInteger(open.tab)) {
+    open.visible = false;
     modeLoaded.then(() => pushMode && closeSidePanelEverywhere(open.tab));
   }
 }

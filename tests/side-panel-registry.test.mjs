@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { closeSidePanelEverywhere, flipPending, openPanels, panelKey, trackOpen } from '../src/side-panel-registry.js';
+import { closeSidePanelEverywhere, flipPending, openPanels, panelKey, trackOpen, watchSidePanels, dropPending } from '../src/side-panel-registry.js';
 
 const refuse = () => {
   let reject;
@@ -50,8 +50,14 @@ function fakeBrowser ({ listed = [], refuse = [] } = {}) {
   const session = {};
   globalThis.chrome = {
     storage: { session: { get: async (key) => ({ [key]: session[key] }), set: async (values) => Object.assign(session, values) } },
+    tabs: {
+      get: async (id) => ({ id, windowId: 1, active: true }),
+      onRemoved: { addListener: (listener) => { chrome.tabs.removeTab = listener; } },
+    },
     runtime: { getContexts: async () => listed.map((documentUrl) => ({ documentUrl })) },
     sidePanel: {
+      onClosed: { addListener: (listener) => { chrome.sidePanel.reportClose = listener; } },
+      onOpened: { addListener: () => {} },
       close: async ({ tabId }) => {
         closed.push(tabId);
         if (refuse.includes(tabId)) {
@@ -98,4 +104,44 @@ test('a refused close keeps the own-close mark an earlier close of the same tab 
   await settle();
   assert.deepEqual(session.sidePanelOwnCloses.sort(), [41, 43]);
   openPanels.clear();
+});
+
+test('unloading an inactive, sleeping or frozen tab cannot dismiss the panel in use', async () => {
+  const { closed, session } = fakeBrowser({ listed: ['chrome-extension://id/panel.html?tab=55'] });
+  watchSidePanels(() => true);
+  for (const state of [{ active: false }, { discarded: true }, { frozen: true }]) {
+    chrome.tabs.get = async (id) => ({ id, windowId: 1, active: true, ...(id === 51 ? state : {}) });
+    chrome.sidePanel.reportClose({ tabId: 51, windowId: 1 });
+    await settle();
+  }
+  assert.deepEqual(closed, []);
+  assert.deepEqual(session, {});
+});
+
+test('a new open wins while the previous close waits for the browser panel list', async () => {
+  const { closed, session } = fakeBrowser();
+  const { promise, resolve } = Promise.withResolvers();
+  const requested = Promise.withResolvers();
+  chrome.runtime.getContexts = () => {
+    requested.resolve();
+
+    return promise;
+  };
+  const closing = closeSidePanelEverywhere(61);
+  await requested.promise;
+  await trackOpen({ id: 62, windowId: 1 }, Promise.resolve());
+  resolve([{ documentUrl: 'chrome-extension://id/panel.html?tab=62' }]);
+  await closing;
+  await settle();
+  dropPending('tab:62');
+  assert.deepEqual(closed, []);
+  assert.deepEqual(session.sidePanelOwnCloses, [61]);
+});
+
+test('removing a tab forgets an unfinished open even when the browser never replies', async () => {
+  fakeBrowser();
+  watchSidePanels(() => true);
+  await trackOpen({ id: 71, windowId: 1 }, Promise.resolve());
+  chrome.tabs.removeTab(71, { windowId: 1 });
+  assert.equal(flipPending('tab:71'), false);
 });

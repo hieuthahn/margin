@@ -24,6 +24,11 @@ document.addEventListener('visibilitychange', () => {
  */
 export async function connectToBackground () {
   const { id: windowId } = await chrome.windows.getCurrent();
+  if (sidePanel && chrome.sidePanel && !await chrome.tabs.get(boundTab).catch(() => undefined)) {
+    window.close();
+
+    return;
+  }
   const port = chrome.runtime.connect({ name: 'margin-panel' });
   backgroundPort = port;
   port.postMessage({ type: 'panel-ready', windowId, embedded, tab: boundTab, visible: document.visibilityState === 'visible' });

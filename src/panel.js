@@ -7,7 +7,7 @@ import { closeMenu, handleMenuKey, pasteFiles, updateMenu } from './panel-compos
 import { clearQueue, closePanel, syncOnboardingLock, updateSendState } from './panel-session.js';
 import { createDropdown } from './dropdown.js';
 import { EFFORT_OPTIONS, effortOptions, saveSettings } from './settings.js';
-import { openShortcutSettings } from './shortcut.js';
+import { comboFromKeyEvent, openShortcutSettings } from './shortcut.js';
 import { renderRoleAsk, renderShortcutNotice, renderToolTips } from './panel-notices.js';
 import { sourceTabId } from './source-tab.js';
 import { refreshBar, refreshPageTab, refreshSkills } from './panel-bar.js';
@@ -129,7 +129,7 @@ state.onboarding = mountOnboarding({
 wireThreadAndComposer();
 wireBarAndTools();
 document.addEventListener('keydown', (event) => {
-  if (!embedded && event.altKey && event.code === 'KeyM') {
+  if (!embedded && !event.repeat && !event.isComposing && !event.defaultPrevented && comboFromKeyEvent(event) === 'Alt+M') {
     event.preventDefault();
     if (sourceTabId === null) {
       closePanel();
