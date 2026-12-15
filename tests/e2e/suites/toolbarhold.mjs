@@ -21,7 +21,8 @@ await context.addInitScript(() => {
   };
   requestAnimationFrame(sample);
 });
-for (const query of ['tab=1', 'embedded=1&tab=1']) {
+const sourceId = await sw.evaluate(async () => (await chrome.tabs.create({ url: 'about:blank', active: false })).id);
+for (const query of [`tab=${sourceId}`, `embedded=1&tab=${sourceId}`]) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

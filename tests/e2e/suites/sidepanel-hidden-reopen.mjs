@@ -23,9 +23,17 @@ const showAs = (visibility) => h.evalIn(session, `(() => {
 await h.evalIn(session, `window.close = () => { window.closeCalls = (window.closeCalls ?? 0) + 1; }`);
 await showAs('visible');
 await new Promise((resolve) => setTimeout(resolve, 300));
+await sw.evaluate(() => {
+  globalThis.refused = [];
+  chrome.sidePanel.close = async ({ tabId }) => {
+    globalThis.refused.push(tabId);
+    throw new Error('Native close refused');
+  };
+});
 const opensWhileShown = await sw.evaluate(() => globalThis.openCalls.length);
 await h.toggle(id);
 const closedFromToolbar = await h.waitFor(() => h.evalIn(session, 'window.closeCalls === 1'), 2000);
+ok('the browser refused the native close for the shown tab', await sw.evaluate((tab) => globalThis.refused.length === 1 && globalThis.refused[0] === tab, id));
 ok('a toolbar click on a shown side panel closes it instead of opening another', closedFromToolbar && await sw.evaluate(() => globalThis.openCalls.length) === opensWhileShown);
 
 await h.evalIn(session, `document.getElementById('close-panel').click()`);
