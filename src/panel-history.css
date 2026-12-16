@@ -131,18 +131,12 @@ kbd {
 }
 
 .history-list {
-  --mark: oklch(93% 0.09 95);
+  --mark: light-dark(oklch(93% 0.09 95), oklch(45% 0.09 85));
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   padding: 0 6px 16px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .history-list {
-    --mark: oklch(45% 0.09 85);
-  }
 }
 
 .history-list mark {

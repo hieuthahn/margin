@@ -333,25 +333,26 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
 .hljs-selector-tag,
 .hljs-built_in,
 .hljs-meta .hljs-keyword {
-  color: oklch(54.1% 0.247 293);
+  color: light-dark(oklch(54.1% 0.247 293), oklch(78.6% 0.126 298.6));
 }
 
 .hljs-string,
 .hljs-attr .hljs-string,
-.hljs-regexp {
-  color: oklch(51.2% 0.131 151.6);
+.hljs-regexp,
+.hljs-addition {
+  color: light-dark(oklch(51.2% 0.131 151.6), oklch(83.7% 0.122 154));
 }
 
 .hljs-number,
 .hljs-literal,
 .hljs-symbol {
-  color: oklch(55.5% 0.146 49);
+  color: light-dark(oklch(55.5% 0.146 49), oklch(84.3% 0.117 72));
 }
 
 .hljs-title,
 .hljs-title.function_,
 .hljs-section {
-  color: oklch(54.6% 0.215 262.9);
+  color: light-dark(oklch(54.6% 0.215 262.9), oklch(76.9% 0.117 261.6));
 }
 
 .hljs-attr,
@@ -359,12 +360,12 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
 .hljs-property,
 .hljs-selector-class,
 .hljs-selector-id {
-  color: oklch(52% 0.094 223.1);
+  color: light-dark(oklch(52% 0.094 223.1), oklch(82% 0.088 215.2));
 }
 
 .hljs-tag,
 .hljs-name {
-  color: oklch(52.5% 0.199 4);
+  color: light-dark(oklch(52.5% 0.199 4), oklch(82.3% 0.11 346));
 }
 
 .hljs-comment,
@@ -379,57 +380,8 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
   color: var(--text);
 }
 
-.hljs-addition {
-  color: oklch(51.2% 0.131 151.6);
-}
-
 .hljs-deletion {
-  color: oklch(52.7% 0.189 24.7);
-}
-
-@media (prefers-color-scheme: dark) {
-  .hljs-keyword,
-  .hljs-selector-tag,
-  .hljs-built_in,
-  .hljs-meta .hljs-keyword {
-    color: oklch(78.6% 0.126 298.6);
-  }
-
-  .hljs-string,
-  .hljs-attr .hljs-string,
-  .hljs-regexp,
-  .hljs-addition {
-    color: oklch(83.7% 0.122 154);
-  }
-
-  .hljs-number,
-  .hljs-literal,
-  .hljs-symbol {
-    color: oklch(84.3% 0.117 72);
-  }
-
-  .hljs-title,
-  .hljs-title.function_,
-  .hljs-section {
-    color: oklch(76.9% 0.117 261.6);
-  }
-
-  .hljs-attr,
-  .hljs-attribute,
-  .hljs-property,
-  .hljs-selector-class,
-  .hljs-selector-id {
-    color: oklch(82% 0.088 215.2);
-  }
-
-  .hljs-tag,
-  .hljs-name {
-    color: oklch(82.3% 0.11 346);
-  }
-
-  .hljs-deletion {
-    color: oklch(76.3% 0.142 18.3);
-  }
+  color: light-dark(oklch(52.7% 0.189 24.7), oklch(76.3% 0.142 18.3));
 }
 
 .assistant pre code {

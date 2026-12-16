@@ -20,7 +20,7 @@
 }
 
 .design-md-status.passed {
-  color: oklch(52.8% 0.121 155);
+  color: light-dark(oklch(52.8% 0.121 155), oklch(78.5% 0.135 159.5));
 }
 
 .design-md-status.has-errors {
@@ -86,12 +86,6 @@
 
 .design-md-findings li[data-severity="error"] {
   color: var(--danger);
-}
-
-@media (prefers-color-scheme: dark) {
-  .design-md-status.passed {
-    color: oklch(78.5% 0.135 159.5);
-  }
 }
 
 .message.user {
