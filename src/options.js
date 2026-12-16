@@ -22,7 +22,7 @@ import { installTooltips } from './tooltip.js';
 import { mountPermissions } from './options-permissions.js';
 import { requestNative, requestOrigins } from './permissions.js';
 import { mountRolePicker } from './options-roles.js';
-import { hostsOverlay } from './platform.js';
+import { mountAppearance } from './options-appearance.js';
 import { describePreset, isNativeProvider, NATIVE_PROVIDERS, PROVIDER_PRESETS } from './providers/catalog.js';
 import {
   DEFAULT_CHAIN,
@@ -61,18 +61,9 @@ const uiLanguagePicker = createDropdown({ options: [{ value: 'auto', label: t('o
 document.getElementById('ui-language-slot').append(uiLanguagePicker);
 document.getElementById('provider-preset-slot').append(presetPicker);
 document.getElementById('language-slot').append(languagePicker);
-const sidePicker = createDropdown({ options: [{ value: 'right', label: t('options.sideRight') }, { value: 'left', label: t('options.sideLeft') }], value: 'right', label: t('options.side'), id: 'side' });
-document.getElementById('side-slot').append(sidePicker);
-const modePicker = createDropdown({ options: [{ value: 'push', label: t('options.modePush') }, { value: 'overlay', label: t('options.modeOverlay') }], value: 'overlay', label: t('options.mode'), id: 'mode' });
-document.getElementById('mode-slot').append(modePicker);
-const browserPlacesSidebar = !hostsOverlay();
-sidePicker.hidden = browserPlacesSidebar;
-document.getElementById('mode-field').hidden = browserPlacesSidebar;
+const { sidePicker, modePicker, themePicker } = mountAppearance();
 document.getElementById('privacy-link').href = t('options.privacyUrl');
 document.getElementById('app-version').textContent = chrome.runtime.getManifest().version;
-const sideHint = document.getElementById('side-hint');
-sideHint.hidden = !browserPlacesSidebar;
-sideHint.textContent = browserPlacesSidebar ? t('options.sideBrowserHint') : '';
 const rolePicker = mountRolePicker(document.getElementById('role-slot'));
 const taskList = document.getElementById('task-list');
 const modelsStatus = document.getElementById('models-status');
@@ -184,6 +175,7 @@ function fillForm (settings, keys, skills, tools, webhookTools = [], webhookHead
   rolePicker.value = settings.roles;
   sidePicker.value = settings.sidebarSide;
   modePicker.value = settings.sidebarMode;
+  themePicker.value = settings.theme;
   skillManager.setSkills(skills);
   toolManager.setTools(tools);
   webhookManager.set(webhookTools, webhookHeaders);
@@ -222,6 +214,7 @@ function readForm () {
       closeOnOutsideClick: document.getElementById('closeOutside').checked,
       sidebarSide: sidePicker.value,
       sidebarMode: modePicker.value,
+      theme: themePicker.value,
       uiLanguage: uiLanguagePicker.value,
       language: languagePicker.value,
       role: rolePicker.value,
@@ -428,6 +421,8 @@ document.getElementById('reset').addEventListener('click', () => {
   rolePicker.value = DEFAULT_SETTINGS.roles;
   sidePicker.value = DEFAULT_SETTINGS.sidebarSide;
   modePicker.value = DEFAULT_SETTINGS.sidebarMode;
+  themePicker.value = DEFAULT_SETTINGS.theme;
+  document.documentElement.dataset.theme = themePicker.value;
   providerList.render();
   taskTable.render();
   updateSaveState();
@@ -437,6 +432,16 @@ document.getElementById('reset').addEventListener('click', () => {
 const settingsForm = await openSettingsForm();
 fillForm(settingsForm.settings, settingsForm.keys, await loadSkills(), await loadBrowserTools(), await loadWebhookTools(), await loadWebhookHeaders(), await loadMcpServers(), await loadMcpHeaders());
 savedSnapshot = JSON.stringify(readForm());
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.theme) return;
+  const saved = JSON.parse(savedSnapshot);
+  const theme = document.documentElement.dataset.theme;
+  if (themePicker.value === saved.settings.theme) themePicker.value = theme;
+  saved.settings.theme = theme;
+  savedSnapshot = JSON.stringify(saved);
+  document.documentElement.dataset.theme = themePicker.value;
+  updateSaveState();
+});
 updateSaveState();
 providerList.showBalances();
 showModelsFetched();

@@ -57,7 +57,7 @@ export async function replyToPng (element, { scale = 2 } = {}) {
   canvas.width = Math.ceil((width + padding * 2) * scale);
   canvas.height = Math.ceil((height + padding * 2) * scale);
   const context = canvas.getContext('2d');
-  context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || 'white';
+  context.fillStyle = getComputedStyle(document.body).backgroundColor;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.scale(scale, scale);
   context.drawImage(image, padding, padding);
