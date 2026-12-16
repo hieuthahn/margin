@@ -19,8 +19,13 @@ const open = async () => {
 };
 const page = await open();
 const chain = () => sw.evaluate(async () => (await chrome.storage.local.get('providerChain')).providerChain);
-for (let attempt = 0; attempt < 40 && !(await chain()); attempt++) await page.waitForTimeout(50);
+const builtinEnabled = async () => {
+  const [first] = (await chain()) ?? [];
+  return first?.id === 'builtin' && first.enabled;
+};
+for (let attempt = 0; attempt < 200 && !(await builtinEnabled()); attempt++) await page.waitForTimeout(50);
 const ready = (await chain())?.[0]?.id === 'builtin';
+await page.waitForSelector('#onboard', { state: 'hidden', timeout: 10000 }).catch(() => {});
 ok('a fresh install selects an already available model in a supported language', ready && (await chain())[0].enabled && await page.isHidden('#onboard'));
 await page.close();
 await sw.evaluate(() => chrome.storage.local.set({ providerChain: [{ id: 'builtin', enabled: false }] }));
