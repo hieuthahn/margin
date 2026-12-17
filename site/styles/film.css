@@ -1,0 +1,96 @@
+.cinema {
+  background: var(--film);
+  color: var(--milk);
+}
+.cinema .row {
+  margin-bottom: 44px;
+}
+.cinema .tourBtn button {
+  color: var(--milk);
+  border-color: var(--clear);
+  min-height: 46px;
+  font-size: 16px;
+}
+.cinema button:focus-visible {
+  outline-color: var(--lime);
+}
+.cinema svg {
+  width: 16px;
+}
+.theatre {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 24%);
+  align-items: center;
+  gap: 4%;
+}
+.viewer {
+  background: var(--brandink);
+  overflow: hidden;
+  position: relative;
+  border-radius: 18px;
+}
+.viewer video {
+  display: block;
+  aspect-ratio: 16/9;
+  width: 100%;
+  background: var(--film);
+}
+.viewer #poster .proof {
+  width: 100%;
+}
+.videoError {
+  padding: 16px;
+  background: var(--apricot);
+  color: var(--brandink);
+}
+.chapters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.chapters .tourBtn {
+  display: block;
+  width: 100%;
+}
+.chapters button {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--clear);
+  border-radius: 0;
+  justify-content: flex-start;
+  gap: 20px;
+  padding: 24px 4px;
+  font-size: clamp(19px, 1.9vw, 28px);
+  font-family: var(--face);
+}
+.chapters button:before {
+  content: attr(data-time);
+  font: 500 14px/1.4 var(--mono);
+  color: var(--lightink);
+}
+.chapters button[aria-pressed='true'],
+.chapters button[aria-pressed='true']:before {
+  color: var(--lime);
+}
+.chapters button[aria-pressed='true']:after {
+  content: '↗';
+  margin-left: auto;
+}
+.recordings {
+  padding-top: 24px;
+  gap: 10px;
+}
+.recordings > span {
+  margin-right: 10px;
+}
+.recordings button[aria-pressed='true'] {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.caption {
+  font-size: 18px;
+  margin-top: 24px;
+  color: var(--lightink);
+  max-width: 72ch;
+  min-height: 3em;
+}

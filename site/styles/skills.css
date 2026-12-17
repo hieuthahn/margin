@@ -1,0 +1,61 @@
+.intro {
+  margin-top: 20px;
+  font-size: 20px;
+  max-width: 54ch;
+}
+.roles {
+  gap: 4px;
+  margin-block: 44px 24px;
+}
+.roles .tourBtn button,
+.sources button {
+  font-size: 17px;
+}
+.roles button[aria-pressed='true'],
+.sources button[aria-pressed='true'] {
+  background: var(--action);
+  color: var(--onaction);
+}
+.roles button[aria-pressed='false']:hover,
+.sources button[aria-pressed='false']:hover {
+  background: var(--wash);
+}
+.workbench {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  gap: 5%;
+  align-items: start;
+  border-top: 1px solid var(--line);
+  padding-top: 36px;
+}
+.rail .command button {
+  min-height: 56px;
+  font-size: 18px;
+}
+.sample {
+  min-height: 338px;
+  background: var(--folio);
+  padding: 36px 44px;
+  border-radius: 20px;
+}
+.sample h3 {
+  margin: 36px 0 20px;
+}
+.sample .micro {
+  color: var(--pen);
+}
+.out {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  font-size: 22px;
+  font-weight: 610;
+}
+.out svg {
+  width: 16px;
+  flex: none;
+  color: var(--pen);
+}

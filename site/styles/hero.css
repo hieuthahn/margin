@@ -1,0 +1,538 @@
+.folio {
+  position: relative;
+  isolation: isolate;
+}
+.deck {
+  width: 88%;
+  margin: 0 auto 20px;
+  position: relative;
+  aspect-ratio: 1.17;
+  perspective: 1200px;
+  isolation: isolate;
+}
+.back,
+.screen,
+.pocket,
+.paper {
+  position: absolute;
+  inset: 15% 3% 9%;
+  border-radius: 5% / 8%;
+  transform-origin: 50% 90%;
+}
+.back {
+  background: var(--indigo);
+  box-shadow: var(--bookshadow);
+  transform: rotate(-4deg);
+}
+.back:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -9%;
+  width: 40%;
+  height: 19%;
+  border-radius: 24px 40px 0 0;
+  background: inherit;
+}
+.paper {
+  background: var(--apricot);
+  box-shadow: var(--sheetshadow);
+  transform: rotate(8deg) translate(0, -8%);
+  transition: transform 270ms var(--spring);
+}
+.mint {
+  background: var(--lime);
+  transform: rotate(-10deg) translate(-1%, -9%);
+}
+.paper {
+  overflow: hidden;
+}
+.paper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+.paper img:not([src]) {
+  display: none;
+}
+.paper:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(170deg, rgb(18 12 64/0.06), rgb(18 12 64/0.3));
+}
+.folio .deck > button {
+  inset: 8% 5% 0;
+}
+.folio .deck .paper {
+  cursor: pointer;
+}
+.folio .deck .paper:focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 4px;
+}
+.folio[data-open='true'] .paper {
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .folio:not([data-open='true']) .deck .paper:hover {
+    transform: rotate(8deg) translate(0, -14%);
+  }
+  .folio:not([data-open='true']) .deck .mint:hover {
+    transform: rotate(-10deg) translate(-1%, -15%);
+  }
+}
+.folio .deck .paper.lift {
+  transform: rotate(3deg) translate(0, -30%);
+}
+.folio .deck .mint.lift {
+  transform: rotate(-4deg) translate(-1%, -30%);
+}
+.summary .ask {
+  margin: 0 0 18px auto;
+  width: fit-content;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--action);
+  color: var(--onaction);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.chart {
+  margin: 16px 0;
+}
+.chart img {
+  display: block;
+  width: 100%;
+  max-width: 464px;
+  height: auto;
+  border-radius: 12px;
+}
+.chart .dark {
+  display: none;
+}
+:root[data-theme='dark'] .chart .light {
+  display: none;
+}
+:root[data-theme='dark'] .chart .dark {
+  display: block;
+}
+#poster ui-button button svg {
+  width: 40%;
+  height: auto;
+  transform: translateX(6%);
+}
+.chart img {
+  border: 1px solid var(--line);
+}
+.folio[data-scene='0'] .screen .proof:nth-child(1) img,
+.folio[data-scene='2'] .screen .proof:nth-child(3) img,
+.folio[data-scene='3'] .screen .proof:nth-child(4) img,
+.folio[data-scene='4'] .screen .proof:nth-child(5) img {
+  transform: scale(1.6);
+  transform-origin: 100% 0;
+}
+.screen {
+  inset: 7% 4% auto;
+  aspect-ratio: 960/612;
+  transform: rotate(-3deg);
+  box-shadow: var(--sheetshadow);
+  transition: transform 280ms var(--spring);
+  overflow: hidden;
+  border-radius: 3% / 5%;
+  background: var(--page);
+}
+.screen .proof {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 180ms var(--ease);
+}
+.screen .proof img {
+  width: 100%;
+}
+.folio[data-scene='0'] .screen .proof:nth-child(1),
+.folio[data-scene='1'] .screen .proof:nth-child(2),
+.folio[data-scene='2'] .screen .proof:nth-child(3),
+.folio[data-scene='3'] .screen .proof:nth-child(4),
+.folio[data-scene='4'] .screen .proof:nth-child(5) {
+  opacity: 1;
+}
+.pocket {
+  inset: 52% 0 4%;
+  transform: rotate(-3deg) rotateX(-5deg);
+  background: linear-gradient(164deg, var(--edge), var(--book) 46%, var(--spine));
+  box-shadow:
+    inset 0 2px 1px var(--clear),
+    inset 0 -4px 5px var(--shadow),
+    var(--bookshadow);
+  transition:
+    transform 290ms var(--spring),
+    opacity 180ms var(--ease);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6% 7%;
+  color: var(--milk);
+  gap: 8px;
+}
+.pocket:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6%;
+  background: var(--clear);
+  height: 1px;
+}
+.pocket svg {
+  width: 16%;
+  flex: none;
+}
+.pocket strong {
+  font: 740 clamp(26px, 3vw, 46px)/1 var(--face);
+  letter-spacing: -0.035em;
+}
+.pocket .micro {
+  margin-top: 10px;
+  color: var(--milk);
+}
+.pocket .badge {
+  flex: 1;
+  padding-left: 12px;
+}
+.pocket .lift {
+  width: 13%;
+  border: 1px solid var(--clear);
+  border-radius: 50%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.lift svg {
+  width: 48%;
+}
+.deck > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+  border: 0;
+  border-radius: 24px;
+  z-index: 2;
+}
+.js .folio[data-open='true'] .pocket {
+  transform: translateY(40%) rotateX(-34deg);
+  opacity: 0;
+}
+.folio[data-open='true'] .screen {
+  transform: translateY(11%) scale(1.13);
+}
+.folio[data-open='true'] .paper,
+.folio[data-open='true'] .back {
+  transform: scale(0.9);
+}
+.reveal {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+.reveal button {
+  font-size: 16px;
+  color: var(--pen);
+  min-height: 44px;
+}
+.reveal svg {
+  width: 18px;
+}
+.summary {
+  font-size: 18px;
+  max-width: 45ch;
+  margin-top: 20px;
+  line-height: 1.4;
+}
+.summary b {
+  font-weight: 700;
+}
+.summary .why {
+  color: var(--pen);
+}
+.folio .missing {
+  color: var(--error);
+  text-align: center;
+  font-size: 16px;
+}
+.folio.lost .screen {
+  opacity: 0;
+}
+.folio.lost .pocket {
+  opacity: 1;
+  transform: none;
+}
+.fold {
+  transform: rotate(-2deg);
+  transform-origin: 50% 70%;
+  transition: transform 240ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  nav a:hover,
+  footer a:hover {
+    text-decoration: underline;
+  }
+  .tourBtn button:enabled:hover,
+  .install:hover {
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .deck:has(> button:enabled:hover) .screen {
+    transform: translateY(-5%) rotate(-1deg);
+  }
+  .folio[data-open='true'] .deck:has(> button:hover) .screen {
+    transform: translateY(11%) scale(1.13);
+  }
+  .command button:hover {
+    background: var(--wash);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck .paper {
+    animation: fan 620ms var(--spring) backwards;
+  }
+  .deck .screen {
+    animation: rise 620ms var(--spring) backwards;
+  }
+  .deck .pocket {
+    animation: unseal 500ms var(--spring) backwards;
+  }
+  .deck:focus-within *,
+  .folio.touched .deck * {
+    animation: none;
+  }
+  @keyframes fan {
+    from {
+      transform: translateY(10%);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(26%) rotate(3deg);
+    }
+  }
+  @keyframes unseal {
+    from {
+      transform: rotateX(-32deg);
+    }
+  }
+}
+@media (max-width: 1080px) {
+  .hero {
+    gap: 1%;
+    min-height: 570px;
+  }
+  .pitch h1 {
+    font-size: 6.7vw;
+  }
+  .choices .pick button {
+    padding-inline: 12px;
+  }
+  .actions {
+    gap: 8px;
+  }
+  .actions .install,
+  .watch button {
+    padding-inline: 16px;
+    font-size: 15px;
+  }
+  .pocket .micro {
+    font-size: 12px;
+  }
+}
+@media (max-width: 850px) {
+  .wrap {
+    width: min(90%, 660px);
+  }
+  header {
+    min-height: 76px;
+  }
+  nav {
+    display: none;
+  }
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding-block: 32px 44px;
+  }
+  .pitch h1 {
+    font-size: clamp(52px, 11vw, 80px);
+    max-width: 14ch;
+    line-height: 1.03;
+  }
+  .pitch p {
+    margin: 20px 0 24px;
+  }
+  .deck {
+    width: min(85%, 450px);
+    margin-bottom: 12px;
+  }
+  .pocket strong {
+    font-size: clamp(20px, 6vw, 32px);
+  }
+  .folio {
+    min-width: 0;
+  }
+  .pocket .badge {
+    padding-left: 4px;
+  }
+  .chapter {
+    padding-block: 68px;
+  }
+  .summary {
+    margin-top: 16px;
+  }
+  .choices .pick button {
+    height: 44px;
+    font-size: 14px;
+    padding: 0 12px;
+  }
+  .actions .install,
+  .watch button {
+    font-size: 14px;
+    min-height: 48px;
+    padding-inline: 14px;
+  }
+  .pocket .micro {
+    margin-top: 6px;
+  }
+  header .signature {
+    font-size: 22px;
+  }
+  header .signature img {
+    width: 28px;
+    height: 28px;
+  }
+  header .install[data-size='compact'] {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+}
+@media (max-width: 480px) {
+  .pitch h1 {
+    font-size: clamp(44px, 12.3vw, 59px);
+  }
+  .choices {
+    gap: 4px;
+  }
+  .choices .pick {
+    flex: 1;
+  }
+  .choices .pick button {
+    padding-inline: 6px;
+    width: 100%;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .pitch p {
+    font-size: 17px;
+  }
+  .pocket .micro {
+    font-size: 11px;
+  }
+  .summary {
+    font-size: 16px;
+  }
+  .actions .install,
+  .watch button {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .actions a.install svg {
+    display: none;
+  }
+  .pitch .actions {
+    gap: 10px;
+  }
+  .pitch .actions > * {
+    flex-grow: 1;
+  }
+  .watch .tourBtn,
+  .watch button {
+    width: 100%;
+  }
+  .pocket .lift {
+    width: 16%;
+  }
+}
+@media (max-width: 365px) {
+  .choices .pick svg,
+  header .install svg,
+  .watch svg {
+    display: none;
+  }
+  .pitch .actions .install,
+  .watch button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .choices .pick button {
+    gap: 0;
+  }
+  .pocket .micro {
+    font-size: 10px;
+  }
+  .pocket strong {
+    font-size: 18px;
+  }
+  header .signature {
+    gap: 6px;
+  }
+  header {
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+body.keyboard *,
+body.keyboard *:before,
+body.keyboard *:after {
+  transition: none !important;
+  animation: none !important;
+}
+header .actions {
+  gap: 20px;
+}
+header .actions .language {
+  font-size: 14px;
+  font-weight: 700;
+}
+.top .pitch h1 {
+  max-width: 12ch;
+}
+.pitch .actions .install {
+  border-radius: var(--round);
+}
+@media (max-width: 480px) {
+  header .actions {
+    gap: 10px;
+  }
+  header .actions .install svg {
+    display: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .chart .light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .chart .dark {
+    display: block;
+  }
+}

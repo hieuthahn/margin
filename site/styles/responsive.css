@@ -1,0 +1,377 @@
+@media (max-width: 1050px) {
+  .roles button {
+    padding-inline: 14px;
+  }
+  .spread {
+    gap: 4%;
+  }
+  .mix {
+    padding: 32px;
+  }
+  .sources button {
+    font-size: 15px;
+  }
+  .cinema .row {
+    gap: 20px;
+  }
+}
+@media (max-width: 850px) {
+  .spread,
+  .close,
+  .theatre,
+  .workbench {
+    display: block;
+  }
+  .cinema .row {
+    margin-bottom: 24px;
+  }
+  .cinema .row h2 {
+    max-width: 14ch;
+  }
+  .chapters {
+    display: flex;
+    justify-content: flex-start;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .chapters .tourBtn {
+    flex: 1;
+    width: auto;
+  }
+  .chapters button {
+    padding: 12px 0;
+    display: grid;
+    text-align: left;
+    font-size: 17px;
+    gap: 4px;
+  }
+  .chapters button:before {
+    font-size: 13px;
+  }
+  .chapters button[aria-pressed='true']:after {
+    display: none;
+  }
+  .recordings > span {
+    width: 100%;
+  }
+  .recordings .tourBtn button {
+    padding-inline: 12px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  .recordings {
+    gap: 6px;
+  }
+  .recordings svg {
+    width: 12px;
+  }
+  .roles {
+    gap: 6px;
+    margin: 24px 0 20px;
+  }
+  .roles .tourBtn button {
+    min-height: 44px;
+    font-size: 15px;
+    padding-inline: 12px;
+    border-color: var(--line);
+  }
+  .workbench {
+    padding-top: 18px;
+  }
+  .set {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .rail .command button {
+    min-height: 44px;
+    font-size: 15px;
+    padding: 10px;
+  }
+  .sample,
+  .mix {
+    padding: 24px;
+    margin-top: 24px;
+    min-height: 0;
+  }
+  .sample h3 {
+    margin-top: 22px;
+  }
+  .out,
+  .intro {
+    font-size: 18px;
+  }
+  .out {
+    gap: 12px;
+  }
+  .sources button {
+    font-size: 15px;
+    min-height: 44px;
+  }
+  .faq {
+    margin-block: 32px;
+  }
+  .faq summary {
+    font-size: 19px;
+  }
+  .caption,
+  .videoError {
+    font-size: 16px;
+  }
+  .cinema .tourBtn button {
+    min-height: 44px;
+  }
+  .assembled {
+    font-size: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .cinema .recordings button {
+    padding-inline: 10px;
+  }
+  .roles .tourBtn button {
+    font-size: 14px;
+  }
+  .watch button {
+    font-size: 14px;
+  }
+  .mix,
+  .sample {
+    padding: 20px;
+  }
+  .sample .micro {
+    font-size: 12px;
+  }
+  .sources {
+    gap: 6px;
+  }
+  .sources button {
+    gap: 5px;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .chapters button {
+    font-size: 15px;
+  }
+  .chapters {
+    gap: 6px;
+  }
+  .recordings .tourBtn svg {
+    display: none;
+  }
+  .recordings .tourBtn button {
+    font-size: 13px;
+    gap: 0;
+  }
+  .recordings .tourBtn {
+    flex: auto;
+  }
+  .recordings button {
+    width: 100%;
+  }
+  .close .actions {
+    gap: 16px;
+  }
+  footer .actions a {
+    font-size: 14px;
+  }
+}
+.cinema .chapters .tourBtn button {
+  border-radius: 0;
+  border-width: 1px 0 0;
+  justify-content: flex-start;
+  padding: 22px 4px;
+  font: 650 clamp(18px, 1.75vw, 26px)/1.25 var(--face);
+}
+.cinema .chapters .tourBtn button[aria-pressed='true'] {
+  color: var(--lime);
+}
+.cinema .chapters .tourBtn button[aria-pressed='true']:before {
+  color: var(--lime);
+}
+.cinema .chapters .tourBtn button:before {
+  padding-right: 10px;
+}
+.cinema .chapters .tourBtn button:after {
+  margin-left: auto;
+}
+.cinema .chapters .tourBtn button span:empty {
+  display: none;
+}
+@media (max-width: 850px) {
+  .cinema .chapters .tourBtn button {
+    padding: 12px 0;
+    display: grid;
+    gap: 4px;
+    font-size: 15px;
+  }
+  .cinema .chapters .tourBtn button:before {
+    padding: 0;
+  }
+}
+.recordings > span {
+  flex-basis: 100%;
+}
+.recordings {
+  row-gap: 12px;
+}
+.cinema .recordings .tourBtn button[aria-pressed='true'] {
+  color: var(--lime);
+  border-color: var(--lime);
+}
+#poster {
+  position: relative;
+}
+#poster button {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 7vw, 92px);
+  height: clamp(56px, 7vw, 92px);
+  padding: 0;
+  border: 2px solid var(--milk);
+  border-radius: 50%;
+  background: var(--book);
+  color: var(--milk);
+  box-shadow: var(--bookshadow);
+  cursor: pointer;
+}
+#poster button svg {
+  width: 42%;
+  transform: translateX(5%);
+}
+#poster button:hover {
+  transform: scale(1.05);
+}
+#poster button:active {
+  transform: scale(0.97);
+}
+.faq details:not([open]) > p {
+  display: none;
+}
+.rail .set:not([hidden]) {
+  display: flex;
+  flex-flow: column;
+  gap: 12px;
+}
+.rail .command button[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--pen);
+}
+.rail .command button[aria-pressed='false']:hover {
+  background: var(--chip-hover);
+  color: var(--ink);
+}
+.folio .choices {
+  gap: 8px;
+}
+.folio .choices .pick button {
+  padding-inline: 14px;
+  font-size: 15px;
+  gap: 7px;
+  min-height: 44px;
+}
+.folio .choices .pick button[aria-pressed='true'] {
+  color: var(--chip-ink);
+  background: var(--active-chip);
+  border-color: var(--chip-edge);
+}
+.screen .proof,
+.viewer .proof {
+  aspect-ratio: 1000/640;
+}
+.notice {
+  color: var(--lightink);
+  font-size: 15px;
+  max-width: 74ch;
+  line-height: 1.5;
+}
+.caption {
+  min-height: 0;
+  margin-bottom: 12px;
+  color: var(--milk);
+}
+@media (max-width: 1220px) {
+  .folio .choices .pick button {
+    padding-inline: 10px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .folio .choices {
+    gap: 6px;
+  }
+}
+@media (min-width: 851px) and (max-width: 1050px) {
+  .folio .choices .pick button {
+    padding-inline: 10px;
+    gap: 0;
+  }
+  .folio .choices .pick svg {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .rail .set:not([hidden]) {
+    flex-flow: row wrap;
+    gap: 10px;
+  }
+  .cinema .chapters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+    gap: 6px 12px;
+  }
+  .cinema .chapters .tourBtn {
+    width: 100%;
+  }
+  .cinema .chapters .tourBtn button {
+    width: 100%;
+    text-align: left;
+  }
+  .cinema .recordings .tourBtn {
+    flex: 0 1 auto;
+  }
+  .cinema .recordings {
+    gap: 8px;
+  }
+  .cinema .recordings .tourBtn button {
+    min-height: 44px;
+  }
+  .notice {
+    font-size: 14px;
+  }
+}
+@media (max-width: 520px) {
+  .folio .choices {
+    gap: 8px;
+    max-width: 348px;
+    margin: auto;
+  }
+  .folio .choices .pick {
+    flex: 0 1 auto;
+  }
+  .folio .choices .pick button {
+    font-size: 14px;
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .choices .pick svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+  .deck {
+    margin-bottom: 16px;
+  }
+  .cinema .chapters .tourBtn button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 370px) {
+  .folio .choices .pick button {
+    font-size: 13px;
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}

@@ -1,0 +1,174 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  overflow-x: clip;
+}
+body {
+  font: 450 18px/1.5 var(--body);
+  color: var(--ink);
+  background: var(--page);
+}
+.top {
+  background: var(--folio);
+}
+h1,
+h2,
+h3,
+p,
+figure,
+ul {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font: 740 var(--billboard)/0.99 var(--face);
+  letter-spacing: -0.04em;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+h2 {
+  font-size: clamp(42px, 5.2vw, 78px);
+  line-height: 1.04;
+}
+h3 {
+  font-size: clamp(25px, 2.6vw, 42px);
+  line-height: 1.1;
+}
+p {
+  text-wrap: pretty;
+  max-width: 55ch;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+::selection {
+  background: var(--mark);
+  color: var(--brandink);
+}
+.wrap {
+  width: min(89%, 1296px);
+  margin-inline: auto;
+}
+.row,
+header,
+nav,
+.actions,
+.choices,
+.roles,
+.sources,
+.chapters,
+.recordings,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.row,
+header,
+footer {
+  justify-content: space-between;
+}
+header {
+  min-height: 92px;
+}
+nav {
+  gap: 36px;
+}
+nav a,
+footer a {
+  font-size: 16px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.hero {
+  padding-block: 64px 80px;
+  min-height: 668px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: center;
+  gap: 3%;
+}
+.pitch h1 {
+  max-width: 10ch;
+}
+.pitch p {
+  font-size: clamp(18px, 1.54vw, 23px);
+  line-height: 1.44;
+  max-width: 45ch;
+  margin: 28px 0 32px;
+}
+.watch button {
+  border-color: currentColor;
+  font-size: 17px;
+  min-height: 54px;
+}
+.watch svg {
+  width: 16px;
+  height: 16px;
+}
+.watch button span {
+  gap: 8px;
+}
+.tick {
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  gap: 16px;
+}
+.actions a {
+  font-size: 16px;
+}
+.actions .install {
+  padding-inline: 24px;
+}
+.choices {
+  gap: 8px;
+  justify-content: center;
+}
+.choices .pick button {
+  height: 46px;
+  font-size: 15px;
+  padding: 0 16px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.choices .pick button[aria-pressed='true'] {
+  color: var(--onaction);
+  background: var(--action);
+  border-color: transparent;
+}
+.pick span:empty {
+  display: none;
+}
+body button,
+body a.install,
+body .pick button {
+  transition: transform 140ms var(--ease);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+body button:active,
+body a.install:active {
+  transform: scale(0.97);
+}
+:focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 4px;
+}
+body [hidden] {
+  display: none !important;
+}
+.chapter {
+  padding-block: 112px;
+}
+.micro {
+  font: 600 14px/1.45 var(--mono);
+  font-variant-numeric: tabular-nums;
+}

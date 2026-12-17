@@ -1,0 +1,22 @@
+{
+  "id": "github",
+  "label": "GitHub",
+  "situation": "One paste in VS Code leaves you with two copies. Ask Margin to read the merged GitHub change and suggest tests.",
+  "title": "Pasted twice?",
+  "subtitle": "VS Code · #323002",
+  "caption": "PR #323002 was already merged. On a second read, Margin flags two ways the same paste could run and proposes tests.",
+  "setup": "One paste in VS Code leaves you with two copies. Ask Margin to read the merged GitHub change and suggest tests.",
+  "prompt": "/review How could one paste create duplicate files in VS Code? Review the diff, flag remaining risks and give me concrete test cases.",
+  "answer": "<div><h2>Verdict</h2>\n<p><strong>Request changes.</strong> This change adds native file paste handling to the Explorer and distinguishes an omitted file list from an empty one, but the paste paths can still race and create duplicate files.</p>\n<h2>Must fix before merge</h2>\n<ol>\n<li><code>src/vs/workbench/contrib/files/browser/views/explorerView.ts</code>: When the Explorer has focus and the clipboard contains both native files and VS Code resources, the handler awaits <code>hasResources()</code> before deciding whether to return. If that check reports no resources while the keybinding path also handles the paste, both paths can invoke <code>filesExplorer.paste</code>. Prevent the competing path from handling the same event, or make dispatch idempotent. The diff does not show whether the keybinding path can run for this exact input, so confirm that interaction.</li>\n</ol>\n<h2>Worth considering</h2>\n<ul>\n<li>The duplicate guard depends on <code>clipboardService.hasResources()</code> reflecting the same clipboard state as the native <code>paste</code> event. If those values can diverge, both handlers may proceed.</li>\n<li>The listener does not visibly call <code>preventDefault()</code> or stop propagation. Confirm whether browser or other application paste handlers can also process the same files.</li>\n</ul>\n<h2>Questions for the author</h2>\n<ul>\n<li>Can the Explorer listener and keybinding handler run for the same paste event, and what prevents duplicate dispatch when the clipboard resource check returns <code>false</code>?</li>\n</ul>\n<h2>Missing tests</h2>\n<ul>\n<li><strong>Native files only, Explorer focused.</strong> Expect one paste command and one set of created files.</li>\n<li><strong>Native files with clipboard resources, Explorer focused.</strong> Expect the intended paste path to run exactly once.</li>\n<li><strong>Native file paste while the Explorer is unfocused or read-only.</strong> Expect no Explorer paste command.</li>\n</ul>\n</div><div></div>",
+  "provider": "ChatGPT",
+  "shots": {
+    "light": {
+      "hero": "assets/img/hero-github-en-light.jpg",
+      "leaf": "assets/img/leaf-github-vi-light.jpg"
+    },
+    "dark": {
+      "hero": "assets/img/hero-github-en-dark.jpg",
+      "leaf": "assets/img/leaf-github-vi-dark.jpg"
+    }
+  }
+}

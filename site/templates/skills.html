@@ -1,0 +1,83 @@
+<section class="wrap chapter" id="skills">
+  <h2>{{skillsHeading}}</h2>
+  <p class="intro">{{skillsIntro}}</p>
+  <div class="roles">
+    <ui-button class="tourBtn" data-variant="quiet"
+      ><button type="button"><span></span><span>{{reading}}</span></button></ui-button
+    ><ui-button class="tourBtn" data-variant="quiet"
+      ><button type="button"><span></span><span>{{analysis}}</span></button></ui-button
+    ><ui-button class="tourBtn" data-variant="quiet"
+      ><button type="button"><span></span><span>{{design}}</span></button></ui-button
+    ><ui-button class="tourBtn" data-variant="quiet"
+      ><button type="button"><span></span><span>{{freelance}}</span></button></ui-button
+    ><ui-button class="tourBtn" data-variant="quiet"
+      ><button type="button"><span></span><span>{{development}}</span></button></ui-button
+    >
+  </div>
+  <div class="workbench">
+    <div class="rail">
+      <div class="set">
+        <ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.0.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.1.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.2.0}}</button></ui-button
+        >
+      </div>
+      <div class="set" hidden>
+        <ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.3.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.4.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.5.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.6.0}}</button></ui-button
+        >
+      </div>
+      <div class="set" hidden>
+        <ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.7.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.8.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.9.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.10.0}}</button></ui-button
+        >
+      </div>
+      <div class="set" hidden>
+        <ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.11.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.12.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.13.0}}</button></ui-button
+        >
+      </div>
+      <div class="set" hidden>
+        <ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.14.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.15.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.16.0}}</button></ui-button
+        ><ui-button class="command"
+          ><button type="button" aria-pressed="false">/{{commands.17.0}}</button></ui-button
+        >
+      </div>
+    </div>
+    <article class="sample" aria-live="polite">
+      <div class="row">
+        <span class="micro">{{illustration}}</span><span class="micro" id="slash">/{{commands.0.0}}</span>
+      </div>
+      <h3 id="job">{{commands.0.1}}</h3>
+      <p id="input">{{commands.0.2}}</p>
+      <div class="out">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4 2L18 10L4 18Z" /></svg>
+        <p id="example">{{commands.0.3}}</p>
+      </div>
+    </article>
+  </div>
+</section>

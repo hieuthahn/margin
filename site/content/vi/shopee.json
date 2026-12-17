@@ -1,0 +1,22 @@
+{
+  "id": "shopee",
+  "label": "Shopee",
+  "situation": "Phân vân giữa hai mẫu tai nghe, ngân sách khoảng 200.000 ₫. Nhờ Margin so giá, đánh giá và lượt bán ngay trên Shopee.",
+  "title": "200k đủ chứ?",
+  "subtitle": "Shopee · 200.000 ₫",
+  "caption": "Lenovo LP2 Pro giá 179.580 ₫, vừa ngân sách và bán chạy nhất. JBL Tune 230NC vượt khoảng 62.000 ₫.",
+  "setup": "Phân vân giữa hai mẫu tai nghe, ngân sách khoảng 200.000 ₫. Nhờ Margin so giá, đánh giá và lượt bán ngay trên Shopee.",
+  "prompt": "Mình đang phân vân giữa tai nghe JBL Tune 230NC và Lenovo ThinkPlus LP2 Pro. So sánh giúp mình giá, đánh giá, lượt bán và điểm mạnh yếu của từng mẫu. Với ngân sách khoảng 200.000 ₫ thì nên chọn mẫu nào?",
+  "answer": "<div><p><strong>TL;DR.</strong> Với ngân sách khoảng 200.000 ₫, chọn <strong>Lenovo ThinkPlus LP2 Pro</strong> (179.580 ₫). JBL Tune 230NC có 262.240 ₫, vượt ngân sách khoảng 62.000 ₫.</p>\n<h2>So sánh nhanh</h2>\n<table>\n<thead>\n<tr>\n<th>Tiêu chí</th>\n<th>JBL Tune 230NC</th>\n<th>Lenovo LP2 Pro</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Giá</td>\n<td>262.240 ₫</td>\n<td>179.580 ₫</td>\n</tr>\n<tr>\n<td>Giảm giá</td>\n<td>-31% đến -42%</td>\n<td>-36%</td>\n</tr>\n<tr>\n<td>Đánh giá</td>\n<td>4.8 đến 4.9</td>\n<td>4.8</td>\n</tr>\n<tr>\n<td>Lượt bán</td>\n<td>5k+ đến 30k+ mỗi tin</td>\n<td>60k+</td>\n</tr>\n<tr>\n<td>Giao hàng</td>\n<td>Ngày mai 12:00, Hà Nội</td>\n<td>2-3 ngày, Hà Nội</td>\n</tr>\n</tbody></table>\n<h2>JBL Tune 230NC</h2>\n<ul>\n<li><strong>Ưu điểm.</strong> Thương hiệu quen thuộc, có ANC, cảm ứng chạm, Bluetooth 5.2, IPX4.</li>\n<li><strong>Bảo hành.</strong> Tin đăng ghi 1 đến 2 năm, tùy người bán.</li>\n<li><strong>Giao nhanh.</strong> Nhận hàng ngày mai lúc 12:00.</li>\n<li><strong>Nhược điểm.</strong> Giá cao hơn ngân sách khoảng 31%.</li>\n<li><strong>Thông tin mâu thuẫn.</strong> Có tin ghi pin 40H, có tin ghi 10H.</li>\n</ul>\n<h2>Lenovo ThinkPlus LP2 Pro</h2>\n<ul>\n<li><strong>Ưu điểm.</strong> Rẻ hơn JBL khoảng 82.660 ₫, nằm gọn trong ngân sách.</li>\n<li><strong>Độ phổ biến.</strong> Bán 60k+, cao nhất trong các mẫu đang so sánh.</li>\n<li><strong>Tính năng.</strong> Tin đăng nêu HIFI Stereo, giảm tiếng ồn thông minh, pin dung lượng lớn.</li>\n<li><strong>Nhược điểm.</strong> Trang không ghi thời lượng pin, phiên bản Bluetooth, chuẩn chống nước hay bảo hành.</li>\n<li><strong>Giao hàng.</strong> Chậm hơn, 2-3 ngày.</li>\n</ul>\n<h2>Lưu ý và điểm chưa rõ</h2>\n<ul>\n<li><strong>Cùng giá.</strong> Mọi tin JBL đều 262.240 ₫ dù mức giảm khác nhau. Nên kiểm tra kỹ người bán.</li>\n<li><strong>Hàng chính hãng.</strong> Trang không xác nhận. Đây là giả định cần tự kiểm chứng.</li>\n<li><strong>Chống ồn.</strong> Trang không nêu mức khử ồn của cả hai mẫu, nên chưa so sánh được.</li>\n<li><strong>Đánh giá.</strong> Chỉ có điểm sao, không có nội dung review để đánh giá chất âm.</li>\n</ul>\n<h2>Nên chọn mẫu nào</h2>\n<ul>\n<li><strong>Ngân sách 200.000 ₫.</strong> Chọn Lenovo LP2 Pro, vì bán nhiều nhất và rẻ nhất.</li>\n<li><strong>Có thể thêm khoảng 60.000 ₫.</strong> Cân nhắc JBL vì thương hiệu và thông số được ghi rõ hơn.</li>\n</ul>\n</div>",
+  "provider": "Claude",
+  "shots": {
+    "light": {
+      "hero": "assets/img/hero-shopee-vi-light.jpg",
+      "leaf": "assets/img/leaf-shopee-vi-light.jpg"
+    },
+    "dark": {
+      "hero": "assets/img/hero-shopee-vi-light.jpg",
+      "leaf": "assets/img/leaf-shopee-vi-light.jpg"
+    }
+  }
+}

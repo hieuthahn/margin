@@ -1,0 +1,54 @@
+name: Landing page
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'tests/site/**', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['site/**', 'tests/site/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # ⚠️ Name actions by major tag; .github/workflows/actions.lock pins the commit (gh actions-lock --no-narrow).
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: gh release download site-media-v1 --pattern '*.mp4' --dir site/.media
+      - run: npm run site:build
+      - run: npx playwright-core install --with-deps chromium webkit
+      - run: node --test tests/site/
+      # v5.0.1 shipped on 2026-12-17; hold v5.0.0 until the 7-day release-age window passes.
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site/dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

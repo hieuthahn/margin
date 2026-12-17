@@ -1,0 +1,219 @@
+{
+  "lang": "vi",
+  "other": "en",
+  "title": "Margin | Hỏi ngay trên trang đang đọc",
+  "description": "Dùng AI ngay trong Chrome để tóm tắt video, so sánh sản phẩm và xử lý tài liệu.",
+  "tour": "Giới thiệu Margin",
+  "order": [
+    "youtube",
+    "shopee",
+    "meeting",
+    "reply",
+    "github"
+  ],
+  "examples": "Ví dụ tương tác",
+  "open": "Mở ví dụ",
+  "play": "Phát giới thiệu",
+  "settings": "Các tab trong Cài đặt",
+  "generalAlt": "Tab Chung, nhóm Quyền và hành vi, có công tắc Cho phép AI thao tác trang",
+  "providersAlt": "Tab Dịch vụ AI với ChatGPT và Claude xếp theo thứ tự",
+  "modelsAlt": "Tab Mô hình, mỗi nhóm việc có model và mức suy nghĩ riêng",
+  "skillsAlt": "Tab Kỹ năng với danh sách skill có thể sắp xếp và sửa",
+  "toolsAlt": "Tab Công cụ với công cụ trình duyệt, tool webhook và MCP server qua HTTP",
+  "navFilm": "Xem demo",
+  "navSkills": "18 kỹ năng",
+  "navContext": "Nguồn dữ liệu",
+  "language": "EN",
+  "install": "Thêm vào Chrome",
+  "headline": "Hỏi ngay trên trang đang đọc.",
+  "watch": "Xem 5 ví dụ",
+  "expand": "Mở rộng câu trả lời",
+  "reveal": "Xem kết quả",
+  "unavailable": "Không tải được ảnh. Bạn vẫn đọc được câu trả lời.",
+  "close": "Đóng",
+  "filmHeading": "Xem Margin làm việc.",
+  "zoom": "Phóng to thanh bên",
+  "replay": "Xem 5 ví dụ",
+  "videoError": "Video chưa tải được. Hãy thử lại hoặc chọn một demo khác.",
+  "recordings": "Bản ghi thao tác",
+  "read": "Đọc toàn bộ câu trả lời",
+  "notice": "Quay trên Ardia với ChatGPT, thời gian chờ đã rút ngắn. Ví dụ Shopee là ảnh chụp tĩnh, do Claude trả lời khi ChatGPT hết lượt. Giá Shopee ghi ngày 16/12/2026. Biên bản và thư mời của W3C đều công khai.",
+  "skillsHeading": "18 cách bắt tay vào việc.",
+  "skillsIntro": "Chọn việc bạn cần làm. Ghim những lệnh hay dùng hoặc tự tạo lệnh cho việc riêng.",
+  "reading": "Đọc hiểu",
+  "analysis": "Phân tích",
+  "design": "Thiết kế",
+  "freelance": "Freelance",
+  "development": "Lập trình",
+  "illustration": "Ví dụ minh họa",
+  "contextHeading": "Một câu hỏi cho nhiều tab.",
+  "contextIntro": "Thêm tab bằng @ hoặc đính kèm tệp. Thử đối chiếu báo giá mẫu với yêu cầu của khách.",
+  "question": "Báo giá còn thiếu gì trước khi gửi khách?",
+  "quote": "Tab báo giá",
+  "brief": "Tệp yêu cầu",
+  "note": "Ghi chú",
+  "settingsHeading": "Chỉnh Margin theo cách bạn làm việc.",
+  "settingsIntro": "Chọn AI dự phòng, model cho từng việc và công cụ riêng, ngay trong trang Cài đặt",
+  "general": "Chung",
+  "providers": "Dịch vụ AI",
+  "models": "Mô hình",
+  "skills": "Kỹ năng",
+  "tools": "Công cụ",
+  "generalTitle": "Để AI làm thay vài thao tác",
+  "generalBody": "Bật quyền thao tác trang, AI có thể tự bấm, gõ và mở tab giúp bạn. Quyền này tắt cho tới khi bạn bật.",
+  "generalOne": "Trả lời theo vai trò của bạn: lập trình, phân tích, thiết kế hay làm tự do",
+  "generalTwo": "12 ngôn ngữ trả lời",
+  "generalThree": "Sidebar bên trái hoặc phải, nổi hoặc gắn cạnh trang",
+  "providersTitle": "Hết lượt thì tự chuyển",
+  "providersBody": "Xếp các dịch vụ AI theo thứ tự. Dịch vụ đầu gặp lỗi hay hết lượt, Margin chuyển sang dịch vụ kế tiếp.",
+  "providersOne": "Dùng gói ChatGPT, Claude sẵn có qua Codex và Claude Code",
+  "providersTwo": "13 dịch vụ dùng API key, cùng Ollama và LM Studio chạy trên máy không cần key",
+  "providersThree": "Nhiều tài khoản, tự đổi khi một tài khoản dùng tới 90% hạn mức",
+  "modelsTitle": "Mỗi việc một model",
+  "modelsBody": "Tóm tắt cần nhanh, xem PR cần kỹ. Chọn model và mức suy nghĩ riêng cho từng loại việc.",
+  "modelsOne": "4 nhóm việc sẵn có, thêm nhóm của bạn khi cần",
+  "modelsTwo": "Lấy danh sách model mới nhất từ Codex và Claude Code",
+  "skillsTitle": "Skill của bạn, lệnh / của bạn",
+  "skillsBody": "Sửa 18 skill sẵn có hoặc viết skill mới, gọi bằng một nút hay một lệnh /.",
+  "skillsOne": "Nhập SKILL.md, pattern Fabric hoặc lấy từ Claude Code, Codex",
+  "skillsTwo": "Thích hay không thích một câu trả lời kèm lý do, Margin nhớ thành bài học cho lần sau",
+  "toolsTitle": "Nối với công cụ bạn đang dùng",
+  "toolsBody": "Thêm MCP server hoặc webhook để AI gọi công cụ khi trả lời.",
+  "toolsOne": "Webhook hiện URL và nội dung, chỉ gửi khi bạn bấm Cho phép",
+  "toolsTwo": "Duyệt từng tool của MCP server qua HTTP, tool đổi mô tả phải duyệt lại",
+  "closeTitle": "Bạn chọn AI nào?",
+  "api": "Dùng khóa API của bạn",
+  "apiBody": "Kết nối trực tiếp với nhà cung cấp AI bạn chọn. Nhà cung cấp nhận nội dung bạn gửi và có thể tính phí.",
+  "local": "Dùng Claude Code hoặc Codex",
+  "localBody": "Cài cầu nối trên máy để dùng công cụ sẵn có. Mô hình của nhà cung cấp vẫn có thể xử lý nội dung từ xa.",
+  "accounts": "Tài khoản và dữ liệu",
+  "accountsBody": "Bạn không cần tài khoản Margin. Nội dung đi thẳng đến AI bạn chọn, không qua máy chủ của Margin.",
+  "version": "Chrome 142+ trên máy tính",
+  "source": "Mã nguồn",
+  "privacy": "Quyền riêng tư",
+  "commands": [
+    [
+      "summary",
+      "Tóm tắt video",
+      "iPhone 17 có cần lên bản Pro không?",
+      "Theo MKBHD, iPhone 17 thường đã đủ cho ảnh gia đình và video ngắn. Xem lại từ 7:47 nếu bạn hay chụp xa."
+    ],
+    [
+      "explain",
+      "Hiểu thuật ngữ",
+      "Bộ nhớ đệm là gì?",
+      "Trình duyệt giữ lại bản sao của ảnh. Khi bạn quay lại, nó có thể dùng bản đó thay vì tải ảnh lần nữa."
+    ],
+    [
+      "factcheck",
+      "Kiểm tra tuyên bố",
+      "“Pin dùng cả tuần.”",
+      "Chưa đủ căn cứ. Trang không nêu số giờ dùng mỗi ngày hay điều kiện thử."
+    ],
+    [
+      "requirements",
+      "Rút yêu cầu từ tài liệu",
+      "“Bắt buộc xuất được báo cáo PDF.”",
+      "REQ-01 · Bắt buộc. Người dùng xuất báo cáo dạng PDF. Nguồn “Bắt buộc xuất được báo cáo PDF.”"
+    ],
+    [
+      "stories",
+      "Viết user story",
+      "Khách cần lưu giỏ hàng.",
+      "Khi mua hàng, tôi muốn giữ lại các món đã chọn để quay lại thanh toán sau."
+    ],
+    [
+      "meeting",
+      "Chốt việc sau cuộc họp",
+      "Mình lỡ cuộc họp này. Đã chốt giờ họp mới chưa? Ai phụ trách lấy ý kiến và hạn trả lời là ngày nào?",
+      "Nhóm chưa chốt giờ. Erik và Ben phụ trách khảo sát, hạn phản hồi là ngày 19/6/2026."
+    ],
+    [
+      "competitors",
+      "So sánh đối thủ",
+      "Gói A có 10 GB. Gói B chỉ ghi giá.",
+      "Gói A xác nhận 10 GB. Cần hỏi dung lượng gói B trước khi so chi phí trên mỗi GB."
+    ],
+    [
+      "design",
+      "Lấy quy chuẩn thiết kế",
+      "Trang có tiêu đề 48 px và nút bo 12 px.",
+      "DESIGN.md · Tiêu đề chính 48 px. Nút dùng bán kính góc 12 px."
+    ],
+    [
+      "ux-audit",
+      "Tìm điểm gây khó",
+      "Lỗi thanh toán chỉ hiện ở đầu trang.",
+      "Người dùng ở cuối trang dễ bỏ sót lỗi. Đặt thông báo cạnh trường cần sửa."
+    ],
+    [
+      "copy",
+      "Viết lại nội dung",
+      "“Thực hiện thao tác lưu các chỉnh sửa hồ sơ.”",
+      "Lưu thay đổi hồ sơ"
+    ],
+    [
+      "a11y",
+      "Rà khả năng tiếp cận",
+      "Nút tìm kiếm chỉ có biểu tượng, không có tên.",
+      "Thêm tên truy cập “Tìm kiếm” để trình đọc màn hình đọc được chức năng của nút."
+    ],
+    [
+      "estimate",
+      "Ước lượng công việc",
+      "Thiết kế 3 trang, mỗi trang 2 giờ. Họp 1 giờ.",
+      "Tổng cộng 7 giờ. Chưa tính thời gian chỉnh sửa sau phản hồi."
+    ],
+    [
+      "reply",
+      "Soạn thư trả lời",
+      "Mình lỡ hạn khảo sát 19/6. Viết thư trả lời ngắn bằng tiếng Anh, ủng hộ luân phiên hai khung giờ và hỏi nhóm đã chốt giờ chưa.",
+      "Bản nháp ủng hộ luân phiên hai khung giờ và hỏi Erik xem nhóm đã chốt lịch chưa."
+    ],
+    [
+      "red-flags",
+      "Tìm rủi ro hợp đồng",
+      "“Chỉnh sửa đến khi khách hài lòng.”",
+      "Không giới hạn số vòng sửa. Hãy thống nhất số vòng và phí phát sinh trước khi ký."
+    ],
+    [
+      "tasks",
+      "Chia nhỏ đầu việc",
+      "Thêm chức năng đặt lại mật khẩu.",
+      "Tạo biểu mẫu yêu cầu. Gửi liên kết đặt lại. Kiểm tra trường hợp liên kết hết hạn."
+    ],
+    [
+      "review",
+      "Đọc bản sửa mã",
+      "VS Code · PR #323002",
+      "PR #323002 đã được gộp. Khi đọc lại, Margin đề nghị kiểm tra trường hợp bộ nhớ tạm chứa cả tệp lẫn dữ liệu của VS Code."
+    ],
+    [
+      "debug",
+      "Tìm nguyên nhân lỗi",
+      "Không thể đọc thuộc tính length của undefined.",
+      "Kiểm tra xem danh sách đã tải xong chưa trước khi đọc length."
+    ],
+    [
+      "cheatsheet",
+      "Tạo bảng tra nhanh",
+      "Tài liệu Git về thay đổi cục bộ.",
+      "git status liệt kê tệp đã đổi. git diff hiển thị các dòng sửa chưa đưa vào vùng chờ."
+    ]
+  ],
+  "actions": {
+    "show": "Xem ví dụ ",
+    "suffix": "",
+    "copied": "Đã chép",
+    "copyError": "Hãy chọn và chép văn bản",
+    "unzoom": "Xem cả trang",
+    "hide": "Cất vào bìa"
+  },
+  "sources": [
+    "Báo giá đã có chi phí thiết kế.",
+    "Khách còn cần bản di động.",
+    "Bạn muốn chốt lịch vào thứ Sáu.",
+    "Báo giá chưa nêu chi phí cho bản di động.",
+    "Chọn báo giá và tệp yêu cầu để tìm phần còn thiếu."
+  ]
+}
