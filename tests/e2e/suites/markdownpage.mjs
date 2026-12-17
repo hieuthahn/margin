@@ -42,5 +42,16 @@ ok('the lead story still arrives on the feed page', feed.includes('FEED-LEAD'));
 ok('hidden teasers stay out of the whole-page fallback', !feed.includes('HIDDEN-TEASER'));
 ok('navigation stays out of the whole-page fallback', !feed.includes('NAV-NOISE'));
 
+const shop = (await ask('/md-shop')).sent;
+ok('a product grid falls back to the whole page when Readability keeps only the shopping notes', shop.includes('SHOP-PRICE-0') && shop.includes('SHOP-PRICE-39'), shop.slice(0, 400));
+ok('ratings and review counts shown only through an aria-label still arrive', shop.includes('SHOP-STARS-7') && shop.includes('SHOP-COUNT-7'), shop.slice(shop.indexOf('SHOP-ITEM-7'), shop.indexOf('SHOP-ITEM-7') + 300));
+ok('an aria-hidden copy of a label is not sent twice', !shop.includes('(107)'));
+ok('two restored labels with no space between them stay separate words', !/saoSHOP-COUNT/.test(shop) && /sao\b/.test(shop));
+
+const story = (await ask('/md-comments')).sent;
+ok('an article of short div paragraphs keeps its Readability text with comments', story.includes('STORY-PART-0') && story.includes('STORY-PART-39'), story.slice(0, 300));
+ok('each comment under an article is sent once', story.split('COMMENT-42:').length - 1 === 1, String(story.split('COMMENT-42:').length - 1));
+ok('related links beside an article stay out', !story.includes('RELATED-LINK-7'));
+
 const empty = (await ask('/md-empty')).sent;
 ok('an empty page still sends the prompt', empty.includes('Tóm tắt trang'));
