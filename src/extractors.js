@@ -278,7 +278,10 @@ export function readArticle () {
     const text = window.__marginMarkdown(content) || article.textContent.trim();
     const words = countWords(text);
     // Readability keeps one teaser of a home or feed page; .MD this page uses the same 150-word, 3x rule.
-    if (words < 150 && countWords(visible) > words * 3) {
+    // Search results are a grid: 8+ headings that Readability mostly drops. The 3x rule then applies at any length.
+    const headings = [...document.querySelectorAll('h2, h3')].filter((heading) => heading.checkVisibility() && heading.innerText.trim() && !heading.closest('aside, nav, header, footer')).length;
+    const grid = headings >= 8 && content.querySelectorAll('h2, h3').length < headings / 2 && window.__marginReaderable?.(document) === false;
+    if ((words < 150 || grid) && countWords(visible) > words * 3) {
       const page = wholePage();
       if (countWords(page.text) > words) {
         return page;

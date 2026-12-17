@@ -157,7 +157,14 @@ export function pageMarkdown (doc) {
   if (!clone) {
     return '';
   }
+  const labelled = [...clone.querySelectorAll('[aria-label]')]
+    .filter((element) => [...element.querySelectorAll('[aria-hidden="true"]')].some((hidden) => hidden.textContent.trim()));
   clone.querySelectorAll(NOISE).forEach((element) => element.remove());
+  for (const element of labelled.reverse()) {
+    if (clone.contains(element) && !element.textContent.trim()) {
+      element.textContent = ` ${element.getAttribute('aria-label')} `;
+    }
+  }
 
   return htmlToMarkdown(clone);
 }

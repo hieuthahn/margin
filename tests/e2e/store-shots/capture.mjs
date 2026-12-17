@@ -22,7 +22,7 @@ async function launch (lang) {
   const context = await chromium.launchPersistentContext(await nativeHostProfile(), { executablePath: chromePath, headless: false, locale: locale.tag, userAgent, viewport: slot, deviceScaleFactor: pixelRatio, args: [`--lang=${locale.tag}`, '--disable-blink-features=AutomationControlled', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`] });
   let [sw] = context.serviceWorkers();
   sw ??= await context.waitForEvent('serviceworker');
-  await sw.evaluate((values) => chrome.storage.local.set(values), { providers: [], providerChain: [{ id: 'claude', enabled: true }, { id: 'chatgpt', enabled: false }], browserTools: [], role: 'developer', firstAnswerAt: 1, shortcutUsedAt: 1, barExpanded: false, overlayWidth: 440, uiLanguage: locale.ui, language: locale.answer });
+  await sw.evaluate((values) => chrome.storage.local.set(values), { providers: [], providerChain: [{ id: 'claude', enabled: true }, { id: 'chatgpt', enabled: false }], browserTools: [], role: 'developer', firstAnswerAt: 1, shortcutUsedAt: Date.now(), barExpanded: false, overlayWidth: 440, uiLanguage: locale.ui, language: locale.answer });
 
   return { context, sw };
 }
