@@ -15,7 +15,7 @@ for (const clip of clips) {
   const target = join(output, clip);
   const audio = clip.startsWith('tour-') ? ['-c:a', 'aac', '-b:a', '128k'] : ['-an'];
   const result = spawnSync('ffmpeg', [
-    '-nostdin', '-v', 'error', '-y', '-i', source, '-vf', 'scale=1280:-2',
+    '-nostdin', '-v', 'error', '-y', '-i', source, '-vf', 'scale=1280:-2:out_range=tv',
     '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '26',
     '-movflags', '+faststart', ...audio, target,
   ], { stdio: 'inherit' });
