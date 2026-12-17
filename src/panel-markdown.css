@@ -434,7 +434,7 @@ li.task-item:has(> .task-check:checked, > p > .task-check:checked) {
   font-variant-numeric: tabular-nums;
   vertical-align: 1px;
   cursor: pointer;
-  transition: background-color 150ms ease, transform 160ms var(--ease-out);
+  transition: transform 160ms var(--ease-out);
 }
 
 .timestamp-icon {
