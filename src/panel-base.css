@@ -19,9 +19,9 @@
   --danger: light-dark(oklch(52.7% 0.189 24.7), oklch(73.6% 0.162 19.6));
   --success: light-dark(oklch(52% 0.14 155), oklch(55% 0.14 155));
   --youtube-red: oklch(62.8% 0.255 23);
-  --timestamp-bg: light-dark(oklch(27.4% 0.006 286), oklch(33% 0.01 286));
-  --timestamp-bg-hover: light-dark(oklch(36% 0.008 286), oklch(40% 0.012 286));
-  --timestamp-text: oklch(96% 0.003 286);
+  --timestamp-bg: light-dark(oklch(95.4% 0.012 282), oklch(33% 0.01 286));
+  --timestamp-bg-hover: light-dark(oklch(91.5% 0.024 282), oklch(40% 0.012 286));
+  --timestamp-text: light-dark(oklch(46.5% 0.04 282), oklch(96% 0.003 286));
   --radius: 10px;
   --shadow-float: 0 1px 2px light-dark(oklch(17.7% 0.016 284.6 / 0.06), oklch(0% 0 none / 0.3)), 0 6px 16px light-dark(oklch(17.7% 0.016 284.6 / 0.08), oklch(0% 0 none / 0.35));
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
