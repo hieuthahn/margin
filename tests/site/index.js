@@ -161,6 +161,10 @@ for (const lang of ['vi', 'en'])
         assert.ok((await page.locator('.reading[open] .transcript').innerText()).includes(answers[lang][i]));
         await fits(page);
       }
+      const fill = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.match(await page.locator('.reading[open] .transcript .stamp').first().innerText(), /^\d\d:\d\d$/);
+      const chip = await fill('.reading[open] .transcript .stamp');
+      assert.ok(![await fill('.reading[open] .transcript'), 'rgba(0, 0, 0, 0)'].includes(chip), chip);
     });
   }
 
