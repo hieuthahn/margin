@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 
@@ -9,6 +9,7 @@ const content = (name) => JSON.parse(read(`content/${name}.json`));
 const template = (name) => read(`templates/${name}.html`);
 const sections = ['hero', 'film', 'skills', 'context', 'settings', 'close'].map(template).join('\n');
 const page = template('page').replace('{{sections}}', sections);
+rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(join(root, 'assets'), join(dist, 'assets'), { recursive: true });
 const media = join(root, '.media');

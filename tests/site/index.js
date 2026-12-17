@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -14,8 +14,9 @@ before(async () => {
   await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}/margin/`;
   chrome = await chromium.launch({ executablePath: chromePath });
+  const localWebkit = `${homedir()}/Library/Caches/ms-playwright/webkit-2388/pw_run.sh`;
   safari = await webkit.launch({
-    executablePath: `${homedir()}/Library/Caches/ms-playwright/webkit-2388/pw_run.sh`,
+    executablePath: process.env.MARGIN_WEBKIT || (existsSync(localWebkit) ? localWebkit : undefined),
   });
 });
 after(async () => {
