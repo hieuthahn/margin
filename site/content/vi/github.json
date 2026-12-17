@@ -1,0 +1,22 @@
+{
+  "id": "github",
+  "label": "GitHub",
+  "situation": "Nhấn dán một lần, VS Code lại tạo hai bản. Cùng Margin đọc lại bản sửa đã gộp trên GitHub để tìm ca cần thử.",
+  "title": "Dán một ra hai?",
+  "subtitle": "VS Code · #323002",
+  "caption": "PR #323002 đã được gộp. Khi đọc lại, Margin đề nghị kiểm tra trường hợp bộ nhớ tạm chứa cả tệp lẫn dữ liệu của VS Code.",
+  "setup": "Nhấn dán một lần, VS Code lại tạo hai bản. Cùng Margin đọc lại bản sửa đã gộp trên GitHub để tìm ca cần thử.",
+  "prompt": "/review Đọc diff này. Lỗi dán trùng xảy ra thế nào? Bản sửa còn rủi ro gì? Nêu cách kiểm thử cụ thể trên VS Code.",
+  "answer": "<div><h2>Kết luận</h2>\n<p><strong>Cần sửa trước khi merge.</strong> Bản sửa thêm xử lý paste file native trong Explorer và tránh gọi nhầm xác nhận paste native khi <code>fileList</code> không được truyền.</p>\n<h2>Cần sửa trước khi merge</h2>\n<ol>\n<li><strong><code>src/vs/workbench/contrib/files/browser/views/explorerView.ts</code>, listener <code>PASTE</code>:</strong> Khi Explorer có focus và clipboard chứa cả <code>files</code> lẫn <code>resources</code>, listener bỏ qua sự kiện nếu <code>hasResources()</code> trả về <code>true</code>. Nếu <code>resources</code> chỉ là dữ liệu phụ, còn người dùng muốn dán file native, file sẽ không được dán. Cần xác nhận đây là chủ ý; nếu không, chỉ bỏ qua khi đường xử lý keybinding thực sự sẽ xử lý cùng nội dung.</li>\n</ol>\n<h2>Nên cân nhắc</h2>\n<ul>\n<li>Lỗi dán trùng được ngăn bằng điều kiện <code>hasResources()</code>: listener mới xử lý file native khi clipboard không có <code>resources</code>, tránh chạy song song với đường keybinding paste.</li>\n<li><code>fileActions.ts</code> đổi từ kiểm tra truthy sang <code>fileList !== undefined &amp;&amp; fileList.length &gt; 0</code>, để phân biệt rõ danh sách file native được truyền vào. Rủi ro còn lại là các trường hợp clipboard có cả <code>files</code> và <code>resources</code>, hoặc paste đồng thời từ sự kiện native và keybinding.</li>\n<li>Đoạn diff hiển thị lời gọi <code>executeCommand</code> nhưng không cho biết sự kiện paste có bị <code>preventDefault()</code> hay không. Cần kiểm tra hành vi thực tế để xác nhận paste native không tiếp tục bị xử lý bởi trình duyệt hoặc một listener khác.</li>\n</ul>\n<h2>Câu hỏi cho tác giả</h2>\n<ul>\n<li><code>hasResources()</code> có bao quát mọi trường hợp keybinding sẽ xử lý paste không, kể cả khi clipboard chứa cả <code>resources</code> và file native?</li>\n</ul>\n<h2>Thiếu test</h2>\n<ul>\n<li><strong>Explorer có focus, clipboard chỉ có file native:</strong> thao tác paste một lần, kỳ vọng chỉ tạo một bản sao trong thư mục đích.</li>\n<li><strong>Explorer có focus, clipboard có <code>resources</code> và file native:</strong> kiểm tra đường xử lý mong muốn, kỳ vọng không bỏ sót file cũng không dán trùng.</li>\n<li><strong>Explorer không focus hoặc đang readonly:</strong> paste file native, kỳ vọng Explorer không xử lý.</li>\n</ul>\n<h2>Kiểm thử cụ thể trên VS Code</h2>\n<ol>\n<li>Mở thư mục trong Explorer, chọn một thư mục đích và copy một file từ trình quản lý file của hệ điều hành. Focus Explorer rồi nhấn <code>Ctrl+V</code> hoặc <code>Cmd+V</code>. Xác nhận file xuất hiện đúng một lần.</li>\n<li>Lặp lại khi Explorer không focus và khi Explorer readonly. Xác nhận không có file mới trong Explorer.</li>\n<li>Copy một mục trong Explorer, sau đó paste bằng keybinding. Xác nhận chỉ có một bản sao.</li>\n<li>Nếu có thể tạo clipboard chứa đồng thời file native và <code>resources</code>, paste vào Explorer và kiểm tra file nào được xử lý. Đây là trường hợp cần tác giả xác nhận hành vi mong đợi.</li>\n</ol>\n</div><div></div>",
+  "provider": "ChatGPT",
+  "shots": {
+    "light": {
+      "hero": "assets/img/hero-github-vi-light.jpg",
+      "leaf": "assets/img/leaf-github-vi-light.jpg"
+    },
+    "dark": {
+      "hero": "assets/img/hero-github-vi-dark.jpg",
+      "leaf": "assets/img/leaf-github-vi-dark.jpg"
+    }
+  }
+}

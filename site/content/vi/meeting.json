@@ -1,0 +1,20 @@
+{
+  "id": "meeting",
+  "label": "Họp",
+  "situation": "Bạn lỡ một buổi họp. Đọc biên bản cùng Margin để biết lịch đã chốt chưa và cần hỏi ai.",
+  "title": "Chốt giờ chưa?",
+  "subtitle": "W3C · /meeting",
+  "caption": "Nhóm chưa chốt giờ. Erik và Ben phụ trách khảo sát, hạn phản hồi là ngày 19/6/2026.",
+  "setup": "Bạn lỡ một buổi họp. Đọc biên bản cùng Margin để biết lịch đã chốt chưa và cần hỏi ai.",
+  "prompt": "/meeting Mình lỡ cuộc họp này. Đã chốt giờ họp mới chưa? Ai phụ trách lấy ý kiến và hạn trả lời là ngày nào?",
+  "answer": "<div><h2>Tóm tắt</h2>\n<p>Cuộc họp rà soát lịch họp, các vấn đề thiết kế còn mở, kế hoạch TPAC và hai đề xuất về agent. Chưa chốt giờ họp mới; nhóm sẽ lấy ý kiến để tìm khung giờ phù hợp trên toàn cầu, với nhịp họp hai tuần một lần.</p>\n<h2>Quyết định</h2>\n<ol>\n<li>Tìm khung giờ họp phù hợp qua khảo sát lịch; duy trì nhịp họp hai tuần một lần.</li>\n<li>Giải quyết lần lượt tám vấn đề thiết kế mở #10–#17, mỗi vấn đề qua một issue và một PR, rồi xác nhận trên mailing list; hạn chót là 2026-06-19.</li>\n<li>Chủ tọa sẽ gửi yêu cầu họp tại TPAC, trừ khi có ý kiến phản đối trước 2026-06-16; hạn quyết định là 2026-06-17.</li>\n<li>Tạo riêng một issue xác định phạm vi cho đề xuất <code>agent.json</code> và Agent Quality Graph của Takayuki Hori; quyết định về các đề xuất được hoãn đến 2026-06-19 23:59 UTC.</li>\n</ol>\n<h2>Việc cần làm</h2>\n<table>\n<thead>\n<tr>\n<th>Người phụ trách</th>\n<th>Việc cần làm</th>\n<th>Hạn</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Erik</td>\n<td>Đăng biên bản và danh sách đề xuất lên mailing list.</td>\n<td>2026-06-12</td>\n</tr>\n<tr>\n<td>Erik</td>\n<td>Gửi Jinghan các câu hỏi của chủ tọa về PR #1.</td>\n<td>2026-06-13</td>\n</tr>\n<tr>\n<td>Erik</td>\n<td>Đăng tóm tắt phạm vi lên mailing list.</td>\n<td>2026-06-15</td>\n</tr>\n<tr>\n<td>Erik</td>\n<td>Nộp hoặc từ chối yêu cầu họp TPAC, rồi xác nhận trên mailing list.</td>\n<td>2026-06-17</td>\n</tr>\n<tr>\n<td>Erik và Ben</td>\n<td>Gửi khảo sát để tìm khung giờ họp phù hợp trên toàn cầu.</td>\n<td>2026-06-19</td>\n</tr>\n</tbody></table>\n<h2>Còn bỏ ngỏ</h2>\n<ul>\n<li><strong>Giờ họp mới:</strong> Chưa chốt. Erik và Ben sẽ gửi khảo sát; phản hồi cần gửi trước 2026-06-19.</li>\n<li><strong>Yêu cầu họp TPAC:</strong> Chủ tọa chưa quyết định gửi hay từ chối; mặc định là gửi nếu không có phản đối trước 2026-06-16.</li>\n<li><strong>Phạm vi hai đề xuất của Takayuki Hori:</strong> Cần tạo mỗi đề xuất một issue xác định phạm vi; quyết định được hoãn đến 2026-06-19 23:59 UTC.</li>\n</ul>\n</div><div></div>",
+  "provider": "ChatGPT",
+  "shots": {
+    "light": {
+      "hero": "assets/img/hero-meeting-vi-light.jpg"
+    },
+    "dark": {
+      "hero": "assets/img/hero-meeting-vi-light.jpg"
+    }
+  }
+}

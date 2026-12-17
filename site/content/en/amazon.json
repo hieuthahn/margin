@@ -1,0 +1,22 @@
+{
+  "id": "amazon",
+  "label": "Amazon",
+  "situation": "Two pairs of earbuds, about $30 to spend. Ask Margin to compare price, ratings and reviews right on Amazon.",
+  "title": "Under $30?",
+  "subtitle": "Amazon · $30 budget",
+  "caption": "The soundcore P20i costs $25.97, with the higher rating and far more reviews. The JBL Vibe Beam is about $4 more.",
+  "setup": "Two pairs of earbuds, about $30 to spend. Ask Margin to compare price, ratings and reviews right on Amazon.",
+  "prompt": "I'm stuck between these two. Compare price, rating, reviews and the real trade-offs. I've got about $30, which one should I get?",
+  "answer": "<div><p><strong>Get the soundcore P20i</strong> for $25.97. It has the higher rating and far more reviews, while leaving about $4 from your $30 budget.</p>\n<table>\n<thead>\n<tr>\n<th></th>\n<th>JBL Vibe Beam</th>\n<th>soundcore P20i</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Price</td>\n<td>$29.95</td>\n<td>$25.97</td>\n</tr>\n<tr>\n<td>Rating and reviews</td>\n<td>4.2/5, 42.3K</td>\n<td>4.4/5, 122.6K</td>\n</tr>\n<tr>\n<td>Stated battery life</td>\n<td>Up to 32 hours</td>\n<td>30 hours</td>\n</tr>\n<tr>\n<td>Notable features</td>\n<td>JBL Deep Bass, Smart Ambient, splash and dust resistance</td>\n<td>22 EQ presets, app customization, water resistance, two mics</td>\n</tr>\n</tbody></table>\n<p>The <strong>JBL</strong> costs about $4 more and claims two extra hours of battery life. The <strong>soundcore</strong> offers app-based sound customization and has substantially more review volume. The listing doesn’t establish which sounds better or has clearer calls in practice.</p>\n</div>",
+  "provider": "ChatGPT",
+  "shots": {
+    "light": {
+      "hero": "assets/img/hero-amazon-en-light.jpg",
+      "leaf": "assets/img/leaf-amazon-en-light.jpg"
+    },
+    "dark": {
+      "hero": "assets/img/hero-amazon-en-light.jpg",
+      "leaf": "assets/img/leaf-amazon-en-light.jpg"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+.context {
+  background: var(--lime);
+  color: var(--brandink);
+}
+.spread {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  align-items: center;
+  gap: 8%;
+}
+.mix {
+  padding: 44px;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: var(--bookshadow);
+  border-radius: 20px;
+}
+.mix h3 {
+  margin-block: 20px 32px;
+}
+.sources {
+  gap: 8px;
+}
+.sources button {
+  font-size: 16px;
+  padding-inline: 14px;
+}
+.sources button:before {
+  content: '+';
+}
+.sources button[aria-pressed='true']:before {
+  content: '✓';
+}
+.assembled {
+  min-height: 4.5em;
+  margin-top: 24px;
+  color: var(--pen);
+}

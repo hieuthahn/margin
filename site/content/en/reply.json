@@ -1,0 +1,20 @@
+{
+  "id": "reply",
+  "label": "Email",
+  "situation": "The scheduling poll closed before you could reply. Draft a short follow-up on the original thread.",
+  "title": "Missed the poll?",
+  "subtitle": "W3C · /reply",
+  "caption": "The draft supports alternating time slots and asks Erik if the group has picked a time.",
+  "setup": "The scheduling poll closed before you could reply. Draft a short follow-up on the original thread.",
+  "prompt": "/reply I missed the June 19 poll deadline. Draft a short reply supporting rotating slots and ask if a time has been chosen.",
+  "answer": "<div><h2>Draft</h2>\n<div><div><span>text</span><ui-button><button type=\"button\" class=\"copyDraft\">Copy</button></ui-button></div><pre><code>Subject: Re: AIVS — scheduling poll for our meeting time\n\nHi Erik,\n\nI support alternating between two meeting times on a rotating basis so no region is permanently left out. Has a time been chosen?\n\nBest,\n[Your name]\n</code></pre></div>\n<h2>Fill in</h2>\n<ul>\n<li><code>[Your name]</code>: Your name.</li>\n</ul>\n<h2>Watch out</h2>\n<ul>\n<li>The poll deadline was Friday 2026-06-19, so this reply is late.</li>\n</ul>\n</div><div></div>",
+  "provider": "ChatGPT",
+  "shots": {
+    "light": {
+      "hero": "assets/img/hero-reply-en-light.jpg"
+    },
+    "dark": {
+      "hero": "assets/img/hero-reply-en-light.jpg"
+    }
+  }
+}

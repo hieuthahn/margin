@@ -178,3 +178,36 @@ test('broken hero image disables reveal until another example is selected', asyn
   assert.ok(await page.locator('.reveal button').isEnabled());
   assert.equal(await page.locator('.reveal button').getAttribute('aria-expanded'), 'false');
 });
+
+test('English headline keeps the approved three lines on desktop', async t => {
+  const page = await open(t, chrome, 'en', 'light', 1440);
+  await page.evaluate(() => document.fonts.ready);
+  const lines = await page.locator('h1').evaluate(heading =>
+    Math.round(heading.offsetHeight / parseFloat(getComputedStyle(heading).lineHeight)),
+  );
+  assert.equal(lines, 3);
+});
+
+for (const lang of ['vi', 'en']) {
+  test(`${lang} live system changes and all open answers fit a phone`, async t => {
+    const page = await open(t, chrome, lang, 'light', 390);
+    const youtube = page.locator('.screen img').first();
+    const light = await youtube.getAttribute('src');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(src => document.querySelector('.screen img').getAttribute('src') !== src, light);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), backgrounds.dark);
+    await page.locator('.reveal button').click();
+    await page.locator('.reading summary').click();
+    const closed = page.locator('.faq details:not([open]) summary');
+    const count = await closed.count();
+    for (let i = 0; i < count; i++) await closed.first().click();
+    assert.equal(await page.locator('details:not([open])').count(), 0);
+    await fits(page);
+    await page.locator('.expand button').click();
+    await fits(page);
+    await page.keyboard.press('Escape');
+    await page.locator('.focusSide button').click();
+    assert.equal(await page.locator('.focusSide button').getAttribute('aria-pressed'), 'true');
+    await fits(page);
+  });
+}

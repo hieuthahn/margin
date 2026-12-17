@@ -1,0 +1,431 @@
+.folio[data-open='true'] .pocket {
+  pointer-events: none;
+}
+.folio .choices {
+  position: relative;
+  z-index: 1;
+}
+.situations {
+  display: grid;
+}
+.pitch .situations p {
+  grid-area: 1 / 1;
+  max-width: 45ch;
+}
+.situations [aria-hidden='true'] {
+  visibility: hidden;
+}
+.pocket strong {
+  font-size: clamp(23px, 2.72vw, 42px);
+}
+@media (max-width: 650px) {
+  .pocket strong {
+    font-size: clamp(17px, 5vw, 30px);
+  }
+  .pocket .micro {
+    letter-spacing: 0;
+  }
+}
+.sleeve {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 20px;
+}
+.sleeve .deck,
+.sleeve .summary {
+  grid-area: 1 / 1;
+  margin: 0 auto;
+}
+.folio[data-open='true'] .deck,
+.folio.lost .deck {
+  opacity: 0;
+  pointer-events: none;
+}
+.sleeve .summary {
+  position: relative;
+  z-index: 3;
+  width: 96%;
+  background: var(--page);
+  border-radius: 22px;
+  box-shadow: var(--sheetshadow);
+  padding: clamp(20px, 2.5vw, 38px);
+  text-align: left;
+  max-width: 56ch;
+}
+.byline {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--pen);
+  font: 650 15px/1.4 var(--body);
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.byline svg {
+  width: 28px;
+  flex-shrink: 0;
+}
+.byline span:last-child {
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 14px;
+}
+.transcript {
+  font: 400 clamp(17px, 1.35vw, 20px)/1.5 var(--body);
+  color: var(--ink);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.transcript > * + * {
+  margin-top: 14px;
+}
+.transcript strong {
+  font-weight: 720;
+}
+.transcript ul {
+  padding-left: 1.2em;
+}
+.transcript li + li {
+  margin-top: 6px;
+}
+.transcript li::marker {
+  color: var(--pen);
+}
+.transcript table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 1em;
+}
+.transcript td,
+.transcript th {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.transcript th {
+  font-weight: 650;
+  color: var(--pen);
+}
+.transcript tr > :last-child {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding-left: 8px;
+}
+.reading {
+  max-width: 72ch;
+  margin: 16px 0 20px;
+}
+.reading summary {
+  color: var(--lime);
+  font-weight: 650;
+  cursor: pointer;
+  line-height: 1.5;
+  padding: 10px 0;
+}
+.reading .transcript {
+  background: var(--page);
+  padding: 24px;
+  border-radius: 16px;
+  margin-top: 8px;
+}
+.cinema:has(.reading[open]) .caption {
+  display: none;
+}
+.sleeve:has(.summary:not([hidden])) .deck {
+  visibility: hidden;
+}
+@media (max-width: 850px) {
+  .sleeve .summary {
+    width: 100%;
+    padding: 20px;
+  }
+  .byline {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .transcript {
+    font-size: 16px;
+  }
+  .reading .transcript {
+    padding: 16px;
+  }
+  .transcript table {
+    font-size: 16px;
+  }
+}
+.reading:not([open]) .transcript {
+  display: none;
+}
+.sleeve .summary {
+  padding: clamp(16px, 2vw, 28px);
+}
+.summary .scroll {
+  max-height: clamp(298px, 25vw, 410px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-right: 10px;
+  scrollbar-color: var(--mark) transparent;
+}
+.summary .byline {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+.transcript h2,
+.transcript h3,
+.transcript h4 {
+  font: 720 1.1em/1.32 var(--body);
+  letter-spacing: -0.015em;
+  margin: 1em 0 0.45em;
+}
+.transcript h2:first-child,
+.transcript h3:first-child {
+  margin-top: 0;
+}
+.transcript div > * + * {
+  margin-top: 12px;
+}
+.transcript blockquote,
+.transcript pre {
+  padding: 14px 16px;
+  margin: 14px 0;
+  background: var(--folio);
+  color: var(--ink);
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.transcript pre code {
+  font: inherit;
+}
+.transcript :is(ol, ul) {
+  padding-inline-start: 1.4em;
+}
+.transcript table {
+  font-size: 0.9em;
+  text-align: left;
+}
+.transcript td,
+.transcript th {
+  vertical-align: top;
+  padding-right: 14px;
+}
+.transcript tr > :last-child {
+  text-align: left;
+  padding-left: 0;
+}
+.transcript div:has(> pre) > div {
+  font: 500 14px var(--body);
+  display: flex;
+  gap: 8px;
+  color: var(--soft);
+}
+.expand {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.expand .tourBtn button {
+  padding: 0 10px;
+  border: 0;
+  min-height: 44px;
+  color: var(--pen);
+  font-size: 16px;
+}
+.expand .tourBtn button:hover {
+  background: var(--wash);
+}
+dialog.reader {
+  background: var(--page);
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  max-height: 88dvh;
+  width: min(790px, 94vw);
+  max-width: 94vw;
+  overflow-y: auto;
+  border-radius: 22px;
+  overscroll-behavior: contain;
+}
+dialog.reader::backdrop {
+  background: var(--scrim);
+}
+body:has(dialog.reader[open]) {
+  overflow: hidden;
+}
+.reader .byline {
+  position: sticky;
+  top: 0;
+  background: var(--page);
+  padding: 12px 28px;
+  margin: 0;
+  justify-content: space-between;
+}
+.reader .transcript {
+  padding: 22px 32px 36px;
+}
+.reader .promptText {
+  margin: 26px 32px 0;
+  font-weight: 650;
+  color: var(--pen);
+  line-height: 1.48;
+}
+.reader .tourBtn button {
+  font-size: 15px;
+  padding: 8px 16px;
+  min-height: 44px;
+}
+.filmActions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cinema .focusSide button[aria-pressed='true'] {
+  background: var(--lime);
+  color: var(--film);
+}
+.viewer video {
+  aspect-ratio: 1280/820;
+}
+.theatre.zoom .viewer {
+  max-width: min(100%, 640px, 54dvh);
+  width: 100%;
+  justify-self: center;
+}
+.theatre.zoom video,
+.theatre.zoom #poster .proof {
+  aspect-ratio: 504/820;
+  object-fit: cover;
+  object-position: right center;
+}
+.theatre.zoom #poster img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+.theatre.zoom #poster {
+  aspect-ratio: 504/820;
+}
+.viewer video:fullscreen {
+  object-fit: contain;
+}
+.theatre.zoom video:fullscreen {
+  object-fit: contain;
+}
+.theatre.zoom .viewer video {
+  max-height: none;
+}
+@media (max-width: 680px) {
+  .reader .byline {
+    padding: 10px 16px;
+  }
+  .reader .promptText {
+    margin: 20px 18px 0;
+  }
+  .reader .transcript {
+    padding: 18px;
+  }
+  .transcript table {
+    font-size: 15px;
+  }
+  .transcript th,
+  .transcript td {
+    padding: 7px 4px 7px 0;
+  }
+  .filmActions {
+    gap: 8px;
+  }
+  .cinema .filmActions .tourBtn button {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .summary .scroll {
+    max-height: 44dvh;
+  }
+  .theatre.zoom .viewer {
+    max-width: min(100%, 380px, 54dvh);
+  }
+}
+.transcript .copyDraft {
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  color: var(--pen);
+  font: inherit;
+  min-height: 44px;
+  text-decoration: underline;
+}
+.transcript div:has(> pre) > div {
+  align-items: center;
+}
+.transcript pre {
+  margin-top: 0;
+}
+.transcript code {
+  overflow-wrap: anywhere;
+}
+.theatre {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.theatre .chapters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 0;
+}
+.theatre .viewer {
+  width: 100%;
+  max-width: 1120px;
+  justify-self: center;
+}
+.cinema .chapters .tourBtn button {
+  font-size: clamp(16px, 1.45vw, 21px);
+  gap: 4px;
+  padding: 14px 0;
+}
+.cinema .row {
+  flex-wrap: wrap;
+}
+.theatre.zoom video:fullscreen {
+  object-position: center;
+}
+.cinema .chapters .tourBtn button:after {
+  display: none;
+}
+.theatre .viewer .proof {
+  aspect-ratio: 1280/820;
+}
+.filmActions .tourBtn button {
+  white-space: nowrap;
+}
+.cinema .row h2 {
+  max-width: 16ch;
+}
+.watch button {
+  white-space: nowrap;
+}
+@media (max-width: 730px) {
+  .theatre .chapters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cinema .chapters .tourBtn button {
+    font-size: 15px;
+  }
+  .theatre {
+    gap: 12px;
+  }
+  .filmActions {
+    width: 100%;
+  }
+  .filmActions .tourBtn button {
+    white-space: normal;
+  }
+  .reader .byline {
+    flex-wrap: nowrap;
+  }
+}

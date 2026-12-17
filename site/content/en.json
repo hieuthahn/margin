@@ -1,0 +1,219 @@
+{
+  "lang": "en",
+  "other": "vi",
+  "title": "Margin | Ask the page you’re on",
+  "description": "Use AI in Chrome to summarize videos, compare products and turn briefs into tasks.",
+  "tour": "Margin tour",
+  "order": [
+    "youtube",
+    "amazon",
+    "meeting",
+    "reply",
+    "github"
+  ],
+  "examples": "Interactive examples",
+  "open": "Open example",
+  "play": "Play overview",
+  "settings": "Settings tabs",
+  "generalAlt": "General tab, Permissions and behavior group, with the Let the AI act on the page switch",
+  "providersAlt": "Providers tab with ChatGPT and Claude in order",
+  "modelsAlt": "Models tab, each task group with its own model and effort",
+  "skillsAlt": "Skills tab with a list of skills you can reorder and edit",
+  "toolsAlt": "Tools tab with browser tools, webhook tools and MCP servers over HTTP",
+  "navFilm": "Demos",
+  "navSkills": "18 skills",
+  "navContext": "Context",
+  "language": "VI",
+  "install": "Add to Chrome",
+  "headline": "Ask the page you’re on.",
+  "watch": "Try 5 examples",
+  "expand": "Expand answer",
+  "reveal": "See the answer",
+  "unavailable": "Image unavailable. The answer is still available.",
+  "close": "Close",
+  "filmHeading": "Watch Margin at work.",
+  "zoom": "Zoom sidebar",
+  "replay": "Play examples",
+  "videoError": "Video unavailable. Try again or choose another demo.",
+  "recordings": "Screen recordings",
+  "read": "Read the full answer",
+  "notice": "Recorded in Ardia with ChatGPT. Waits shortened. Amazon prices as listed on Dec 17, 2026. The W3C minutes and email are public.",
+  "skillsHeading": "18 ways to get started.",
+  "skillsIntro": "Pick a task, pin your favorites or write a skill for the way you work",
+  "reading": "Reading",
+  "analysis": "Analysis",
+  "design": "Design",
+  "freelance": "Freelance",
+  "development": "Development",
+  "illustration": "Illustrative example",
+  "contextHeading": "Ask across tabs.",
+  "contextIntro": "Add tabs with @ or attach files",
+  "question": "What’s missing from this quote?",
+  "quote": "Quote tab",
+  "brief": "Brief file",
+  "note": "My note",
+  "settingsHeading": "Make Margin work your way.",
+  "settingsIntro": "Pick backup AIs, a model for each job and your own tools, all in Settings",
+  "general": "General",
+  "providers": "Providers",
+  "models": "Models",
+  "skills": "Skills",
+  "tools": "Tools",
+  "generalTitle": "Let the AI do the clicking",
+  "generalBody": "Turn on page actions and the AI can click, type and open tabs for you. It stays off until you turn it on.",
+  "generalOne": "Answers tuned to your role: developer, analyst, designer or freelancer",
+  "generalTwo": "12 answer languages",
+  "generalThree": "Sidebar on the left or right, floating or docked",
+  "providersTitle": "Out of credits? It moves on",
+  "providersBody": "Line up your AI services in order. If one fails or runs out, Margin switches to the next.",
+  "providersOne": "Use the ChatGPT and Claude plans you already pay for, through Codex and Claude Code",
+  "providersTwo": "13 API-key services, plus Ollama and LM Studio running keyless on your machine",
+  "providersThree": "Several accounts, switching when one reaches 90% of its limit",
+  "modelsTitle": "A model for each job",
+  "modelsBody": "Summaries need speed, reviews need depth. Pick a model and reasoning effort for each kind of task.",
+  "modelsOne": "4 built-in task groups, plus your own",
+  "modelsTwo": "Pull the latest model list from Codex and Claude Code",
+  "skillsTitle": "Your skills, your / commands",
+  "skillsBody": "Edit the 18 built-in skills or write new ones, run from a button or a / command.",
+  "skillsOne": "Import SKILL.md files, Fabric patterns, or skills from Claude Code and Codex",
+  "skillsTwo": "Rate an answer and say why, and Margin turns it into a lesson for next time",
+  "toolsTitle": "Plug in the tools you use",
+  "toolsBody": "Add MCP servers or webhooks so the AI can call them while it answers.",
+  "toolsOne": "Webhooks show the URL and body and only send when you allow it",
+  "toolsTwo": "Approve each tool of a remote MCP server, and again if its description changes",
+  "closeTitle": "Choose your AI.",
+  "api": "API key",
+  "apiBody": "Your provider receives your content. Fees may apply.",
+  "local": "Claude Code or Codex",
+  "localBody": "Install the local bridge to use your existing tool. Its provider may still process your content remotely.",
+  "accounts": "Accounts and data",
+  "accountsBody": "You don’t need a Margin account. Your content goes straight to your chosen AI, without passing through a Margin server.",
+  "version": "Desktop Chrome 142+",
+  "source": "Source code",
+  "privacy": "Privacy",
+  "commands": [
+    [
+      "summary",
+      "Summarize a video",
+      "Is the iPhone 17 Pro worth it?",
+      "For family photos and short clips, the regular iPhone 17 makes sense. The Pro adds a telephoto camera and more control over video."
+    ],
+    [
+      "explain",
+      "Explain a term",
+      "What’s a cache?",
+      "Your browser keeps a copy of an image so it can reuse it on your next visit."
+    ],
+    [
+      "factcheck",
+      "Check a claim",
+      "“A full week of battery life.”",
+      "Unverified. The page gives neither daily usage nor test conditions."
+    ],
+    [
+      "requirements",
+      "Extract requirements",
+      "“PDF export is required.”",
+      "REQ-01 · Must have. Export reports as PDF. Source “PDF export is required.”"
+    ],
+    [
+      "stories",
+      "Draft a user story",
+      "Customers need to save a cart.",
+      "As a shopper, I want to keep my items so I can check out later."
+    ],
+    [
+      "meeting",
+      "Find action items",
+      "I missed this meeting. Is the new time final? Who owns the poll and when are replies due?",
+      "No time was set. Erik and Ben owned the poll. Replies were due on June 19, 2026."
+    ],
+    [
+      "competitors",
+      "Compare competitors",
+      "Plan A includes 10 GB. Plan B only lists a price.",
+      "Only A confirms 10 GB. Ask B for storage limits before comparing cost per GB."
+    ],
+    [
+      "design",
+      "Extract design rules",
+      "The page has 48 px headings and 12 px button corners.",
+      "DESIGN.md · Set primary headings to 48 px and button corners to 12 px."
+    ],
+    [
+      "ux-audit",
+      "Spot friction",
+      "Payment errors only appear at the top.",
+      "People near the bottom may miss the error. Show it beside the field that needs fixing."
+    ],
+    [
+      "copy",
+      "Rewrite a label",
+      "“Proceed with saving your modifications.”",
+      "Save your changes"
+    ],
+    [
+      "a11y",
+      "Check accessibility",
+      "A search icon button has no name.",
+      "Give the button the accessible name “Search” so screen readers announce its purpose."
+    ],
+    [
+      "estimate",
+      "Estimate a project",
+      "Three pages at two hours each, plus a one-hour call.",
+      "Allow 7 hours in total. Revisions after feedback are extra."
+    ],
+    [
+      "reply",
+      "Draft a reply",
+      "I missed the June 19 poll deadline. Draft a short reply supporting rotating slots and ask if a time has been chosen.",
+      "The draft supports alternating time slots and asks Erik if the group has picked a time."
+    ],
+    [
+      "red-flags",
+      "Flag contract risks",
+      "“Revisions until the client is satisfied.”",
+      "Revisions are uncapped. Agree on a round limit and extra fees before signing."
+    ],
+    [
+      "tasks",
+      "Break down a ticket",
+      "Add a password reset flow.",
+      "Build the request form. Send the reset link. Test expired links."
+    ],
+    [
+      "review",
+      "Review a change",
+      "VS Code · PR #323002",
+      "PR #323002 was already merged. On a second read, Margin flags two ways the same paste could run and proposes tests."
+    ],
+    [
+      "debug",
+      "Trace an error",
+      "Cannot read length of undefined.",
+      "Check whether the list has loaded before reading its length."
+    ],
+    [
+      "cheatsheet",
+      "Make a quick reference",
+      "Git docs on local changes.",
+      "git status lists changed files. git diff shows unstaged edits."
+    ]
+  ],
+  "actions": {
+    "show": "Show the ",
+    "suffix": " example",
+    "copied": "Copied",
+    "copyError": "Select text to copy",
+    "unzoom": "Show full page",
+    "hide": "Close example"
+  },
+  "sources": [
+    "The quote covers design.",
+    "The brief also calls for mobile layouts.",
+    "You want a decision by Friday.",
+    "The quote is missing a price for mobile layouts.",
+    "Select sources to compare."
+  ]
+}

@@ -1,0 +1,20 @@
+.deck .screen .proof img {
+  display: block;
+}
+.folio {
+  padding-bottom: 0;
+}
+.folio .summary {
+  margin: 8px auto 0;
+  text-align: center;
+}
+.hero {
+  align-items: center;
+}
+.folio[data-open='true'] .reveal svg {
+  transform: rotate(180deg);
+}
+.hero .deck .screen,
+.hero .pocket {
+  backface-visibility: hidden;
+}

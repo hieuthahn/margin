@@ -1,0 +1,32 @@
+.close {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 24px 6%;
+  align-items: start;
+}
+.faq {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.faq details {
+  border-top: 1px solid var(--line);
+}
+.faq summary {
+  padding: 22px 0;
+  font-size: 22px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.faq p {
+  padding: 0 0 22px;
+}
+.close .actions {
+  font-size: 16px;
+}
+.close .actions span {
+  display: block;
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 36px 0 48px;
+}

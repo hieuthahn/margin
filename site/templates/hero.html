@@ -1,0 +1,274 @@
+<div class="top">
+  <header class="wrap">
+    <span class="signature"><img alt="" width="34" height="34" src="assets/img/margin.png" />Margin</span>
+    <nav>
+      <a href="#film">{{navFilm}}</a><a href="#skills">{{navSkills}}</a><a href="#context">{{navContext}}</a>
+    </nav>
+    <div class="actions">
+      <a class="language" href="{{other}}.html">{{language}}</a
+      ><a
+        class="install"
+        href="https://chromewebstore.google.com/detail/margin/ghfkibdlonpficihepfjcmbfacgkibhm"
+        target="_blank"
+        rel="noopener"
+        data-size="compact"
+        ><svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          stroke-width="1.8"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="10"></circle>
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 8h9M8.5 14 4 6M15.5 14 11 22"></path></svg
+        ><span>{{install}}</span></a
+      >
+    </div>
+  </header>
+  <main class="wrap hero">
+    <div class="pitch">
+      <h1>{{headline}}</h1>
+      <div class="situations">
+        <p>{{demos.0.situation}}</p>
+        <p aria-hidden="true">{{demos.1.situation}}</p>
+        <p aria-hidden="true">{{demos.2.situation}}</p>
+        <p aria-hidden="true">{{demos.3.situation}}</p>
+        <p aria-hidden="true">{{demos.4.situation}}</p>
+      </div>
+      <div class="actions">
+        <a
+          class="install"
+          href="https://chromewebstore.google.com/detail/margin/ghfkibdlonpficihepfjcmbfacgkibhm"
+          target="_blank"
+          rel="noopener"
+          data-size="normal"
+          ><svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10"></circle>
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 8h9M8.5 14 4 6M15.5 14 11 22"></path></svg
+          ><span>{{install}}</span></a
+        >
+        <div class="watch">
+          <ui-button class="tourBtn" data-variant="line"
+            ><button type="button">
+              <span
+                ><svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path fill="currentColor" d="M4 2L18 10L4 18Z"></path></svg></span
+              ><span>{{watch}}</span>
+            </button></ui-button
+          >
+        </div>
+      </div>
+    </div>
+    <div role="group" aria-label="{{examples}}" class="folio" data-scene="0" data-open="false">
+      <div class="sleeve">
+        <div class="deck">
+          <div class="back"></div>
+          <div class="paper"><img alt="" /></div>
+          <div class="paper mint"><img alt="" /></div>
+          <div class="screen">
+            <div class="proof"><img alt="" src="{{demos.0.shots.light.hero}}" /></div>
+            <div class="proof"><img alt="" src="{{demos.1.shots.light.hero}}" /></div>
+            <div class="proof"><img alt="" src="{{demos.2.shots.light.hero}}" /></div>
+            <div class="proof"><img alt="" src="{{demos.3.shots.light.hero}}" /></div>
+            <div class="proof"><img alt="" src="{{demos.4.shots.light.hero}}" /></div>
+          </div>
+          <div class="pocket">
+            <svg viewBox="0 0 128 128" aria-hidden="true">
+              <rect
+                x="7"
+                y="12"
+                width="114"
+                height="104"
+                rx="19"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="7"
+              />
+              <path
+                fill="currentColor"
+                fill-rule="evenodd"
+                d="M58 12H100Q121 12 121 33V96Q121 116 101 116H58ZM89 40Q87 61 69 64Q87 66 89 87Q91 66 109 64Q91 61 89 40Z"
+              />
+            </svg>
+            <div class="badge">
+              <strong>{{demos.0.title}}</strong>
+              <p class="micro">{{demos.0.subtitle}}</p>
+            </div>
+            <div class="lift">
+              <svg
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.8"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M12 21V3m-8 8 8-8 8 8" />
+              </svg>
+            </div>
+          </div>
+          <button aria-label="{{open}}" aria-expanded="false" type="button"></button>
+        </div>
+        <article class="summary" aria-live="polite" hidden>
+          <div class="byline">
+            <svg viewBox="0 0 128 128" aria-hidden="true">
+              <rect
+                x="7"
+                y="12"
+                width="114"
+                height="104"
+                rx="19"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="7"
+              />
+              <path
+                fill="currentColor"
+                fill-rule="evenodd"
+                d="M58 12H100Q121 12 121 33V96Q121 116 101 116H58ZM89 40Q87 61 69 64Q87 66 89 87Q91 66 109 64Q91 61 89 40Z"
+              /></svg
+            ><span>{{demos.0.provider}}</span><span class="query"></span>
+          </div>
+          <div class="scroll" tabindex="0"><div class="transcript"></div></div>
+          <div class="expand">
+            <ui-button class="tourBtn" data-variant="quiet"
+              ><button type="button"><span></span><span>{{expand}}</span></button></ui-button
+            >
+          </div>
+        </article>
+      </div>
+      <div class="choices">
+        <ui-button class="pick" data-state="default"
+          ><button type="button" aria-pressed="false">
+            <span
+              ><svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <rect x="2" y="5" width="20" height="14" rx="4"></rect>
+                <path d="m10 9 5 3-5 3z" fill="currentColor"></path></svg></span
+            ><span>{{demos.0.label}}</span>
+          </button></ui-button
+        ><ui-button class="pick" data-state="default"
+          ><button type="button" aria-pressed="false">
+            <span
+              ><svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="M4 7h16l1 14H3L4 7Z"></path>
+                <path d="M8 9V6a4 4 0 0 1 8 0v3"></path></svg></span
+            ><span>{{demos.1.label}}</span>
+          </button></ui-button
+        ><ui-button class="pick" data-state="default"
+          ><button type="button" aria-pressed="false">
+            <span
+              ><svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="M9 6h11M9 12h11M9 18h11M3 6l1 1 2-3M3 12l1 1 2-3M3 18l1 1 2-3"></path></svg></span
+            ><span>{{demos.2.label}}</span>
+          </button></ui-button
+        ><ui-button class="pick" data-state="default"
+          ><button type="button" aria-pressed="false">
+            <span
+              ><svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="M3 5h18v14H3zM3 6l9 7 9-7"></path></svg></span
+            ><span>{{demos.3.label}}</span>
+          </button></ui-button
+        ><ui-button class="pick" data-state="default"
+          ><button type="button" aria-pressed="false">
+            <span
+              ><svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"></path></svg></span
+            ><span>{{demos.4.label}}</span>
+          </button></ui-button
+        >
+      </div>
+      <div class="reveal">
+        <ui-button class="tourBtn" data-variant="quiet"
+          ><button type="button">
+            <span
+              ><svg
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.8"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M12 21V3m-8 8 8-8 8 8"></path></svg></span
+            ><span>{{reveal}}</span>
+          </button></ui-button
+        >
+      </div>
+      <p class="missing" hidden>{{unavailable}}</p>
+    </div>
+  </main>
+</div>
+<dialog class="reader" aria-labelledby="readerHeading">
+  <div class="byline">
+    <strong id="readerHeading">Margin · {{demos.0.provider}}</strong
+    ><ui-button class="tourBtn" data-variant="line"
+      ><button type="button"><span></span><span>{{close}}</span></button></ui-button
+    >
+  </div>
+  <p class="promptText"></p>
+  <div class="transcript"></div>
+</dialog>
