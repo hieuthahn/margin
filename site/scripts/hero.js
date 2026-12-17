@@ -23,7 +23,7 @@ function fillLeaves() {
     const i = pick[index];
     paper.dataset.scene = String(i);
     paper.querySelector('img').src = demos[i].shots[theme].leaf;
-    paper.setAttribute('aria-label', actions.show + demos[i].label + actions.suffix);
+    paper.setAttribute('aria-label', actions.show + demos[i].shortLabel + actions.suffix);
   });
 }
 all('.paper').forEach((paper) => {

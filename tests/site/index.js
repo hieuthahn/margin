@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -179,23 +180,31 @@ test('broken hero image disables reveal until another example is selected', asyn
   assert.equal(await page.locator('.reveal button').getAttribute('aria-expanded'), 'false');
 });
 
-test('English headline keeps the approved three lines on desktop', async t => {
+test('English headline keeps the approved three lines on desktop', async (t) => {
   const page = await open(t, chrome, 'en', 'light', 1440);
   await page.evaluate(() => document.fonts.ready);
-  const lines = await page.locator('h1').evaluate(heading =>
-    Math.round(heading.offsetHeight / parseFloat(getComputedStyle(heading).lineHeight)),
-  );
+  const lines = await page
+    .locator('h1')
+    .evaluate((heading) =>
+      Math.round(heading.offsetHeight / parseFloat(getComputedStyle(heading).lineHeight)),
+    );
   assert.equal(lines, 3);
 });
 
 for (const lang of ['vi', 'en']) {
-  test(`${lang} live system changes and all open answers fit a phone`, async t => {
+  test(`${lang} live system changes and all open answers fit a phone`, async (t) => {
     const page = await open(t, chrome, lang, 'light', 390);
     const youtube = page.locator('.screen img').first();
     const light = await youtube.getAttribute('src');
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.waitForFunction(src => document.querySelector('.screen img').getAttribute('src') !== src, light);
-    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), backgrounds.dark);
+    await page.waitForFunction(
+      (src) => document.querySelector('.screen img').getAttribute('src') !== src,
+      light,
+    );
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+      backgrounds.dark,
+    );
     await page.locator('.reveal button').click();
     await page.locator('.reading summary').click();
     const closed = page.locator('.faq details:not([open]) summary');
@@ -211,3 +220,32 @@ for (const lang of ['vi', 'en']) {
     await fits(page);
   });
 }
+
+test('Vietnamese meeting uses the short hero label and full chapter label', async (t) => {
+  const page = await open(t, chrome, 'vi', 'light', 390);
+  for (const [selector, label] of [
+    ['.choices', 'Họp'],
+    ['.chapters', 'Cuộc họp'],
+    ['.recordings', 'Cuộc họp'],
+  ]) {
+    assert.equal((await page.locator(`${selector} button`).nth(2).textContent()).trim(), label);
+  }
+});
+
+test('published copy includes no editor URLs or forbidden terms, even in hidden examples', () => {
+  for (const lang of ['vi', 'en']) {
+    const root = new URL('../../site/', import.meta.url);
+    const demos = readdirSync(new URL(`content/${lang}/`, root));
+    assert.equal(demos.length, 5);
+    for (const path of [
+      `dist/${lang}.html`,
+      `content/${lang}.json`,
+      ...demos.map((name) => `content/${lang}/${name}`),
+    ]) {
+      const text = readFileSync(new URL(path, root), 'utf8');
+      assert.doesNotMatch(text, /localhost:4400|data-doop-|doop-use|fonts\.(googleapis|gstatic)/);
+      assert.doesNotMatch(text, lang === 'vi' ? /phí ship|phí vận chuyển|shipping/i : /shopee/i);
+      assert.doesNotMatch(text.replaceAll('Subject: Re: AIVS \u2014 scheduling poll', ''), /\u2014/);
+    }
+  }
+});

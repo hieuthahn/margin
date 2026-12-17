@@ -22,7 +22,10 @@ await build({
 });
 for (const lang of ['vi', 'en']) {
   const copy = content(lang);
-  const demos = copy.order.map((id) => content(`${lang}/${id}`));
+  const demos = copy.order.map((id) => {
+    const demo = content(`${lang}/${id}`);
+    return { shortLabel: demo.label, ...demo };
+  });
   const { commands, sources, actions, reveal, zoom: zoomLabel } = copy;
   const examplesJson = JSON.stringify({ demos, commands, sources, actions, reveal, zoomLabel }).replaceAll(
     '<',

@@ -1,6 +1,7 @@
 {
   "id": "meeting",
-  "label": "Họp",
+  "label": "Cuộc họp",
+  "shortLabel": "Họp",
   "situation": "Bạn lỡ một buổi họp. Đọc biên bản cùng Margin để biết lịch đã chốt chưa và cần hỏi ai.",
   "title": "Chốt giờ chưa?",
   "subtitle": "W3C · /meeting",
