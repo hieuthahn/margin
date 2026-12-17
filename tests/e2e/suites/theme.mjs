@@ -48,7 +48,8 @@ try {
   await embedded.locator('#theme .dd-trigger').waitFor();
   ok('embedded settings inherit the saved theme', await embedded.locator('#theme').evaluate((el) => el.value) === 'dark');
   await options.reload();
-  await picker.waitFor();
+  await options.locator('#theme .dd-text').getByText('Tối', { exact: true }).waitFor({ timeout: 3000 }).catch(() => {});
+  await options.waitForFunction((expected) => getComputedStyle(document.body).backgroundColor === expected, dark, { timeout: 3000 }).catch(() => {});
   ok('the saved override survives reload', await surface(options) === dark && await picker.innerText() === 'Tối');
   await options.emulateMedia({ colorScheme: 'dark' });
   await picker.click();
