@@ -148,7 +148,7 @@ for (const lang of ['vi', 'en'])
       await page.locator('#poster button').click();
       const video = page.locator('#film video');
       await page.waitForFunction(() => document.querySelector('video').currentTime > 0);
-      assert.ok((await video.getAttribute('src')).endsWith(`media/tour-${lang}-${theme}.mp4`));
+      assert.ok((await video.getAttribute('src')).endsWith(`media/film-${lang}.mp4`));
       for (const i of [1, 2, 3, 4, 0]) {
         await press(page.locator('.chapters button'), i);
         await page.waitForFunction((start) => {
@@ -156,7 +156,7 @@ for (const lang of ['vi', 'en'])
           return (
             !v.error && !v.seeking && v.readyState >= 2 && v.currentTime >= start && v.currentTime < start + 3
           );
-        }, i * 16);
+        }, [0, 26, 37.5, 45.5, 52.5][i]);
         await page.locator('.reading summary').click();
         assert.ok((await page.locator('.reading[open] .transcript').innerText()).includes(answers[lang][i]));
         await fits(page);
@@ -220,9 +220,6 @@ for (const lang of ['vi', 'en']) {
     await page.locator('.expand button').click();
     await fits(page);
     await page.keyboard.press('Escape');
-    await page.locator('.focusSide button').click();
-    assert.equal(await page.locator('.focusSide button').getAttribute('aria-pressed'), 'true');
-    await fits(page);
   });
 }
 
@@ -231,7 +228,6 @@ test('Vietnamese meeting uses the short hero label and full chapter label', asyn
   for (const [selector, label] of [
     ['.choices', 'Họp'],
     ['.chapters', 'Cuộc họp'],
-    ['.recordings', 'Cuộc họp'],
   ]) {
     assert.equal((await page.locator(`${selector} button`).nth(2).textContent()).trim(), label);
   }

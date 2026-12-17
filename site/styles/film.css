@@ -76,17 +76,6 @@
   content: '↗';
   margin-left: auto;
 }
-.recordings {
-  padding-top: 24px;
-  gap: 10px;
-}
-.recordings > span {
-  margin-right: 10px;
-}
-.recordings button[aria-pressed='true'] {
-  border-color: var(--lime);
-  color: var(--lime);
-}
 .caption {
   font-size: 18px;
   margin-top: 24px;

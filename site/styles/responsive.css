@@ -51,20 +51,6 @@
   .chapters button[aria-pressed='true']:after {
     display: none;
   }
-  .recordings > span {
-    width: 100%;
-  }
-  .recordings .tourBtn button {
-    padding-inline: 12px;
-    font-size: 14px;
-    gap: 6px;
-  }
-  .recordings {
-    gap: 6px;
-  }
-  .recordings svg {
-    width: 12px;
-  }
   .roles {
     gap: 6px;
     margin: 24px 0 20px;
@@ -126,9 +112,6 @@
   }
 }
 @media (max-width: 480px) {
-  .cinema .recordings button {
-    padding-inline: 10px;
-  }
   .roles .tourBtn button {
     font-size: 14px;
   }
@@ -155,19 +138,6 @@
   }
   .chapters {
     gap: 6px;
-  }
-  .recordings .tourBtn svg {
-    display: none;
-  }
-  .recordings .tourBtn button {
-    font-size: 13px;
-    gap: 0;
-  }
-  .recordings .tourBtn {
-    flex: auto;
-  }
-  .recordings button {
-    width: 100%;
   }
   .close .actions {
     gap: 16px;
@@ -208,16 +178,6 @@
   .cinema .chapters .tourBtn button:before {
     padding: 0;
   }
-}
-.recordings > span {
-  flex-basis: 100%;
-}
-.recordings {
-  row-gap: 12px;
-}
-.cinema .recordings .tourBtn button[aria-pressed='true'] {
-  color: var(--lime);
-  border-color: var(--lime);
 }
 #poster {
   position: relative;
@@ -328,15 +288,6 @@
   .cinema .chapters .tourBtn button {
     width: 100%;
     text-align: left;
-  }
-  .cinema .recordings .tourBtn {
-    flex: 0 1 auto;
-  }
-  .cinema .recordings {
-    gap: 8px;
-  }
-  .cinema .recordings .tourBtn button {
-    min-height: 44px;
   }
   .notice {
     font-size: 14px;

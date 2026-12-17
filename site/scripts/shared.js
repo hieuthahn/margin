@@ -1,4 +1,4 @@
-const { demos, commands, sources, actions, reveal, zoomLabel } = JSON.parse(
+const { demos, commands, sources, actions, reveal } = JSON.parse(
   document.querySelector('#examples').textContent,
 );
 /** Find the first matching page element. */
@@ -75,5 +75,4 @@ export {
   sources,
   actions,
   reveal,
-  zoomLabel,
 };

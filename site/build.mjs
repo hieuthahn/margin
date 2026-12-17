@@ -27,8 +27,8 @@ for (const lang of ['vi', 'en']) {
     const demo = content(`${lang}/${id}`);
     return { shortLabel: demo.label, ...demo };
   });
-  const { commands, sources, actions, reveal, zoom: zoomLabel } = copy;
-  const examplesJson = JSON.stringify({ demos, commands, sources, actions, reveal, zoomLabel }).replaceAll(
+  const { commands, sources, actions, reveal } = copy;
+  const examplesJson = JSON.stringify({ demos, commands, sources, actions, reveal }).replaceAll(
     '<',
     '\\u003c',
   );

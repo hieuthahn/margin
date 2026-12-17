@@ -32,10 +32,8 @@
   "unavailable": "Image unavailable. The answer is still available.",
   "close": "Close",
   "filmHeading": "Watch Margin at work.",
-  "zoom": "Zoom sidebar",
-  "replay": "Play examples",
+  "replay": "Play from the start",
   "videoError": "Video unavailable. Try again or choose another demo.",
-  "recordings": "Screen recordings",
   "read": "Read the full answer",
   "notice": "Recorded in Ardia with ChatGPT. Waits shortened. Amazon prices as listed on Dec 17, 2026. The W3C minutes and email are public.",
   "skillsHeading": "18 ways to get started.",
@@ -206,7 +204,6 @@
     "suffix": " example",
     "copied": "Copied",
     "copyError": "Select text to copy",
-    "unzoom": "Show full page",
     "hide": "Close example"
   },
   "sources": [
@@ -215,5 +212,6 @@
     "You want a decision by Friday.",
     "The quote is missing a price for mobile layouts.",
     "Select sources to compare."
-  ]
+  ],
+  "filmPoster": "assets/img/poster-film-en.jpg"
 }

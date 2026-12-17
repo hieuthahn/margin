@@ -281,41 +281,11 @@ body:has(dialog.reader[open]) {
   gap: 12px;
   flex-wrap: wrap;
 }
-.cinema .focusSide button[aria-pressed='true'] {
-  background: var(--lime);
-  color: var(--film);
-}
 .viewer video {
-  aspect-ratio: 1280/820;
-}
-.theatre.zoom .viewer {
-  max-width: min(100%, 640px, 54dvh);
-  width: 100%;
-  justify-self: center;
-}
-.theatre.zoom video,
-.theatre.zoom #poster .proof {
-  aspect-ratio: 504/820;
-  object-fit: cover;
-  object-position: right center;
-}
-.theatre.zoom #poster img {
-  height: 100%;
-  width: 100%;
-  object-fit: cover;
-  object-position: right center;
-}
-.theatre.zoom #poster {
-  aspect-ratio: 504/820;
+  aspect-ratio: 16/9;
 }
 .viewer video:fullscreen {
   object-fit: contain;
-}
-.theatre.zoom video:fullscreen {
-  object-fit: contain;
-}
-.theatre.zoom .viewer video {
-  max-height: none;
 }
 @media (max-width: 680px) {
   .reader .byline {
@@ -343,9 +313,6 @@ body:has(dialog.reader[open]) {
   }
   .summary .scroll {
     max-height: 44dvh;
-  }
-  .theatre.zoom .viewer {
-    max-width: min(100%, 380px, 54dvh);
   }
 }
 .transcript .copyDraft {
@@ -400,14 +367,11 @@ body:has(dialog.reader[open]) {
 .cinema .row {
   flex-wrap: wrap;
 }
-.theatre.zoom video:fullscreen {
-  object-position: center;
-}
 .cinema .chapters .tourBtn button:after {
   display: none;
 }
 .theatre .viewer .proof {
-  aspect-ratio: 1280/820;
+  aspect-ratio: 16/9;
 }
 .filmActions .tourBtn button {
   white-space: nowrap;
