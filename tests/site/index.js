@@ -56,8 +56,8 @@ async function press(buttons, index) {
 
 const backgrounds = { light: 'rgb(249, 248, 243)', dark: 'rgb(24, 24, 34)' };
 const answers = {
-  vi: ['No Asterisks!', 'Lenovo ThinkPlus', 'Cuộc họp rà soát', 'Hi Erik', 'Cần sửa trước khi merge'],
-  en: ['No Asterisks!', 'soundcore P20i', 'first AIVS meeting', 'scheduling poll', 'Request changes'],
+  vi: ['No Asterisks!', 'Lenovo ThinkPlus', 'Cuộc họp xem xét', 'Hi Erik', 'Cần sửa trước khi merge'],
+  en: ['No Asterisks!', 'JBL Vibe Beam', 'AIVS v1.0 draft', 'scheduling poll', 'Approve with changes'],
 };
 for (const lang of ['vi', 'en'])
   for (const theme of ['light', 'dark']) {
@@ -84,7 +84,7 @@ for (const lang of ['vi', 'en'])
         assert.equal(await background(), backgrounds[other]);
         assert.deepEqual(
           (await shots()).map((url, i) => url !== original[i]),
-          [true, false, false, false, true],
+          [true, true, true, true, true],
         );
         await page.evaluate(() => delete document.documentElement.dataset.theme);
         await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())));
@@ -97,7 +97,7 @@ for (const lang of ['vi', 'en'])
           await reveal.click();
           assert.equal(await reveal.getAttribute('aria-expanded'), 'true');
           assert.ok(await find('.summary').isVisible());
-          const provider = lang === 'vi' && i === 1 ? 'Claude' : 'ChatGPT';
+          const provider = 'ChatGPT';
           assert.ok((await find('.summary .byline').textContent()).includes(provider));
           if (!i) assert.equal(await find('.chart img:visible').count(), 1);
           await checkCopy();
@@ -161,6 +161,10 @@ for (const lang of ['vi', 'en'])
         assert.ok((await page.locator('.reading[open] .transcript').innerText()).includes(answers[lang][i]));
         await fits(page);
       }
+      const fill = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.match(await page.locator('.reading[open] .transcript .stamp').first().innerText(), /^\d\d:\d\d$/);
+      const chip = await fill('.reading[open] .transcript .stamp');
+      assert.ok(![await fill('.reading[open] .transcript'), 'rgba(0, 0, 0, 0)'].includes(chip), chip);
     });
   }
 

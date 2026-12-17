@@ -18,6 +18,8 @@
   --chip-ink: #3726a4;
   --chip-edge: #ada3ed;
   --chip-hover: #e6e3fc;
+  --stamp: oklch(95.4% 0.012 282);
+  --stamp-ink: oklch(46.5% 0.04 282);
   --control: 12px;
   --round: 999px;
   --face: 'Bricolage Grotesque', 'DM Sans', sans-serif;
@@ -48,6 +50,8 @@
   --chip-ink: #3726a4;
   --chip-edge: #ada3ed;
   --chip-hover: #e6e3fc;
+  --stamp: oklch(95.4% 0.012 282);
+  --stamp-ink: oklch(46.5% 0.04 282);
   --control: 12px;
   --round: 999px;
   --face: 'Bricolage Grotesque', 'DM Sans', sans-serif;
@@ -78,6 +82,8 @@
   --chip-ink: #1c1343;
   --chip-edge: #c2bbff;
   --chip-hover: #363155;
+  --stamp: oklch(33% 0.01 286);
+  --stamp-ink: oklch(96% 0.003 286);
   --control: 12px;
   --round: 999px;
   --face: 'Bricolage Grotesque', 'DM Sans', sans-serif;
@@ -109,6 +115,8 @@
     --chip-ink: #1c1343;
     --chip-edge: #c2bbff;
     --chip-hover: #363155;
+    --stamp: oklch(33% 0.01 286);
+    --stamp-ink: oklch(96% 0.003 286);
     --control: 12px;
     --round: 999px;
     --face: 'Bricolage Grotesque', 'DM Sans', sans-serif;

@@ -366,6 +366,16 @@ body:has(dialog.reader[open]) {
 .transcript code {
   overflow-wrap: anywhere;
 }
+.transcript .stamp {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: var(--round);
+  background: var(--stamp);
+  color: var(--stamp-ink);
+  font: 500 0.82em/1.7 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .theatre {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
