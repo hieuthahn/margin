@@ -32,12 +32,10 @@
   "unavailable": "Không tải được ảnh. Bạn vẫn đọc được câu trả lời.",
   "close": "Đóng",
   "filmHeading": "Xem Margin làm việc.",
-  "zoom": "Phóng to thanh bên",
-  "replay": "Xem 5 ví dụ",
+  "replay": "Xem lại từ đầu",
   "videoError": "Video chưa tải được. Hãy thử lại hoặc chọn một demo khác.",
-  "recordings": "Bản ghi thao tác",
   "read": "Đọc toàn bộ câu trả lời",
-  "notice": "Quay trên Ardia với ChatGPT, thời gian chờ đã rút ngắn. Ví dụ Shopee là ảnh chụp tĩnh, do Claude trả lời khi ChatGPT hết lượt. Giá Shopee ghi ngày 16/12/2026. Biên bản và thư mời của W3C đều công khai.",
+  "notice": "Quay trên Ardia với ChatGPT, thời gian chờ đã rút ngắn. Giá Shopee ghi ngày 17/12/2026. Biên bản và thư mời của W3C đều công khai.",
   "skillsHeading": "18 cách bắt tay vào việc.",
   "skillsIntro": "Chọn việc bạn cần làm. Ghim những lệnh hay dùng hoặc tự tạo lệnh cho việc riêng.",
   "reading": "Đọc hiểu",
@@ -206,7 +204,6 @@
     "suffix": "",
     "copied": "Đã chép",
     "copyError": "Hãy chọn và chép văn bản",
-    "unzoom": "Xem cả trang",
     "hide": "Cất vào bìa"
   },
   "sources": [
@@ -215,5 +212,6 @@
     "Bạn muốn chốt lịch vào thứ Sáu.",
     "Báo giá chưa nêu chi phí cho bản di động.",
     "Chọn báo giá và tệp yêu cầu để tìm phần còn thiếu."
-  ]
+  ],
+  "filmPoster": "assets/img/poster-film-vi.jpg"
 }

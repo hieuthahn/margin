@@ -12,13 +12,11 @@
   "shots": {
     "light": {
       "hero": "assets/img/hero-youtube-en-light.jpg",
-      "leaf": "assets/img/leaf-youtube-vi-light.jpg",
-      "poster": "assets/img/poster-youtube-en-light.jpg"
+      "leaf": "assets/img/leaf-youtube-vi-light.jpg"
     },
     "dark": {
       "hero": "assets/img/hero-youtube-en-dark.jpg",
-      "leaf": "assets/img/leaf-youtube-vi-dark.jpg",
-      "poster": "assets/img/poster-youtube-en-dark.jpg"
+      "leaf": "assets/img/leaf-youtube-vi-dark.jpg"
     }
   },
   "filmPrompt": "/summary I take family pictures and short videos. Is the Pro worth the extra cost? Include timestamps I can check.",

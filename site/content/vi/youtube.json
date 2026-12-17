@@ -12,13 +12,11 @@
   "shots": {
     "light": {
       "hero": "assets/img/hero-youtube-vi-light.jpg",
-      "leaf": "assets/img/leaf-youtube-vi-light.jpg",
-      "poster": "assets/img/poster-youtube-vi-light.jpg"
+      "leaf": "assets/img/leaf-youtube-vi-light.jpg"
     },
     "dark": {
       "hero": "assets/img/hero-youtube-vi-dark.jpg",
-      "leaf": "assets/img/leaf-youtube-vi-dark.jpg",
-      "poster": "assets/img/poster-youtube-vi-dark.jpg"
+      "leaf": "assets/img/leaf-youtube-vi-dark.jpg"
     }
   },
   "filmPrompt": "/summary Tôi hay chụp ảnh gia đình và quay video ngắn. Theo video, có đáng mua bản Pro không? Cho tôi các mốc để xem lại.",

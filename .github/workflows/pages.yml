@@ -29,7 +29,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: gh release download site-media-v3 --pattern '*.mp4' --dir site/.media
+      - run: gh release download site-media-v4 --pattern '*.mp4' --dir site/.media
       - run: npm run site:build
       - run: npx playwright-core install --with-deps chromium webkit
       - run: node --test tests/site/

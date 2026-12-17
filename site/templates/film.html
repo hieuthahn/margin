@@ -3,11 +3,6 @@
     <div class="row">
       <h2>{{filmHeading}}</h2>
       <div class="filmActions">
-        <div class="focusSide">
-          <ui-button class="tourBtn" data-variant="line"
-            ><button type="button"><span></span><span>{{zoom}}</span></button></ui-button
-          >
-        </div>
         <div class="replay">
           <ui-button class="tourBtn" data-variant="line"
             ><button type="button">
@@ -23,7 +18,7 @@
     <div class="theatre">
       <div class="viewer">
         <div id="poster">
-          <div class="proof"><img alt="" src="{{demos.0.shots.light.poster}}" /></div>
+          <div class="proof"><img alt="" src="{{filmPoster}}" /></div>
           <ui-button
             ><button type="button" aria-label="{{play}}">
               <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -47,45 +42,6 @@
           ><button type="button"><span></span><span>{{demos.4.label}}</span></button></ui-button
         >
       </div>
-    </div>
-    <div class="recordings" hidden>
-      <span>{{recordings}}</span
-      ><ui-button class="tourBtn" data-variant="line"
-        ><button type="button">
-          <span
-            ><svg viewBox="0 0 20 20" aria-hidden="true">
-              <path fill="currentColor" d="M4 2L18 10L4 18Z"></path></svg></span
-          ><span>{{demos.0.label}}</span>
-        </button></ui-button
-      ><ui-button class="tourBtn" data-variant="line"
-        ><button type="button">
-          <span
-            ><svg viewBox="0 0 20 20" aria-hidden="true">
-              <path fill="currentColor" d="M4 2L18 10L4 18Z"></path></svg></span
-          ><span>{{demos.1.label}}</span>
-        </button></ui-button
-      ><ui-button class="tourBtn" data-variant="line"
-        ><button type="button">
-          <span
-            ><svg viewBox="0 0 20 20" aria-hidden="true">
-              <path fill="currentColor" d="M4 2L18 10L4 18Z"></path></svg></span
-          ><span>{{demos.2.label}}</span>
-        </button></ui-button
-      ><ui-button class="tourBtn" data-variant="line"
-        ><button type="button">
-          <span
-            ><svg viewBox="0 0 20 20" aria-hidden="true">
-              <path fill="currentColor" d="M4 2L18 10L4 18Z"></path></svg></span
-          ><span>{{demos.3.label}}</span>
-        </button></ui-button
-      ><ui-button class="tourBtn" data-variant="line"
-        ><button type="button">
-          <span
-            ><svg viewBox="0 0 20 20" aria-hidden="true">
-              <path fill="currentColor" d="M4 2L18 10L4 18Z"></path></svg></span
-          ><span>{{demos.4.label}}</span>
-        </button></ui-button
-      >
     </div>
     <p class="caption" aria-live="polite">{{demos.0.caption}}</p>
     <details class="reading">
