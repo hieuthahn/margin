@@ -9,7 +9,7 @@ const tiles = [
 
 const dataUrl = async (path) => `data:image/png;base64,${(await readFile(path)).toString('base64')}`;
 const icon = await dataUrl(`${repoDir}/src/icons/icon-128.png`);
-const shot = await dataUrl(`${repoDir}/tests/e2e/out/store-raw/en/2-github.png`);
+const shot = await dataUrl(`${repoDir}/tests/e2e/out/store-raw/en/5-github.png`);
 
 const browser = await chromium.launch({ executablePath: chromePath, headless: true });
 try {

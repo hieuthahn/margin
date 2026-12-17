@@ -141,7 +141,7 @@ export async function capture (shot, lang, path) {
     await page.waitForTimeout(5000);
     await site.tidy?.(page);
     const panel = await openSidebar(page, sw);
-    await panel.fill('#prompt', (site.skill ?? shot.skill) ? `/${site.skill ?? shot.skill}` : site.ask);
+    await panel.fill('#prompt', site.ask ?? `/${site.skill ?? shot.skill}`);
     await panel.press('#prompt', 'Escape');
     await page.mouse.move(0, slot.height - 1);
     await panel.evaluate(() => document.getElementById('jump')?.style.setProperty('visibility', 'hidden'));
