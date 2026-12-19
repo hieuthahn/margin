@@ -3,8 +3,9 @@ import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
-import { closeRegisteredPanel, confirmPanelClose, finishOpening, flipPending, noteOpen, openPanels, panelKey, panelRevision, registerPanel, shownPanel, sidePanelStatus, trackOpen, watchSidePanels, windowPanelTabs } from './side-panel-registry.js';
+import { closeRegisteredPanel, confirmPanelClose, finishOpening, flipPending, noteOpen, openPanels, panelKey, panelRevision, registerPanel, shownPanel, sidePanelStatus, touchPanels, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
+import { createTabPanelSync } from './tab-panel-sync.js';
 import { watchTombstones } from './tombstone-sweeper.js';
 
 const PANEL_PORT = 'margin-panel';
@@ -58,94 +59,13 @@ function sidebarPanelPath (tab) {
   return wanted ? `panel.html?tab=${tab.id}` : null;
 }
 
-/**
- * Keep a tab's own side panel enabled only where the user opened it, plus the active tab of a window with no panel, so a cold worker's first click opens it.
- * Ardia shows any enabled tab panel on a tab switch, and Chrome closes the shown panel when a background tab is disabled, so a background tab stays as it is while its window shows a panel.
- * @param {chrome.tabs.Tab} tab
- * @param {{ eager?: boolean, unlessOpen?: { key: string, revision?: number }, panels?: Set<number>, hiddenClosed?: boolean }} [flags] Skip stale disconnect checks, defer changes while a panel opens, reuse the window's panel tabs, and count a hidden panel of the tab as closed.
- * @returns {Promise<void>}
- */
-async function syncTabPanel (tab, { eager = true, unlessOpen, panels, hiddenClosed = false } = {}) {
-  if (sidebarAction) {
-    await sidebarAction.setPanel({ tabId: tab.id, panel: sidebarPanelPath(tab) }).catch((error) => console.error('sidebarAction.setPanel failed', error));
-
-    return;
-  }
-  await modeLoaded;
-  const revision = panelRevision(tab.id);
-  const [current, withPanel] = await Promise.all([
-    chrome.sidePanel.getOptions({ tabId: tab.id }).catch(() => ({})),
-    panels ?? windowPanelTabs(tab.windowId),
-  ]);
-  const key = panelKey(tab.windowId, tab.id);
-  const hiddenHere = hiddenClosed && openPanels.has(key) && !shownPanel(key);
-  const wanted = (withPanel.has(tab.id) && !hiddenHere) || (sidebarPanelPath(tab) !== null && tab.active && withPanel.size === 0);
-  if (!wanted && !eager) {
-    return;
-  }
-  const options = wanted ? { tabId: tab.id, path: `panel.html?tab=${tab.id}`, enabled: true } : { tabId: tab.id, enabled: false };
-  if (current.enabled === options.enabled && (!wanted || current.path === options.path)) {
-    return;
-  }
-  if (!wanted && (panelRevision(tab.id) !== revision || (!tab.active && await activeTabShowsPanel(tab.windowId, withPanel)))) {
-    return;
-  }
-  if (unlessOpen) {
-    const status = await sidePanelStatus(unlessOpen.key, tab.id);
-    if (panelRevision(tab.id) !== unlessOpen.revision) {
-      return;
-    }
-    if (status !== 'gone') {
-      syncClosedPanel(unlessOpen.key, tab.id);
-
-      return;
-    }
-  }
-  await chrome.sidePanel.setOptions(options).catch((error) => console.error('sidePanel.setOptions failed', error));
-}
-
-/**
- * Tell whether the active tab of a window has a side panel of its own.
- * @param {number} windowId
- * @param {Set<number>} panels
- * @returns {Promise<boolean>}
- */
-async function activeTabShowsPanel (windowId, panels) {
-  const [active] = await chrome.tabs.query({ active: true, windowId }).catch(() => []);
-
-  return Boolean(active && panels.has(active.id));
-}
-
-/**
- * Sync the active tab beside a tab whose panel went away, so it can take a cold click once its window shows no panel.
- * @param {chrome.tabs.Tab} tab
- * @returns {Promise<void>}
- */
-async function syncActiveTab (tab) {
-  const [active] = await chrome.tabs.query({ active: true, windowId: tab.windowId }).catch(() => []);
-  if (active && active.id !== tab.id && manages(active)) {
-    await syncTabPanel(active);
-  }
-}
-
-/**
- * Tell whether the worker can judge a tab's panel: Floating mode needs the tab's address, which only tabs with site access reveal.
- * @param {chrome.tabs.Tab} tab
- * @returns {boolean}
- */
-function manages (tab) {
-  return tab.url !== undefined || pushMode || Boolean(sidebarAction);
-}
-
-/**
- * Sync every tab of a window after its active tab changed, so the tab left behind stops showing a panel the user never opened there.
- * @param {number} windowId
- * @returns {Promise<void>}
- */
-async function syncWindowPanels (windowId) {
-  const [tabs, panels] = await Promise.all([chrome.tabs.query({ windowId }).catch(() => []), windowPanelTabs(windowId)]);
-  await Promise.all(tabs.filter(manages).map((tab) => syncTabPanel(tab, { panels })));
-}
+const { syncTabPanel, syncActiveTab, syncWindowPanels } = createTabPanelSync({
+  modeLoaded,
+  sidebarAction,
+  panelPath: sidebarPanelPath,
+  isPushMode: () => pushMode,
+  recheckClosed: (key, tabId) => syncClosedPanel(key, tabId),
+});
 
 /**
  * Point each tab at the browser's own side panel for Sidebar mode, and put the overlays away.
@@ -182,6 +102,7 @@ if (nativePanel || sidebarAction) {
     }
   });
   chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+    touchPanels();
     if (nativePanel) {
       modeLoaded.then(() => syncWindowPanels(windowId)).catch(() => {});
     } else {
@@ -264,8 +185,10 @@ chrome.runtime.onConnect.addListener((port) => {
           settleClosed(open);
         } else {
           open.visible = message.visible !== false;
+          touchPanels();
           if (open.visible) {
             open.closed = false;
+            holdWorker();
             finishOpening(key, open);
           }
         }
@@ -276,6 +199,7 @@ chrome.runtime.onConnect.addListener((port) => {
     for (const [key, open] of openPanels) {
       if (open.port === port) {
         openPanels.delete(key);
+        touchPanels();
         if (nativePanel && !open.embedded && Number.isInteger(open.tab)) {
           syncClosedPanel(key, open.tab, open.visible ? RELOAD_GRACE_MS : CLOSED_CHECK_MS);
         }

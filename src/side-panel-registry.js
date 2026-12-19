@@ -3,6 +3,7 @@ const DOUBLE_CLICK_MS = 500;
 
 let openSequence = 0;
 let closeSequence = 0;
+let epoch = 0;
 const lastOpen = new Map();
 const recentOpens = new Map();
 
@@ -75,8 +76,24 @@ export async function windowPanelTabs (windowId) {
   return ids;
 }
 
+/**
+ * Count a change to any panel, so a sync that read the panels before it reads them again.
+ */
+export function touchPanels () {
+  epoch += 1;
+}
+
+/**
+ * Read the count of panel changes so far.
+ * @returns {number}
+ */
+export function panelEpoch () {
+  return epoch;
+}
+
 function recordOpen (tabId) {
   lastOpen.set(tabId, ++openSequence);
+  touchPanels();
 }
 
 export function panelRevision (tabId) {
@@ -115,6 +132,7 @@ export function closeRegisteredPanel (open, { announced = false, pending } = {})
   open.visible = false;
   open.closing = undefined;
   open.closed = true;
+  touchPanels();
   recentOpens.delete(open.tab);
   if (announced) {
     return;
@@ -131,6 +149,7 @@ export function confirmPanelClose (open, closing, visible = true) {
     return;
   }
   open.closing = undefined;
+  touchPanels();
   if (lastOpen.get(open.tab) > open.closeAt && !pendingOpens.get(key)?.close) {
     if (visible) {
       dropPending(key);
@@ -156,6 +175,7 @@ export function registerPanel (port, message) {
   const open = { port, windowId, tab, embedded: message.embedded !== false, visible: message.visible !== false };
   openPanels.set(key, open);
   recentOpens.delete(tab);
+  touchPanels();
   if (!open.embedded && chrome.sidePanel && Number.isInteger(tab)) {
     chrome.tabs.get(tab).catch(() => {
       if (openPanels.get(key) === open) {
@@ -223,6 +243,7 @@ export function trackOpen (tab, opening) {
   }, (error) => {
     if (dropPending(key, entry)) {
       recentOpens.delete(tab.id);
+      touchPanels();
     }
     if (!entry.close) {
       throw error;
@@ -260,6 +281,7 @@ export function flipPending (key) {
   if (pending.close) {
     pending.sequence = openSequence;
     recentOpens.delete(pending.tabId);
+    touchPanels();
   } else {
     recordOpen(pending.tabId);
     recentOpens.set(pending.tabId, { at: Date.now(), windowId: pending.windowId });
@@ -272,6 +294,7 @@ function retireTabPanel (tabId, { windowId }) {
   const key = panelKey(windowId, tabId);
   lastOpen.delete(tabId);
   recentOpens.delete(tabId);
+  touchPanels();
   dropPending(key);
   const open = openPanels.get(key);
   if (!chrome.sidePanel || !open || open.embedded) {

@@ -189,6 +189,44 @@ describe('running worker', () => {
     assert.deepEqual(changes.filter(([id]) => id === 122), [[122, true]]);
   });
 
+  test('a tab switch sync whose tab list arrives after an open cannot disable the panel just opened', async (t) => {
+    const changes = trackOptions(t, enabledPanel);
+    const listed = chrome.tabs.query;
+    const held = Promise.withResolvers();
+    let first = true;
+    chrome.tabs.query = async (query) => {
+      if (first && query.active === undefined) {
+        first = false;
+        await held.promise;
+      }
+
+      return listed(query);
+    };
+    panel(131);
+    const target = tab(132);
+    select(132);
+    chrome.tabs.onActivated.dispatch({ tabId: 132, windowId: 1 });
+    await tick();
+    chrome.action.onClicked.dispatch({ ...target });
+    held.resolve();
+    for (let i = 0; i < 6; i += 1) {
+      await tick();
+    }
+    dropPending('tab:132');
+    assert.deepEqual(changes.filter(([id]) => id === 132), [[132, true]]);
+  });
+
+  test('a panel Ardia shows again after a close keeps the worker awake', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    trackOptions(t);
+    const { port } = panel(135);
+    port.onMessage.dispatch({ type: 'panel-closing' });
+    port.onMessage.dispatch({ type: 'panel-visibility', visible: true });
+    const before = pings.length;
+    t.mock.timers.tick(25000);
+    assert.equal(pings.length, before + 1);
+  });
+
   test('hiding a document does not acknowledge a close still awaiting its panel', async () => {
     const { source, messages, port } = panel(21);
     chrome.action.onClicked.dispatch(source);
