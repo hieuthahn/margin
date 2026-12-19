@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { chromium } from './paths.mjs';
 
+const START_TIMEOUT_MS = 20000;
+const POLL_MS = 200;
+
 /**
  * Pick a free local port for Ardia's DevTools server.
  * @returns {Promise<number>}
@@ -26,11 +29,11 @@ function freePort () {
 export async function launchArdia (binary, dataDir, engineArgs) {
   const port = await freePort();
   const child = spawn(binary, ['--data-dir', dataDir, '--background', '--no-onboarding', '--no-ipc', '--remote-debugging-port', String(port), '--', '--lang=vi-VN', ...engineArgs], { stdio: 'ignore' });
-  const end = Date.now() + 20000;
+  const end = Date.now() + START_TIMEOUT_MS;
   let endpoint;
   while (!endpoint && Date.now() < end) {
     endpoint = await fetch(`http://127.0.0.1:${port}/json/version`).then((reply) => reply.json()).then((info) => info.webSocketDebuggerUrl, () => undefined);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
   if (!endpoint) {
     child.kill();

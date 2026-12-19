@@ -413,9 +413,9 @@ async function showOverlay (tabId) {
     return false;
   }
   if (nativePanel) {
-    const handing = openPanels.get(panelKey(tab.windowId, tabId));
-    if (handing) {
-      closeRegisteredPanel(handing, { announced: true });
+    const handedOver = openPanels.get(panelKey(tab.windowId, tabId));
+    if (handedOver) {
+      closeRegisteredPanel(handedOver, { announced: true });
     }
     await syncTabPanel(tab);
   }

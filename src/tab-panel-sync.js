@@ -5,7 +5,7 @@ const SYNC_ATTEMPTS = 3;
 /**
  * Build the syncs that keep each tab's side panel enabled only where it belongs.
  * @param {{ modeLoaded: Promise<void>, sidebarAction: object | undefined, panelPath: (tab: chrome.tabs.Tab) => string | null, isPushMode: () => boolean, recheckClosed: (key: string, tabId: number) => void }} deps
- * @returns {{ syncTabPanel: Function, syncActiveTab: Function, syncWindowPanels: Function, manages: Function }}
+ * @returns {{ syncTabPanel: Function, syncActiveTab: Function, syncWindowPanels: Function }}
  */
 export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPushMode, recheckClosed }) {
   /**
@@ -22,10 +22,10 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
       return;
     }
     await modeLoaded;
-    let current = tab;
-    for (let attempt = 0; attempt < SYNC_ATTEMPTS && current; attempt += 1) {
+    let latest = tab;
+    for (let attempt = 0; attempt < SYNC_ATTEMPTS && latest; attempt += 1) {
       const epoch = panelEpoch();
-      const options = await planTabPanel(current, flags, flags.panels?.epoch === epoch ? flags.panels.tabs : undefined);
+      const options = await planTabPanel(latest, flags, flags.panels?.epoch === epoch ? flags.panels.tabs : undefined);
       if (panelEpoch() === epoch) {
         if (options) {
           await chrome.sidePanel.setOptions(options).catch((error) => console.error('sidePanel.setOptions failed', error));
@@ -33,7 +33,7 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
 
         return;
       }
-      current = await chrome.tabs.get(tab.id).catch(() => undefined);
+      latest = await chrome.tabs.get(tab.id).catch(() => undefined);
     }
   }
 
@@ -46,21 +46,21 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
    * @returns {Promise<chrome.sidePanel.PanelOptions | null>}
    */
   async function planTabPanel (tab, { eager = true, unlessOpen, hiddenClosed = false }, panels) {
-    const [current, withPanel] = await Promise.all([
+    const [stored, panelTabs] = await Promise.all([
       chrome.sidePanel.getOptions({ tabId: tab.id }).catch(() => ({})),
       panels ?? windowPanelTabs(tab.windowId),
     ]);
     const key = panelKey(tab.windowId, tab.id);
     const hiddenHere = hiddenClosed && openPanels.has(key) && !shownPanel(key);
-    const wanted = (withPanel.has(tab.id) && !hiddenHere) || (panelPath(tab) !== null && tab.active && withPanel.size === 0);
+    const wanted = (panelTabs.has(tab.id) && !hiddenHere) || (panelPath(tab) !== null && tab.active && panelTabs.size === 0);
     if (!wanted && !eager) {
       return null;
     }
     const options = wanted ? { tabId: tab.id, path: `panel.html?tab=${tab.id}`, enabled: true } : { tabId: tab.id, enabled: false };
-    if (current.enabled === options.enabled && (!wanted || current.path === options.path)) {
+    if (stored.enabled === options.enabled && (!wanted || stored.path === options.path)) {
       return null;
     }
-    if (!wanted && !tab.active && await activeTabShowsPanel(tab.windowId, withPanel)) {
+    if (!wanted && !tab.active && await activeTabShowsPanel(tab.windowId, panelTabs)) {
       return null;
     }
     if (unlessOpen) {
@@ -122,5 +122,5 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
     await Promise.all(tabs.filter(manages).map((tab) => syncTabPanel(tab, { panels: { tabs: panelTabs, epoch } })));
   }
 
-  return { syncTabPanel, syncActiveTab, syncWindowPanels, manages };
+  return { syncTabPanel, syncActiveTab, syncWindowPanels };
 }

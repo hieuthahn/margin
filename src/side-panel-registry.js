@@ -7,7 +7,11 @@ let epoch = 0;
 const lastOpen = new Map();
 const recentOpens = new Map();
 
-/** @type {Map<string, { port: chrome.runtime.Port, embedded: boolean, visible: boolean, closed?: boolean, closing?: number, closeAt?: number, tab: number | null, windowId: number }>} */
+/**
+ * @typedef {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, closed?: boolean, closing?: number, closeAt?: number, tab: number | null, windowId: number }} OpenPanel
+ */
+
+/** @type {Map<string, OpenPanel>} */
 export const openPanels = new Map();
 
 /** @type {Map<string, { at: number, tabId: number, windowId: number, shown: boolean, close: boolean, sequence: number, documentId?: string, timer?: ReturnType<typeof setTimeout> }>} */
@@ -26,7 +30,7 @@ export function panelKey (windowId, tabId) {
 /**
  * Find the panel registered under a key unless it is hidden; Ardia only hides a side panel that closes itself, so a hidden one counts as closed.
  * @param {string} key
- * @returns {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: number, closeAt?: number, tab: number | null, windowId: number } | undefined}
+ * @returns {OpenPanel | undefined}
  */
 export function shownPanel (key) {
   const registered = openPanels.get(key);
@@ -91,8 +95,9 @@ export function panelEpoch () {
   return epoch;
 }
 
-function recordOpen (tabId) {
+function recordOpen (tabId, windowId) {
   lastOpen.set(tabId, ++openSequence);
+  recentOpens.set(tabId, { at: Date.now(), windowId });
   touchPanels();
 }
 
@@ -103,8 +108,7 @@ export function panelRevision (tabId) {
 export function noteOpen (tabId, windowId) {
   if (Number.isInteger(tabId)) {
     dropPending(panelKey(windowId, tabId));
-    recordOpen(tabId);
-    recentOpens.set(tabId, { at: Date.now(), windowId });
+    recordOpen(tabId, windowId);
   }
 }
 
@@ -118,7 +122,7 @@ function dismiss (open, confirm) {
 
 /**
  * Close one panel through its own document, since the browser's sidePanel.close closes every tab's panel in Ardia.
- * @param {{ port: chrome.runtime.Port, embedded: boolean, visible: boolean, closing?: number, closeAt?: number, tab: number | null, windowId: number }} open
+ * @param {OpenPanel} open
  * @param {{ announced?: boolean, pending?: { sequence: number } }} [flags] announced when the panel already closes itself
  */
 export function closeRegisteredPanel (open, { announced = false, pending } = {}) {
@@ -283,8 +287,7 @@ export function flipPending (key) {
     recentOpens.delete(pending.tabId);
     touchPanels();
   } else {
-    recordOpen(pending.tabId);
-    recentOpens.set(pending.tabId, { at: Date.now(), windowId: pending.windowId });
+    recordOpen(pending.tabId, pending.windowId);
   }
 
   return true;
