@@ -121,6 +121,15 @@ test('a document closed on request no longer counts as a panel of its window, si
   assert.deepEqual([...after], []);
 });
 
+test('a refused open stops counting as a panel of its window, so Floating does not enable the tab it fell back from', async () => {
+  fakeBrowser();
+  const { opening, reject } = refuse();
+  const tracked = trackOpen({ id: 47, windowId: 8 }, opening);
+  reject();
+  await assert.rejects(tracked);
+  assert.deepEqual([...await windowPanelTabs(8)], []);
+});
+
 test('removing a tab forgets an unfinished open even when the browser never replies', async () => {
   fakeBrowser();
   watchSidePanels();

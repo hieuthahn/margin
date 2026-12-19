@@ -221,7 +221,9 @@ export function trackOpen (tab, opening) {
       entry.timer = setTimeout(() => checkPending(key, entry), PENDING_OPEN_MS);
     }
   }, (error) => {
-    dropPending(key, entry);
+    if (dropPending(key, entry)) {
+      recentOpens.delete(tab.id);
+    }
     if (!entry.close) {
       throw error;
     }

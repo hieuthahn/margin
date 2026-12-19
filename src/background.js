@@ -72,6 +72,7 @@ async function syncTabPanel (tab, { eager = true, unlessOpen, panels, hiddenClos
     return;
   }
   await modeLoaded;
+  const revision = panelRevision(tab.id);
   const [current, withPanel] = await Promise.all([
     chrome.sidePanel.getOptions({ tabId: tab.id }).catch(() => ({})),
     panels ?? windowPanelTabs(tab.windowId),
@@ -86,7 +87,7 @@ async function syncTabPanel (tab, { eager = true, unlessOpen, panels, hiddenClos
   if (current.enabled === options.enabled && (!wanted || current.path === options.path)) {
     return;
   }
-  if (!wanted && !tab.active && await activeTabShowsPanel(tab.windowId, withPanel)) {
+  if (!wanted && (panelRevision(tab.id) !== revision || (!tab.active && await activeTabShowsPanel(tab.windowId, withPanel)))) {
     return;
   }
   if (unlessOpen) {
@@ -194,12 +195,23 @@ if (nativePanel || sidebarAction) {
  * An extension API call resets the worker's idle timer.
  */
 function holdWorker () {
-  const needed = nativePanel && [...openPanels.values()].some((open) => !open.embedded);
+  const needed = nativePanel && [...openPanels.values()].some((open) => !open.embedded && !open.closed);
   if (needed && !keepAlive) {
     keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), KEEP_ALIVE_MS);
   } else if (!needed && keepAlive) {
     clearInterval(keepAlive);
     keepAlive = undefined;
+  }
+}
+
+/**
+ * Disable the tab of a panel closed on request at once, since Ardia may only hide its document and would show it again on a return to the tab.
+ * @param {{ closed?: boolean, embedded: boolean, tab: number | null }} open
+ */
+function settleClosed (open) {
+  holdWorker();
+  if (nativePanel && open.closed && !open.embedded && Number.isInteger(open.tab)) {
+    chrome.tabs.get(open.tab).then((tab) => tab.active && syncTabPanel(tab), () => {});
   }
 }
 
@@ -246,8 +258,10 @@ chrome.runtime.onConnect.addListener((port) => {
         }
         if (message.type === 'panel-closing') {
           closeRegisteredPanel(open, { announced: true });
+          settleClosed(open);
         } else if (message.type === 'confirm-close') {
           confirmPanelClose(open, message.confirm, message.visible);
+          settleClosed(open);
         } else {
           open.visible = message.visible !== false;
           if (open.visible) {
@@ -514,6 +528,9 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => {
+chrome.tabs.onRemoved.addListener((tabId, { windowId, isWindowClosing }) => {
   markTab(tabId, false);
+  if (nativePanel && !isWindowClosing) {
+    syncActiveTab({ id: tabId, windowId }).catch(() => {});
+  }
 });

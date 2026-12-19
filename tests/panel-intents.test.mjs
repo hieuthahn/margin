@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { before, describe, test } from 'node:test';
+import { afterEach, before, describe, test } from 'node:test';
 import { dropPending, flipPending, openPanels, trackOpen } from '../src/side-panel-registry.js';
 
 function event () {
@@ -80,6 +80,13 @@ describe('running worker', () => {
     await tick();
   });
 
+  afterEach(() => {
+    openPanels.clear();
+    const idle = { name: 'margin-panel', onMessage: event(), onDisconnect: event(), postMessage: () => {} };
+    chrome.runtime.onConnect.dispatch(idle);
+    idle.onDisconnect.dispatch();
+  });
+
   function panel (id, documentId) {
     const source = tab(id);
     const messages = [];
@@ -100,6 +107,86 @@ describe('running worker', () => {
     openPanels.clear();
     assert.equal(awake, 1);
     assert.equal(pings.length, 1);
+  });
+
+  /**
+   * Make the browser stand-in answer from the tab map, record setOptions, and put both back after the test.
+   * @param {import('node:test').TestContext} t
+   * @param {(tabId: number) => Promise<object>} [readOptions]
+   * @returns {Array<[number, boolean]>}
+   */
+  function trackOptions (t, readOptions = async () => ({})) {
+    const changes = [];
+    const saved = { query: chrome.tabs.query, setOptions: chrome.sidePanel.setOptions, getOptions: chrome.sidePanel.getOptions };
+    chrome.tabs.query = async ({ windowId, active }) => [...tabs.values()].filter((tab) => (windowId === undefined || tab.windowId === windowId) && (active === undefined || tab.active === active)).map((tab) => ({ ...tab }));
+    chrome.sidePanel.setOptions = async (options) => changes.push([options.tabId, options.enabled]);
+    chrome.sidePanel.getOptions = ({ tabId }) => readOptions(tabId);
+    t.after(() => {
+      Object.assign(chrome.tabs, { query: saved.query });
+      Object.assign(chrome.sidePanel, { setOptions: saved.setOptions, getOptions: saved.getOptions });
+      openPanels.clear();
+    });
+
+    return changes;
+  }
+
+  const enabledPanel = async (tabId) => ({ enabled: true, path: 'panel.html?tab=' + tabId });
+  const select = (id) => tabs.forEach((other) => {
+    other.active = other.id === id;
+  });
+
+  test('a panel closed on request disables its tab at once, so Ardia cannot show the hidden document again', async (t) => {
+    const changes = trackOptions(t, enabledPanel);
+    panel(101);
+    const closing = panel(102);
+    select(102);
+    closing.port.onMessage.dispatch({ type: 'panel-closing' });
+    closing.port.onMessage.dispatch({ type: 'panel-visibility', visible: false });
+    await tick();
+    await tick();
+    assert.deepEqual(changes, [[102, false]]);
+  });
+
+  test('a panel closed on request stops keeping the worker awake even while Ardia keeps its port', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    trackOptions(t);
+    const { port } = panel(105);
+    port.onMessage.dispatch({ type: 'panel-closing' });
+    const before = pings.length;
+    t.mock.timers.tick(50000);
+    assert.equal(pings.length, before);
+  });
+
+  test('closing the background tab that held the last panel enables the active tab for a cold click', async (t) => {
+    const changes = trackOptions(t);
+    const { port } = panel(111);
+    tab(112);
+    select(112);
+    tabs.delete(111);
+    chrome.tabs.onRemoved.dispatch(111, { windowId: 1, isWindowClosing: false });
+    port.onDisconnect.dispatch();
+    for (let i = 0; i < 4; i += 1) {
+      await tick();
+    }
+    assert.deepEqual(changes, [[112, true]]);
+  });
+
+  test('a tab switch sync that read the panels before an open cannot disable the panel just opened', async (t) => {
+    const held = Promise.withResolvers();
+    const changes = trackOptions(t, (tabId) => tabId === 122 ? held.promise : enabledPanel(tabId));
+    panel(121);
+    const target = tab(122);
+    select(122);
+    chrome.tabs.onActivated.dispatch({ tabId: 122, windowId: 1 });
+    await tick();
+    await tick();
+    chrome.action.onClicked.dispatch({ ...target });
+    held.resolve(await enabledPanel(122));
+    for (let i = 0; i < 4; i += 1) {
+      await tick();
+    }
+    dropPending('tab:122');
+    assert.deepEqual(changes.filter(([id]) => id === 122), [[122, true]]);
   });
 
   test('hiding a document does not acknowledge a close still awaiting its panel', async () => {
