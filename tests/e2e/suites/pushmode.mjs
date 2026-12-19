@@ -230,6 +230,7 @@ ok('Sidebar mode opens it again on such a page', Boolean(plainAgain));
 await closeFrom(await h.attach(plainAgain.targetId), idPlain);
 
 await page.bringToFront();
+await h.waitFor(async () => (await h.panelState(idA)).enabled, 3000);
 ok('the service worker is stopped', await h.stopWorker());
 const asleep = await h.panelState(idA);
 ok('with the worker asleep the tab keeps its panel options and leaves the click to the worker', asleep.enabled && asleep.path === `panel.html?tab=${idA}` && !asleep.openOnClick, JSON.stringify(asleep));
