@@ -15,6 +15,7 @@ const CLOSED_CHECK_MS = 100;
 const LOADING_CHECK_MAX_MS = 10000;
 const KEEP_ALIVE_MS = 25000;
 const closeTimers = new Map();
+const unsettledCloses = new Map();
 let keepAlive;
 const sidebarAction = globalThis.browser?.sidebarAction;
 const nativePanel = Boolean(chrome.sidePanel) && !sidebarAction;
@@ -126,14 +127,40 @@ function holdWorker () {
 }
 
 /**
- * Disable the tab of a panel closed on request at once, since Ardia may only hide its document and would show it again on a return to the tab.
+ * Disable the tab of a panel closed on request at once, or remember it when the user already left the tab,
+ * since Ardia may only hide its document and would show it again on a return to the tab.
  * @param {{ closed?: boolean, embedded: boolean, tab: number | null }} open
  */
 function settleClosed (open) {
   holdWorker();
   if (nativePanel && open.closed && !open.embedded && Number.isInteger(open.tab)) {
-    chrome.tabs.get(open.tab).then((tab) => tab.active && syncTabPanel(tab), () => {});
+    const revision = panelRevision(open.tab);
+    chrome.tabs.get(open.tab).then((tab) => {
+      if (tab.active) {
+        return syncTabPanel(tab);
+      }
+      unsettledCloses.set(tab.id, revision);
+    }, () => {});
   }
+}
+
+/**
+ * Close a panel Ardia shows again on a return to a tab whose close could not disable it, unless the user opened it since.
+ * @param {{ tab: number | null }} open
+ * @returns {boolean} whether the panel was closed
+ */
+function closeUnsettled (open) {
+  if (!unsettledCloses.has(open.tab)) {
+    return false;
+  }
+  const revision = unsettledCloses.get(open.tab);
+  unsettledCloses.delete(open.tab);
+  if (panelRevision(open.tab) !== revision) {
+    return false;
+  }
+  closeRegisteredPanel(open);
+
+  return true;
 }
 
 /**
@@ -186,7 +213,7 @@ chrome.runtime.onConnect.addListener((port) => {
         } else {
           open.visible = message.visible !== false;
           touchPanels();
-          if (open.visible) {
+          if (open.visible && !closeUnsettled(open)) {
             open.closed = false;
             holdWorker();
             finishOpening(key, open);
@@ -356,7 +383,7 @@ function toggleSidebar (tab) {
     return;
   }
   if (nativePanel && hostable) {
-    trackOpen(tab, chrome.sidePanel.open({ tabId: tab.id })).catch(() => toggleOverlay(tab)).catch((error) => console.error('overlay toggle failed', error));
+    trackOpen(tab, chrome.sidePanel.open({ tabId: tab.id })).catch(() => toggleOverlay(tab).then(() => syncTabPanel(tab))).catch((error) => console.error('overlay toggle failed', error));
 
     return;
   }
@@ -454,6 +481,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 
 chrome.tabs.onRemoved.addListener((tabId, { windowId, isWindowClosing }) => {
   markTab(tabId, false);
+  unsettledCloses.delete(tabId);
   if (nativePanel && !isWindowClosing) {
     syncActiveTab({ id: tabId, windowId }).catch(() => {});
   }
