@@ -103,7 +103,7 @@ await sw.evaluate(({ id, url, now }) => Promise.all([
   chrome.storage.session.set({ [`overlayConversation:${id}`]: 'conv-seed' }),
 ]), { id: idA, url: `${origin}/fixed`, now });
 const reopened = await openNative(idA);
-let reopenedSession = await h.attach(reopened.targetId);
+const reopenedSession = await h.attach(reopened.targetId);
 await h.waitFor(async () => (await texts(reopenedSession)).includes('trả lời cũ'));
 ok('the side panel resumes the conversation stored for the tab', (await texts(reopenedSession)).includes('trả lời cũ'), await texts(reopenedSession));
 
@@ -111,7 +111,7 @@ const pageB = await context.newPage();
 await pageB.goto(`${origin}/page?b`);
 await pageB.bringToFront();
 const idB = await h.tabIdOf('/page?b');
-const panelB = await openNative(idB);
+const panelB = await open(idB);
 const sessionB = await h.attach(panelB.targetId);
 ok('a second tab gets its own side panel', Boolean(panelB) && new URL(panelB.url).search === `?tab=${idB}` && panelB.targetId !== reopened.targetId, JSON.stringify((await h.sidePanels()).map((panel) => panel.url)));
 ok('no side panel exists without a tab', (await h.sidePanels()).every((panel) => new URL(panel.url).searchParams.has('tab')));
@@ -122,8 +122,7 @@ await pageB.close();
 await page.bringToFront();
 await pause(1500);
 const shownA = await h.sidePanelFor(idA) ? await h.evalIn(reopenedSession, 'document.visibilityState').catch(() => 'gone') : 'gone';
-ok('closing the second panel closes the first one too', shownA !== 'visible', shownA);
-reopenedSession = await h.attach((await openNative(idA)).targetId);
+ok('closing the second panel leaves the first one open', shownA === 'visible', shownA);
 await h.waitFor(async () => (await texts(reopenedSession)).includes('trả lời cũ'));
 
 await choose(reopenedSession, 'Nổi');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
-import { closeSidePanelEverywhere, dropPending, flipPending, openPanels, trackOpen } from '../src/side-panel-registry.js';
+import { dropPending, flipPending, openPanels, trackOpen } from '../src/side-panel-registry.js';
 
 function event () {
   const listeners = new Set();
@@ -17,6 +17,7 @@ const tabs = new Map();
 const saved = {};
 const closed = [];
 const selected = [];
+const pings = [];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const url = (path) => 'chrome-extension://test/' + path;
 const tab = (id, windowId = 1, path = 'options.html') => {
@@ -34,7 +35,7 @@ globalThis.chrome = {
     session: { get: async () => saved, set: async (values) => Object.assign(saved, values) },
   },
   runtime: {
-    id: 'test', getURL: url, getManifest: () => ({}), getContexts: async () => [],
+    id: 'test', getURL: url, getManifest: () => ({}), getContexts: async () => [], getPlatformInfo: async () => { pings.push(Date.now()); },
     onConnect: event(), onMessage: event(), onInstalled: event(), onStartup: event(),
   },
   windows: { onRemoved: event() },
@@ -79,23 +80,6 @@ describe('running worker', () => {
     await tick();
   });
 
-  test('a moved chat protects the actual source window against an old close', async () => {
-    tab(11);
-    tab(12);
-    tab(13);
-    const chat = tab(14, 2, 'panel.html?source=11');
-    const listing = Promise.withResolvers();
-    chrome.runtime.getContexts = () => listing.promise;
-    const closing = closeSidePanelEverywhere(12);
-    await tick();
-    chrome.action.onClicked.dispatch(chat);
-    await tick();
-    listing.resolve([{ documentUrl: url('panel.html?tab=13') }]);
-    await closing;
-    chrome.runtime.getContexts = async () => [];
-    assert.deepEqual(closed, []);
-  });
-
   function panel (id, documentId) {
     const source = tab(id);
     const messages = [];
@@ -106,13 +90,22 @@ describe('running worker', () => {
     return { source, port, messages };
   }
 
-  test('hiding a document does not acknowledge a refused close', async () => {
+  test('an open side panel keeps the worker awake until it disconnects', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const { port } = panel(15);
+    t.mock.timers.tick(25000);
+    const awake = pings.length;
+    port.onDisconnect.dispatch();
+    t.mock.timers.tick(50000);
+    openPanels.clear();
+    assert.equal(awake, 1);
+    assert.equal(pings.length, 1);
+  });
+
+  test('hiding a document does not acknowledge a close still awaiting its panel', async () => {
     const { source, messages, port } = panel(21);
-    const close = Promise.withResolvers();
-    chrome.sidePanel.close = () => close.promise;
     chrome.action.onClicked.dispatch(source);
     port.onMessage.dispatch({ type: 'panel-visibility', visible: false });
-    close.reject(new Error('refused'));
     await tick();
     openPanels.clear();
     assert.deepEqual(messages, ['close']);
@@ -120,27 +113,21 @@ describe('running worker', () => {
 
   test('switching away and back does not undo a close still awaiting a response', async () => {
     const { source, messages, port } = panel(22);
-    const close = Promise.withResolvers();
-    chrome.sidePanel.close = () => close.promise;
     chrome.action.onClicked.dispatch(source);
     for (const visible of [false, true]) {
       port.onMessage.dispatch({ type: 'panel-visibility', visible });
     }
-    close.reject(new Error('refused'));
     await tick();
     openPanels.clear();
     assert.deepEqual(messages, ['close']);
   });
 
-  test('a refused old close cannot consume the cancellation of a later open', async () => {
+  test('an old close cannot consume the cancellation of a later open', async () => {
     const { source } = panel(31);
-    const close = Promise.withResolvers();
-    chrome.sidePanel.close = () => close.promise;
     chrome.action.onClicked.dispatch(source);
     const opening = Promise.withResolvers();
     const tracked = trackOpen(source, opening.promise);
     assert.ok(flipPending('tab:31'));
-    close.reject(new Error('refused'));
     await tick();
     opening.resolve();
     await tracked;

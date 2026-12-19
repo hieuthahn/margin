@@ -14,7 +14,6 @@ const tab = async (slug) => {
   const page = await context.newPage();
   await page.goto(`http://127.0.0.1:${port}/page?${slug}`);
   const id = await h.tabIdOf(`?${slug}`);
-  await h.waitFor(async () => (await h.panelState(id)).enabled);
 
   return { id, page };
 };
@@ -33,6 +32,7 @@ const twice = (id) => sw.evaluate(async (tabId) => {
 
 await sw.evaluate(() => chrome.storage.local.set({ sidebarMode: 'push' }));
 const first = await tab('first');
+await h.waitFor(async () => (await h.panelState(first.id)).enabled);
 await h.nativeOpen(first.id);
 const session = await ready(first.id);
 await h.evalIn(session, 'window.close = ((close) => () => setTimeout(close, 350))(window.close.bind(window))');
@@ -72,21 +72,6 @@ const source = await tab('return');
 const chat = await context.newPage();
 await chat.goto(`chrome-extension://${ext}/panel.html?source=${source.id}`);
 await chat.waitForFunction(() => Boolean(document.getElementById('more-chip')?.title));
-const closing = await tab('closing');
-await h.nativeOpen(closing.id);
-await ready(closing.id);
-await sw.evaluate(() => {
-  const read = chrome.runtime.getContexts.bind(chrome.runtime);
-  const held = new Promise((resolve) => { globalThis.releaseList = resolve; });
-  chrome.runtime.getContexts = async (filter) => {
-    globalThis.requestedList = true;
-    await held;
-
-    return read(filter);
-  };
-});
-await h.toggle(closing.id);
-ok('the old close is waiting for the panel list', await h.waitFor(() => sw.evaluate(() => globalThis.requestedList)));
 await chat.bringToFront();
 await chat.evaluate(() => {
   const open = chrome.sidePanel.open.bind(chrome.sidePanel);
@@ -101,9 +86,6 @@ await chat.keyboard.press('Alt+m');
 await ready(source.id);
 ok('returning from a chat tab opens its source panel', await h.waitFor(() => visible(source.id)));
 ok('the shortcut activates the source before asking Ardia to show its panel', await sw.evaluate(async () => (await chrome.storage.session.get('activeWhenOpening')).activeWhenOpening));
-await sw.evaluate(() => globalThis.releaseList());
-await pause(800);
-ok('a late close respects a return from a chat tab', await visible(source.id));
 const other = await tab('icon-return');
 const standalone = await context.newPage();
 await standalone.goto(`chrome-extension://${ext}/panel.html?source=${other.id}`);
