@@ -34,8 +34,8 @@ const reloaded = await h.sidePanelFor(id);
 ok('a side panel that reloads itself in Floating mode stays open', Boolean(reloaded) && (await h.panelState(id)).enabled === true, JSON.stringify(await h.panelState(id)));
 
 await helper.bringToFront();
-await h.waitFor(async () => (await h.panelState(settingsId)).enabled);
-await h.nativeOpen(settingsId);
+await h.toggle(settingsId);
+await h.grantOpen(await sw.evaluate(() => globalThis.openCalls.length) - 1);
 await booted(settingsId);
 await page.bringToFront();
 await pause(800);

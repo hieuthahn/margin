@@ -33,7 +33,7 @@ await sw.evaluate(() => {
 const opensWhileShown = await sw.evaluate(() => globalThis.openCalls.length);
 await h.toggle(id);
 const closedFromToolbar = await h.waitFor(() => h.evalIn(session, 'window.closeCalls === 1'), 2000);
-ok('the browser refused the native close for the shown tab', await sw.evaluate((tab) => globalThis.refused.length === 1 && globalThis.refused[0] === tab, id));
+ok('a toolbar close never asks the browser, whose close shuts every Ardia tab panel', await sw.evaluate(() => globalThis.refused.length === 0));
 ok('a toolbar click on a shown side panel closes it instead of opening another', closedFromToolbar && await sw.evaluate(() => globalThis.openCalls.length) === opensWhileShown);
 
 await h.evalIn(session, `document.getElementById('close-panel').click()`);

@@ -2,6 +2,7 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { chromium, chromePath, allSitesDir } from './paths.mjs';
 import { startMock } from './mock.mjs';
+import { launchArdia } from './ardia.mjs';
 import { ext } from './harness.mjs';
 
 /**
@@ -11,7 +12,17 @@ import { ext } from './harness.mjs';
  */
 async function connectBrowser (dir) {
   const [debugPort, path] = (await readFile(`${dir}/DevToolsActivePort`, 'utf8')).trim().split('\n');
-  const socket = new WebSocket(`ws://127.0.0.1:${debugPort}${path}`);
+
+  return connectSocket(`ws://127.0.0.1:${debugPort}${path}`);
+}
+
+/**
+ * Open a raw DevTools client on a browser's WebSocket endpoint.
+ * @param {string} url
+ * @returns {Promise<{ send: Function, close: Function }>}
+ */
+async function connectSocket (url) {
+  const socket = new WebSocket(url);
   await new Promise((resolve) => socket.addEventListener('open', resolve));
   let counter = 0;
   const pending = new Map();
@@ -38,14 +49,16 @@ export async function launchSidePanel () {
   const server = await startMock();
   const port = server.address().port;
   const dir = await mkdtemp(`${tmpdir()}/margin-sp-`);
-  const context = await chromium.launchPersistentContext(dir, {
+  const extensionArgs = [`--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`];
+  const ardia = process.env.MARGIN_ARDIA ? await launchArdia(process.env.MARGIN_ARDIA, dir, extensionArgs) : null;
+  const context = ardia?.context ?? await chromium.launchPersistentContext(dir, {
     executablePath: chromePath,
     headless: true, locale: 'vi-VN', viewport: { width: 1200, height: 800 },
-    args: ['--lang=vi-VN', '--remote-debugging-port=0', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`],
+    args: ['--lang=vi-VN', '--remote-debugging-port=0', ...extensionArgs],
   });
-  let [sw] = context.serviceWorkers();
-  sw ??= await context.waitForEvent('serviceworker');
-  const browser = await connectBrowser(dir);
+  let [sw] = context.serviceWorkers().filter((worker) => worker.url().includes(ext));
+  sw ??= await context.waitForEvent('serviceworker', { predicate: (worker) => worker.url().includes(ext) });
+  const browser = ardia ? await connectSocket(ardia.endpoint) : await connectBrowser(dir);
   const helper = await context.newPage();
   await helper.goto(`chrome-extension://${ext}/options.html`);
   const helperCdp = await context.newCDPSession(helper);
@@ -121,7 +134,7 @@ export async function launchSidePanel () {
   const pressKey = (sessionId, { key, code, keyCode, alt = false }) => ['keyDown', 'keyUp'].reduce((chain, type) => chain.then(() => browser.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keyCode, modifiers: alt ? 1 : 0 }, sessionId)), Promise.resolve());
   const close = async () => {
     browser.close();
-    await context.close();
+    await (ardia ? ardia.close() : context.close());
     server.close();
   };
 

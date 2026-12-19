@@ -3,15 +3,19 @@ import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
 import { mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
-import { closeRegisteredPanel, confirmPanelClose, finishOpening, expectSidePanelClose, flipPending, noteOpen, openPanels, panelKey, panelRevision, registerPanel, shownPanel, sidePanelStatus, trackOpen, watchSidePanels } from './side-panel-registry.js';
+import { closeRegisteredPanel, confirmPanelClose, finishOpening, flipPending, noteOpen, openPanels, panelKey, panelRevision, registerPanel, shownPanel, sidePanelStatus, touchPanels, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
+import { createTabPanelSync } from './tab-panel-sync.js';
 import { watchTombstones } from './tombstone-sweeper.js';
 
 const PANEL_PORT = 'margin-panel';
 const OPEN_TABS_KEY = 'overlayTabs';
 const RELOAD_GRACE_MS = 1500;
+const CLOSED_CHECK_MS = 100;
 const LOADING_CHECK_MAX_MS = 10000;
+const KEEP_ALIVE_MS = 25000;
 const closeTimers = new Map();
+let keepAlive;
 const sidebarAction = globalThis.browser?.sidebarAction;
 const nativePanel = Boolean(chrome.sidePanel) && !sidebarAction;
 const MODE_MIRROR_KEY = 'sidebarMode';
@@ -55,42 +59,13 @@ function sidebarPanelPath (tab) {
   return wanted ? `panel.html?tab=${tab.id}` : null;
 }
 
-/**
- * Enable a tab's own side panel ahead of any gesture where the browser should show it, and disable it elsewhere.
- * Disabling a tab closes other tabs' open panels in Chrome, so a sweep disables only an active tab without an open panel; showOverlay disables the one that hands over.
- * @param {chrome.tabs.Tab} tab
- * @param {{ eager?: boolean, unlessOpen?: { key: string, revision?: number } }} [flags] Skip stale disconnect checks and defer changes while a panel opens.
- * @returns {Promise<void>}
- */
-async function syncTabPanel (tab, { eager = true, unlessOpen } = {}) {
-  if (sidebarAction) {
-    await sidebarAction.setPanel({ tabId: tab.id, panel: sidebarPanelPath(tab) }).catch((error) => console.error('sidebarAction.setPanel failed', error));
-
-    return;
-  }
-  await modeLoaded;
-  const current = await chrome.sidePanel.getOptions({ tabId: tab.id }).catch(() => ({}));
-  const wanted = sidebarPanelPath(tab) !== null;
-  if (!wanted && !eager) {
-    return;
-  }
-  const options = wanted ? { tabId: tab.id, path: `panel.html?tab=${tab.id}`, enabled: true } : { tabId: tab.id, enabled: false };
-  if (current.enabled === options.enabled && (!wanted || current.path === options.path)) {
-    return;
-  }
-  if (unlessOpen) {
-    const status = await sidePanelStatus(unlessOpen.key, tab.id);
-    if (panelRevision(tab.id) !== unlessOpen.revision) {
-      return;
-    }
-    if (status !== 'gone') {
-      syncClosedPanel(unlessOpen.key, tab.id);
-
-      return;
-    }
-  }
-  await chrome.sidePanel.setOptions(options).catch((error) => console.error('sidePanel.setOptions failed', error));
-}
+const { syncTabPanel, syncActiveTab, syncWindowPanels } = createTabPanelSync({
+  modeLoaded,
+  sidebarAction,
+  panelPath: sidebarPanelPath,
+  isPushMode: () => pushMode,
+  recheckClosed: (key, tabId) => syncClosedPanel(key, tabId),
+});
 
 /**
  * Point each tab at the browser's own side panel for Sidebar mode, and put the overlays away.
@@ -104,7 +79,7 @@ async function applyMode () {
     // Ardia ignores openPanelOnActionClick and then drops the click, so the worker opens the panel itself.
     await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch((error) => console.error('sidePanel.setPanelBehavior failed', error));
   }
-  await Promise.all((await chrome.tabs.query({})).map((tab) => syncTabPanel(tab, { eager: tab.active && !shownPanel(panelKey(tab.windowId, tab.id)) })));
+  await Promise.all((await chrome.tabs.query({})).map((tab) => syncTabPanel(tab, { eager: tab.active && !shownPanel(panelKey(tab.windowId, tab.id)), hiddenClosed: tab.active })));
   if (pushMode) {
     await Promise.all([...await loadOpenTabs()].map((tabId) => runOverlay(tabId, 'close').catch(() => {})));
   }
@@ -126,13 +101,39 @@ if (nativePanel || sidebarAction) {
       syncTabPanel(tab);
     }
   });
-  chrome.tabs.onActivated.addListener(({ tabId }) => {
-    chrome.tabs.get(tabId).then((tab) => {
-      if (tab.url !== undefined || pushMode || sidebarAction) {
-        return syncTabPanel(tab);
-      }
-    }, () => {});
+  chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+    touchPanels();
+    if (nativePanel) {
+      modeLoaded.then(() => syncWindowPanels(windowId)).catch(() => {});
+    } else {
+      chrome.tabs.get(tabId).then(syncTabPanel, () => {});
+    }
   });
+}
+
+/**
+ * Keep the worker awake while a side panel is open: only the active tab is enabled ahead of a click then, so a cold worker would drop a click on another tab.
+ * An extension API call resets the worker's idle timer.
+ */
+function holdWorker () {
+  const needed = nativePanel && [...openPanels.values()].some((open) => !open.embedded && !open.closed);
+  if (needed && !keepAlive) {
+    keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), KEEP_ALIVE_MS);
+  } else if (!needed && keepAlive) {
+    clearInterval(keepAlive);
+    keepAlive = undefined;
+  }
+}
+
+/**
+ * Disable the tab of a panel closed on request at once, since Ardia may only hide its document and would show it again on a return to the tab.
+ * @param {{ closed?: boolean, embedded: boolean, tab: number | null }} open
+ */
+function settleClosed (open) {
+  holdWorker();
+  if (nativePanel && open.closed && !open.embedded && Number.isInteger(open.tab)) {
+    chrome.tabs.get(open.tab).then((tab) => tab.active && syncTabPanel(tab), () => {});
+  }
 }
 
 /**
@@ -150,17 +151,16 @@ function syncClosedPanel (key, tabId, delay = RELOAD_GRACE_MS) {
       if (panelRevision(tabId) !== revision) {
         return;
       }
-      if ((status === 'loading' || status === 'opening') && !pushMode) {
+      if (status === 'loading' || status === 'opening') {
         syncClosedPanel(key, tabId, Math.min(delay * 2, LOADING_CHECK_MAX_MS));
       } else if (status === 'gone') {
-        return chrome.tabs.get(tabId).then((tab) => syncTabPanel(tab, { eager: tab.active, unlessOpen: { key, revision } }));
+        return chrome.tabs.get(tabId).then((tab) => Promise.all([syncTabPanel(tab, { unlessOpen: { key, revision } }), syncActiveTab(tab)]));
       }
     }).catch(() => {});
   }, delay));
 }
 
-const inSidebarMode = () => modeKnown ? pushMode : modeLoaded.then(() => pushMode);
-watchSidePanels(inSidebarMode);
+watchSidePanels();
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT) {
@@ -170,20 +170,26 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     if (message?.type === 'panel-ready') {
       const key = panelKey(message.windowId, message.tab);
-      finishOpening(key, registerPanel(port, message), inSidebarMode);
+      finishOpening(key, registerPanel(port, message));
+      holdWorker();
     } else if (message?.type === 'panel-closing' || message?.type === 'panel-visibility' || message?.type === 'confirm-close') {
       for (const [key, open] of openPanels) {
         if (open.port !== port) {
           continue;
         }
         if (message.type === 'panel-closing') {
-          closeRegisteredPanel(open, inSidebarMode, { announced: true });
+          closeRegisteredPanel(open, { announced: true });
+          settleClosed(open);
         } else if (message.type === 'confirm-close') {
           confirmPanelClose(open, message.confirm, message.visible);
+          settleClosed(open);
         } else {
           open.visible = message.visible !== false;
+          touchPanels();
           if (open.visible) {
-            finishOpening(key, open, inSidebarMode);
+            open.closed = false;
+            holdWorker();
+            finishOpening(key, open);
           }
         }
       }
@@ -193,11 +199,13 @@ chrome.runtime.onConnect.addListener((port) => {
     for (const [key, open] of openPanels) {
       if (open.port === port) {
         openPanels.delete(key);
+        touchPanels();
         if (nativePanel && !open.embedded && Number.isInteger(open.tab)) {
-          syncClosedPanel(key, open.tab);
+          syncClosedPanel(key, open.tab, open.visible ? RELOAD_GRACE_MS : CLOSED_CHECK_MS);
         }
       }
     }
+    holdWorker();
   });
 });
 
@@ -323,7 +331,7 @@ function toggleSidebar (tab) {
     return;
   }
   if (open) {
-    closeRegisteredPanel(open, inSidebarMode);
+    closeRegisteredPanel(open);
 
     return;
   }
@@ -381,7 +389,6 @@ chrome.action.onClicked.addListener(toggleSidebar);
  * @returns {Promise<void>}
  */
 async function openInTab (sourceId) {
-  expectSidePanelClose(sourceId);
   const source = await chrome.tabs.get(sourceId);
   await chrome.tabs.create({ url: chrome.runtime.getURL(`panel.html?source=${sourceId}`), index: source.index + 1, windowId: source.windowId });
   if (nativePanel) {
@@ -406,6 +413,10 @@ async function showOverlay (tabId) {
     return false;
   }
   if (nativePanel) {
+    const handedOver = openPanels.get(panelKey(tab.windowId, tabId));
+    if (handedOver) {
+      closeRegisteredPanel(handedOver, { announced: true });
+    }
     await syncTabPanel(tab);
   }
 
@@ -441,6 +452,9 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => {
+chrome.tabs.onRemoved.addListener((tabId, { windowId, isWindowClosing }) => {
   markTab(tabId, false);
+  if (nativePanel && !isWindowClosing) {
+    syncActiveTab({ id: tabId, windowId }).catch(() => {});
+  }
 });
