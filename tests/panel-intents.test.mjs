@@ -1,66 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, before, describe, test } from 'node:test';
 import { dropPending, flipPending, openPanels, trackOpen } from '../src/side-panel-registry.js';
+import { event, mode, pings, selected, tab, tabs, tick, url } from './fake-chrome.mjs';
 
-function event () {
-  const listeners = new Set();
-
-  return {
-    addListener: (listener) => listeners.add(listener),
-    removeListener: (listener) => listeners.delete(listener),
-    dispatch: (...args) => listeners.forEach((listener) => listener(...args)),
-  };
-}
-
-const mode = Promise.withResolvers();
-const tabs = new Map();
-const saved = {};
-const closed = [];
-const selected = [];
-const pings = [];
-const tick = () => new Promise((resolve) => setImmediate(resolve));
-const url = (path) => 'chrome-extension://test/' + path;
-const tab = (id, windowId = 1, path = 'options.html') => {
-  const value = { id, windowId, active: true, url: url(path) };
-  tabs.set(id, value);
-
-  return value;
-};
-globalThis.chrome = {
-  action: { onClicked: event() },
-  commands: { onCommand: event() },
-  storage: {
-    onChanged: event(),
-    local: { get: async (key) => key === 'sidebarMode' ? mode.promise : {}, set: async () => {} },
-    session: { get: async () => saved, set: async (values) => Object.assign(saved, values) },
-  },
-  runtime: {
-    id: 'test', getURL: url, getManifest: () => ({}), getContexts: async () => [], getPlatformInfo: async () => { pings.push(Date.now()); },
-    onConnect: event(), onMessage: event(), onInstalled: event(), onStartup: event(),
-  },
-  windows: { onRemoved: event() },
-  tabs: {
-    onCreated: event(), onActivated: event(), onUpdated: event(), onRemoved: event(),
-    query: async () => [], get: async (id) => ({ ...tabs.get(id) }),
-    update: async (id) => {
-      selected.push(id);
-      const target = tabs.get(id);
-      for (const other of tabs.values()) {
-        if (other.windowId === target.windowId) {
-          other.active = other.id === id;
-        }
-      }
-
-      return target;
-    },
-    remove: async (id) => tabs.delete(id),
-  },
-  sidePanel: {
-    onOpened: event(), onClosed: event(), setPanelBehavior: async () => {}, setOptions: async () => {},
-    getOptions: async () => ({}), open: async () => {}, close: async ({ tabId }) => closed.push(tabId),
-  },
-};
-globalThis.BroadcastChannel = undefined;
 await import('../src/background.js');
 
 test('a cold return does not activate the source after leaving the chat', async () => {
@@ -225,6 +167,55 @@ describe('running worker', () => {
     const before = pings.length;
     t.mock.timers.tick(25000);
     assert.equal(pings.length, before + 1);
+  });
+
+  /**
+   * Close a tab's panel on request, but let the user switch away before the worker reads the tab, so the close cannot disable it.
+   * @param {import('node:test').TestContext} t
+   * @returns {{ messages: Array<string>, port: object, source: object }}
+   */
+  async function closeThenSwitch (t) {
+    trackOptions(t, enabledPanel);
+    panel(151);
+    const closing = panel(152);
+    select(152);
+    const read = chrome.tabs.get;
+    const held = Promise.withResolvers();
+    chrome.tabs.get = async (id) => {
+      if (id === 152) {
+        await held.promise;
+      }
+
+      return read(id);
+    };
+    t.after(() => {
+      chrome.tabs.get = read;
+    });
+    closing.port.onMessage.dispatch({ type: 'panel-closing' });
+    select(151);
+    held.resolve();
+    for (let i = 0; i < 6; i += 1) {
+      await tick();
+    }
+    select(152);
+
+    return closing;
+  }
+
+  test('a panel Ardia shows again after a close that could not disable its tab closes at once', async (t) => {
+    const { port, messages } = await closeThenSwitch(t);
+    port.onMessage.dispatch({ type: 'panel-visibility', visible: true });
+    await tick();
+    assert.deepEqual(messages, ['close']);
+  });
+
+  test('a panel the user reopens after such a close stays open', async (t) => {
+    const { port, messages, source } = await closeThenSwitch(t);
+    chrome.action.onClicked.dispatch({ ...source });
+    port.onMessage.dispatch({ type: 'panel-visibility', visible: true });
+    await tick();
+    dropPending('tab:152');
+    assert.deepEqual(messages, []);
   });
 
   test('hiding a document does not acknowledge a close still awaiting its panel', async () => {
