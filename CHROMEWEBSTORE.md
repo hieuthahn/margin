@@ -1,6 +1,6 @@
 # Margin on the Chrome Web Store
 
-Updated 2026-12-16
+Updated 2026-12-19
 
 ## Listing
 
@@ -12,6 +12,7 @@ Margin uses the side panel for chat, activeTab and scripting for page interactio
 
 ## Version history
 
+- 0.2.3, prepared 2026-12-19 from 85742b4. Keeps each tab's side panel to that tab, so opening or closing Margin on one tab leaves the others alone. Also reads search-result grids as a whole page and shows YouTube timestamp chips as a light pill in the light theme. No new permissions and no listing or asset changes.
 - 0.2.2, submitted 2026-12-16 from 24c64f6. Adds a light, dark or system appearance setting. No new permissions and no listing or asset changes.
 - 0.2.1, prepared 2026-12-15 from 74a8b36. Keep sidebar actions in the intended window, honor configured shortcuts and preserve the chat when returning to the source fails. No listing or asset changes.
 - 0.2.0, submitted 2026-12-14. Added provider setup and local Antigravity support.
