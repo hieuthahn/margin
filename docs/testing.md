@@ -16,6 +16,8 @@ Set `MARGIN_ARDIA` to an Ardia binary (`/Applications/Ardia.app/Contents/MacOS/A
 
 `npm run test:firefox:ported` runs the Chrome suites in `tests/e2e/suites` on Firefox without changing them. It copies them to `tests/e2e/firefox/.ported/` beside `tests/e2e/firefox/compat`, a small layer that answers the Playwright calls the suites make through WebDriver BiDi. Extension pages open inside a page, because BiDi cannot script them as tabs, and a framed Margin page stands in for the service worker. The runner skips suites that only make sense in Chrome and lists the known Firefox failures with their reasons, so it fails only on a new failure. Add `--browser=zen` to run Zen, or name suites to run only those.
 
+Before calling a change done, follow `.claude/skills/verify-margin/SKILL.md`. It picks the suites and browsers for the changed files and says how to report a browser nobody checked.
+
 `npm run lint` checks the code with ESLint's recommended rules.
 
 Two suites reach past the mock through the native host. `local` lists the skills in `~/.claude/skills`, and `tools` sends one message to Claude Haiku through Claude Code and reads the model list from Codex, so it needs both CLIs signed in and spends a little of the subscription.
