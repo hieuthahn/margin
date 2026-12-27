@@ -56,15 +56,37 @@ export function collectPageExtras () {
   for (const element of elements) {
     const signature = commentSignature(element);
     if (signature && !/^(SCRIPT|STYLE|BUTTON|SVG|PATH|INPUT|TEXTAREA|FORM|TIME|SPAN|A|LABEL|IMG)$/.test(element.tagName)) {
-      groups.set(signature, [...groups.get(signature) ?? [], element]);
+      groups.set(signature, groups.get(signature) ?? []);
+      groups.get(signature).push(element);
     }
   }
-  const textOf = (element) => clean(element.innerText ?? element.textContent);
+  const texts = new Map();
+  const textOf = (element) => {
+    if (!texts.has(element)) {
+      texts.set(element, clean(element.innerText ?? element.textContent));
+    }
+
+    return texts.get(element);
+  };
+  const outermost = (members) => {
+    const all = new Set(members);
+    const isInsideAnother = (member) => {
+      for (let node = member.parentElement; node; node = node.parentElement) {
+        if (all.has(node)) {
+          return true;
+        }
+      }
+
+      return false;
+    };
+
+    return members.filter((member) => !isInsideAnother(member));
+  };
   const repeated = [...groups.values()]
-    .map((members) => members.filter((member) => !members.some((other) => other !== member && other.contains(member))))
+    .map(outermost)
     .filter((members) => members.length >= 2 && members.reduce((sum, member) => sum + textOf(member).length, 0) / members.length >= 15);
   const candidates = repeated.flat();
-  const commentItems = candidates.filter((item) => !candidates.some((other) => other !== item && other.contains(item)));
+  const commentItems = outermost(candidates);
   const comments = [...new Set(commentItems.map(textOf).filter((text) => text.length >= 2))].slice(0, MAX_ITEMS * 4);
 
   const bodyText = document.body?.innerText ?? '';
