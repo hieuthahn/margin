@@ -168,6 +168,14 @@ for (const colorScheme of ['light', 'dark']) {
   await page.screenshot({ path: `parallelreads-trail-${colorScheme}.png` });
 }
 
+await panel.evaluate(() => {
+  window.leaving = 0;
+  new MutationObserver(() => { window.leaving = Math.max(window.leaving, document.querySelectorAll('.thinking-label-out').length); }).observe(document.body, { childList: true, subtree: true });
+});
+await ask([...three, ...three]);
+await waitReply();
+ok('labels that change together never pile up in the pill', await panel.evaluate(() => window.leaving) === 1, await panel.evaluate(() => window.leaving));
+
 await ask(['tracker__quick', 'tracker__write', 'tracker__erase', 'tracker__slow', 'tracker__quick']);
 await panel.waitForSelector('[data-tool-answer="allow"]', { timeout: 10000 });
 await wait(400);
