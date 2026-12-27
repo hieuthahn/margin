@@ -10,6 +10,14 @@ test('every suite lands in exactly one of the shards', () => {
   assert.ok(shards.every((shard) => shard.length >= 2 && shard.length <= 3), JSON.stringify(shards.map((shard) => shard.length)));
 });
 
+test('slow suites land in different shards, and the loads stay close', () => {
+  const slow = ['sidepanel-per-tab.mjs', 'pushmode.mjs', 'sidepanel-long-loading.mjs', 'onboard.mjs'];
+  const all = [...files, ...slow].sort();
+  const shards = Array.from({ length: 4 }, (_, index) => pickShard(all, `${index + 1}/4`));
+  assert.deepEqual(shards.flat().sort(), all);
+  assert.ok(shards.every((shard) => shard.filter((file) => slow.includes(file)).length === 1), JSON.stringify(shards));
+});
+
 test('no shard spec keeps every suite', () => {
   assert.deepEqual(pickShard(files, undefined), files);
 });
