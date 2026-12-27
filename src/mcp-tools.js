@@ -1,4 +1,6 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
+import { openKeptServer } from './mcp-kept.js';
+import { listServerTools } from './mcp-links.js';
 import { parseHeaderLines } from './webhook-tools.js';
 import { closeReason, connectHost } from './permissions.js';
 import { mcpAuthProvider } from './mcp-auth.js';
@@ -6,8 +8,8 @@ import { failCutRequests } from './mcp-stream.js';
 import { t } from './i18n.js';
 import { exposesSecret, hostOf } from './secure-url.js';
 
-const SERVERS_KEY = 'mcpServers';
-const HEADERS_KEY = 'mcpHeaders';
+export const SERVERS_KEY = 'mcpServers';
+export const HEADERS_KEY = 'mcpHeaders';
 const APPROVED_KEY = 'mcpApproved';
 const RESULT_LIMIT = 8000;
 const CHECK_TIMEOUT_MS = 15000;
@@ -282,10 +284,11 @@ function functionName (server, name) {
  * Build a fetch that adds the user's headers only on requests to the server's own origin and sends no token over plain http.
  * @param {string} serverUrl
  * @param {Record<string, string>} headers
+ * @param {() => void} onResponse
  * @returns {typeof fetch}
  */
-function fetchWithHeadersAt (serverUrl, headers) {
-  const { origin } = new URL(serverUrl);
+function fetchWithHeadersAt (serverUrl, headers, onResponse) {
+  const { origin, href } = new URL(serverUrl);
 
   return async (input, init = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -295,7 +298,14 @@ function fetchWithHeadersAt (serverUrl, headers) {
       throw new Error(t('error.insecureHeaders', { host: url.host }));
     }
 
-    return fetch(input, { ...init, headers: merged });
+    // Margin reads no server notifications, and a kept connection would hold this stream open or reopen it every second.
+    if (init.method === 'GET' && url.href === href && !merged.has('last-event-id')) {
+      return new Response(null, { status: 405 });
+    }
+    const response = await fetch(input, { ...init, headers: merged });
+    onResponse();
+
+    return response;
   };
 }
 
@@ -303,10 +313,10 @@ function fetchWithHeadersAt (serverUrl, headers) {
  * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
  * @param {McpServer} server
  * @param {string} headerLines
- * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean }} options
+ * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean, onResponse?: () => void }} options aborting the signal closes an HTTP connection
  * @returns {Promise<import('@modelcontextprotocol/client').Client>}
  */
-async function connect (server, headerLines, { signal, timeout, interactive = false }) {
+export async function connect (server, headerLines, { signal, timeout, interactive = false, onResponse = () => {} }) {
   const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import('@modelcontextprotocol/client');
   const headers = parseHeaderLines(headerLines);
   if (!server.command && Object.keys(headers).length && exposesSecret(server.url)) {
@@ -318,7 +328,10 @@ async function connect (server, headerLines, { signal, timeout, interactive = fa
     const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: server.command ? 'legacy' : 'auto' } });
     const transport = server.command
       ? nativeTransport(server)
-      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers), requestInit: { signal } });
+      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers, onResponse), requestInit: { signal } });
+    if (!server.command) {
+      signal.addEventListener('abort', () => transport.close(), { once: true });
+    }
     try {
       await client.connect(server.command ? transport : failCutRequests(transport), { timeout, signal });
     } catch (error) {
@@ -342,16 +355,13 @@ async function connect (server, headerLines, { signal, timeout, interactive = fa
 }
 
 /**
- * List a server's tools with their kind, hash and approval status.
+ * Describe a server's listed tools with their kind, hash and approval status.
  * @param {McpServer} server
- * @param {import('@modelcontextprotocol/client').Client} client
+ * @param {Array<{ name: string, description?: string, inputSchema?: object }>} tools
  * @param {Record<string, string>} approved
- * @param {{ signal: AbortSignal, timeout: number }} options
  * @returns {Promise<Array<McpTool>>}
  */
-async function describeTools (server, client, approved, options) {
-  const { tools } = await client.listTools(undefined, options);
-
+async function describeTools (server, tools, approved) {
   return Promise.all(tools.map(async (tool) => {
     const hash = await toolHash(tool);
     const known = approved[tool.name];
@@ -379,7 +389,9 @@ export async function inspectServer (server, headerLines) {
   const options = { signal: new AbortController().signal, timeout: CHECK_TIMEOUT_MS, interactive: true };
   const client = await connect(server, headerLines, options);
   try {
-    return await describeTools(server, client, approvedFor(await loadApprovedTools(), server), options);
+    const tools = await listServerTools(client, { signal: options.signal, timeout: options.timeout });
+
+    return await describeTools(server, tools, approvedFor(await loadApprovedTools(), server));
   } finally {
     await client.close().catch(() => {});
   }
@@ -398,6 +410,28 @@ function resultText (result) {
 }
 
 /**
+ * Open a server for one turn: a local one starts its own process, an HTTP one uses the connection kept from earlier turns.
+ * @param {McpServer} server
+ * @param {string} headerLines
+ * @param {AbortSignal} signal
+ * @returns {ReturnType<typeof openKeptServer>}
+ */
+async function openServer (server, headerLines, signal) {
+  if (!server.command) {
+    return openKeptServer(server, headerLines, { signal, timeout: TURN_TIMEOUT_MS });
+  }
+  const options = { signal, timeout: LOCAL_TIMEOUT_MS };
+  const client = await connect(server, headerLines, options);
+  const close = () => client.close().catch(() => {});
+  try {
+    return { tools: await listServerTools(client, options), call: (tool, args) => client.callTool({ name: tool.name, arguments: args }, { signal }), close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+/**
  * Open every enabled server for one turn; tools that are blocked, unlisted, unapproved or changed stay out.
  * @param {Array<McpServer>} servers
  * @param {Record<string, string>} headers
@@ -413,16 +447,15 @@ function resultText (result) {
  */
 export async function openMcpSession (servers, headers, { allowActions, signal }) {
   const approved = await loadApprovedTools();
-  const clients = new Map();
+  const opened = new Map();
   const tools = [];
   const held = [];
   const failed = [];
   await Promise.all(servers.filter((server) => server.enabled && !findMcpProblem([server])).map(async (server) => {
-    const options = { signal, timeout: server.command ? LOCAL_TIMEOUT_MS : TURN_TIMEOUT_MS };
     try {
-      const client = await connect(server, headers[server.id] ?? '', options);
-      clients.set(server.id, client);
-      for (const tool of await describeTools(server, client, approvedFor(approved, server), options)) {
+      const connection = await openServer(server, headers[server.id] ?? '', signal);
+      opened.set(server.id, connection);
+      for (const tool of await describeTools(server, connection.tools, approvedFor(approved, server))) {
         const usable = tool.kind === 'read' || (tool.kind === 'action' && allowActions);
         if (!usable) {
           continue;
@@ -430,12 +463,16 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
         (tool.status === 'approved' ? tools : held).push(tool);
       }
     } catch (error) {
-      if (signal.aborted) {
-        throw error;
-      }
       failed.push({ server, message: error.message, signIn: Boolean(error.needsSignIn || error.cause?.needsSignIn) });
     }
   }));
+  const close = async () => {
+    await Promise.all([...opened.values()].map((connection) => connection.close()));
+  };
+  if (signal.aborted) {
+    await close();
+    throw signal.reason;
+  }
   const order = (tool) => servers.indexOf(tool.server);
   const taken = new Set();
   const offered = tools.sort((a, b) => order(a) - order(b)).filter((tool) => !taken.has(tool.functionName) && taken.add(tool.functionName));
@@ -444,14 +481,12 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
     tools: offered,
     held,
     failed,
-    instructions: servers.filter((server) => clients.has(server.id) && server.instructions).map((server) => server.instructions),
+    instructions: servers.filter((server) => opened.has(server.id) && server.instructions).map((server) => server.instructions),
     call: async (tool, args) => {
-      const result = await clients.get(tool.server.id).callTool({ name: tool.name, arguments: args }, { signal });
+      const result = await opened.get(tool.server.id).call(tool, args);
 
       return { text: resultText(result), failed: Boolean(result.isError) };
     },
-    close: async () => {
-      await Promise.all([...clients.values()].map((client) => client.close().catch(() => {})));
-    },
+    close,
   };
 }

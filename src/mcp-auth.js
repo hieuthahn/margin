@@ -1,6 +1,6 @@
 import { withStorageLock } from './storage-lock.js';
 
-const AUTH_KEY = 'mcpAuth';
+export const AUTH_KEY = 'mcpAuth';
 
 /**
  * @typedef {{
@@ -54,6 +54,17 @@ async function readAuth (server) {
  */
 export async function hasMcpSignIn (server) {
   return Boolean((await readAuth(server)).tokens);
+}
+
+/**
+ * Name the sign-in a server's tokens came from: it changes with every sign-in and sign-out, but not when a token refreshes.
+ * @param {{ id: string, url: string }} server
+ * @returns {Promise<string>}
+ */
+export async function mcpSignInId (server) {
+  const { tokens, verifier = '' } = await readAuth(server);
+
+  return tokens ? `signed-in ${verifier}` : '';
 }
 
 /**
