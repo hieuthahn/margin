@@ -124,6 +124,23 @@ function announceReply (message) {
 }
 
 /**
+ * Wait for work on the page, rejecting the moment the user stops the turn.
+ * @template T
+ * @param {Promise<T>} work
+ * @param {AbortSignal} signal
+ * @returns {Promise<T>}
+ */
+function untilStopped (work, signal) {
+  return Promise.race([work, new Promise((_, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
+    if (signal.aborted) {
+      stop();
+    }
+  })]);
+}
+
+/**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
  * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
@@ -195,8 +212,14 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   };
 
   try {
+    const chain = await reachableChain(buildChain(settings, profile, state.modelOverride));
+    const callsPage = chain.some(({ provider }) => !isNativeProvider(provider) && !isBuiltinProvider(provider));
+    const [pageTools, pageAttachments] = await untilStopped(Promise.all([
+      callsPage && useBrowserTools && settings.pageTools ? openPageTools() : null,
+      callsPage && readAttachments && !state.pageExcluded ? openPageAttachments(controller.signal) : null,
+    ]), controller.signal);
     const reply = await streamReply({
-      chain: await reachableChain(buildChain(settings, profile, state.modelOverride)),
+      chain,
       language: settings.language,
       providers: settings.providers,
       providerKeys,
@@ -211,8 +234,8 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       webhookTools: useBrowserTools ? webhookTools : [],
       webhookHeaders,
       mcpServers: useBrowserTools ? mcpServers : [],
-      pageTools: useBrowserTools && settings.pageTools ? await openPageTools() : null,
-      pageAttachments: readAttachments && !state.pageExcluded ? await openPageAttachments() : null,
+      pageTools,
+      pageAttachments,
       mcpHeaders,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,

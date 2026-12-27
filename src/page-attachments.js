@@ -7,6 +7,11 @@ export const ATTACHMENT_TOOL_RULE = `You can call ${ATTACHMENT_TOOL_NAME} with a
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_RESULT_CHARS = 100000;
+const BUSY_FRAME_MS = 500;
+const READY_FRAME_MS = 150;
+const LATE_FRAME_MS = 10000;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * @typedef {{ url: string, name: string, kind: 'file' | 'image', frameId: number, frameOrigin: string }} PageAttachment
@@ -42,21 +47,29 @@ function matchesFrameOrigin (entry) {
 }
 
 /**
- * List the files and images every frame of the tab shows, preferring a frame whose origin matches each URL.
+ * Read one or every frame of the tab, leaving out frames that refuse scripts or go away meanwhile.
  * @param {number} tabId
- * @returns {Promise<Array<PageAttachment>>}
+ * @param {{ allFrames?: boolean, frameIds?: Array<number> }} where
+ * @param {{ injectImmediately?: boolean }} [options] without injectImmediately a frame answers once its document is parsed
+ * @returns {Promise<Array<chrome.scripting.InjectionResult>>}
  */
-async function listAttachments (tabId) {
-  const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: collectPageExtras }).catch(() => []);
-  const ordered = [...results].sort((left, right) => (left.frameId ?? 0) - (right.frameId ?? 0));
+function readFrames (tabId, where, options = {}) {
+  return chrome.scripting.executeScript({ target: { tabId, ...where }, func: collectPageExtras, ...options }).catch(() => []);
+}
+
+/**
+ * List the files and images the frames show, preferring a frame whose origin matches each URL.
+ * @param {Map<number, ReturnType<typeof collectPageExtras>>} frames
+ * @returns {Array<PageAttachment>}
+ */
+function listAttachments (frames) {
   const byUrl = new Map();
 
-  for (const injection of ordered) {
-    const frameId = injection.frameId ?? 0;
-    const frameOrigin = injection.result?.origin ?? 'null';
+  for (const [frameId, extras] of [...frames].sort(([left], [right]) => left - right)) {
+    const frameOrigin = extras.origin ?? 'null';
     const entries = [
-      ...(injection.result?.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file', frameId, frameOrigin })),
-      ...(injection.result?.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image', frameId, frameOrigin })),
+      ...(extras.files ?? []).map((file) => ({ url: file.href, name: attachmentName(file.text, file.href), kind: 'file', frameId, frameOrigin })),
+      ...(extras.images ?? []).filter((image) => /^https?:/.test(image.src)).map((image) => ({ url: image.src, name: attachmentName(image.alt, image.src), kind: 'image', frameId, frameOrigin })),
     ];
     for (const entry of entries) {
       const existing = byUrl.get(entry.url);
@@ -67,6 +80,76 @@ async function listAttachments (tabId) {
   }
 
   return [...byUrl.values()];
+}
+
+/**
+ * Keep the attachment list of a tab, read at once and read again where a frame was still loading.
+ * @param {chrome.tabs.Tab} tab
+ * @param {AbortSignal} signal
+ * @returns {Promise<{ find: (url: string) => PageAttachment | undefined, settle: (url: string) => Promise<void>, offered: boolean }>}
+ */
+async function openList (tab, signal) {
+  const frames = new Map();
+  let attachments = [];
+  let answered = false;
+  let deadline = 0;
+  const add = (results) => {
+    for (const { frameId = 0, result } of results) {
+      if (result) {
+        frames.set(frameId, result);
+      }
+    }
+    attachments = listAttachments(frames);
+  };
+  const find = (url) => attachments.find((entry) => entry.url === url);
+  const everyFrame = readFrames(tab.id, { allFrames: true }, { injectImmediately: true }).then((results) => {
+    answered = true;
+    add(results);
+  });
+  const topFrame = sleep(BUSY_FRAME_MS).then(async () => {
+    if (!answered) {
+      add(await readFrames(tab.id, { frameIds: [0] }, { injectImmediately: true }));
+    }
+  });
+
+  /**
+   * Read frames again once they are parsed, until one brings what is looked for, the time is up or the user stops.
+   * @param {Array<number>} frameIds
+   * @param {number} timeout
+   * @param {() => boolean} isFound
+   * @returns {Promise<boolean>} true when every frame answered in time
+   */
+  const readAgain = (frameIds, timeout, isFound) => new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeout);
+    const reads = [everyFrame, ...frameIds.map((frameId) => readFrames(tab.id, { frameIds: [frameId] }).then(add))];
+    signal.addEventListener('abort', () => resolve(false), { once: true });
+    for (const read of reads) {
+      read.then(() => isFound() && resolve(true));
+    }
+    Promise.all(reads).then(() => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+
+  await Promise.race([everyFrame, topFrame]);
+  const unparsed = [...frames.keys()].filter((frameId) => frameId !== 0 || tab.status === 'loading');
+  const hasAny = () => attachments.length > 0;
+  const complete = hasAny() || (answered && unparsed.length === 0) || await readAgain(unparsed, READY_FRAME_MS, hasAny);
+
+  return {
+    find,
+    offered: hasAny() || !complete,
+    settle: async (url) => {
+      const isReachable = () => Boolean(find(url)) && matchesFrameOrigin(find(url));
+      const { origin } = URL.canParse(url) ? new URL(url) : {};
+      const frameIds = [...frames].filter(([, extras]) => origin && extras.origin === origin).map(([frameId]) => frameId);
+      if (!isReachable()) {
+        deadline ||= Date.now() + LATE_FRAME_MS;
+        await readAgain(frameIds, Math.max(READY_FRAME_MS, deadline - Date.now()), isReachable);
+      }
+    },
+  };
 }
 
 /**
@@ -119,16 +202,19 @@ async function readDownloaded (entry, blob) {
 
 /**
  * Offer the files and images of the active tab for one turn; calls refuse any address the page does not list.
+ * A frame still loading never holds the turn: the call that names one of its files waits for it instead.
+ * @param {AbortSignal} signal
  * @returns {Promise<{ tool: object, call: (args: Record<string, unknown>) => Promise<AttachmentResult>, labelOf: (args: Record<string, unknown>) => string } | null>}
  */
-export async function openPageAttachments () {
+export async function openPageAttachments (signal) {
   const tab = await getActiveTab().catch(() => null);
-  const attachments = tab ? await listAttachments(tab.id) : [];
-  if (attachments.length === 0) {
+  const list = tab ? await openList(tab, signal) : null;
+  if (!list?.offered) {
     return null;
   }
   let imagesSent = 0;
-  const find = (args) => attachments.find((entry) => entry.url === String(args?.url ?? '').trim());
+  const urlOf = (args) => String(args?.url ?? '').trim();
+  const hasMoved = async () => (await chrome.tabs.get(tab.id).catch(() => null))?.url !== tab.url;
 
   return {
     tool: {
@@ -139,14 +225,16 @@ export async function openPageAttachments () {
         parameters: { type: 'object', properties: { url: { type: 'string', description: 'The exact URL from the list.' } }, required: ['url'] },
       },
     },
-    labelOf: (args) => find(args)?.name ?? ATTACHMENT_TOOL_NAME,
+    labelOf: (args) => list.find(urlOf(args))?.name ?? ATTACHMENT_TOOL_NAME,
     call: async (args) => {
-      const entry = find(args);
+      if (!await hasMoved()) {
+        await list.settle(urlOf(args));
+      }
+      const entry = list.find(urlOf(args));
       if (!entry) {
         return { text: 'This URL is not in the page\'s list of files and images, so Margin did not fetch it. Use a URL from the list exactly as written.', failed: true };
       }
-      const current = await chrome.tabs.get(tab.id).catch(() => null);
-      if (current?.url !== tab.url) {
+      if (await hasMoved()) {
         return { text: 'The page changed since this turn started, so Margin did not fetch the attachment.', failed: true };
       }
       if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
