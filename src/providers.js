@@ -279,13 +279,14 @@ async function readChatStream (body, onText, onUsage) {
  *   onUsage?: (usage: { input: number, output: number }) => void,
  *   tools?: Array<object>,
  *   callTool?: (call: import('./tool-loop.js').ToolCall) => Promise<string>,
+ *   isParallel?: (call: import('./tool-loop.js').ToolCall) => boolean,
  *   onToolLimit?: () => void,
  * }} params
  * @returns {Promise<void>}
  */
-export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onNotice = () => {}, onUsage = () => {}, tools = [], callTool, onToolLimit = () => {} }) {
+export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onNotice = () => {}, onUsage = () => {}, tools = [], callTool, isParallel, onToolLimit = () => {} }) {
   if (provider.kind === 'anthropic') {
-    return streamAnthropic({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools, callTool, onToolLimit });
+    return streamAnthropic({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools, callTool, isParallel, onToolLimit });
   }
   let withImages = true;
   let wroteText = false;
@@ -326,5 +327,5 @@ export async function streamChat ({ provider, model, effort, maxTokens, system, 
 
     return;
   }
-  await runToolLoop({ messages, tools, requestTurn, callTool, onLimit: onToolLimit, signal });
+  await runToolLoop({ messages, tools, requestTurn, callTool, isParallel, onLimit: onToolLimit, signal });
 }
