@@ -15,18 +15,50 @@ import { renderContext } from './panel-composer.js';
 export { downloadBlob, saveMarkdown, shareReply };
 
 /**
- * Append a message element to the thread and return it.
+ * Build a message element that holds its text as typed.
  * @param {'user' | 'assistant' | 'meta' | 'error'} role
  * @param {string} text
- * @param {{ animate?: boolean }} options
  * @returns {HTMLElement}
  */
-export function appendMessage (role, text = '', { animate = true } = {}) {
+function createMessage (role, text) {
+  const element = document.createElement('div');
+  element.className = `message ${role}`;
+  element.textContent = text;
+
+  return element;
+}
+
+/**
+ * Build a stored message outside the thread, leaving a user message as typed when its Markdown cannot be parsed.
+ * @param {'user' | 'assistant' | 'meta' | 'error'} role
+ * @param {string} text
+ * @param {typeof import('./markdown.js').markdownToFragment} markdownToFragment
+ * @returns {HTMLElement}
+ */
+export function buildStoredMessage (role, text, markdownToFragment) {
+  const element = createMessage(role, text);
+  if (role === 'user' && MARKDOWN_HINT.test(text)) {
+    try {
+      fillUserMarkdown(element, text, markdownToFragment);
+    } catch (error) {
+      console.warn('Margin shows a message as typed because its Markdown failed to parse.', error);
+    }
+  }
+
+  return element;
+}
+
+/**
+ * Append a new message element to the thread and return it.
+ * @param {'user' | 'assistant' | 'meta' | 'error'} role
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
+export function appendMessage (role, text = '') {
   emptyHint.hidden = true;
   syncOnboardingLock();
-  const element = document.createElement('div');
-  element.className = animate ? `message ${role} enter` : `message ${role}`;
-  element.textContent = text;
+  const element = createMessage(role, text);
+  element.classList.add('enter');
   thread.append(element);
   if (role === 'user' && MARKDOWN_HINT.test(text)) {
     renderUserMarkdown(element, text);
@@ -42,8 +74,18 @@ export function appendMessage (role, text = '', { animate = true } = {}) {
  * @param {string} text
  * @returns {Promise<void>}
  */
-export async function renderUserMarkdown (element, text) {
+async function renderUserMarkdown (element, text) {
   const { markdownToFragment } = await loadMarkdown();
+  fillUserMarkdown(element, text, markdownToFragment);
+}
+
+/**
+ * Replace the plain text of a user message with its Markdown, unless something else already took its place.
+ * @param {HTMLElement} element
+ * @param {string} text
+ * @param {typeof import('./markdown.js').markdownToFragment} markdownToFragment
+ */
+function fillUserMarkdown (element, text, markdownToFragment) {
   const plain = element.firstChild;
   if (plain?.nodeType !== Node.TEXT_NODE || plain.textContent !== text) {
     return;

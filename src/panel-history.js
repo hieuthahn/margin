@@ -1,6 +1,6 @@
 import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers/catalog.js';
-import { addReplyActions, appendMessage, saveMessage } from './panel-messages.js';
+import { addReplyActions, appendMessage, buildStoredMessage, saveMessage } from './panel-messages.js';
 import { appendToComposer, attachUserActions } from './panel-user-actions.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
@@ -188,6 +188,39 @@ export function offerSetup (errorElement) {
 }
 
 /**
+ * Build every message of a conversation off the page, so a long chat costs one layout and no rescans of the thread.
+ * @param {DocumentFragment} messages keeps what was built before a reply that fails to render
+ * @param {import('./history-store.js').Conversation} conversation
+ * @param {typeof import('./markdown.js').markdownToFragment} markdownToFragment
+ */
+function fillStoredMessages (messages, conversation, markdownToFragment) {
+  const timestamps = Boolean(youTubeVideoId(conversation.url ?? ''));
+  const lastAssistant = conversation.messages.findLast((message) => message.role === 'assistant');
+  for (const message of conversation.messages) {
+    const element = buildStoredMessage(message.role, message.role === 'assistant' ? '' : message.text, markdownToFragment);
+    messages.append(element);
+    if (message.role === 'user') {
+      const restored = itemsOfMessage.get(message) ?? withAttachmentText(message.context ?? [], message.contextText).map(makeItem);
+      if (restored.length) {
+        itemsOfMessage.set(message, restored);
+      }
+      showMessageContext(element, restored);
+      attachUserActions(element, message);
+    } else if (message.role === 'assistant') {
+      const body = document.createElement('div');
+      body.append(markdownToFragment(message.text, { timestamps }));
+      element.append(body);
+      replyRecords.set(element, message);
+      addReplyActions(element, message.text, {
+        providerLabel: message.provider,
+        suggestions: message === lastAssistant ? message.suggestions : [],
+        usage: message.usage ?? null,
+      });
+    }
+  }
+}
+
+/**
  * Paint every message of a conversation into the thread without clearing the queue or aborting an active request.
  * @param {import('./history-store.js').Conversation} conversation
  */
@@ -199,30 +232,17 @@ export async function renderConversationThread (conversation) {
   thread.replaceChildren(emptyHint);
   emptyHint.hidden = conversation.messages.length > 0;
   setPageChip(conversation.title, conversation.url);
-  const lastAssistant = conversation.messages.findLast((message) => message.role === 'assistant');
-  for (const message of conversation.messages) {
-    const element = appendMessage(message.role, message.role === 'assistant' ? '' : message.text, { animate: false });
-    if (message.role === 'user') {
-      const restored = itemsOfMessage.get(message) ?? withAttachmentText(message.context ?? [], message.contextText).map(makeItem);
-      if (restored.length) {
-        itemsOfMessage.set(message, restored);
-      }
-      showMessageContext(element, restored);
-      attachUserActions(element, message);
-    } else if (message.role === 'assistant') {
-      const body = document.createElement('div');
-      body.append(markdownToFragment(message.text, { timestamps: Boolean(youTubeVideoId(conversation.url ?? '')) }));
-      element.append(body);
-      replyRecords.set(element, message);
-      addReplyActions(element, message.text, {
-        providerLabel: message.provider,
-        suggestions: message === lastAssistant ? message.suggestions : [],
-        usage: message.usage ?? null,
-      });
-    }
+  if (conversation.messages.length > 0) {
+    syncOnboardingLock();
+  }
+  const messages = document.createDocumentFragment();
+  try {
+    fillStoredMessages(messages, conversation, markdownToFragment);
+  } finally {
+    thread.append(messages);
+    applyReadOnly();
   }
   renderDiagrams(thread).catch(() => {});
-  applyReadOnly();
   followBottom();
   renderUsage();
 }
