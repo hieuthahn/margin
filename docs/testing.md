@@ -8,7 +8,7 @@ npx playwright-core install chromium
 npm run test:e2e
 ```
 
-`npm run test:e2e` builds `dist`, runs every suite of `tests/e2e/suites`, prints pass and fail counts, and fails if one fails. Name suites to run just those (`-- pagechip suggest`). `--no-build` reuses the build, `--jobs 4` runs four suites in parallel and `--retry` reruns a failure alone. Screenshots go to `tests/e2e/out`.
+`npm run test:e2e` builds `dist`, runs every suite of `tests/e2e/suites`, prints pass and fail counts, and fails if one fails. Name suites to run just those (`-- pagechip suggest`). `--no-build` reuses the build, `--jobs 1` runs one suite at a time instead of four and `--retry` reruns a failure alone. Screenshots go to `tests/e2e/out`.
 
 Set `MARGIN_ARDIA` to an Ardia binary (`/Applications/Ardia.app/Contents/MacOS/Ardia`) to run the side panel suites, the ones built on `tests/e2e/sidepanel.mjs`, in a scratch Ardia instead of Chromium. Ardia shows and closes side panels differently from Chrome, and CI cannot run it, so run the side panel suites this way after changing how panels open or close.
 
