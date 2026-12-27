@@ -2,6 +2,7 @@ import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { parseHeaderLines } from './webhook-tools.js';
 import { closeReason, connectHost } from './permissions.js';
 import { mcpAuthProvider } from './mcp-auth.js';
+import { failCutRequests } from './mcp-stream.js';
 import { t } from './i18n.js';
 import { exposesSecret, hostOf } from './secure-url.js';
 
@@ -319,7 +320,7 @@ async function connect (server, headerLines, { signal, timeout, interactive = fa
       ? nativeTransport(server)
       : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers), requestInit: { signal } });
     try {
-      await client.connect(transport, { timeout, signal });
+      await client.connect(server.command ? transport : failCutRequests(transport), { timeout, signal });
     } catch (error) {
       await transport.close().catch(() => {});
       throw Object.assign(transport.exitReason ? new Error(transport.exitReason) : error, { transport });
