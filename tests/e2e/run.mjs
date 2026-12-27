@@ -7,11 +7,12 @@ const suitesDir = new URL('./suites/', import.meta.url).pathname;
 const outDir = new URL('./out/', import.meta.url).pathname;
 const args = process.argv.slice(2);
 const timeout = 240_000;
+const defaultJobs = 4;
 const running = new Set();
 let stopping = false;
 
 /**
- * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run one suite at a time, the suites `--skip NAME` leaves out, and `--shard i/n`.
+ * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run four suites at a time, the suites `--skip NAME` leaves out, and `--shard i/n`.
  *
  * @returns {{ jobs: number, names: string[], skips: string[], shard: string | undefined }}
  */
@@ -42,7 +43,7 @@ function parseArgs () {
     console.error(`--jobs needs a positive whole number, got "${requested}"`);
     process.exit(2);
   }
-  return { jobs: requested === undefined ? 1 : Number(requested), names, skips, shard };
+  return { jobs: requested === undefined ? defaultJobs : Number(requested), names, skips, shard };
 }
 
 /**
