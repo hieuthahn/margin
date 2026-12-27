@@ -62,8 +62,14 @@ ok('a storage failure during Retry leaves storage unchanged', (await stored()).f
 
 await panel.evaluate(() => { document.querySelectorAll('.message.user')[1].querySelector('.user-retry').click(); });
 await idle();
+const readRetried = async () => (await stored()).find((entry) => entry.id === 'conv-fail');
+let retried = await readRetried();
+for (let i = 0; i < 100 && (chats().length === callsBeforeFailure || retried.messages.at(-1).role !== 'assistant'); i += 1) {
+  await panel.waitForTimeout(100);
+  retried = await readRetried();
+}
 await panel.waitForTimeout(300);
-const retried = (await stored()).find((entry) => entry.id === 'conv-fail');
+retried = await readRetried();
 ok('Retry works again after the storage failure and saves the new reply', chats().length === callsBeforeFailure + 1 && retried.messages.filter((message) => message.role === 'user').length === 2 && retried.messages.at(-1).role === 'assistant', JSON.stringify(retried.messages.map((message) => message.role)));
 
 await context.close();
