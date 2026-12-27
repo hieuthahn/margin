@@ -5,6 +5,7 @@
  */
 export async function expandHiddenComments () {
   const MAX_CLICKS = 20;
+  const NO_FRAME_MS = 500;
   const NAMES_COMMENTS = /bình\s*luận|phản\s*hồi|trả\s*lời|thảo\s*luận|comments?\b|repl(?:y|ies)\b|discussion/i;
   const EXPAND_VERB = /xem|hiển\s*thị|hiện|tải|mở|show|see|view|load|read|more|thêm|all|tất\s*cả/i;
   const GENERIC_MORE = /(?:xem|hiển\s*thị|hiện|tải|show|see|read|load|view)\s+(?:thêm|more)|^\W*(?:thêm|more)\W*$/i;
@@ -52,7 +53,28 @@ export async function expandHiddenComments () {
   };
   const isRegion = (element) => !CONTROL_TAGS.test(element.tagName) && REGION_WORD.test([element.id, element.getAttribute('class'), element.getAttribute('data-testid'), element.getAttribute('aria-label'), element.tagName].join(' '));
   const commentNodes = () => [...document.body.querySelectorAll('*')].filter(isRegion);
-  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  let drawsFrames = true;
+  const nextFrame = () => new Promise((resolve) => {
+    if (document.hidden || !drawsFrames) {
+      resolve();
+
+      return;
+    }
+    const finish = () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', finish);
+      resolve();
+    };
+    // A cross-origin frame out of view draws no frames; the second timer lets a page that was only busy draw first.
+    let timer = setTimeout(() => {
+      timer = setTimeout(() => {
+        drawsFrames = false;
+        finish();
+      }, NO_FRAME_MS);
+    }, NO_FRAME_MS);
+    document.addEventListener('visibilitychange', finish);
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+  });
   const isScrollable = (element) => element.scrollHeight > element.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(element).overflowY);
   const scrollRegionsToEnd = async (nodes) => {
     const regions = nodes.filter((node) => !nodes.some((other) => other !== node && other.contains(node)));
