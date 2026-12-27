@@ -33,6 +33,29 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" 
 const CHECK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
 /**
+ * Count the lines of a code block, leaving out trailing blank ones.
+ * @param {string} code
+ * @returns {number}
+ */
+function countLines (code) {
+  return code.trimEnd().split('\n').length;
+}
+
+/**
+ * Label a collapsed block's expand button with the number of lines in its code.
+ * @param {HTMLElement} button
+ * @param {string} code
+ */
+export function labelExpandButton (button, code) {
+  const lineCount = countLines(code);
+  if (button.dataset.lines === String(lineCount)) {
+    return;
+  }
+  button.dataset.lines = String(lineCount);
+  button.textContent = t('code.showAll', { n: lineCount });
+}
+
+/**
  * Highlight each fenced code block and give it a header with its language and a copy button.
  * @param {DocumentFragment | HTMLElement} root
  */
@@ -63,14 +86,12 @@ export function enhanceCodeBlocks (root) {
     head.append(label, copy);
     pre.replaceWith(block);
     block.append(head, pre);
-    const lineCount = code.textContent.trimEnd().split('\n').length;
-    if (lineCount > COLLAPSE_LINES && language !== 'mermaid') {
+    if (countLines(code.textContent) > COLLAPSE_LINES && language !== 'mermaid') {
       block.classList.add('is-collapsed');
       const expand = document.createElement('button');
       expand.type = 'button';
       expand.className = 'code-expand';
-      expand.dataset.lines = String(lineCount);
-      expand.textContent = t('code.showAll', { n: lineCount });
+      labelExpandButton(expand, code.textContent);
       block.append(expand);
     }
   }
