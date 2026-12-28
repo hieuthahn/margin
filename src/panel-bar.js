@@ -48,15 +48,17 @@ export async function runSkill (skill, note = '', items = []) {
 
   let material;
   try {
-    material = await gatherMaterial(skill.needs);
+    material = await gatherMaterial(skill.needs, controller.signal);
   } catch (error) {
-    status.remove();
-    if (!controller.signal.aborted && questionElement.isConnected) {
-      showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
-    }
-    endRequest(controller);
+    if (!controller.signal.aborted) {
+      status.remove();
+      if (questionElement.isConnected) {
+        showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
+      }
+      endRequest(controller);
 
-    return;
+      return;
+    }
   }
   if (controller.signal.aborted) {
     status.remove();

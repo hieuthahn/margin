@@ -13,9 +13,14 @@ import { fetchTextExport, googleExport } from './google-export.js';
 import { collectVirtualLists } from './page-lists.js';
 import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 import { formatPageExtras } from './page-sections.js';
+import { isLoaded } from './page-scripts.js';
+import { untilStopped } from './until-stopped.js';
 import { readYouTubeComments } from './youtube-comments.js';
 
 const MAX_BODY_CHARS = 600000;
+const READER = Object.freeze({ files: ['readability.js'] });
+const PAGE_LOAD_MS = 5000;
+const FRAMES_LOAD_MS = 2000;
 
 /**
  * Return the tab the panel reads: the one it was opened from, else the active tab of its window.
@@ -44,6 +49,38 @@ async function runInTab (tabId, func, world = 'ISOLATED') {
   const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func, world });
 
   return injection?.result;
+}
+
+/**
+ * Run scripts in a tab once its frames are loaded, or as they are when loading takes longer than the page and its frames each may take.
+ * Every call rejects once the user stopped.
+ * @param {number} tabId
+ * @param {AbortSignal} [signal]
+ * @returns {{ run: (script: object, allFrames?: boolean) => Promise<Array<chrome.scripting.InjectionResult>>, wasCut: () => boolean }}
+ */
+function openPage (tabId, signal) {
+  const timeLeft = { page: PAGE_LOAD_MS, frames: FRAMES_LOAD_MS };
+  let isCut = false;
+  const execute = (script, allFrames, injectImmediately) => {
+    signal?.throwIfAborted();
+
+    return chrome.scripting.executeScript({ ...script, target: { tabId, allFrames }, injectImmediately });
+  };
+  const run = async (script, allFrames = false) => {
+    const scope = allFrames ? 'frames' : 'page';
+    if (timeLeft[scope] > 0) {
+      const startedAt = Date.now();
+      const { promise: timeout, resolve } = Promise.withResolvers();
+      const timer = setTimeout(resolve, timeLeft[scope]);
+      const loaded = await Promise.race([execute({ func: isLoaded }, allFrames, false), timeout]).finally(() => clearTimeout(timer));
+      timeLeft[scope] = loaded ? Math.max(0, timeLeft[scope] - (Date.now() - startedAt)) : 0;
+      isCut ||= !loaded;
+    }
+
+    return execute(script, allFrames, true);
+  };
+
+  return { run, wasCut: () => isCut };
 }
 
 /**
@@ -94,29 +131,31 @@ async function readYouTube (tab) {
 /**
  * Read a regular page as article material plus what Readability drops, preferring the user's selection.
  * @param {chrome.tabs.Tab} tab
+ * @param {AbortSignal} [signal]
  * @returns {Promise<object>}
  */
-async function readPage (tab) {
-  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['readability.js'] });
-  const article = await runInTab(tab.id, readArticle);
+async function readPage (tab, signal) {
+  const page = openPage(tab.id, signal);
+  await page.run(READER);
+  const [{ result: article }] = await page.run({ func: readArticle });
   if (article.selection.length > 40) {
     return { kind: 'selection', title: article.title, url: tab.url, source: 'selection', ...capBody(article.selection) };
   }
-  const exported = await readGoogleExport(tab);
+  const exported = await readGoogleExport(tab, page);
   if (exported) {
     return { kind: 'article', title: article.title, url: tab.url, ...exported };
   }
-  const opened = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: expandTruncatedText })
+  const opened = await page.run({ func: expandTruncatedText }, true)
     .then((results) => results.reduce((sum, injection) => sum + (injection.result ?? 0), 0))
     .catch(() => 0);
-  const frames = (await readFrames(tab.id)).filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
+  const frames = (await readFrames(page)).filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
   const top = frames.find((frame) => frame.frameId === 0)?.article ?? article;
   const framed = largestFrame(frames, top.text.length);
   const text = framed?.article.text ?? top.text;
   const byline = framed ? framed.article.byline : top.byline;
   const expanded = opened + frames.reduce((sum, frame) => sum + frame.expanded, 0);
   const sections = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
-  const extras = [expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
+  const extras = [page.wasCut() ? '(This page or a frame in it was still loading, so some of its text may be missing or cut.)' : '', expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
   const main = byline ? `Byline: ${byline}\n\n${text}` : text;
   const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);
   const cut = main.length > mainBudget;
@@ -128,21 +167,22 @@ async function readPage (tab) {
     url: tab.url,
     source: [framed ? `iframe ${new URL(framed.article.url).origin}, ${framed.article.source}` : article.source, expanded ? `expanded ${expanded}` : ''].filter(Boolean).join(', '),
     ...capBody(body),
-    ...(cut ? { truncated: true } : {}),
+    ...(cut || page.wasCut() ? { truncated: true } : {}),
   };
 }
 
 /**
  * Read a Google Docs, Sheets or Slides file through its text export, or return null when the page is not one or the export fails.
  * @param {chrome.tabs.Tab} tab
+ * @param {ReturnType<typeof openPage>} page
  * @returns {Promise<{ source: string, body: string, truncated: boolean } | null>}
  */
-async function readGoogleExport (tab) {
+async function readGoogleExport (tab, page) {
   const target = googleExport(tab.url);
   if (!target) {
     return null;
   }
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fetchTextExport, args: [target.url] }).catch(() => []);
+  const [injection] = await page.run({ func: fetchTextExport, args: [target.url] }).catch(() => []);
   const text = injection?.result?.text?.trim();
 
   return text ? { source: `${target.kind} export`, ...capBody(text) } : null;
@@ -150,17 +190,16 @@ async function readGoogleExport (tab) {
 
 /**
  * Read every frame's article and extras, falling back to the top frame alone when frames refuse injection.
- * @param {number} tabId
+ * @param {ReturnType<typeof openPage>} page
  * @returns {Promise<Array<{ frameId: number, article: object | null, extras: object | null, expanded: number }>>}
  */
-async function readFrames (tabId) {
+async function readFrames (page) {
   const run = async (allFrames) => {
-    const target = { tabId, allFrames };
-    await chrome.scripting.executeScript({ target, files: ['readability.js'] });
-    const articles = await chrome.scripting.executeScript({ target, func: readArticle });
-    const expansions = await chrome.scripting.executeScript({ target, func: expandHiddenComments }).catch(() => []);
-    const extras = await chrome.scripting.executeScript({ target, func: collectPageExtras });
-    const lists = await chrome.scripting.executeScript({ target, func: collectVirtualLists }).catch(() => []);
+    await page.run(READER, allFrames);
+    const articles = await page.run({ func: readArticle }, allFrames);
+    const expansions = await page.run({ func: expandHiddenComments }, allFrames).catch(() => []);
+    const extras = await page.run({ func: collectPageExtras }, allFrames);
+    const lists = await page.run({ func: collectVirtualLists }, allFrames).catch(() => []);
     const listsByFrame = new Map(lists.map((injection) => [injection.frameId, injection.result ?? []]));
     const extrasByFrame = new Map(extras.map((injection) => [injection.frameId, injection.result && { ...injection.result, lists: listsByFrame.get(injection.frameId) ?? [] }]));
     const expandedByFrame = new Map(expansions.map((injection) => [injection.frameId, injection.result?.clicked ?? 0]));
@@ -194,12 +233,16 @@ function largestFrame (frames, topLength) {
 /**
  * Screenshot the visible viewport with the in-page sidebar hidden for that moment.
  * @param {chrome.tabs.Tab} tab
+ * @param {AbortSignal} signal
  * @returns {Promise<string>}
  */
-async function captureWithoutOverlay (tab) {
-  const setOverlay = (action) => chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [action] });
-  await setOverlay('capture-hide');
+async function captureWithoutOverlay (tab, signal) {
+  const setOverlay = (action) => chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: [action], injectImmediately: true });
+  signal.throwIfAborted();
   try {
+    await setOverlay('capture-hide');
+    signal.throwIfAborted();
+
     return await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 75 });
   } finally {
     await setOverlay('capture-show');
@@ -209,11 +252,12 @@ async function captureWithoutOverlay (tab) {
 /**
  * Collect design signals and a screenshot of the visible viewport.
  * @param {chrome.tabs.Tab} tab
+ * @param {AbortSignal} signal
  * @returns {Promise<object>}
  */
-async function readDesign (tab) {
+async function readDesign (tab, signal) {
   const signals = await runInTab(tab.id, collectDesignSignals);
-  const screenshot = await captureIfAllowed(tab);
+  const screenshot = await captureIfAllowed(tab, signal);
 
   return {
     kind: 'design-signals',
@@ -230,14 +274,15 @@ async function readDesign (tab) {
  * Screenshot the viewport, or return null when Chrome allows reading the site but not capturing it.
  * A site grant covers scripts only, so capturing needs the shortcut's one-tab grant or access to every site.
  * @param {chrome.tabs.Tab} tab
+ * @param {AbortSignal} signal
  * @returns {Promise<string | null>}
  */
-async function captureIfAllowed (tab) {
+async function captureIfAllowed (tab, signal) {
   if (sourceTabId !== null) {
     return null;
   }
   try {
-    return await captureWithoutOverlay(tab);
+    return await captureWithoutOverlay(tab, signal);
   } catch (error) {
     if (isPermissionError(error)) {
       return null;
@@ -260,20 +305,31 @@ export async function readTabMaterial (tab) {
 }
 
 /**
- * Gather the page material a skill needs from the active tab.
+ * Read the active tab the way a skill or question needs it.
  * @param {'page' | 'page-screenshot' | 'design'} needs
+ * @param {AbortSignal} signal
  * @returns {Promise<object>}
  */
-export async function gatherMaterial (needs = 'page') {
+async function readMaterial (needs, signal) {
   const tab = await getActiveTab();
 
   return withSiteAccess(tab.url, async () => {
     if (needs === 'design') {
-      return readDesign(tab);
+      return readDesign(tab, signal);
     }
-    const material = /^https:\/\/(www\.|m\.)?youtube\.com\/(watch|live\/|shorts\/)/.test(tab.url) ? await readYouTube(tab) : await readPage(tab);
-    const screenshot = needs === 'page-screenshot' ? await captureIfAllowed(tab) : null;
+    const material = /^https:\/\/(www\.|m\.)?youtube\.com\/(watch|live\/|shorts\/)/.test(tab.url) ? await readYouTube(tab) : await readPage(tab, signal);
+    const screenshot = needs === 'page-screenshot' ? await captureIfAllowed(tab, signal) : null;
 
     return screenshot ? { ...material, screenshotBase64: screenshot.split(',')[1] } : material;
   });
+}
+
+/**
+ * Gather the page material a skill or question needs from the active tab, rejecting the moment the user stops.
+ * @param {'page' | 'page-screenshot' | 'design'} needs
+ * @param {AbortSignal} signal
+ * @returns {Promise<object>}
+ */
+export function gatherMaterial (needs, signal) {
+  return untilStopped(readMaterial(needs, signal), signal);
 }

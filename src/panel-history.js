@@ -104,7 +104,7 @@ export async function sendFollowUp (question, items = []) {
       appendMessage('meta', t('chat.pageExcluded'));
     } else {
       try {
-        const material = await gatherMaterial('page');
+        const material = await gatherMaterial('page', controller.signal);
         if (active()) {
           setPageChip(material.title, material.url);
           content = [`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`, extra.contextText, question].filter(Boolean).join('\n\n');
