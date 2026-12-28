@@ -8,6 +8,6 @@ test('a version header stays readable, since its value also appears in ordinary 
 });
 
 test('a key header and a sign-in token are hidden, the longer value first', () => {
-  rememberSentSecrets({ 'X-Api-Key': 'fixture-key', Authorization: 'Bearer fixture-key-longer' });
-  assert.equal(hideSentSecrets('fixture-key and fixture-key-longer'), '••• and •••');
+  rememberSentSecrets({ 'X-Api-Key': 'fixture-key', 'Accept-Token': 'fixture-accept', Authorization: 'Bearer fixture-key-longer' });
+  assert.equal(hideSentSecrets('fixture-key and fixture-key-longer and fixture-accept'), '••• and ••• and •••');
 });
