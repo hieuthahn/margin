@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
-import { ext, ok, setup } from '../harness.mjs';
+import { ext, ok, runSkill, setup } from '../harness.mjs';
 
-const { context, sw, server, chats } = await setup();
+const { context, sw, panel, server, chats } = await setup();
 const words = (name, count = 12) => Array.from({ length: count }, (_, i) => `<p>${name} part ${i}: the committee compared three routes and will vote in spring.</p>`).join('');
 const shell = (src) => `<title>Shell</title><article><h1>Shell</h1>${words('SHELL')}</article>${src ? `<iframe id="inner" src="${src}" width="500" height="400"></iframe>` : ''}`;
 const web = createServer((req, res) => {
@@ -102,6 +102,41 @@ async function ask (path, { prepare, after = {}, stopAfter = 0, skill = false, l
 }
 const show = ({ sent, scripts, ...rest }) => JSON.stringify({ sent: sent.length, lastScript: scripts.at(-1), ...rest }).slice(0, 300);
 const NOTE = 'still loading';
+
+await panel.evaluate(() => {
+  const run = chrome.scripting.executeScript.bind(chrome.scripting);
+  window.captureSteps = [];
+  window.pauseAfter = '';
+  chrome.scripting.executeScript = async (injection) => {
+    const name = injection.func === undefined ? 'file' : [injection.func.name, ...injection.args ?? []].join(' ');
+    window.captureSteps.push(name);
+    const results = await run(injection);
+    if (name === window.pauseAfter) {
+      await new Promise((resolve) => { window.resume = resolve; });
+    }
+
+    return results;
+  };
+  chrome.tabs.captureVisibleTab = async () => {
+    window.captureSteps.push('capture');
+
+    return 'data:image/jpeg;base64,AAAA';
+  };
+});
+for (const [pauseAfter, expected] of [
+  ['collectDesignSignals', 'collectDesignSignals'],
+  ['controlOverlay capture-hide', 'collectDesignSignals,controlOverlay capture-hide,controlOverlay capture-show'],
+]) {
+  await panel.evaluate((name) => Object.assign(window, { captureSteps: [], pauseAfter: name, resume: null }), pauseAfter);
+  await runSkill(panel, 'design');
+  await panel.waitForFunction(() => window.resume, null, { timeout: 8000, polling: 50 });
+  await panel.click('#send');
+  await panel.waitForFunction(isIdle, null, { timeout: 4000, polling: 50 });
+  await panel.evaluate(() => window.resume());
+  await panel.waitForTimeout(500);
+  const steps = (await panel.evaluate(() => window.captureSteps)).join();
+  ok(`Stop after ${pauseAfter} takes no screenshot and leaves the sidebar shown`, steps === expected, steps);
+}
 
 let turn = await ask('/top?frame=/ready');
 ok('a ready frame is read in full, with no note', turn.sent.includes('SHELL part 11') && turn.sent.includes('READY part 11') && !turn.sent.includes(NOTE), show(turn));
