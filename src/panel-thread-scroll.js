@@ -27,8 +27,11 @@ export function wireThreadScroll () {
     fitCheckQueued = true;
     requestAnimationFrame(() => {
       fitCheckQueued = false;
-      const shrankToBottom = thread.scrollHeight < heightWhenReleased && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 1;
-      heightWhenReleased = thread.scrollHeight;
+      const isStreaming = Boolean(state.activeRequest);
+      const shrankToBottom = !isStreaming && thread.scrollHeight < heightWhenReleased && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 1;
+      if (!isStreaming) {
+        heightWhenReleased = thread.scrollHeight;
+      }
       if (thread.clientHeight > 0 && (!overflows() || shrankToBottom)) {
         state.stickToBottom = true;
         jumpButton.classList.remove('visible');

@@ -84,5 +84,34 @@ const touched = await panel.evaluate(async () => {
 });
 ok('a finger that drags back to the bottom resumes following', touched.released && touched.following, JSON.stringify(touched));
 
+await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 30000 });
+await panel.evaluate(() => {
+  const thread = document.querySelector('#thread');
+  thread.scrollTop = thread.scrollHeight;
+});
+await panel.fill('#prompt', 'Viết nữa');
+await panel.press('#prompt', 'Enter');
+await panel.waitForFunction(() => document.body.classList.contains('busy') && [...document.querySelectorAll('.message.assistant')].at(-1).textContent.includes('t3'), null, { timeout: 15000 });
+const shrunk = await panel.evaluate(async () => {
+  const thread = document.querySelector('#thread');
+  const frames = async (count) => {
+    for (let frame = 0; frame < count; frame += 1) {
+      await new Promise((resolve) => { requestAnimationFrame(resolve); });
+    }
+  };
+  const filler = document.createElement('div');
+  filler.style.cssText = 'height:60px;flex:none';
+  thread.append(filler);
+  await frames(4);
+  thread.dispatchEvent(new WheelEvent('wheel', { deltaY: -30, bubbles: true }));
+  thread.scrollTop -= 30;
+  await frames(1);
+  filler.remove();
+  await frames(4);
+
+  return { streaming: document.body.classList.contains('busy'), released: document.getElementById('jump').classList.contains('visible') };
+});
+ok('a reply that gets shorter under a reader who scrolled up does not resume following', shrunk.streaming && shrunk.released, JSON.stringify(shrunk));
+
 await context.close();
 server.close();
