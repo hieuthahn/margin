@@ -50,7 +50,9 @@ export function wireThreadAndComposer () {
   }
   resumeConversation();
   updateSendState();
-  state.promptInput.focus();
+  if (!embedded || document.hasFocus()) {
+    state.promptInput.focus();
+  }
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
   wireThreadScroll();
   thread.addEventListener('click', (event) => {

@@ -1,9 +1,10 @@
 /**
  * Open, close or hide the in-page sidebar; injected into the tab, so it must stay self-contained.
+ * Reaching a page that still parses, it waits for DOMContentLoaded before it adds anything.
  * @param {'toggle' | 'open' | 'restore' | 'close' | 'heal' | 'capture-hide' | 'capture-show'} action
  * @param {number} [tabId]
  * @param {string} [token] one-time token the framed panel must present
- * @returns {Promise<boolean>} whether the sidebar is open afterwards
+ * @returns {Promise<boolean | 'kept'>} whether the sidebar is open afterwards, or 'kept' when a restore framed no panel
  */
 export async function controlOverlay (action, tabId, token) {
   const HOST_TAG = 'margin-sidebar';
@@ -27,6 +28,8 @@ export async function controlOverlay (action, tabId, token) {
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
   const build = () => {
+    const listening = new AbortController();
+    const { signal } = listening;
     const host = document.createElement(HOST_TAG);
     const shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
@@ -158,7 +161,7 @@ export async function controlOverlay (action, tabId, token) {
       width = Math.round(Math.min(Math.max(next, MIN_WIDTH), window.innerWidth * 0.9));
       host.style.setProperty('--margin-width', `${width}px`);
     };
-    window.addEventListener('resize', keepInside);
+    window.addEventListener('resize', keepInside, { signal });
     const saveWidth = () => {
       if (alive()) {
         chrome.storage.local.set({ overlayWidth: width }).catch(() => {});
@@ -216,19 +219,26 @@ export async function controlOverlay (action, tabId, token) {
       setTimeout(resolve, 600);
     });
 
+    let wanted = false;
+    const focusPanel = () => {
+      frame.focus();
+      frame.contentWindow?.postMessage({ type: 'margin:opened' }, new URL(frame.src).origin);
+    };
     const setOpen = async (open, { instant = false } = {}) => {
-      if (!host.isConnected) {
-        document.documentElement.append(host);
-      }
+      wanted = open;
       host.toggleAttribute('data-instant', instant);
       if (open) {
         await Promise.all([loaded, settled]);
         keepInside();
         await nextFrame();
+        if (!wanted) {
+          return false;
+        }
         host.setAttribute('data-open', '');
         openedAt = performance.now();
-        frame.focus();
-        frame.contentWindow?.postMessage({ type: 'margin:opened' }, new URL(frame.src).origin);
+        if (!instant || !globalThis.__marginPageTouched) {
+          focusPanel();
+        }
       } else {
         host.removeAttribute('data-open');
         if (host.contains(document.activeElement) || document.activeElement === host) {
@@ -246,7 +256,7 @@ export async function controlOverlay (action, tabId, token) {
     chrome.storage.local.get('closeOnOutsideClick').then(({ closeOnOutsideClick }) => {
       closeOnOutside = Boolean(closeOnOutsideClick);
     }).catch(() => {});
-    chrome.storage.onChanged.addListener((changes) => {
+    const followSettings = (changes) => {
       if (changes.closeOnOutsideClick) {
         closeOnOutside = Boolean(changes.closeOnOutsideClick.newValue);
       }
@@ -254,7 +264,8 @@ export async function controlOverlay (action, tabId, token) {
         host.setAttribute('data-instant', '');
         setSide(changes.sidebarSide.newValue);
       }
-    });
+    };
+    chrome.storage.onChanged.addListener(followSettings);
     const closeFromOutside = () => {
       if (alive() && closeOnOutside && host.hasAttribute('data-open')) {
         setOpen(false);
@@ -264,7 +275,7 @@ export async function controlOverlay (action, tabId, token) {
     window.addEventListener('pointerdown', (event) => {
       clearTimeout(closeTimer);
       pressed = event.button === 0 && !event.composedPath().includes(host) ? { x: event.clientX, y: event.clientY } : null;
-    }, true);
+    }, { capture: true, signal });
     window.addEventListener('pointerup', (event) => {
       const start = pressed;
       pressed = null;
@@ -276,7 +287,7 @@ export async function controlOverlay (action, tabId, token) {
           }
         }, DOUBLE_CLICK_MS);
       }
-    }, true);
+    }, { capture: true, signal });
     // A click into a page iframe never reaches this document and leaves activeElement on the sidebar; a page script stealing focus moves it elsewhere.
     const closeIfPageFrameFocused = () => {
       setTimeout(() => {
@@ -305,7 +316,7 @@ export async function controlOverlay (action, tabId, token) {
       }
       clearTimeout(selectionTimer);
       selectionTimer = setTimeout(shareSelection, 350);
-    });
+    }, { signal });
 
     // The panel answers over a private channel, since anything it posted to this window would also reach the page's own scripts.
     const HANDSHAKE_MS = 250;
@@ -376,6 +387,24 @@ export async function controlOverlay (action, tabId, token) {
       }, HANDSHAKE_MS);
     });
 
+    // React 18 rebuilds a page with a foreign element beside its body, but accepts one at the body's end, so a restore moves out only at load.
+    if (action === 'restore' && document.readyState !== 'complete') {
+      document.body.append(host);
+      document.addEventListener('readystatechange', () => {
+        const wasFocused = document.activeElement === host;
+        setTimeout(() => {
+          if (host.isConnected) {
+            document.documentElement.moveBefore(host, null);
+          }
+          if (wasFocused && document.activeElement !== host) {
+            focusPanel();
+          }
+        });
+      }, { once: true, signal });
+    } else {
+      document.documentElement.append(host);
+    }
+
     return {
       isOpen: () => host.hasAttribute('data-open'),
       reviveWith: (freshToken) => {
@@ -385,6 +414,16 @@ export async function controlOverlay (action, tabId, token) {
         }
       },
       setOpen,
+      toggle: () => setOpen(!wanted),
+      restore: () => (wanted ? 'kept' : setOpen(true, { instant: true })),
+      isDetached: () => !host.isConnected,
+      discard: () => {
+        wanted = false;
+        listening.abort();
+        chrome.storage.onChanged.removeListener(followSettings);
+        clearInterval(handshake);
+        host.removeAttribute('data-open');
+      },
       setCaptureHidden: async (hidden) => {
         host.toggleAttribute('data-capture', hidden);
         await nextFrame();
@@ -393,6 +432,27 @@ export async function controlOverlay (action, tabId, token) {
     };
   };
 
+  if (globalThis.__marginPageTouched === undefined) {
+    globalThis.__marginPageTouched = false;
+    for (const type of ['pointerdown', 'keydown']) {
+      window.addEventListener(type, ({ target }) => {
+        globalThis.__marginPageTouched ||= target.localName !== HOST_TAG;
+      }, true);
+    }
+  }
+  if (document.readyState === 'loading' && !globalThis.__marginOverlay) {
+    await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    // A click on the button of a tab whose panel is not back yet asks for the panel.
+    action = action === 'toggle' ? 'open' : action;
+  }
+  if (action === 'restore' && document.readyState !== 'complete' && document.body?.localName !== 'body') {
+    return 'kept';
+  }
+  // A page that rewrites its document drops the host, and its frame cannot start twice.
+  if (globalThis.__marginOverlay?.isDetached()) {
+    globalThis.__marginOverlay.discard();
+    globalThis.__marginOverlay = undefined;
+  }
   if (!globalThis.__marginOverlay) {
     // After an extension update this script runs in a fresh isolated world, so the old sidebar element is orphaned.
     const stale = [...document.querySelectorAll(STALE_TAGS)];
@@ -401,10 +461,10 @@ export async function controlOverlay (action, tabId, token) {
       host.remove();
     }
     document.getElementById(PUSH_STYLE_ID)?.remove();
-    if (action.startsWith('capture') || (['heal', 'close'].includes(action) && !wasOpen)) {
+    if (action.startsWith('capture') || (action === 'heal' && !wasOpen)) {
       return false;
     }
-    if (wasOpen && (action === 'toggle' || action === 'close')) {
+    if (action === 'close' || (wasOpen && action === 'toggle')) {
       tellBackground({ type: 'overlay-state', open: false });
 
       return false;
@@ -421,13 +481,13 @@ export async function controlOverlay (action, tabId, token) {
 
   switch (action) {
     case 'toggle':
-      return overlay.setOpen(!overlay.isOpen());
+      return overlay.toggle();
     case 'open':
       return overlay.setOpen(true);
     case 'heal':
       return overlay.isOpen();
     case 'restore':
-      return overlay.isOpen() || overlay.setOpen(true, { instant: true });
+      return overlay.restore();
     case 'close':
       return overlay.setOpen(false);
     case 'capture-hide':

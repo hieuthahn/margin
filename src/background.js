@@ -1,7 +1,7 @@
 import { returnChat, tabPanelSource } from './chat-return.js';
 import { installFrameProxy } from './frame-proxy.js';
 import { canHostOverlay, controlOverlay } from './overlay.js';
-import { mintPanelToken } from './panel-token.js';
+import { dropPanelToken, mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
 import { closeRegisteredPanel, confirmPanelClose, finishOpening, flipPending, noteOpen, openPanels, panelKey, panelRevision, registerPanel, shownPanel, sidePanelStatus, touchPanels, trackOpen, watchSidePanels } from './side-panel-registry.js';
 import { TOGGLE_COMMAND } from './shortcut.js';
@@ -15,10 +15,13 @@ const CLOSED_CHECK_MS = 100;
 const LOADING_CHECK_MAX_MS = 10000;
 const KEEP_ALIVE_MS = 25000;
 const closeTimers = new Map();
+const lastUpdates = new Map();
 const unsettledCloses = new Map();
 let keepAlive;
 const sidebarAction = globalThis.browser?.sidebarAction;
 const nativePanel = Boolean(chrome.sidePanel) && !sidebarAction;
+// Firefox reloads a frame that moveBefore moves inside a shadow tree, so its panel waits for the finished page.
+const restoresEarly = !sidebarAction;
 const MODE_MIRROR_KEY = 'sidebarMode';
 let pushMode = Boolean(sidebarAction) && globalThis.localStorage?.getItem(MODE_MIRROR_KEY) === 'push';
 
@@ -250,10 +253,14 @@ async function loadOpenTabs () {
  * Remember whether a tab's in-page sidebar is open, so it survives navigation.
  * @param {number} tabId
  * @param {boolean} open
+ * @param {() => boolean} [isCurrent] asked right before the write, so a slow read cannot act on a page the tab has left
  * @returns {Promise<void>}
  */
-async function markTab (tabId, open) {
+async function markTab (tabId, open, isCurrent = () => true) {
   const openTabs = await loadOpenTabs();
+  if (!isCurrent()) {
+    return;
+  }
   if (open) {
     openTabs.add(tabId);
   } else {
@@ -263,19 +270,33 @@ async function markTab (tabId, open) {
 }
 
 /**
- * Run an overlay action in a tab, arming a fresh token in case the action frames a new panel.
+ * Run an overlay action in a tab, and clean up when the script fails or a restore answers 'kept', since neither frames a panel.
+ * A tab marked open runs the action before its page is idle, except in Firefox.
  * @param {number} tabId
  * @param {Parameters<typeof controlOverlay>[0]} action
+ * @param {Set<number>} [openTabs] the tabs marked open, when the caller already read them
  * @returns {Promise<boolean>}
  */
-async function runOverlay (tabId, action) {
+async function runOverlay (tabId, action, openTabs) {
   if (!hostsOverlay()) {
     return false;
   }
+  const injectImmediately = restoresEarly && (openTabs ?? await loadOpenTabs()).has(tabId);
   const token = await mintPanelToken(tabId);
-  const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: controlOverlay, args: [action, tabId, token] });
+  try {
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: controlOverlay, args: [action, tabId, token], injectImmediately });
+    if (frame?.error) {
+      throw frame.error;
+    }
+    if (frame?.result === 'kept') {
+      await dropPanelToken(token);
+    }
 
-  return frame?.result === true;
+    return frame?.result === true;
+  } catch (error) {
+    await dropPanelToken(token);
+    throw error;
+  }
 }
 
 /**
@@ -469,19 +490,38 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (changeInfo.status !== 'complete' || !canHostOverlay(tab.url)) {
+/**
+ * Mark a tab closed when its finished page refused the panel, unless the refusal came from a page the tab has left since.
+ * @param {number} tabId
+ * @param {symbol} update the page update that asked for the panel
+ * @returns {Promise<void>}
+ */
+async function settleRefused (tabId, update) {
+  const tab = await chrome.tabs.get(tabId);
+  if (tab.status !== 'loading') {
+    await markTab(tabId, false, () => lastUpdates.get(tabId) === update);
+  }
+}
+
+chrome.tabs.onUpdated.addListener(async (tabId, { status }, tab) => {
+  if (status !== 'complete' && status !== 'loading') {
+    return;
+  }
+  const update = Symbol(status);
+  lastUpdates.set(tabId, update);
+  if (!canHostOverlay(tab.url) || (status === 'loading' && !restoresEarly)) {
     return;
   }
   const openTabs = await loadOpenTabs();
   if (openTabs.has(tabId)) {
-    runOverlay(tabId, 'restore').catch(() => markTab(tabId, false));
+    runOverlay(tabId, 'restore', openTabs).catch(() => (status === 'complete' ? settleRefused(tabId, update) : undefined)).catch(() => {});
   }
 });
 
 chrome.tabs.onRemoved.addListener((tabId, { windowId, isWindowClosing }) => {
   markTab(tabId, false);
   unsettledCloses.delete(tabId);
+  lastUpdates.delete(tabId);
   if (nativePanel && !isWindowClosing) {
     syncActiveTab({ id: tabId, windowId }).catch(() => {});
   }
