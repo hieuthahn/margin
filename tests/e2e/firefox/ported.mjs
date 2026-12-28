@@ -34,6 +34,7 @@ const SKIPPED = Object.freeze({
   'sidepanel-per-tab': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   'sidepanel-mode-during-sync': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   backgroundtab: 'Chrome only: it starts Chrome itself, because a hidden tab needs raw CDP without focus emulation',
+  commentgroups: 'Chrome only: it launches a plain browser page, which the compat layer does not offer',
   heal: 'Chrome only: it reloads the extension through chrome://extensions',
   'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
 });
