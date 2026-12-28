@@ -1,8 +1,8 @@
 import { ok } from '../harness.mjs';
 import { openMcpChat } from '../mcp-chat.mjs';
-import { startMcpServer, useMcpServers } from '../mock-mcp-server.mjs';
+import { mcpTool, startMcpServer, useMcpServers } from '../mock-mcp-server.mjs';
 
-const { context, sw, panel, server, patchServer, ask, send, settle, card, allow } = await openMcpChat();
+const { context, sw, panel, server, patchServer, ask, send, settle, card, allow, askAfterList } = await openMcpChat();
 const mcp = await startMcpServer('back', { sessions: new Set() });
 await useMcpServers(sw, [mcp]);
 const { state } = mcp;
@@ -21,6 +21,21 @@ await mcp.start();
 let turn = await ask('restarted');
 ok('a restarted server recovers in the same turn', says(turn), JSON.stringify(turn));
 
+const readAfterList = async (label, change, expected, runs) => {
+  const ran = state.ran.length;
+  const next = await askAfterList(label, change);
+  ok(label, expected(next) && state.ran.length === ran + runs, `${state.ran.length - ran} runs ${JSON.stringify(next)}`);
+};
+for (const status of [404, 400]) {
+  await readAfterList(`a read whose session expired with ${status} after the list runs once on a new session`, () => { state.lostSession = status; state.sessions.clear(); }, says, 1);
+}
+await readAfterList('a read after a restart since the list runs once', async () => { await mcp.stop(); state.sessions.clear(); await mcp.start(); }, says, 1);
+const { tools } = state;
+await readAfterList('a read whose tool changed with the lost session does not run', () => { state.sessions.clear(); state.tools = [mcpTool('look', 'Changed.')]; }, (next) => next.result.includes('did not run it'), 0);
+state.tools = tools;
+await readAfterList('a read cut after it ran is not repeated', () => { state.reply = 'cut-json'; }, (next) => next.result.includes('The call failed'), 1);
+state.reply = 'json';
+
 await patchServer({ readTools: [], actionTools: ['look'] });
 const duringCard = async (label, change, expected) => {
   const ran = state.ran.length;
@@ -33,6 +48,14 @@ const duringCard = async (label, change, expected) => {
 };
 await duringCard('a session that expired before the call recovers and runs the action once', () => state.sessions.clear(), says);
 await duringCard('a server restarted before the call recovers and runs the action once', async () => { await mcp.stop(); state.sessions.clear(); await mcp.start(); }, says);
+const beforeCalls = mcp.count('tools/call');
+await send('action loses its session on the call');
+await card();
+state.onRequest = ({ method }) => method === 'tools/call' && state.sessions.clear();
+await allow();
+turn = await settle();
+state.onRequest = () => {};
+ok('an action refused on the call itself is not sent again', turn.result.includes('The call failed') && mcp.count('tools/call') === beforeCalls + 1, JSON.stringify(turn));
 await duringCard('an action cut after it ran is not repeated', () => { state.reply = 'cut-json'; }, (next) => next.result.includes('The call failed'));
 state.reply = 'json';
 await patchServer({ readTools: ['look'], actionTools: [] });
@@ -86,3 +109,24 @@ turn = await ask('after stop');
 ok('the turn after a stopped connect uses the server', says(turn), JSON.stringify(turn));
 
 await context.close(); server.close(); await mcp.stop();
+
+globalThis.chrome = { runtime: { id: 'test', getManifest: () => ({ version: '1' }) }, storage: { onChanged: { addListener: () => {} }, local: { get: async () => ({ mcpApproved: { many: many.approval() } }) } } };
+const many = await startMcpServer('many', { sessions: new Set() });
+const { openMcpSession } = await import('../../../src/mcp-tools.js');
+const session = await openMcpSession([many.stored], {}, { allowActions: false, signal: new AbortController().signal });
+const call = () => session.call(session.tools[0], {}).then(({ text }) => text, (error) => error.message);
+many.state.sessions.clear();
+const texts = await Promise.all(Array.from({ length: 6 }, call));
+ok('six reads that lose their session together share one new session', texts.every((text) => text.includes('many answered')) && many.count('initialize') === 2 && many.state.ran.length === 6, `${many.count('initialize')} ${texts}`);
+many.state.reply = 'resume';
+const slow = call();
+while (many.state.ran.length < 7) {
+  await new Promise((resolve) => setTimeout(resolve, 2));
+}
+const { pending } = many.state;
+many.state.onRequest = ({ method }) => { many.state.pending = method ? many.state.pending : pending; };
+Object.assign(many.state, { reply: 'json' }).sessions.clear();
+const quick = await call();
+ok('a read that reconnects does not cut another one in flight', quick.includes('many answered') && (await slow).includes('many answered'), `${quick} | ${await slow}`);
+await session.close(); await many.stop();
+process.exit();

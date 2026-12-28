@@ -6,7 +6,6 @@ const ANSWER_MS = 1000;
  * @typedef {{
  *   key: string,
  *   client: Promise<Client>,
- *   connected: boolean,
  *   answered: Promise<void>,
  *   responded: boolean,
  *   users: number,
@@ -89,11 +88,6 @@ export function keepOnlyLinks (keys) {
       dropLink(link);
     }
   }
-  for (const key of hung.keys()) {
-    if (!keys.has(key)) {
-      hung.delete(key);
-    }
-  }
 }
 
 /**
@@ -105,14 +99,12 @@ export function keepOnlyLinks (keys) {
 function startLink (key, open) {
   const controller = new AbortController();
   const { promise: answered, resolve: onResponse } = Promise.withResolvers();
-  const link = { key, answered, responded: false, connected: false, users: 0, dropped: false, close: () => controller.abort() };
+  const link = { key, answered, responded: false, users: 0, dropped: false, close: () => controller.abort() };
   answered.then(() => {
     link.responded = true;
   });
   link.client = open({ signal: controller.signal, onResponse });
-  link.client.then(() => {
-    link.connected = true;
-  }, () => dropLink(link));
+  link.client.catch(() => dropLink(link));
 
   return link;
 }
@@ -139,7 +131,7 @@ async function clientOf (link, signal) {
     const late = new Promise((resolve) => setTimeout(() => resolve(true), ANSWER_MS));
     const settled = link.client.catch(() => {});
     if (await untilAborted(Promise.race([late, link.answered, settled]), signal) === true) {
-      throw Object.assign(new Error(lastTimeout.message), { stillConnecting: true });
+      throw lastTimeout;
     }
   }
 
@@ -163,7 +155,7 @@ export async function openLink (key, open, { signal, timeout, current }) {
 
       return { link, client, tools };
     } catch (error) {
-      if (!signal.aborted && !error.stillConnecting) {
+      if (!signal.aborted && error !== hung.get(key)) {
         dropLink(link);
         if (error.code === 'REQUEST_TIMEOUT') {
           hung.set(key, error);
@@ -174,9 +166,9 @@ export async function openLink (key, open, { signal, timeout, current }) {
     }
   };
   signal.throwIfAborted();
-  const outdated = Boolean(current?.dropped);
+  const dropped = Boolean(current?.dropped);
   const kept = current ?? links.get(key);
-  if (kept?.connected) {
+  if (kept?.responded) {
     try {
       return await attempt(kept);
     } catch (error) {
@@ -184,15 +176,12 @@ export async function openLink (key, open, { signal, timeout, current }) {
         throw error;
       }
     }
-  } else if (kept?.responded) {
-    return attempt(kept);
   } else if (kept) {
     dropLink(kept);
   }
   const link = startLink(key, open);
-  if (outdated) {
-    link.dropped = true;
-  } else {
+  link.dropped = dropped;
+  if (!dropped) {
     links.set(key, link);
   }
 

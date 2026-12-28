@@ -39,8 +39,18 @@ function onSettingsChanged (changes, area) {
 }
 
 /**
+ * Tell whether the server refused a call because it no longer knows the session, so the tool cannot have run.
+ * @param {import('@modelcontextprotocol/client').Client} client
+ * @param {Error & { data?: { status?: number } }} error
+ * @returns {boolean}
+ */
+function lostSession (client, error) {
+  return Boolean(client.transport?.sessionId) && [400, 404].includes(error.data?.status);
+}
+
+/**
  * Open an HTTP server for one turn over the connection kept from earlier turns, with its tools listed now.
- * Each call lists them again first, so a tool that changed meanwhile never runs and an expired session is replaced before the call.
+ * An action lists them again right before it runs, since its approval may take minutes; a read runs on the turn's list.
  * @param {McpServer} server
  * @param {string} headerLines
  * @param {{ signal: AbortSignal, timeout: number }} options
@@ -55,32 +65,49 @@ export async function openKeptServer (server, headerLines, { signal, timeout }) 
   const key = await linkKey(server, headerLines);
   const open = (options) => connect(server, headerLines, { ...options, timeout });
   let opened = await openLink(key, open, { signal, timeout });
-  let checking = null;
-  const check = async () => {
+  let refreshing = null;
+  const refresh = async () => {
     const { link } = opened;
     opened = await openLink(key, open, { signal, timeout, current: link });
     releaseLink(link);
+  };
+  const run = async (tool, args) => {
+    const { link, client } = opened;
+    holdLink(link);
+    try {
+      return await client.callTool({ name: tool.name, arguments: args }, { signal });
+    } finally {
+      releaseLink(link);
+    }
+  };
+  const runChecked = async (tool, args) => {
+    refreshing ??= refresh().finally(() => {
+      refreshing = null;
+    });
+    await refreshing;
+    const definition = opened.tools.find((candidate) => candidate.name === tool.name);
+    if (!definition || await toolHash(definition) !== tool.hash) {
+      throw new Error('The server changed or removed this tool after it was listed, so Margin did not run it. Tell the user to check the tool in Settings.');
+    }
 
-    return opened;
+    return run(tool, args);
   };
 
   return {
     tools: opened.tools,
     call: async (tool, args) => {
-      checking ??= check().finally(() => {
-        checking = null;
-      });
-      const { link, client, tools } = await checking;
-      holdLink(link);
+      if (tool.kind !== 'read') {
+        return runChecked(tool, args);
+      }
+      const { client } = opened;
       try {
-        const definition = tools.find((candidate) => candidate.name === tool.name);
-        if (!definition || await toolHash(definition) !== tool.hash) {
-          throw new Error('The server changed or removed this tool after it was listed, so Margin did not run it. Tell the user to check the tool in Settings.');
+        return await run(tool, args);
+      } catch (error) {
+        if (!lostSession(client, error)) {
+          throw error;
         }
 
-        return await client.callTool({ name: tool.name, arguments: args }, { signal });
-      } finally {
-        releaseLink(link);
+        return runChecked(tool, args);
       }
     },
     close: async () => releaseLink(opened.link),

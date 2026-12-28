@@ -32,7 +32,29 @@ export async function openMcpChat () {
       notes: await panel.$$eval('.message.meta', (notes) => notes.map((note) => note.textContent).join(' ')),
     };
   };
+  const askAfterList = async (text, change) => {
+    await panel.evaluate(() => {
+      const { fetch } = window;
+      window.held = false;
+      const released = new Promise((resolve) => { window.releaseChat = resolve; });
+      window.fetch = async (input, init) => {
+        if (String(input?.url ?? input).endsWith('/chat/completions') && !window.held) {
+          window.held = true;
+          await released;
+          window.fetch = fetch;
+        }
+
+        return fetch(input, init);
+      };
+    });
+    await send(text);
+    await panel.waitForFunction(() => window.held, null, { timeout: 10000 });
+    await change();
+    await panel.evaluate(() => window.releaseChat());
+
+    return settle();
+  };
   const card = () => panel.waitForSelector('[data-tool-answer="allow"]', { timeout: 10000 });
 
-  return { ...env, set, patchServer, send, settle, card, ask: async (text) => { await send(text); return settle(); }, allow: () => panel.click('[data-tool-answer="allow"]') };
+  return { ...env, set, patchServer, send, settle, card, askAfterList, ask: async (text) => { await send(text); return settle(); }, allow: () => panel.click('[data-tool-answer="allow"]') };
 }
