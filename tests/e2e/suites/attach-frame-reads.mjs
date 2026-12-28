@@ -52,6 +52,16 @@ every.resolve([{ frameId: 0, result: listing([]) }, { frameId: 5, result: listin
 result = await calling;
 ok('a loading frame that shows up during a call is read too', result.text.includes('CONTENT'), result.text);
 
+const SHARED = 'https://frame.test/shared.txt';
+every = Promise.withResolvers();
+({ opened } = open((target) => (target.allFrames ? every.promise : Promise.resolve([{ frameId: 0, result: listing([SHARED]) }]))));
+tools = await opened;
+const sharedCall = tools.call({ url: SHARED });
+await wait(50);
+every.resolve([{ frameId: 0, result: listing([SHARED]) }, { frameId: 5, result: listing([SHARED], { origin: 'https://frame.test' }) }]);
+result = await sharedCall;
+ok('a file the page links to is read through the frame of its own site that answers during the call', result.text.includes('CONTENT'), result.text);
+
 let controller;
 ({ controller, opened } = open((target) => (target.allFrames ? Promise.resolve([{ frameId: 0, result: listing([URL_A], { loadingOrigin: 'https://site.test' }) }]) : new Promise(() => {}))));
 tools = await opened;

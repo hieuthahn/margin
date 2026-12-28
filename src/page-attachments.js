@@ -113,11 +113,12 @@ async function openList (tabId, signal) {
    * @returns {Promise<void>}
    */
   const readLate = async (url) => {
+    await everyFrame;
+    if (matchesFrameOrigin(find(url))) {
+      return;
+    }
     const isListed = Boolean(find(url));
     const origin = URL.parse(url)?.origin;
-    if (!isListed) {
-      await everyFrame;
-    }
     const late = [...frames].filter(([, frame]) => frame.loadingOrigin === origin || (!isListed && frame.url === 'about:blank'));
     await Promise.any(late.map(async ([frameId, { url: before }]) => {
       await read({ frameIds: [frameId] }, false);
