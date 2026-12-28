@@ -7,6 +7,7 @@ import { state } from './panel-state.js';
  */
 export function wireThreadScroll () {
   let heightWhenReleased = 0;
+  let lastScrollTop = thread.scrollTop;
   const overflows = () => thread.scrollHeight > thread.clientHeight;
   const releaseBottom = () => {
     if (!overflows()) {
@@ -15,6 +16,8 @@ export function wireThreadScroll () {
     state.stickToBottom = false;
     jumpButton.classList.add('visible');
     heightWhenReleased = thread.scrollHeight;
+    // A pull to the bottom may still owe its scroll event; it must not pass for the user scrolling down.
+    lastScrollTop = thread.scrollTop;
   };
   let fitCheckQueued = false;
   const hideJumpWhenAllFits = () => {
@@ -34,7 +37,6 @@ export function wireThreadScroll () {
   };
   new MutationObserver(hideJumpWhenAllFits).observe(thread, { childList: true, subtree: true, characterData: true });
   new ResizeObserver(hideJumpWhenAllFits).observe(thread);
-  let lastScrollTop = thread.scrollTop;
   let touchY = 0;
   thread.addEventListener('scroll', () => {
     const distance = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
@@ -59,6 +61,7 @@ export function wireThreadScroll () {
     if (event.touches[0].clientY > touchY) {
       releaseBottom();
     }
+    touchY = event.touches[0].clientY;
   }, { passive: true });
   thread.addEventListener('pointerdown', (event) => {
     if (event.target === thread && event.offsetX >= thread.clientWidth) {
