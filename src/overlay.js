@@ -97,7 +97,7 @@ export async function controlOverlay (action, tabId, token) {
     frame.className = 'frame';
     frame.allow = 'clipboard-write; microphone; language-model; web-share';
     frame.title = 'Margin';
-    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}`);
+    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}${action === 'restore' ? '&restored=1' : ''}`);
     const grip = document.createElement('div');
     grip.className = 'grip';
     const gripTitles = { vi: 'Kéo để đổi độ rộng, nhấp đúp để về mặc định', en: 'Drag to resize, double-click to reset' };
