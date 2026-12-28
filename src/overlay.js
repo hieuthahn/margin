@@ -1,6 +1,6 @@
 /**
  * Open, close or hide the in-page sidebar; injected into the tab, so it must stay self-contained.
- * Reaching a page that still parses, it waits for DOMContentLoaded before it adds anything.
+ * Reaching a page that still loads, it waits for DOMContentLoaded and the first paint before it adds anything.
  * @param {'toggle' | 'open' | 'restore' | 'close' | 'heal' | 'capture-hide' | 'capture-show'} action
  * @param {number} [tabId]
  * @param {string} [token] one-time token the framed panel must present
@@ -13,6 +13,7 @@ export async function controlOverlay (action, tabId, token) {
   const CLOSE_MS = 110;
   const DOUBLE_CLICK_MS = 260;
   const SETTLE_MS = 600;
+  const PAINT_LIMIT_MS = 1000;
   const PUSH_STYLE_ID = 'margin-push-style';
   const FLOAT_GAP = 12;
   const FLOAT_ROUND = 16;
@@ -431,8 +432,23 @@ export async function controlOverlay (action, tabId, token) {
       }, true);
     }
   }
-  if (document.readyState === 'loading' && !globalThis.__marginOverlay) {
-    await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+  if (document.readyState !== 'complete' && !globalThis.__marginOverlay) {
+    if (document.readyState === 'loading') {
+      await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    }
+    // The starting panel would delay the page's own first paint on a slow machine; a page that paints nothing gets it after the limit.
+    await new Promise((resolve) => {
+      new PerformanceObserver((list, observer) => {
+        if (list.getEntriesByName('first-contentful-paint').length) {
+          observer.disconnect();
+          resolve();
+        }
+      }).observe({ type: 'paint', buffered: true });
+      setTimeout(resolve, PAINT_LIMIT_MS);
+    });
+    if (action === 'restore' && globalThis.__marginOverlay) {
+      return 'kept';
+    }
     // A click on the button of a tab whose panel is not back yet asks for the panel.
     action = action === 'toggle' ? 'open' : action;
   }

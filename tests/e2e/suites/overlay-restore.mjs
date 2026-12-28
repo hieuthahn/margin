@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { allSitesDir, chromium, chromePath } from '../paths.mjs';
 import { ok, overlaySource, reloadPanel } from '../harness.mjs';
 
-const LOAD_MS = 2500;
+const SCRIPTS_DONE_MS = 1500;
 const WRAP = `const wrapper = document.createElement('div'); wrapper.id = 'wrapper'; wrapper.append(...document.body.childNodes); document.body.append(wrapper);`;
 const SCRIPTS = Object.freeze({
   '/plain': '',
@@ -13,21 +13,24 @@ const SCRIPTS = Object.freeze({
   '/wrap': `setTimeout(() => { ${WRAP} }, 700)`,
   '/wrap-on-load': `addEventListener('load', () => { ${WRAP} })`,
   '/wrap-after-load': `addEventListener('load', () => setTimeout(() => { ${WRAP} }, 400))`,
+  '/late-text': `document.body.replaceChildren(Object.assign(new Image(), { src: '/slow.gif' })); setTimeout(() => document.body.prepend('Text'), 300)`,
+  '/blank': `document.body.replaceChildren(Object.assign(new Image(), { src: '/slow.gif' }))`,
   '/eager': `new MutationObserver((records, observer) => { if (document.querySelector('margin-sidebar')) { observer.disconnect(); const field = document.getElementById('field'); field.focus(); field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true })); } }).observe(document, { subtree: true, childList: true })`,
   '/embed': `addEventListener('DOMContentLoaded', () => { const frame = document.createElement('iframe'); frame.id = 'embed'; frame.src = 'http://localhost:' + location.port + '/quick'; document.body.prepend(frame); })`,
   '/steal': `addEventListener('load', () => document.getElementById('field').focus())`,
 });
 
+let mayLoad = Promise.withResolvers();
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (pathname === '/slow.gif') {
-    setTimeout(() => res.writeHead(200, { 'content-type': 'image/gif', 'cache-control': 'no-store' }).end(Buffer.from('R0lGODlhAQABAAAAACw=', 'base64')), LOAD_MS);
+    Promise.all([mayLoad.promise, new Promise((resolve) => setTimeout(resolve, SCRIPTS_DONE_MS))]).then(() => res.writeHead(200, { 'content-type': 'image/gif', 'cache-control': 'no-store' }).end(Buffer.from('R0lGODlhAQABAAAAACw=', 'base64')));
   } else if (pathname === '/redirect') {
     res.writeHead(302, { location: '/plain' }).end();
   } else if (pathname === '/stream') {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.write('<!doctype html><title>Stream</title><p>first part</p>');
-    setTimeout(() => res.end('<p>last part</p>'), LOAD_MS);
+    mayLoad.promise.then(() => res.end('<p>last part</p>'));
   } else {
     res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><title>Page</title><input id="field"><p>Text</p><script>${SCRIPTS[pathname] ?? ''}</script>${pathname in SCRIPTS ? '<img src="/slow.gif">' : ''}`);
   }
@@ -47,6 +50,7 @@ await context.addInitScript(() => {
   window.most = 0;
   new MutationObserver(() => {
     window.most = Math.max(window.most, document.querySelectorAll('margin-sidebar').length);
+    window.paintedFirst ??= window.most ? performance.getEntriesByName('first-contentful-paint').length === 1 : undefined;
   }).observe(document, { subtree: true, childList: true });
 });
 let [sw] = context.serviceWorkers();
@@ -59,6 +63,7 @@ const clickToolbar = () => sw.evaluate(async (id) => chrome.action.onClicked.dis
 const markedOpen = () => sw.evaluate(async (id) => (await chrome.storage.session.get('overlayTabs')).overlayTabs?.includes(id) ?? false, tabId);
 const shown = (open, timeout = 8000) => page.waitForFunction((wanted) => Boolean(document.querySelector('margin-sidebar')?.hasAttribute('data-open')) === wanted, open, { timeout }).then(() => true, () => false);
 const loaded = async () => {
+  mayLoad.resolve();
   await page.waitForFunction(() => document.readyState === 'complete', null, { timeout: 15000 });
   await page.waitForTimeout(600);
 };
@@ -113,7 +118,11 @@ const panel = async () => {
 };
 const draft = async () => (await panel())?.evaluate(() => document.getElementById('prompt').textContent);
 const hosts = () => page.evaluate(() => ({ now: document.querySelectorAll('margin-sidebar').length, most: window.most }));
-const go = (path) => page.goto(`${base}${path}`, { waitUntil: 'commit' });
+const go = (path) => {
+  mayLoad = Promise.withResolvers();
+
+  return page.goto(`${base}${path}`, { waitUntil: 'commit' });
+};
 const pendingTokens = () => sw.evaluate(async () => Object.keys(await chrome.storage.session.get(null)).filter((key) => key.startsWith('panelToken:')).length);
 
 await clickToolbar();
@@ -133,6 +142,13 @@ for (const [path, name] of [['/plain', 'a link'], ['/redirect', 'a redirect']]) 
 }
 ok('each restore cleans up after itself once the page has loaded', await pendingTokens() === 0, String(await pendingTokens()));
 
+await go('/late-text');
+await shown(true);
+ok('the panel waits for the first paint of the page', await page.evaluate(() => window.paintedFirst === true));
+await go('/blank');
+ok('a page that paints nothing gets its panel before it loads', await shown(true) && !await page.evaluate(() => document.readyState === 'complete'));
+
+mayLoad = Promise.withResolvers();
 await page.reload({ waitUntil: 'commit' });
 ok('after a reload the panel is back before the page loads', await shown(true) && !await page.evaluate(() => document.readyState === 'complete'));
 await (await panel()).click('#prompt');
@@ -162,6 +178,9 @@ for (const path of ['/wrap', '/wrap-on-load', '/wrap-after-load']) {
   await go(path);
   await watchListeners();
   await shown(true);
+  if (path !== '/wrap') {
+    mayLoad.resolve();
+  }
   await page.waitForSelector('#wrapper');
   await loaded();
   await page.waitForTimeout(900);
@@ -260,7 +279,12 @@ ok('a panel the page threw away leaves no listener behind', Object.values(live).
 await go('/stream');
 await page.waitForTimeout(500);
 const parsing = await hosts();
+const waiting = await pendingTokens();
 await clickToolbar();
+for (let tries = 0; tries < 100 && await pendingTokens() === waiting; tries += 1) {
+  await page.waitForTimeout(50);
+}
+await page.waitForTimeout(500);
 await loaded();
 ok('a page that still streams in gets no foreign element', parsing.now === 0, JSON.stringify(parsing));
 ok('a click on the toolbar button before the panel is back ends with the panel open', await shown(true, 3000));
