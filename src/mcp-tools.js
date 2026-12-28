@@ -327,6 +327,7 @@ export async function connect (server, headerLines, { signal, timeout, interacti
       ? nativeTransport(server)
       : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers), requestInit: { signal } });
     if (!server.command) {
+      signal.throwIfAborted();
       signal.addEventListener('abort', () => transport.close(), { once: true });
     }
     try {

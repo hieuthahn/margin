@@ -167,13 +167,29 @@ const stopped = open(stop.signal).then(() => 'opened', () => 'stopped');
 while (!state.hang) {
   await wait(5);
 }
+const stoppedAt = Date.now();
 stop.abort();
 await stopped;
+const stopTook = Date.now() - stoppedAt;
 await wait(100);
-ok('Stop during the handshake closes its request', state.aborted === cut + 1, String(state.aborted - cut));
+ok('Stop during the handshake returns at once and closes its request', stopTook < 1000 && state.aborted === cut + 1, `${stopTook} ms, ${state.aborted - cut}`);
 answerAgain();
 let next = await turn();
 ok('the turn after a stopped handshake connects on its own', reachable(next) && next.took < 1000, JSON.stringify(next));
+
+await headers('X-Try: between');
+state.delay = 200;
+const between = new AbortController();
+const sent = state.log.length;
+const halted = open(between.signal).catch(() => {});
+while (state.log.length === sent) {
+  await wait(5);
+}
+between.abort();
+await halted;
+await wait(600);
+ok('Stop between two steps of the handshake sends no further step', state.log.length === sent + 1, state.log.slice(sent).map((entry) => entry.method).join());
+answerAgain();
 
 await headers('X-Try: never');
 hangOn('notifications/initialized');
@@ -191,47 +207,18 @@ await headers('X-Try: list');
 hangOn('tools/list');
 next = await turn();
 ok('a server that hangs on its tool list is given up after the timeout', !reachable(next) && next.took < 6000, JSON.stringify(next));
+hangOn('tools/list');
 next = await turn();
-ok('a server that still hangs on its tool list costs the next turn about a second', !reachable(next) && next.took < 1500, JSON.stringify(next));
+ok('a server that still hangs is given up after the same timeout', !reachable(next) && next.took < 6000, JSON.stringify(next));
 answerAgain();
+state.delay = 400;
 next = await turn();
-ok('it is used again on the turn after it answers', reachable(next), JSON.stringify(next));
-
-state.hang = true;
-await turn();
-await turn();
-Object.assign(state, { hang: false, delay: 400 });
-next = await turn();
-ok('a slow server after a timeout does not hold the turn', !reachable(next) && next.took < 1500, JSON.stringify(next));
-await wait(1500);
-count = handshakes();
-next = await turn();
-ok('the connection it finished in the background is used', reachable(next) && handshakes() === count, `${handshakes() - count} ${JSON.stringify(next)}`);
-
-state.hang = true;
-await turn();
-Object.assign(state, { hang: false, delay: 400 });
-pass(FIVE_MINUTES);
-next = await turn();
-ok('a timeout is forgotten after five minutes', reachable(next), JSON.stringify(next));
-
-state.hang = true;
-await turn();
-Object.assign(state, { hang: false, delay: 400 });
-await headers('X-Try: other');
-await headers('X-Try: list');
-next = await turn();
-ok('a timeout is forgotten when the settings change', reachable(next), JSON.stringify(next));
-
-state.hang = true;
-await turn();
-Object.assign(state, { hang: false, delay: 400 });
-await turn();
-await headers('X-Try: other');
-await wait(1500);
-await headers('X-Try: list');
+ok('a slow server is used on the turn after it answers', reachable(next), JSON.stringify(next));
 state.delay = 0;
-ok('a background connection with outdated settings is not kept', await connectsAgain());
+state.hang = true;
+next = await turn();
+ok('a kept connection that hangs costs one timeout', !reachable(next) && next.took < 6000, JSON.stringify(next));
+answerAgain();
 
 const earlier = await loadMcpHeaders();
 await headers('X-Try: edited');

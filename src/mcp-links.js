@@ -1,5 +1,4 @@
-const KEEP_MS = 5 * 60 * 1000;
-const SHORT_WAIT_MS = 1000;
+const IDLE_MS = 5 * 60 * 1000;
 const CONNECT_REQUESTS = 4;
 
 /**
@@ -11,39 +10,6 @@ const CONNECT_REQUESTS = 4;
 
 /** Links that listed their tools once; keys carry headers, so they live only in this panel's memory. @type {Map<string, Link>} */
 const links = new Map();
-/** The last timeout of each server that timed out in the past minutes. @type {Map<string, { error: Error, expiry: ReturnType<typeof setTimeout> }>} */
-const timedOut = new Map();
-
-/**
- * Settle with a promise, or reject as soon as the signal aborts.
- * @template T
- * @param {Promise<T>} promise
- * @param {AbortSignal} signal
- * @returns {Promise<T>}
- */
-function untilAborted (promise, signal) {
-  return new Promise((resolve, reject) => {
-    const abort = () => reject(signal.reason);
-    if (signal.aborted) {
-      abort();
-    }
-    signal.addEventListener('abort', abort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-  });
-}
-
-/**
- * Remember a server that timed out for a few minutes, or forget it after any other outcome.
- * @param {string} key
- * @param {Error & { code?: string }} [error]
- */
-function noteOutcome (key, error) {
-  clearTimeout(timedOut.get(key)?.expiry);
-  timedOut.delete(key);
-  if (error?.code === 'REQUEST_TIMEOUT') {
-    timedOut.set(key, { error, expiry: setTimeout(() => timedOut.delete(key), KEEP_MS) });
-  }
-}
 
 /**
  * Keep a link open while a turn or a call uses it.
@@ -64,7 +30,7 @@ export function releaseLink (link) {
     return;
   }
   if (links.get(link.key) === link) {
-    link.idle = setTimeout(() => dropLink(link), KEEP_MS);
+    link.idle = setTimeout(() => dropLink(link), IDLE_MS);
   } else {
     link.close();
   }
@@ -85,12 +51,11 @@ function dropLink (link) {
 }
 
 /**
- * Drop every link and timeout whose settings no longer hold.
+ * Drop every link whose settings no longer hold.
  * @param {Set<string>} keys the keys still in use
  */
 export function keepOnlyLinks (keys) {
   [...links.values()].filter((link) => !keys.has(link.key)).forEach(dropLink);
-  [...timedOut.keys()].filter((key) => !keys.has(key)).forEach((key) => noteOutcome(key));
 }
 
 /**
@@ -104,67 +69,35 @@ export async function listServerTools (client, options) {
 }
 
 /**
- * Connect and list the tools, then keep the link for later turns; closing the link ends the attempt.
- * @param {string} key
- * @param {OpenClient} open
- * @param {{ timeout: number, onKept: () => void }} options
- * @returns {{ link: Link, opened: Promise<OpenedLink> }}
- */
-function startLink (key, open, { timeout, onKept }) {
-  const controller = new AbortController();
-  const { signal } = controller;
-  const link = { key, users: 0, close: () => controller.abort() };
-  const connect = async () => {
-    link.client = await open({ signal, timeout });
-    const tools = await listServerTools(link.client, { signal, timeout });
-    signal.throwIfAborted();
-    noteOutcome(key);
-    if (links.has(key)) {
-      dropLink(links.get(key));
-    }
-    links.set(key, link);
-    onKept();
-
-    return { link, tools };
-  };
-  // The SDK sets no timeout on the last message of the handshake, so the whole attempt gets one.
-  const limit = setTimeout(() => controller.abort(Object.assign(new Error('Request timed out'), { code: 'REQUEST_TIMEOUT' })), CONNECT_REQUESTS * timeout);
-  const opened = untilAborted(connect(), signal).finally(() => clearTimeout(limit));
-  opened.catch((error) => {
-    if (!signal.aborted || error.code === 'REQUEST_TIMEOUT') {
-      noteOutcome(key, error);
-    }
-  });
-
-  return { link, opened };
-}
-
-/**
- * Open a new link for a turn. After a recent timeout the turn waits a second at most, while the attempt goes on for later turns.
+ * Connect for a turn, which ends the attempt when it stops, and keep the link once it listed its tools.
  * @param {string} key
  * @param {OpenClient} open
  * @param {{ signal: AbortSignal, timeout: number, onKept: () => void }} options
  * @returns {Promise<OpenedLink>}
  */
-async function openNewLink (key, open, { signal, timeout, onKept }) {
-  const last = timedOut.get(key);
-  const { link, opened } = startLink(key, open, { timeout, onKept });
-  holdLink(link);
-  let timer;
-  const waits = last ? [opened, new Promise((resolve) => { timer = setTimeout(resolve, SHORT_WAIT_MS); })] : [opened];
+async function connectLink (key, open, { signal, timeout, onKept }) {
+  const controller = new AbortController();
+  const link = { key, users: 1, close: () => controller.abort() };
+  const stop = () => controller.abort(signal.reason);
+  signal.addEventListener('abort', stop, { once: true });
+  // The SDK sets no timeout on the last message of the handshake, so the whole attempt gets one.
+  const limit = setTimeout(() => controller.abort(new Error('Request timed out')), CONNECT_REQUESTS * timeout);
   try {
-    const result = await untilAborted(Promise.race(waits), signal);
-    if (result) {
-      return result;
-    }
+    link.client = await open({ signal: controller.signal, timeout });
+    const tools = await listServerTools(link.client, { signal: controller.signal, timeout });
+    controller.signal.throwIfAborted();
+    links.set(key, link);
+    onKept();
+
+    return { link, tools };
   } catch (error) {
-    releaseLink(link);
-    throw error;
+    const failure = controller.signal.aborted ? controller.signal.reason : error;
+    link.close();
+    throw failure;
   } finally {
-    clearTimeout(timer);
+    clearTimeout(limit);
+    signal.removeEventListener('abort', stop);
   }
-  opened.catch(() => {}).finally(() => releaseLink(link));
-  throw last.error;
 }
 
 /**
@@ -184,7 +117,6 @@ export async function openLink (key, open, { signal, timeout, onKept, current })
     } catch (error) {
       if (!signal.aborted) {
         dropLink(link);
-        noteOutcome(key, error);
       }
       releaseLink(link);
       if (signal.aborted || error.code === 'REQUEST_TIMEOUT') {
@@ -193,5 +125,5 @@ export async function openLink (key, open, { signal, timeout, onKept, current })
     }
   }
 
-  return openNewLink(key, open, { signal, timeout, onKept });
+  return connectLink(key, open, { signal, timeout, onKept });
 }
