@@ -16,6 +16,7 @@ const jobs = Number(option('jobs') ?? 3);
 const timeout = 240_000;
 const CHROME_ID = 'ddagmfenmpnjdoaaanejonjeafdoflka';
 const SKIPPED = Object.freeze({
+  'attach-slow-frame': 'needs a Chrome profile that carries its own native host',
   bridge: 'needs a Chrome profile that carries its own native host',
   local: 'needs a Chrome profile that carries its own native host',
   tools: 'needs a Chrome profile that carries its own native host',

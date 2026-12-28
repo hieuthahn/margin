@@ -3,6 +3,7 @@
  * @returns {{
  *   url: string,
  *   origin: string,
+ *   loadingOrigin: string,
  *   text: string,
  *   comments: Array<string>,
  *   shadowText: string,
@@ -16,6 +17,18 @@ export function collectPageExtras () {
   const FILE_EXT = /\.(pdf|docx?|xlsx?|csv|pptx?|txt|md|rtf|odt|ods|zip|json)(?:$|[?#])/i;
   const COMMENT_WORD = /comment|reply|replies|review|discussion|bình[\s-]?luận|trả[\s-]?lời|đánh[\s-]?giá/i;
   const clean = (value) => String(value ?? '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*/g, '\n').trim();
+
+  // The document counts as loading until its deferred scripts ran, and a blank one while the address of its frame has not answered yet.
+  const loadingOrigin = () => {
+    const isParsing = document.readyState === 'loading' || (document.readyState === 'interactive' && performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd === 0);
+    try {
+      const awaited = location.href === 'about:blank' && self.frameElement?.loading !== 'lazy' ? new URL(self.frameElement?.src ?? '') : null;
+
+      return /^https?:/.test(awaited?.href ?? '') ? awaited.origin : isParsing ? self.origin : '';
+    } catch {
+      return isParsing ? self.origin : '';
+    }
+  };
 
   const roots = new Map();
   const shadowRootOf = (element) => {
@@ -163,6 +176,7 @@ export function collectPageExtras () {
   return {
     url: location.href,
     origin: self.origin,
+    loadingOrigin: loadingOrigin(),
     text: clean(bodyText),
     comments,
     shadowText: shadowParts.join('\n\n'),

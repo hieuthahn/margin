@@ -27,6 +27,7 @@ import { offerSetup } from './panel-history.js';
 import { leaveIfDeleted } from './panel-persist.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
+import { untilStopped } from './until-stopped.js';
 import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
 
 /**
@@ -195,8 +196,14 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   };
 
   try {
+    const chain = await reachableChain(buildChain(settings, profile, state.modelOverride));
+    const callsPage = chain.some(({ provider }) => !isNativeProvider(provider) && !isBuiltinProvider(provider));
+    const [pageTools, pageAttachments] = await untilStopped(Promise.all([
+      callsPage && useBrowserTools && settings.pageTools ? openPageTools() : null,
+      callsPage && readAttachments && !state.pageExcluded ? openPageAttachments(controller.signal) : null,
+    ]), controller.signal);
     const reply = await streamReply({
-      chain: await reachableChain(buildChain(settings, profile, state.modelOverride)),
+      chain,
       language: settings.language,
       providers: settings.providers,
       providerKeys,
@@ -211,8 +218,8 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       webhookTools: useBrowserTools ? webhookTools : [],
       webhookHeaders,
       mcpServers: useBrowserTools ? mcpServers : [],
-      pageTools: useBrowserTools && settings.pageTools ? await openPageTools() : null,
-      pageAttachments: readAttachments && !state.pageExcluded ? await openPageAttachments() : null,
+      pageTools,
+      pageAttachments,
       mcpHeaders,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
