@@ -115,11 +115,11 @@ export async function setup ({ grantNative = true, storage = {} } = {}) {
     await relay('storage.session.set', [{ [`panelToken:${token}`]: { tab: pageTab.id, at: Date.now() } }]);
     await relay('scripting.executeScript', [{ target: { tabId: pageTab.id }, func: 'controlOverlay', args: ['open', pageTab.id, token] }]);
 
-    return panelFrame(token);
+    return panelFrame();
   };
-  const panelFrame = async (token = '') => {
+  const panelFrame = async () => {
     for (let tries = 0; tries < 80; tries += 1) {
-      const found = await findFrame(send, page.context, (url) => url.includes('/panel.html?embedded=1') && url.includes(`token=${token}`) && !url.includes('token=none'));
+      const found = await findFrame(send, page.context, (url) => url.includes('/panel.html?embedded=1') && !url.includes('token='));
       if (found) {
         const panel = contextOf(send, found);
         await panel.waitFor(() => Boolean(document.querySelector('.preset')), [], 15000);

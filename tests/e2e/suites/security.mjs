@@ -45,6 +45,7 @@ await sw.evaluate(() => chrome.storage.local.set({ closeOnOutsideClick: true }))
 await host.mouse.click(300, 600); await host.waitForTimeout(100);
 await host.mouse.click(300, 600); await host.waitForTimeout(500);
 const leaked = await host.evaluate(() => window.leaked);
+ok('the address of the sidebar frame carries no token', host.frames().filter((frame) => frame.url().includes('/panel.html')).every((frame) => !frame.url().includes('token')) && host.frames().some((frame) => frame.url().includes('/panel.html?embedded=1')));
 ok('the page never receives messages from the sidebar', leaked.length === 0, JSON.stringify(leaked));
 ok('clicking the page still closes the sidebar', await host.evaluate(() => !document.querySelector('margin-sidebar')?.hasAttribute('data-open')));
 await sw.evaluate(`(async () => { ${overlaySource}; const tabs = await chrome.tabs.query({}); const tab = tabs.find((t) => (t.url ?? "").includes(':${port}/page') && t.active); await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: controlOverlay, args: ['open', tab.id, await mintPanelToken(tab.id)] }); })()`);

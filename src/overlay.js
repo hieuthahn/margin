@@ -94,7 +94,7 @@ export async function controlOverlay (action, tabId, token) {
     frame.className = 'frame';
     frame.allow = 'clipboard-write; microphone; language-model; web-share';
     frame.title = 'Margin';
-    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}&token=${token}`);
+    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}`);
     const grip = document.createElement('div');
     grip.className = 'grip';
     const gripTitles = { vi: 'Kéo để đổi độ rộng, nhấp đúp để về mặc định', en: 'Drag to resize, double-click to reset' };
@@ -351,7 +351,7 @@ export async function controlOverlay (action, tabId, token) {
       const channel = new MessageChannel();
       channel.port1.onmessage = listen(channel);
       channels.push(channel);
-      frame.contentWindow?.postMessage({ type: 'margin:port' }, new URL(frame.src).origin, [channel.port2]);
+      frame.contentWindow?.postMessage({ type: 'margin:port', token }, new URL(frame.src).origin, [channel.port2]);
     };
     // The panel may still be starting when the frame loads, so the port is offered again until the panel confirms it.
     frame.addEventListener('load', () => {
