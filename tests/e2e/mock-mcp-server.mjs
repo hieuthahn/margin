@@ -14,12 +14,12 @@ const hashOf = ({ name, description, inputSchema }) => createHash('sha256').upda
 
 /**
  * Start an MCP server of its own whose `state` a test changes while it runs.
- * `reply` shapes the answer to tools/call: json, sse, cut, cut-clean, cut-json, resume or hang. `lostSession` is the status for an unknown session.
+ * `reply` shapes the answer to tools/call: json, sse, cut, cut-clean, cut-json, resume or hang. `keepStreams` answers every request over a stream it leaves open. `lostSession` is the status for an unknown session.
  * @param {string} name
  * @param {object} [options]
  */
 export async function startMcpServer (name, options = {}) {
-  const state = { tools: [mcpTool('look')], reply: 'json', delay: 0, hang: false, sessions: null, lostSession: 404, token: '', get: 405, onRequest: () => {}, log: [], ran: [], aborted: 0, ...options };
+  const state = { tools: [mcpTool('look')], reply: 'json', delay: 0, hang: false, sessions: null, lostSession: 404, token: '', get: 405, onRequest: () => {}, log: [], ran: [], aborted: 0, keepStreams: false, streams: 0, ...options };
   const server = createServer((req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     let body = '';
@@ -32,7 +32,16 @@ export async function startMcpServer (name, options = {}) {
       res.on('close', () => { state.aborted += res.writableEnded ? 0 : 1; });
       if (state.hang) { return; }
       await new Promise((resolve) => setTimeout(resolve, state.delay));
-      const send = (status, payload, headers = {}) => { res.writeHead(status, { ...cors, 'Content-Type': 'application/json', ...headers }); res.end(payload ? JSON.stringify(payload) : ''); };
+      const send = (status, payload, headers = {}) => {
+        if (state.keepStreams && json.id !== undefined) {
+          state.streams += 1;
+          res.on('close', () => { state.streams -= 1; });
+          res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', ...headers });
+          res.write(`data: ${JSON.stringify(payload ?? { jsonrpc: '2.0', id: json.id, error: { code: -32601, message: 'Method not found' } })}\n\n`);
+          return;
+        }
+        res.writeHead(status, { ...cors, 'Content-Type': 'application/json', ...headers }); res.end(payload ? JSON.stringify(payload) : '');
+      };
       const stream = (...events) => { res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' }); res.write(`: open\n\n${events.join('')}`); };
       const cut = () => setTimeout(() => res.destroy(), 20);
       const answer = (id, result, headers) => send(200, { jsonrpc: '2.0', id, result }, headers);

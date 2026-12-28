@@ -1,34 +1,60 @@
 /**
- * Fail a request as soon as its reply stream ends for good without an answer, instead of when the SDK's 60 second timer fires.
- * The SDK reports the end only after its own reconnects, so a server that can resume still gets them.
+ * Close a request's HTTP exchange once it is answered, cancelled or failed, since a server may leave the reply stream open.
+ * A stream that ends unanswered, after the SDK's own reconnects, fails its request at once instead of after 60 seconds.
  * @template {import('@modelcontextprotocol/client').StreamableHTTPClientTransport} T
  * @param {T} transport a transport no client has connected yet
  * @returns {T}
  */
 export function failCutRequests (transport) {
-  const unanswered = new Set();
+  const running = new Map();
   const send = transport.send.bind(transport);
-  transport.onmessage = ({ id, method }) => {
-    if (method === undefined) {
-      unanswered.delete(Number(id));
+  const finish = (id) => {
+    const controller = running.get(String(id));
+    running.delete(String(id));
+    controller?.abort();
+
+    return Boolean(controller);
+  };
+  let watched = null;
+  // The SDK swaps this handler between its version probe and the session, so each request checks that it is still watched.
+  const watchReplies = () => {
+    if (transport.onmessage !== watched) {
+      const receive = transport.onmessage;
+      watched = (message, extra) => {
+        receive?.(message, extra);
+        if (message.method === undefined) {
+          finish(message.id);
+        }
+      };
+      transport.onmessage = watched;
     }
   };
   transport.send = (message, options) => {
-    // The SDK reads an error to its version probe as an older server, so a cut probe keeps its own timeout.
-    if (message.id === undefined || message.method === undefined || message.method === 'server/discover') {
+    if (message.method === 'notifications/cancelled') {
+      finish(message.params.requestId);
+    }
+    if (message.id === undefined || message.method === undefined) {
       return send(message, options);
     }
-    unanswered.add(message.id);
+    watchReplies();
+    const controller = new AbortController();
+    running.set(String(message.id), controller);
+    options?.requestSignal?.addEventListener('abort', () => finish(message.id), { once: true });
 
     return send(message, {
       ...options,
+      requestSignal: controller.signal,
       onRequestStreamEnd: () => {
         options?.onRequestStreamEnd?.();
-        if (unanswered.delete(message.id)) {
+        // The SDK reads an error to its version probe as an older server, so a cut probe keeps its own timeout.
+        if (finish(message.id) && message.method !== 'server/discover') {
           const mayHaveRun = message.method === 'tools/call' ? ' The tool may still have run.' : '';
           transport.onmessage?.({ jsonrpc: '2.0', id: message.id, error: { code: -32000, message: `The server closed the connection before it answered.${mayHaveRun}` } });
         }
       },
+    }).catch((error) => {
+      finish(message.id);
+      throw error;
     });
   };
 
