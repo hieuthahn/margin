@@ -42,7 +42,7 @@ for (const reply of ['cut', 'cut-clean']) {
 }
 
 const errors = [];
-const client = new Client({ name: 'test', version: '1' });
+const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode: 'auto' } });
 client.onerror = (error) => errors.push(error.message);
 await client.connect(failCutRequests(new StreamableHTTPClientTransport(new URL(mcp.url))));
 for (const reply of ['json', 'sse', 'resume']) {
