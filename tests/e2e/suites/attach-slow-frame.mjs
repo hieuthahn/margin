@@ -40,6 +40,8 @@ await close(chat);
 chat = await browser.openChat('/plain', '/plain');
 turn = await followUp(chat);
 ok('a page and frames that list nothing still offer no attachment tool', turn.done && !turn.offered, show(turn));
+const pageReads = await chat.panel.evaluate(() => window.pageReads);
+ok('a page and frames that list nothing are read once', pageReads === 1, pageReads);
 await close(chat);
 
 state.frameMs = 8000;
@@ -58,6 +60,23 @@ await close(chat);
 chat = await browser.openChat('/top', `${other}/headless`);
 turn = await followUp(chat, `${other}/late.txt`);
 ok('a file of another site\'s frame that had not even answered is read in the same turn', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /late.txt'), show(turn));
+await close(chat);
+
+chat = await browser.openChat('/top', '/never');
+turn = await followUp(chat, `${base}/early.txt`);
+ok('a file a loading frame already lists is read without waiting for the frame', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /early.txt'), show(turn));
+await close(chat);
+
+chat = await browser.openChat('/percent');
+turn = await followUp(chat, `${base}/giam-50%.txt`);
+ok('a link with a bare percent sign neither breaks the turn nor stays unreadable', turn.done && turn.result.includes('CONTENT OF /giam-50%.txt'), show(turn));
+await close(chat);
+
+let galleryAt = 0;
+state.frameMs = 9000;
+chat = await browser.openChat('/gallery', '/headless');
+turn = await followUp(chat, `${other}/photo.png`, { beforeCall: () => { galleryAt = Date.now(); } });
+ok('an image of another site is refused without waiting for a blank frame', turn.result.includes('another origin') && state.chats.at(-1).at - galleryAt < PROMPT_MS, show([turn, state.chats.at(-1).at - galleryAt]));
 await close(chat);
 
 chat = await browser.openChat('/top', '/never');
@@ -80,6 +99,11 @@ await close(chat);
 chat = await browser.openChat('/top', `${other}/busy`);
 turn = await followUp(chat, `${base}/top.txt`);
 ok('a frame whose scripts never yield does not hold the question', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /top.txt'), show(turn));
+await close(chat);
+
+chat = await browser.openChat('/top', '/busy');
+turn = await followUp(chat);
+ok('a page that is frozen as a whole does not hold the question', turn.wait < PROMPT_MS && turn.offered, show(turn));
 await close(chat);
 
 chat = await browser.openChat('/top', '/never');
@@ -120,6 +144,14 @@ await Promise.race([called.promise, chat.panel.waitForTimeout(6000)]);
 await chat.panel.waitForTimeout(700);
 let end = await stop(chat.panel);
 ok('Stop while a call waits for a frame ends the turn at once', end.stopped < 1000 && end.sent === 0, show(end));
+await close(chat);
+
+chat = await browser.openChat('/top', '/never');
+Object.assign(state, { wanted: `${base}/hang.txt`, beforeCall: null });
+await send(chat.panel, 'follow-up');
+await chat.panel.waitForTimeout(2500);
+end = await stop(chat.panel);
+ok('Stop while a file downloads ends the turn at once', state.hits.includes('/hang.txt') && end.stopped < 1000 && end.sent === 0, show([end, state.hits]));
 await close(chat);
 
 chat = await browser.openChat('/top', '/busy');

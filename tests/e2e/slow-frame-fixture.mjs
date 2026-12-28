@@ -23,11 +23,20 @@ export async function startServer () {
     req.on('end', async () => {
       if (pathname.endsWith('.txt')) {
         state.hits.push(req.url);
+        if (pathname === '/hang.txt') {
+          return;
+        }
         res.writeHead(200, { 'Content-Type': 'text/plain' });
         res.end(`CONTENT OF ${pathname}`);
       } else if (pathname === '/top') {
         res.writeHead(200, HTML);
         res.end('<!doctype html><title>Top</title><article><h1>Top</h1><p>Some words about the product.</p><a href="/top.txt">Top file</a></article>');
+      } else if (pathname === '/percent') {
+        res.writeHead(200, HTML);
+        res.end('<!doctype html><title>Percent</title><p>Words.</p><a href="/giam-50%.txt">Price list</a>');
+      } else if (pathname === '/gallery') {
+        res.writeHead(200, HTML);
+        res.end(`<!doctype html><title>Gallery</title><p>Words.</p><img width="100" height="100" src="http://localhost:${server.address().port}/photo.png">`);
       } else if (pathname === '/plain') {
         res.writeHead(200, HTML);
         res.end('<!doctype html><title>Plain</title><article><h1>Plain</h1><p>Words alone.</p></article>');
@@ -41,7 +50,7 @@ export async function startServer () {
         res.end(`${OPENING}<a href="/frame.txt">Frame file</a>`);
       } else if (pathname === '/slow' || pathname === '/never') {
         res.writeHead(200, HTML);
-        res.write(`${OPENING}<a href="/early.txt">Early file</a>`);
+        res.write(`${OPENING}<a href="/early.txt">Early file</a><a href="/hang.txt">Hanging file</a>`);
         if (pathname === '/slow') {
           setTimeout(() => res.end('<a href="/late.txt">Late file</a>'), state.frameMs);
         }
@@ -153,11 +162,29 @@ export async function openBrowser (mock, extPath = allSitesDir) {
       await page.waitForTimeout(400);
     }
     mock.state.hits.length = 0;
+    await countReads(panel);
 
     return { page, panel };
   };
 
   return { context, sw, claude, openChat };
+}
+
+/**
+ * Count the scripts a panel runs in its page as `window.pageReads`.
+ * @param {object} panel
+ * @returns {Promise<void>}
+ */
+function countReads (panel) {
+  return panel.evaluate(() => {
+    const run = chrome.scripting.executeScript.bind(chrome.scripting);
+    window.pageReads = 0;
+    chrome.scripting.executeScript = (injection) => {
+      window.pageReads += 1;
+
+      return run(injection);
+    };
+  });
 }
 
 /**

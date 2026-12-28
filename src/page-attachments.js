@@ -1,6 +1,7 @@
 import { MAX_IMAGES, readFileItem } from './context-items.js';
 import { getActiveTab } from './page-context.js';
 import { collectPageExtras, fetchPageResource } from './page-extras.js';
+import { untilStopped } from './until-stopped.js';
 
 export const ATTACHMENT_TOOL_NAME = 'read_page_attachment';
 export const ATTACHMENT_TOOL_RULE = `You can call ${ATTACHMENT_TOOL_NAME} with a URL listed under "Linked files" or "Images on the page" in <page_content> to read that file's text or see that image. Call it when the answer depends on an attachment, one URL per call.`;
@@ -25,18 +26,22 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * @returns {string}
  */
 function attachmentName (label, url) {
-  const segment = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).at(-1) ?? '');
-
-  return segment || label || new URL(url).host;
+  const { pathname = '', host = url } = URL.parse(url) ?? {};
+  const segment = pathname.split('/').filter(Boolean).at(-1) ?? '';
+  try {
+    return decodeURIComponent(segment) || label || host;
+  } catch {
+    return segment;
+  }
 }
 
 /**
  * Tell whether an attachment URL shares the non-opaque origin of the frame that listed it.
- * @param {PageAttachment} entry
+ * @param {PageAttachment | undefined} entry
  * @returns {boolean}
  */
 function matchesFrameOrigin (entry) {
-  if (!entry.frameOrigin || entry.frameOrigin === 'null') {
+  if (!entry?.frameOrigin || entry.frameOrigin === 'null') {
     return false;
   }
   try {
@@ -44,17 +49,6 @@ function matchesFrameOrigin (entry) {
   } catch {
     return false;
   }
-}
-
-/**
- * Read one or every frame of the tab, leaving out frames that refuse scripts or go away meanwhile.
- * @param {number} tabId
- * @param {{ allFrames?: boolean, frameIds?: Array<number> }} where
- * @param {{ injectImmediately?: boolean }} [options] without injectImmediately a frame answers once its document is parsed
- * @returns {Promise<Array<chrome.scripting.InjectionResult>>}
- */
-function readFrames (tabId, where, options = {}) {
-  return chrome.scripting.executeScript({ target: { tabId, ...where }, func: collectPageExtras, ...options }).catch(() => []);
 }
 
 /**
@@ -84,83 +78,73 @@ function listAttachments (frames) {
 
 /**
  * Keep the attachment list of a tab, read at once and read again where a frame was still loading.
- * @param {chrome.tabs.Tab} tab
+ * @param {number} tabId
  * @param {AbortSignal} signal
- * @returns {Promise<{ find: (url: string) => PageAttachment | undefined, settle: (url: string) => Promise<void>, offered: boolean }>}
+ * @returns {Promise<{ find: (url: string) => PageAttachment | undefined, settle: (url: string) => Promise<void>, isEmpty: () => boolean }>}
  */
-async function openList (tab, signal) {
+async function openList (tabId, signal) {
   const frames = new Map();
-  let attachments = [];
-  let answered = false;
+  let reads = 0;
   let deadline = 0;
-  const add = (results) => {
-    for (const { frameId = 0, result } of results) {
-      if (result) {
-        frames.set(frameId, result);
-      }
-    }
-    attachments = listAttachments(frames);
-  };
-  const find = (url) => attachments.find((entry) => entry.url === url);
-  const everyFrame = readFrames(tab.id, { allFrames: true }, { injectImmediately: true }).then((results) => {
-    answered = true;
-    add(results);
-  });
-  const topFrame = sleep(BUSY_FRAME_MS).then(async () => {
-    if (!answered) {
-      add(await readFrames(tab.id, { frameIds: [0] }, { injectImmediately: true }));
-    }
-  });
 
   /**
-   * Read one frame once it is parsed, and once more when its first document gave way to another meanwhile.
-   * @param {number} frameId
+   * Read frames, keeping each frame's newest answer; without injectImmediately a frame answers once it is parsed.
+   * @param {{ allFrames?: boolean, frameIds?: Array<number> }} where
+   * @param {boolean} injectImmediately
    * @returns {Promise<void>}
    */
-  const readParsed = async (frameId) => {
-    const read = () => readFrames(tab.id, { frameIds: [frameId] });
-    const [injection] = await read();
-    add(injection?.result ? [injection] : await read());
+  const read = async (where, injectImmediately) => {
+    if (signal.aborted) {
+      return;
+    }
+    const order = ++reads;
+    const results = await chrome.scripting.executeScript({ target: { tabId, ...where }, func: collectPageExtras, injectImmediately }).catch(() => []);
+    for (const { frameId = 0, result } of results) {
+      if (result && !(frames.get(frameId)?.order > order)) {
+        frames.set(frameId, { ...result, order });
+      }
+    }
   };
+  const find = (url) => listAttachments(frames).find((entry) => entry.url === url);
 
   /**
-   * Read frames again once they are parsed, until one brings what is looked for, the time is up or the user stops.
-   * @param {Array<number>} frameIds
-   * @param {number} timeout
-   * @param {() => boolean} isFound
-   * @returns {Promise<boolean>} true when every frame answered in time
+   * Wait for the frames that may still list a URL, a blank one twice since its first document gives way to another.
+   * @param {string} url
+   * @returns {Promise<void>}
    */
-  const readAgain = (frameIds, timeout, isFound) => new Promise((resolve) => {
-    const giveUp = () => finish(false);
-    const timer = setTimeout(giveUp, timeout);
-    const finish = (isComplete) => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', giveUp);
-      resolve(isComplete);
-    };
-    signal.addEventListener('abort', giveUp, { once: true });
-    const reads = [everyFrame, ...frameIds.map(readParsed)];
-    for (const read of reads) {
-      read.then(() => isFound() && finish(true));
+  const readLate = async (url) => {
+    const isListed = Boolean(find(url));
+    const origin = URL.parse(url)?.origin;
+    if (!isListed) {
+      await everyFrame;
     }
-    Promise.all(reads).then(() => finish(true));
-  });
+    const late = [...frames].filter(([, frame]) => (frame.loading && frame.origin === origin) || (!isListed && frame.url === 'about:blank'));
+    await Promise.any(late.map(async ([frameId, { url: before }]) => {
+      await read({ frameIds: [frameId] }, false);
+      if (before === 'about:blank' && frames.get(frameId).url === before) {
+        await read({ frameIds: [frameId] }, false);
+      }
+      if (!matchesFrameOrigin(find(url))) {
+        throw new Error('not listed');
+      }
+    })).catch(() => {});
+  };
 
-  await Promise.race([everyFrame, topFrame]);
-  const unparsed = [...frames.keys()].filter((frameId) => frameId !== 0 || tab.status === 'loading');
-  const hasAny = () => attachments.length > 0;
-  const complete = hasAny() || (answered && unparsed.length === 0) || await readAgain(unparsed, READY_FRAME_MS, hasAny);
+  let answered = false;
+  const everyFrame = read({ allFrames: true }, true).then(() => { answered = true; });
+  await Promise.race([
+    everyFrame,
+    sleep(BUSY_FRAME_MS).then(() => (answered ? null : read({ frameIds: [0] }, true))),
+    sleep(BUSY_FRAME_MS * 2),
+  ]);
 
   return {
     find,
-    offered: hasAny() || !complete,
+    isEmpty: () => answered && listAttachments(frames).length === 0 && ![...frames.values()].some((frame) => frame.loading),
     settle: async (url) => {
-      const isReachable = () => Boolean(find(url)) && matchesFrameOrigin(find(url));
-      const { origin } = URL.canParse(url) ? new URL(url) : {};
-      const frameIds = [...frames].filter(([, extras]) => origin && (extras.origin === origin || extras.url === 'about:blank')).map(([frameId]) => frameId);
-      if (!isReachable()) {
+      if (!matchesFrameOrigin(find(url))) {
         deadline ||= Date.now() + LATE_FRAME_MS;
-        await readAgain(frameIds, Math.max(READY_FRAME_MS, deadline - Date.now()), isReachable);
+        await Promise.race([readLate(url), sleep(Math.max(READY_FRAME_MS, deadline - Date.now()))]);
       }
     },
   };
@@ -183,7 +167,7 @@ async function download (tabId, entry) {
   } catch {
     return { error: 'invalid URL' };
   }
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [entry.frameId] }, func: fetchPageResource, args: [entry.url, MAX_BYTES, entry.frameOrigin] }).catch((error) => [{ result: { error: error.message } }]);
+  const [injection] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [entry.frameId] }, injectImmediately: true, func: fetchPageResource, args: [entry.url, MAX_BYTES, entry.frameOrigin] }).catch((error) => [{ result: { error: error.message } }]);
   const fromTab = injection?.result ?? { error: 'the page did not answer' };
   if (fromTab.dataUrl) {
     return { blob: await (await fetch(fromTab.dataUrl)).blob() };
@@ -222,13 +206,39 @@ async function readDownloaded (entry, blob) {
  */
 export async function openPageAttachments (signal) {
   const tab = await getActiveTab().catch(() => null);
-  const list = tab ? await openList(tab, signal) : null;
-  if (!list?.offered) {
+  const list = tab ? await openList(tab.id, signal) : null;
+  if (!list || list.isEmpty()) {
     return null;
   }
   let imagesSent = 0;
   const urlOf = (args) => String(args?.url ?? '').trim();
   const hasMoved = async () => (await chrome.tabs.get(tab.id).catch(() => null))?.url !== tab.url;
+
+  const call = async (args) => {
+    if (!await hasMoved()) {
+      await list.settle(urlOf(args));
+    }
+    const entry = list.find(urlOf(args));
+    if (!entry) {
+      return { text: 'This URL is not in the page\'s list of files and images, so Margin did not fetch it. Use a URL from the list exactly as written.', failed: true };
+    }
+    const moved = await hasMoved();
+    signal.throwIfAborted();
+    if (moved) {
+      return { text: 'The page changed since this turn started, so Margin did not fetch the attachment.', failed: true };
+    }
+    if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
+      return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.`, failed: true };
+    }
+    const { blob, error } = await download(tab.id, entry);
+    if (!blob) {
+      return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.`, failed: true };
+    }
+    const result = await readDownloaded(entry, blob);
+    imagesSent += result.images?.length ?? 0;
+
+    return result;
+  };
 
   return {
     tool: {
@@ -240,28 +250,6 @@ export async function openPageAttachments (signal) {
       },
     },
     labelOf: (args) => list.find(urlOf(args))?.name ?? ATTACHMENT_TOOL_NAME,
-    call: async (args) => {
-      if (!await hasMoved()) {
-        await list.settle(urlOf(args));
-      }
-      const entry = list.find(urlOf(args));
-      if (!entry) {
-        return { text: 'This URL is not in the page\'s list of files and images, so Margin did not fetch it. Use a URL from the list exactly as written.', failed: true };
-      }
-      if (await hasMoved()) {
-        return { text: 'The page changed since this turn started, so Margin did not fetch the attachment.', failed: true };
-      }
-      if (entry.kind === 'image' && imagesSent >= MAX_IMAGES) {
-        return { text: `You have already looked at ${MAX_IMAGES} images this turn, which is the limit.`, failed: true };
-      }
-      const { blob, error } = await download(tab.id, entry);
-      if (!blob) {
-        return { text: `Margin could not download ${entry.name} (${error}). The file may sit on another domain or need a sign-in, so ask the user to download it and drop it into the chat.`, failed: true };
-      }
-      const result = await readDownloaded(entry, blob);
-      imagesSent += result.images?.length ?? 0;
-
-      return result;
-    },
+    call: (args) => untilStopped(call(args), signal),
   };
 }

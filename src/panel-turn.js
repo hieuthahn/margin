@@ -27,6 +27,7 @@ import { offerSetup } from './panel-history.js';
 import { leaveIfDeleted } from './panel-persist.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
+import { untilStopped } from './until-stopped.js';
 import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
 
 /**
@@ -121,23 +122,6 @@ function announceReply (message) {
   if (message) {
     setTimeout(() => { status.textContent = message; }, 50);
   }
-}
-
-/**
- * Wait for work on the page, rejecting the moment the user stops the turn.
- * @template T
- * @param {Promise<T>} work
- * @param {AbortSignal} signal
- * @returns {Promise<T>}
- */
-function untilStopped (work, signal) {
-  return Promise.race([work, new Promise((_, reject) => {
-    const stop = () => reject(signal.reason);
-    signal.addEventListener('abort', stop, { once: true });
-    if (signal.aborted) {
-      stop();
-    }
-  })]);
 }
 
 /**

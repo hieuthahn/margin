@@ -3,6 +3,7 @@
  * @returns {{
  *   url: string,
  *   origin: string,
+ *   loading: boolean,
  *   text: string,
  *   comments: Array<string>,
  *   shadowText: string,
@@ -163,6 +164,7 @@ export function collectPageExtras () {
   return {
     url: location.href,
     origin: self.origin,
+    loading: document.readyState === 'loading',
     text: clean(bodyText),
     comments,
     shadowText: shadowParts.join('\n\n'),
