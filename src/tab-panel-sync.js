@@ -3,16 +3,33 @@ import { openPanels, panelEpoch, panelKey, panelRevision, shownPanel, sidePanelS
 const SYNC_ATTEMPTS = 3;
 
 /**
+ * Build a reader one pass over many tabs shares: it reads the panel tabs of a window once, and again only after a panel change.
+ * @returns {(windowId: number) => Promise<Set<number>>}
+ */
+function shareWindowReads () {
+  const reads = new Map();
+
+  return (windowId) => {
+    const epoch = panelEpoch();
+    if (reads.get(windowId)?.epoch !== epoch) {
+      reads.set(windowId, { epoch, tabs: windowPanelTabs(windowId) });
+    }
+
+    return reads.get(windowId).tabs;
+  };
+}
+
+/**
  * Build the syncs that keep each tab's side panel enabled only where it belongs.
  * @param {{ modeLoaded: Promise<void>, sidebarAction: object | undefined, panelPath: (tab: chrome.tabs.Tab) => string | null, isPushMode: () => boolean, recheckClosed: (key: string, tabId: number) => void }} deps
- * @returns {{ syncTabPanel: Function, syncActiveTab: Function, syncWindowPanels: Function }}
+ * @returns {{ syncTabPanel: Function, syncActiveTab: Function, syncWindowPanels: Function, syncTabs: Function }}
  */
 export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPushMode, recheckClosed }) {
   /**
    * Keep a tab's own side panel enabled only where the user opened it, plus the active tab of a window with no panel, so a cold worker's first click opens it.
-   * A panel change during the reads starts the sync over, so it never writes a decision made on stale panels.
+   * A panel change during the reads starts the sync over. A panel can also go away uncounted, so on a wake the active tab and any write read for themselves, and a write that falls through syncs the active tab again.
    * @param {chrome.tabs.Tab} tab
-   * @param {{ eager?: boolean, unlessOpen?: { key: string, revision?: number }, panels?: { tabs: Set<number>, epoch: number }, hiddenClosed?: boolean }} [flags] Skip stale disconnect checks, defer changes while a panel opens, reuse the window's panel tabs read at an epoch, and count a hidden panel of the tab as closed.
+   * @param {{ eager?: boolean, unlessOpen?: { key: string, revision?: number }, panels?: { tabs: Set<number>, epoch: number }, wake?: { readPanels: (windowId: number) => Promise<Set<number>>, flagsOf: Function }, hiddenClosed?: boolean }} [flags] Skip stale disconnect checks, defer changes while a panel opens, reuse the window's panel tabs read at an epoch, share the reads of a wake, and count a hidden panel of the tab as closed.
    * @returns {Promise<void>}
    */
   async function syncTabPanel (tab, flags = {}) {
@@ -25,7 +42,14 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
     let latest = tab;
     for (let attempt = 0; attempt < SYNC_ATTEMPTS && latest; attempt += 1) {
       const epoch = panelEpoch();
-      const options = await planTabPanel(latest, flags, flags.panels?.epoch === epoch ? flags.panels.tabs : undefined);
+      const shared = latest.active ? undefined : flags.wake?.readPanels(latest.windowId);
+      let options = await planTabPanel(latest, flags, shared ?? (flags.panels?.epoch === epoch ? flags.panels.tabs : undefined));
+      if (options && shared && panelEpoch() === epoch) {
+        options = await planTabPanel(latest, flags);
+        if (!options) {
+          await syncActiveTab(latest, flags.wake.flagsOf);
+        }
+      }
       if (panelEpoch() === epoch) {
         if (options) {
           await chrome.sidePanel.setOptions(options).catch((error) => console.error('sidePanel.setOptions failed', error));
@@ -42,7 +66,7 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
    * Ardia shows any enabled tab panel on a tab switch, and Chrome closes the shown panel when a background tab is disabled, so a background tab stays as it is while its window shows a panel.
    * @param {chrome.tabs.Tab} tab
    * @param {{ eager?: boolean, unlessOpen?: { key: string, revision?: number }, hiddenClosed?: boolean }} flags
-   * @param {Set<number>} [panels]
+   * @param {Set<number> | Promise<Set<number>>} [panels]
    * @returns {Promise<chrome.sidePanel.PanelOptions | null>}
    */
   async function planTabPanel (tab, { eager = true, unlessOpen, hiddenClosed = false }, panels) {
@@ -93,12 +117,13 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
   /**
    * Sync the active tab beside a tab whose panel went away, so it can take a cold click once its window shows no panel.
    * @param {chrome.tabs.Tab} tab
+   * @param {(tab: chrome.tabs.Tab) => { eager?: boolean, hiddenClosed?: boolean }} [flagsOf]
    * @returns {Promise<void>}
    */
-  async function syncActiveTab (tab) {
+  async function syncActiveTab (tab, flagsOf = () => ({})) {
     const [active] = await chrome.tabs.query({ active: true, windowId: tab.windowId }).catch(() => []);
     if (active && active.id !== tab.id && manages(active)) {
-      await syncTabPanel(active);
+      await syncTabPanel(active, flagsOf(active));
     }
   }
 
@@ -122,5 +147,16 @@ export function createTabPanelSync ({ modeLoaded, sidebarAction, panelPath, isPu
     await Promise.all(tabs.filter(manages).map((tab) => syncTabPanel(tab, { panels: { tabs: panelTabs, epoch } })));
   }
 
-  return { syncTabPanel, syncActiveTab, syncWindowPanels };
+  /**
+   * Sync many tabs at once, sharing one read of each window's panels among its background tabs.
+   * @param {chrome.tabs.Tab[]} tabs
+   * @param {(tab: chrome.tabs.Tab) => { eager?: boolean, hiddenClosed?: boolean }} flagsOf
+   * @returns {Promise<void>}
+   */
+  async function syncTabs (tabs, flagsOf) {
+    const wake = { readPanels: shareWindowReads(), flagsOf };
+    await Promise.all(tabs.map((tab) => syncTabPanel(tab, { ...flagsOf(tab), wake })));
+  }
+
+  return { syncTabPanel, syncActiveTab, syncWindowPanels, syncTabs };
 }
