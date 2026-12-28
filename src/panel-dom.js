@@ -25,10 +25,10 @@ if (embedded) {
 const framed = window.parent !== window;
 
 /**
- * Tell whether the panel may move the focus to itself, which inside a web page would take it from what the user is doing there.
+ * Tell whether the panel may move the focus to itself: one that comes back after a navigation leaves it with what the user is doing in the page.
  * @returns {boolean}
  */
-export const mayTakeFocus = () => !embedded || document.hasFocus();
+export const mayTakeFocus = () => !panelParams.has('restored') || document.hasFocus();
 const frameTab = Number(panelParams.get('tab'));
 if (framed && !await claimPanelToken(panelParams.get('token'), frameTab)) {
   document.body.replaceChildren();
