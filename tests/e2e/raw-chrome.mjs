@@ -3,15 +3,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { allSitesDir, chromePath } from './paths.mjs';
+import { connectSocket } from './sidepanel.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Resolve to `fallback` when a promise takes longer than `ms`, so a hang becomes a value a check can fail on.
- *
- * @param {Promise<any>} promise - Work that may never settle.
- * @param {number} ms - Longest wait.
- * @param {any} fallback - Value standing for a hang.
+ * @param {Promise<any>} promise work that may never settle
+ * @param {number} ms
+ * @param {any} [fallback] value standing for a hang
  * @returns {Promise<any>}
  */
 export function within (promise, ms, fallback) {
@@ -22,13 +22,11 @@ export function within (promise, ms, fallback) {
 
 /**
  * Start Chrome over raw CDP, because Playwright emulates focus and so keeps every tab "visible".
- *
- * @param {{ extPath?: string }} [options] - Unpacked extension to load.
  * @returns {Promise<{ send: Function, attach: Function, run: Function, close: () => Promise<void> }>}
  */
-export async function startRawChrome ({ extPath = allSitesDir } = {}) {
+export async function startRawChrome () {
   const profile = await mkdtemp(join(tmpdir(), 'margin-raw-'));
-  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--lang=vi-VN', '--window-size=1200,900', `--disable-extensions-except=${extPath}`, `--load-extension=${extPath}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--lang=vi-VN', '--window-size=1200,900', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const exited = new Promise((resolve) => { chrome.once('exit', resolve); });
   const close = async () => {
     chrome.kill();
@@ -50,27 +48,9 @@ export async function startRawChrome ({ extPath = allSitesDir } = {}) {
     await close();
     throw new Error('Chrome opened no DevTools port within 30 s');
   }
-  const socket = new WebSocket(address);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = reject;
-  });
-  let lastId = 0;
-  const pending = new Map();
-  socket.onmessage = ({ data }) => {
-    const { id, error, result } = JSON.parse(data);
-    const call = pending.get(id);
-    pending.delete(id);
-    if (error) {
-      call?.reject(new Error(error.message));
-    } else {
-      call?.resolve(result);
-    }
-  };
-  const send = (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
-    lastId += 1;
-    pending.set(lastId, { resolve, reject });
-    socket.send(JSON.stringify({ id: lastId, method, params, sessionId }));
+  const { send } = await connectSocket(address).catch(async (error) => {
+    await close();
+    throw error;
   });
   const attach = async (matches) => {
     for (let attempt = 0; attempt < 100; attempt += 1) {

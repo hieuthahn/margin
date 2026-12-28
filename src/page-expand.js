@@ -60,20 +60,32 @@ export async function expandHiddenComments () {
 
       return;
     }
+    let sawFrame = false;
+    let timer = 0;
+    let frame = 0;
     const finish = () => {
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', finish);
       resolve();
     };
     // A cross-origin frame out of view draws no frames; the second timer lets a page that was only busy draw first.
-    let timer = setTimeout(() => {
+    const limitWait = () => {
+      clearTimeout(timer);
       timer = setTimeout(() => {
-        drawsFrames = false;
-        finish();
+        timer = setTimeout(() => {
+          drawsFrames = sawFrame;
+          finish();
+        }, NO_FRAME_MS);
       }, NO_FRAME_MS);
-    }, NO_FRAME_MS);
+    };
+    limitWait();
     document.addEventListener('visibilitychange', finish);
-    requestAnimationFrame(() => requestAnimationFrame(finish));
+    frame = requestAnimationFrame(() => {
+      sawFrame = true;
+      limitWait();
+      frame = requestAnimationFrame(finish);
+    });
   });
   const isScrollable = (element) => element.scrollHeight > element.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(element).overflowY);
   const scrollRegionsToEnd = async (nodes) => {

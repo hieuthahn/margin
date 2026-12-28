@@ -7,6 +7,19 @@ import { expandHiddenComments } from '../../../src/page-expand.js';
 const HUNG = 'still waiting';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const cards = (count) => Array.from({ length: count }, (_, i) => `<div style="height:300px"><div class="review-badge">Card ${i}</div></div>`).join('');
+const tall = `<!doctype html><title>Tall</title>${'<div style="height:900px"><div class="review-preview" style="height:40px"></div></div>'.repeat(12)}<script>
+  const observer = new IntersectionObserver((entries) => entries.filter((entry) => entry.isIntersecting).forEach(({ target }) => { target.textContent = 'LAZY'; }));
+  document.querySelectorAll('.review-preview').forEach((region) => observer.observe(region));
+</script>`;
+const delaySecondFrame = () => {
+  const draw = window.requestAnimationFrame.bind(window);
+  let asked = 0;
+  window.requestAnimationFrame = (callback) => {
+    asked += 1;
+
+    return asked === 2 ? setTimeout(draw, 1100, callback) : draw(callback);
+  };
+};
 const pages = {
   '/regions': () => `<!doctype html><title>Regions</title>${cards(60)}`,
   '/lazy': () => `<!doctype html><title>Lazy</title><style>div{box-sizing:border-box}main{display:grid;grid-template-columns:repeat(4,1fr)}</style><main>${'<div style="height:260px"><div class="review-preview" style="height:40px"></div></div>'.repeat(60)}</main><script>
@@ -16,6 +29,17 @@ const pages = {
       timers.set(target, isIntersecting && setTimeout(() => { target.textContent ||= 'LAZY'; }, 100));
     }));
     document.querySelectorAll('.review-preview').forEach((region) => observer.observe(region));
+  </script>`,
+  '/tall': () => tall,
+  '/busy': () => `${tall}<script>
+    const block = (times) => {
+      const end = performance.now() + 550;
+      while (performance.now() < end);
+      if (times > 1) {
+        setTimeout(block, 0, times - 1);
+      }
+    };
+    addEventListener('scroll', () => requestAnimationFrame(() => setTimeout(block, 0, 4)), { once: true });
   </script>`,
   '/next': () => '<!doctype html><title>Next</title><p>Next page',
   '/frame-host': (port) => `<!doctype html><title>Frame host</title><div style="height:6000px">Long page</div><iframe src="http://localhost:${port}/regions" style="width:600px;height:300px"></iframe>`,
@@ -46,6 +70,11 @@ try {
   };
   const show = (tab) => run(sw, `chrome.tabs.update(${tab.id}, { active: true }).then(() => null)`);
   const close = (tab) => run(sw, `chrome.tabs.remove(${tab.id})`);
+  const scrolled = async (tab) => {
+    for (let attempt = 0; attempt < 500 && await run(tab.session, 'scrollY') === 0; attempt += 1) {
+      await sleep(10);
+    }
+  };
   const visibility = (tab) => run(tab.session, 'document.visibilityState');
   const drawsFrames = (tab) => run(tab.session, 'new Promise((resolve) => { requestAnimationFrame(() => resolve(true)); setTimeout(() => resolve(false), 1500); })');
   const expand = (tab, allFrames = false) => run(sw, `chrome.scripting.executeScript({ target: { tabId: ${tab.id}, allFrames: ${allFrames} }, func: ${expandHiddenComments} }).then((results) => results.length)`).catch((error) => `rejected: ${error.message}`);
@@ -84,16 +113,30 @@ try {
 
   const front = await openTab(`${site}/next`, true);
 
+  const countLazy = (tab) => run(tab.session, "document.body.innerText.split('LAZY').length - 1");
   const lazy = await openTab(`${site}/lazy`, true);
   await within(expand(lazy), 20000, HUNG);
-  const loaded = await run(lazy.session, "document.body.innerText.split('LAZY').length - 1");
+  const loaded = await countLazy(lazy);
   ok('a visible page still loads every region that waits 100 ms in view', loaded === 60, `${loaded} of 60`);
   await close(lazy);
+
+  const busy = await openTab(`${site}/busy`, true);
+  await within(expand(busy), 20000, HUNG);
+  const seen = await countLazy(busy);
+  ok('a visible page that blocks its main thread for 2 s still loads every region', seen === 12, `${seen} of 12`);
+  await close(busy);
+
+  const late = await openTab(`${site}/tall`, true);
+  await run(sw, `chrome.scripting.executeScript({ target: { tabId: ${late.id} }, func: ${delaySecondFrame} }).then(() => null)`);
+  await within(expand(late), 20000, HUNG);
+  const drawn = await countLazy(late);
+  ok('a visible page whose second frame comes 1.1 s late still loads every region', drawn === 12, `${drawn} of 12`);
+  await close(late);
 
   const hiding = await openTab(`${site}/regions`, true);
   ok('the tab to hide midway starts visible', await visibility(hiding) === 'visible' && await drawsFrames(hiding));
   const hidingDone = expand(hiding);
-  await sleep(300);
+  await scrolled(hiding);
   await show(front);
   const movedWhenHidden = await run(hiding.session, 'scrollY');
   ok('a tab hidden midway still finishes', await within(hidingDone, 10000, HUNG) === 1 && movedWhenHidden > 0 && await visibility(hiding) === 'hidden', `scrollY ${movedWhenHidden}`);
@@ -109,7 +152,7 @@ try {
 
   const closing = await openTab(`${site}/regions`, true);
   const closingDone = expand(closing);
-  await sleep(300);
+  await scrolled(closing);
   await close(closing);
   const closed = await within(closingDone, 10000, HUNG);
   ok('a tab closed midway ends the read', closed !== HUNG, String(closed));

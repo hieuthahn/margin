@@ -17,22 +17,37 @@ async function connectBrowser (dir) {
 }
 
 /**
- * Open a raw DevTools client on a browser's WebSocket endpoint.
+ * Open a raw DevTools client on a browser's WebSocket endpoint; calls reject once the socket is closed.
  * @param {string} url
  * @returns {Promise<{ send: Function, close: Function }>}
  */
-async function connectSocket (url) {
+export async function connectSocket (url) {
   const socket = new WebSocket(url);
-  await new Promise((resolve) => socket.addEventListener('open', resolve));
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve);
+    socket.addEventListener('error', () => reject(new Error(`could not connect to ${url}`)));
+  });
   let counter = 0;
   const pending = new Map();
   socket.addEventListener('message', (message) => {
     const data = JSON.parse(message.data);
     pending.get(data.id)?.(data);
+    pending.delete(data.id);
+  });
+  socket.addEventListener('close', () => {
+    for (const settle of pending.values()) {
+      settle({ error: { message: 'the DevTools socket closed' } });
+    }
+    pending.clear();
   });
 
   return {
     send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      if (socket.readyState !== WebSocket.OPEN) {
+        reject(new Error('the DevTools socket is closed'));
+
+        return;
+      }
       counter += 1;
       pending.set(counter, (data) => (data.error ? reject(new Error(data.error.message)) : resolve(data.result)));
       socket.send(JSON.stringify({ id: counter, method, params, sessionId }));
