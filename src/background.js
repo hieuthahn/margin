@@ -60,7 +60,7 @@ function sidebarPanelPath (tab) {
   return wanted ? `panel.html?tab=${tab.id}` : null;
 }
 
-const { syncTabPanel, syncActiveTab, syncWindowPanels } = createTabPanelSync({
+const { syncTabPanel, syncActiveTab, syncWindowPanels, syncTabs } = createTabPanelSync({
   modeLoaded,
   sidebarAction,
   panelPath: sidebarPanelPath,
@@ -80,7 +80,7 @@ async function applyMode () {
     // Ardia ignores openPanelOnActionClick and then drops the click, so the worker opens the panel itself.
     await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch((error) => console.error('sidePanel.setPanelBehavior failed', error));
   }
-  await Promise.all((await chrome.tabs.query({})).map((tab) => syncTabPanel(tab, { eager: tab.active && !shownPanel(panelKey(tab.windowId, tab.id)), hiddenClosed: tab.active })));
+  await syncTabs(await chrome.tabs.query({}), (tab) => ({ eager: tab.active && !shownPanel(panelKey(tab.windowId, tab.id)), hiddenClosed: tab.active }));
   if (pushMode) {
     await Promise.all([...await loadOpenTabs()].map((tabId) => runOverlay(tabId, 'close').catch(() => {})));
   }
