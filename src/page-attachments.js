@@ -7,7 +7,7 @@ export const ATTACHMENT_TOOL_RULE = `You can call ${ATTACHMENT_TOOL_NAME} with a
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_RESULT_CHARS = 100000;
-const BUSY_FRAME_MS = 500;
+const BUSY_FRAME_MS = 1000;
 const READY_FRAME_MS = 150;
 const LATE_FRAME_MS = 10000;
 
