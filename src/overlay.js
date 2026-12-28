@@ -399,13 +399,15 @@ export async function controlOverlay (action, tabId, token) {
     } else {
       document.documentElement.append(host);
     }
+    // A page that removes or re-appends the host drops the panel's window for good, while a panel that reloads itself keeps it.
+    const panelWindow = frame.contentWindow;
 
     return {
       isOpen: () => host.hasAttribute('data-open'),
       setOpen,
       toggle: () => setOpen(!wanted),
       restore: () => (wanted ? 'kept' : setOpen(true, { instant: true })),
-      isDetached: () => !host.isConnected,
+      isDetached: () => frame.contentWindow !== panelWindow,
       discard: () => {
         wanted = false;
         listening.abort();

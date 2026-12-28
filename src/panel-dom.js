@@ -23,6 +23,12 @@ if (embedded) {
   });
 }
 const framed = window.parent !== window;
+
+/**
+ * Tell whether the panel may move the focus to itself, which inside a web page would take it from what the user is doing there.
+ * @returns {boolean}
+ */
+export const mayTakeFocus = () => !embedded || document.hasFocus();
 const frameTab = Number(panelParams.get('tab'));
 if (framed && !await claimPanelToken(panelParams.get('token'), frameTab)) {
   document.body.replaceChildren();

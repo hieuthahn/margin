@@ -1,14 +1,18 @@
 import { createServer } from 'node:http';
 import { allSitesDir, chromium, chromePath } from '../paths.mjs';
-import { ok, overlaySource } from '../harness.mjs';
+import { ok, overlaySource, reloadPanel } from '../harness.mjs';
 
 const LOAD_MS = 2500;
+const WRAP = `const wrapper = document.createElement('div'); wrapper.id = 'wrapper'; wrapper.append(...document.body.childNodes); document.body.append(wrapper);`;
 const SCRIPTS = Object.freeze({
   '/plain': '',
   '/write': `setTimeout(() => { document.open(); document.write('<!doctype html><title>Written</title><p>new</p>'); document.write('<img src="/slow.gif">'); document.close(); }, 700)`,
   '/replace': `setTimeout(() => { const root = document.createElement('html'); root.append(document.createElement('body')); document.documentElement.replaceWith(root); }, 700)`,
   '/hydrate': `setTimeout(() => { const body = document.createElement('body'); body.textContent = 'hydrated'; document.body.replaceWith(body); }, 700)`,
   '/swap': `setTimeout(() => { const body = document.createElement('body'); body.innerHTML = '<input id="field" data-new>'; document.body.replaceWith(body); }, 700)`,
+  '/wrap': `setTimeout(() => { ${WRAP} }, 700)`,
+  '/wrap-on-load': `addEventListener('load', () => { ${WRAP} })`,
+  '/wrap-after-load': `addEventListener('load', () => setTimeout(() => { ${WRAP} }, 400))`,
   '/eager': `new MutationObserver((records, observer) => { if (document.querySelector('margin-sidebar')) { observer.disconnect(); const field = document.getElementById('field'); field.focus(); field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true })); } }).observe(document, { subtree: true, childList: true })`,
   '/embed': `addEventListener('DOMContentLoaded', () => { const frame = document.createElement('iframe'); frame.id = 'embed'; frame.src = 'http://localhost:' + location.port + '/quick'; document.body.prepend(frame); })`,
   '/steal': `addEventListener('load', () => document.getElementById('field').focus())`,
@@ -154,6 +158,27 @@ for (const path of ['/write', '/replace', '/hydrate']) {
   ok(`a page that rebuilds its document (${path}) ends with one working panel`, count.now === 1 && count.most === 1 && usable === true, JSON.stringify({ ...count, usable }));
 }
 
+for (const path of ['/wrap', '/wrap-on-load', '/wrap-after-load']) {
+  await go(path);
+  await watchListeners();
+  await shown(true);
+  await page.waitForSelector('#wrapper');
+  await loaded();
+  await page.waitForTimeout(900);
+  const count = await hosts();
+  const usable = await (await panel())?.evaluate(() => Boolean(document.querySelector('#prompt[contenteditable="true"]'))).catch(() => false);
+  const listeners = Object.values(await liveListeners()).join();
+  ok(`a page that wraps its content (${path}) ends with one working panel`, await shown(true, 500) && usable === true && count.now === 1 && count.most === 1 && listeners === '1,1,1,1', JSON.stringify({ ...count, usable, listeners }));
+}
+
+await go('/wrap');
+await shown(true);
+await page.waitForSelector('#wrapper');
+await page.waitForTimeout(300);
+await clickToolbar();
+await page.waitForTimeout(900);
+ok('the toolbar button brings the panel back on a page that wrapped its content', await shown(true, 500) && await (await panel())?.evaluate(() => Boolean(document.querySelector('#prompt[contenteditable="true"]'))) === true && !await page.evaluate(() => document.readyState === 'complete'));
+
 await go('/steal');
 await shown(true);
 await panel();
@@ -249,9 +274,65 @@ await loaded();
 ok('a panel closed while the page loads stays closed', !await page.evaluate(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open') ?? false) && !await markedOpen());
 
 await page.goto(`${base}/quick`);
+await clickToolbar();
+await shown(true);
+await reloadPanel(sw, await panel());
+await clickToolbar();
+ok('the toolbar button closes a panel that reloaded itself', await shown(false, 2000));
+
+await page.goto(`${base}/quick`);
 await sw.evaluate(`(async () => { ${overlaySource}; const run = async (action) => chrome.scripting.executeScript({ target: { tabId: ${tabId} }, func: controlOverlay, args: [action, ${tabId}, await mintPanelToken(${tabId})] }); await Promise.all([run('restore'), run('toggle')]); })()`);
 await page.waitForTimeout(800);
 ok('a click on the toolbar button while the panel comes back closes it', (await hosts()).now === 1 && await shown(false, 500));
+
+await sw.evaluate((id) => Promise.all([
+  chrome.storage.local.set({ conversations: [{ id: 'stored', title: 'Stored', url: 'https://example.com/', preset: 'chat', sessions: {}, createdAt: 1, updatedAt: Date.now(), rev: 1, messages: [{ id: 'q', role: 'user', text: 'Question', sentAt: 1 }, { id: 'a', role: 'assistant', text: 'Stored reply', provider: 'Mock', sentAt: 1 }] }] }),
+  chrome.storage.session.set({ [`overlayConversation:${id}`]: 'stored', overlayTabs: [id] }),
+]), tabId);
+const resumed = async () => (await panel()).waitForSelector('#thread .message.assistant', { timeout: 5000 }).then(() => true, () => false);
+await go('/swap');
+await page.waitForSelector('#field[data-new]');
+await page.click('#field');
+await page.keyboard.type('new');
+await loaded();
+await shown(true, 3000);
+const chatIsBack = await resumed();
+await page.waitForTimeout(400);
+await page.keyboard.type(' field');
+ok('a user typing in the page keeps the focus when the panel comes back with a stored chat', chatIsBack && await page.inputValue('#field') === 'new field', await page.inputValue('#field'));
+
+const composerFocused = async () => (await panel()).evaluate(() => document.hasFocus() && document.activeElement?.id === 'prompt');
+await (await panel()).click('#toggle-history');
+await (await panel()).click('#history-back');
+await page.waitForTimeout(400);
+ok('Back from the history focuses the composer', await composerFocused());
+await (await panel()).click('#toggle-history');
+await (await panel()).click('#history-list .history-item');
+await page.waitForTimeout(400);
+ok('opening a chat from the history focuses the composer', await composerFocused());
+await page.click('#field');
+await (await panel()).click('#new-chat');
+await page.waitForTimeout(200);
+ok('New chat focuses the composer', await composerFocused());
+
+await go('/plain');
+await shown(true);
+await panel();
+await loaded();
+await page.keyboard.type('to the panel');
+ok('a panel that comes back to an untouched page takes the focus', await draft() === 'to the panel', await draft());
+
+await sw.evaluate(() => chrome.storage.local.set({ providers: [], providerChain: [], providerKeys: {} }));
+await go('/swap');
+await page.waitForSelector('#field[data-new]');
+await page.click('#field');
+await page.keyboard.type('new');
+await loaded();
+await shown(true, 3000);
+await page.waitForTimeout(1200);
+const setupShown = await (await panel()).evaluate(() => !document.getElementById('onboard').hidden);
+await page.keyboard.type(' field');
+ok('a user typing in the page keeps the focus when the panel comes back with the setup card', setupShown && await page.inputValue('#field') === 'new field', JSON.stringify([setupShown, await page.inputValue('#field')]));
 
 await context.close();
 server.close();
