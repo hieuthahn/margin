@@ -62,6 +62,9 @@ const late = await panel.evaluate(async () => {
 });
 ok('a wheel up right after new text pulled the view down still stops the thread from following', late.pulled < 1 && late.released && late.distance >= 59, JSON.stringify(late));
 
+// Text that arrives before the scroll event moves the bottom away from the finger, so the reply must be complete.
+await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 30000 });
+await panel.waitForTimeout(300);
 const touched = await panel.evaluate(async () => {
   const thread = document.querySelector('#thread');
   const jump = document.getElementById('jump');
