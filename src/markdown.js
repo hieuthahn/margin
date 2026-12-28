@@ -5,6 +5,7 @@ import { holdDiagramSpace, renderDiagrams } from './diagrams.js';
 
 export { copyCodeBlock, toggleCodeBlock } from './code-blocks.js';
 export { renderDiagrams, toggleDiagramCode } from './diagrams.js';
+import { createOpenCode } from './stream-open-block.js';
 import { correctScopeCounts } from './scope-count.js';
 import { parseSuggestions, visibleReply } from './suggestions.js';
 import { linkifyTimestamps } from './timestamps.js';
@@ -238,6 +239,7 @@ export function createStreamRenderer (container, streamOptions = {}) {
   const committed = document.createElement('div');
   const tail = document.createElement('div');
   tail.className = 'stream-tail';
+  const openCode = createOpenCode(tail);
   container.replaceChildren(committed, tail);
   container.setAttribute('aria-busy', 'true');
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -251,6 +253,22 @@ export function createStreamRenderer (container, streamOptions = {}) {
   let finished = false;
   let drained = null;
   let renderedAt = 0;
+
+  const renderTail = (open, now) => {
+    const fragment = markdownToFragment(open, options);
+    const scratch = document.createElement('div');
+    scratch.append(fragment);
+    const length = scratch.textContent.length;
+    if (length > tailText) {
+      reveals.push({ start: tailText, end: length, at: now });
+    }
+    tailText = length;
+    reveals = reveals.filter((reveal) => now - reveal.at < FADE_MS);
+    if (smooth) {
+      fadeReveals(scratch, reveals, now);
+    }
+    tail.replaceChildren(...scratch.childNodes);
+  };
 
   const render = () => {
     frame = 0;
@@ -269,20 +287,16 @@ export function createStreamRenderer (container, streamOptions = {}) {
       committedLength = boundary;
       tailText = 0;
       reveals = [];
+      openCode.release();
     }
-    const fragment = markdownToFragment(visible.slice(committedLength), options);
-    const scratch = document.createElement('div');
-    scratch.append(fragment);
-    const length = scratch.textContent.length;
-    if (length > tailText) {
-      reveals.push({ start: tailText, end: length, at: now });
+    const open = visible.slice(committedLength);
+    const grown = openCode.grow(open);
+    if (grown === null) {
+      renderTail(open, now);
+      openCode.adopt(open);
+    } else {
+      tailText += grown;
     }
-    tailText = length;
-    reveals = reveals.filter((reveal) => now - reveal.at < FADE_MS);
-    if (smooth) {
-      fadeReveals(scratch, reveals, now);
-    }
-    tail.replaceChildren(...scratch.childNodes);
     if (shown < markdown.length) {
       frame = requestAnimationFrame(render);
     } else if (drained) {

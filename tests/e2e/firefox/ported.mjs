@@ -37,6 +37,7 @@ const SKIPPED = Object.freeze({
   commentgroups: 'Chrome only: it launches a plain browser page, which the compat layer does not offer',
   heal: 'Chrome only: it reloads the extension through chrome://extensions',
   'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
+  streamopenblock: 'Chrome only: it launches a plain browser page, which the compat layer does not offer',
 });
 
 const EXPECTED = Object.freeze({
