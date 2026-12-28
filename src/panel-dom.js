@@ -15,7 +15,8 @@ let hostPort = null;
 let frameToken = null;
 const { promise: tokenArrived, resolve: receiveToken } = Promise.withResolvers();
 const hostHandlers = new Map();
-if (embedded) {
+const framed = window.parent !== window;
+if (framed) {
   window.addEventListener('message', (event) => {
     if (!hostPort && event.source === window.parent && event.data?.type === 'margin:port' && event.ports[0]) {
       [hostPort] = event.ports;
@@ -25,13 +26,12 @@ if (embedded) {
     }
   });
 }
-const framed = window.parent !== window;
 const frameTab = Number(panelParams.get('tab'));
 if (framed) {
   // A page can read the address of a frame it navigates away from, so the token comes in a message only this origin receives.
   const held = document.createDocumentFragment();
   held.append(...document.body.childNodes);
-  frameToken = embedded ? await tokenArrived : null;
+  frameToken = await tokenArrived;
   if (!await claimPanelToken(frameToken, frameTab)) {
     throw new Error('Margin runs inside a page only when Margin itself frames it.');
   }

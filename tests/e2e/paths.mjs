@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { chromium as playwrightChromium } from 'playwright-core';
-import { deliverPanelToken } from './panel-token-delivery.mjs';
+import { deliverPanelTokens } from './panel-token-delivery.mjs';
 
 /** Playwright's Chromium, whose contexts hand a panel framed by a test the token in its address, as the overlay does by message. */
 export const chromium = Object.freeze({
@@ -9,7 +9,7 @@ export const chromium = Object.freeze({
   connectOverCDP: (...args) => playwrightChromium.connectOverCDP(...args),
   launchPersistentContext: async (...args) => {
     const context = await playwrightChromium.launchPersistentContext(...args);
-    await context.addInitScript(deliverPanelToken);
+    await context.addInitScript({ content: deliverPanelTokens });
 
     return context;
   },
