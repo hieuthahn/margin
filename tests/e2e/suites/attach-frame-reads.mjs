@@ -1,7 +1,7 @@
 import { ok } from '../harness.mjs';
 
 const URL_A = 'https://site.test/a.txt';
-const listing = (urls, extra = {}) => ({ url: 'https://site.test/', origin: 'https://site.test', loading: false, images: [], files: urls.map((href) => ({ href, text: 'File', ext: 'txt' })), ...extra });
+const listing = (urls, extra = {}) => ({ url: 'https://site.test/', origin: 'https://site.test', loadingOrigin: '', images: [], files: urls.map((href) => ({ href, text: 'File', ext: 'txt' })), ...extra });
 const page = { id: 1, url: 'https://site.test/' };
 const fake = { read: null, getTab: null, reads: [] };
 globalThis.location = new URL('https://panel.test/panel.html');
@@ -48,12 +48,12 @@ every = Promise.withResolvers();
 tools = await opened;
 const calling = tools.call({ url: URL_A });
 await wait(50);
-every.resolve([{ frameId: 0, result: listing([]) }, { frameId: 5, result: listing([], { loading: true }) }]);
+every.resolve([{ frameId: 0, result: listing([]) }, { frameId: 5, result: listing([], { loadingOrigin: 'https://site.test' }) }]);
 result = await calling;
 ok('a loading frame that shows up during a call is read too', result.text.includes('CONTENT'), result.text);
 
 let controller;
-({ controller, opened } = open((target) => (target.allFrames ? Promise.resolve([{ frameId: 0, result: listing([URL_A], { loading: true }) }]) : new Promise(() => {}))));
+({ controller, opened } = open((target) => (target.allFrames ? Promise.resolve([{ frameId: 0, result: listing([URL_A], { loadingOrigin: 'https://site.test' }) }]) : new Promise(() => {}))));
 tools = await opened;
 const tab = Promise.withResolvers();
 fake.getTab = () => tab.promise;

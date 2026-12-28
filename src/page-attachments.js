@@ -118,7 +118,7 @@ async function openList (tabId, signal) {
     if (!isListed) {
       await everyFrame;
     }
-    const late = [...frames].filter(([, frame]) => (frame.loading && frame.origin === origin) || (!isListed && frame.url === 'about:blank'));
+    const late = [...frames].filter(([, frame]) => frame.loadingOrigin === origin || (!isListed && frame.url === 'about:blank'));
     await Promise.any(late.map(async ([frameId, { url: before }]) => {
       await read({ frameIds: [frameId] }, false);
       if (before === 'about:blank' && frames.get(frameId).url === before) {
@@ -140,7 +140,7 @@ async function openList (tabId, signal) {
 
   return {
     find,
-    isEmpty: () => answered && listAttachments(frames).length === 0 && ![...frames.values()].some((frame) => frame.loading),
+    isEmpty: () => answered && listAttachments(frames).length === 0 && ![...frames.values()].some((frame) => frame.loadingOrigin),
     settle: async (url) => {
       if (!matchesFrameOrigin(find(url))) {
         deadline ||= Date.now() + LATE_FRAME_MS;

@@ -62,6 +62,22 @@ turn = await followUp(chat, `${other}/late.txt`);
 ok('a file of another site\'s frame that had not even answered is read in the same turn', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /late.txt'), show(turn));
 await close(chat);
 
+for (const [label, path, frame, origin] of [
+  ['a frame that had not answered on a page without files', '/plain', `${other}/headless`, other],
+  ['a frame that had not answered, though the page itself lists the file', '/linked', `${other}/headless`, other],
+  ['a frame that waits for a deferred script', '/plain', '/deferred', base],
+]) {
+  chat = await browser.openChat(path, frame);
+  turn = await followUp(chat, `${origin}/late.txt`);
+  ok(`the file of ${label} is read in the same turn`, turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /late.txt'), show(turn));
+  await close(chat);
+}
+
+chat = await browser.openChat('/plain', '/headless', { isLazy: true });
+turn = await followUp(chat);
+ok('a lazy frame far below the screen does not count as loading', turn.done && !turn.offered, show(turn));
+await close(chat);
+
 chat = await browser.openChat('/top', '/never');
 turn = await followUp(chat, `${base}/early.txt`);
 ok('a file a loading frame already lists is read without waiting for the frame', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /early.txt'), show(turn));

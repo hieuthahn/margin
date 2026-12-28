@@ -37,6 +37,15 @@ export async function startServer () {
       } else if (pathname === '/gallery') {
         res.writeHead(200, HTML);
         res.end(`<!doctype html><title>Gallery</title><p>Words.</p><img width="100" height="100" src="http://localhost:${server.address().port}/photo.png">`);
+      } else if (pathname === '/deferred') {
+        res.writeHead(200, HTML);
+        res.end(`${OPENING}<div id="slot"></div><script defer src="/render.js"></script>`);
+      } else if (pathname === '/render.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript' });
+        setTimeout(() => res.end('document.getElementById("slot").innerHTML = "<a href=/late.txt>Late file</a>";'), state.frameMs);
+      } else if (pathname === '/linked') {
+        res.writeHead(200, HTML);
+        res.end(`<!doctype html><title>Linked</title><p>Words.</p><a href="http://localhost:${server.address().port}/late.txt">Late file</a>`);
       } else if (pathname === '/plain') {
         res.writeHead(200, HTML);
         res.end('<!doctype html><title>Plain</title><article><h1>Plain</h1><p>Words alone.</p></article>');
@@ -132,10 +141,10 @@ export async function openBrowser (mock, extPath = allSitesDir) {
    * Open a page with a panel whose CLI answered one question, add the iframe under test, and let the CLI fail from then on.
    * @param {string} path
    * @param {string} [frame]
-   * @param {{ sandbox?: string, cliAnswers?: boolean }} [options]
+   * @param {{ sandbox?: string, isLazy?: boolean, cliAnswers?: boolean }} [options]
    * @returns {Promise<{ page: object, panel: object }>}
    */
-  const openChat = async (path, frame = '', { sandbox, cliAnswers = false } = {}) => {
+  const openChat = async (path, frame = '', { sandbox, isLazy = false, cliAnswers = false } = {}) => {
     const page = await context.newPage();
     const url = `${mock.base}${path}?${Math.random()}`;
     await page.goto(url);
@@ -150,15 +159,19 @@ export async function openBrowser (mock, extPath = allSitesDir) {
     await answered(panel, 1);
     claude.setFails(!cliAnswers);
     if (frame) {
-      await page.evaluate(([src, rules]) => {
+      await page.evaluate(([src, rules, isLazy]) => {
         const element = document.createElement('iframe');
         element.id = 'slow';
         if (rules) {
           element.setAttribute('sandbox', rules);
         }
+        if (isLazy) {
+          Object.assign(element, { loading: 'lazy' });
+          element.style.cssText = 'position:absolute;top:20000px';
+        }
         element.src = src;
         document.body.append(element);
-      }, [frame, sandbox]);
+      }, [frame, sandbox, isLazy]);
       await page.waitForTimeout(400);
     }
     mock.state.hits.length = 0;
