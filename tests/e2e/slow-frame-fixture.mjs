@@ -144,7 +144,7 @@ export async function openBrowser (mock, extPath = allSitesDir) {
       await page.evaluate(([src, rules]) => {
         const element = document.createElement('iframe');
         element.id = 'slow';
-        if (rules !== undefined) {
+        if (rules) {
           element.setAttribute('sandbox', rules);
         }
         element.src = src;

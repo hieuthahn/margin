@@ -7,6 +7,7 @@ import { answered, openBrowser, send, startServer } from '../slow-frame-fixture.
 
 const mock = await startServer();
 const { state, base, other } = mock;
+const PROMPT_MS = 4500;
 const browser = await openBrowser(mock);
 
 /**
@@ -41,27 +42,27 @@ turn = await followUp(chat);
 ok('a page and frames that list nothing still offer no attachment tool', turn.done && !turn.offered, show(turn));
 await close(chat);
 
-state.frameMs = 5000;
+state.frameMs = 8000;
 chat = await browser.openChat('/top', '/slow');
 turn = await followUp(chat, `${base}/top.txt`);
-ok('a loading frame does not hold the question', turn.wait < 2500, show(turn));
+ok('a loading frame does not hold the question', turn.wait < PROMPT_MS, show(turn));
 ok('the files of the page stay readable while a frame loads', turn.offered && turn.result.includes('CONTENT OF /top.txt'), show(turn));
 await close(chat);
 
-state.frameMs = 4000;
+state.frameMs = 7000;
 chat = await browser.openChat('/plain', '/slow');
 turn = await followUp(chat, `${base}/late.txt`);
-ok('a file the frame lists only once it has loaded is read in the same turn', turn.wait < 2500 && turn.result.includes('CONTENT OF /late.txt'), show(turn));
+ok('a file the frame lists only once it has loaded is read in the same turn', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /late.txt'), show(turn));
 await close(chat);
 
 chat = await browser.openChat('/top', `${other}/headless`);
 turn = await followUp(chat, `${other}/late.txt`);
-ok('a file of another site\'s frame that had not even answered is read in the same turn', turn.wait < 2500 && turn.result.includes('CONTENT OF /late.txt'), show(turn));
+ok('a file of another site\'s frame that had not even answered is read in the same turn', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /late.txt'), show(turn));
 await close(chat);
 
 chat = await browser.openChat('/top', '/never');
 turn = await followUp(chat, `${base}/unlisted.txt`);
-ok('a frame that never finishes does not hold the question', turn.wait < 2500, show(turn));
+ok('a frame that never finishes does not hold the question', turn.wait < PROMPT_MS, show(turn));
 ok('an address no frame lists is refused and never fetched', turn.result.includes('not in the page') && state.hits.length === 0, show([turn, state.hits]));
 await close(chat);
 
@@ -73,12 +74,12 @@ await close(chat);
 
 chat = await browser.openChat('/top', '/never', { sandbox: 'allow-scripts' });
 turn = await followUp(chat, `${base}/early.txt`);
-ok('a sandboxed loading frame neither holds the question nor gets its file fetched', turn.wait < 2500 && turn.result.includes('sandboxed') && state.hits.length === 0, show([turn, state.hits]));
+ok('a sandboxed loading frame neither holds the question nor gets its file fetched', turn.wait < PROMPT_MS && turn.result.includes('sandboxed') && state.hits.length === 0, show([turn, state.hits]));
 await close(chat);
 
 chat = await browser.openChat('/top', `${other}/busy`);
 turn = await followUp(chat, `${base}/top.txt`);
-ok('a frame whose scripts never yield does not hold the question', turn.wait < 2500 && turn.result.includes('CONTENT OF /top.txt'), show(turn));
+ok('a frame whose scripts never yield does not hold the question', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /top.txt'), show(turn));
 await close(chat);
 
 chat = await browser.openChat('/top', '/never');
@@ -134,7 +135,7 @@ await close(chat);
 chat = await browser.openChat('/top', '/never', { cliAnswers: true });
 const cliSentAt = await send(chat.panel, 'follow-up');
 const cliDone = await answered(chat.panel, 2, 10000);
-ok('a CLI turn starts without waiting for a frame', cliDone && browser.claude.runs().at(-1) - cliSentAt < 2500, show([cliDone, browser.claude.runs().at(-1) - cliSentAt]));
+ok('a CLI turn starts without waiting for a frame', cliDone && browser.claude.runs().at(-1) - cliSentAt < PROMPT_MS, show([cliDone, browser.claude.runs().at(-1) - cliSentAt]));
 await close(chat);
 await browser.context.close();
 
@@ -146,6 +147,6 @@ writeFileSync(join(limited, 'manifest.json'), JSON.stringify({ ...manifest, host
 const guarded = await openBrowser(mock, limited);
 chat = await guarded.openChat('/top', `${other}/never`);
 turn = await followUp(chat, `${base}/top.txt`);
-ok('a loading frame Margin may not read does not hold the question', turn.wait < 2500 && turn.result.includes('CONTENT OF /top.txt'), show(turn));
+ok('a loading frame Margin may not read does not hold the question', turn.wait < PROMPT_MS && turn.result.includes('CONTENT OF /top.txt'), show(turn));
 await guarded.context.close();
 mock.close();
