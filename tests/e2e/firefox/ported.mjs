@@ -36,6 +36,7 @@ const SKIPPED = Object.freeze({
   backgroundtab: 'Chrome only: it starts Chrome itself, because a hidden tab needs raw CDP without focus emulation',
   heal: 'Chrome only: it reloads the extension through chrome://extensions',
   'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
+  streamopenblock: 'Chrome only: it launches a plain browser page, which the compat layer does not offer',
 });
 
 const EXPECTED = Object.freeze({

@@ -17,6 +17,9 @@ const provider = createServer((request, response) => {
     response.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream' });
     const emit = (content) => response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
     const backup = request.url.startsWith('/backup');
+    if (!backup) {
+      ending = (how) => (how === 'drop' ? response.destroy() : response.end(`data: ${JSON.stringify({ choices: [{ delta: { content: '```\n\nDone.' } }] })}\n\ndata: [DONE]\n\n`));
+    }
     emit('Here:\n\n```js\n');
     for (const line of backup ? next : sent) {
       emit(`${line}\n`);
@@ -25,8 +28,6 @@ const provider = createServer((request, response) => {
     if (backup) {
       emit('```\n');
       response.end('data: [DONE]\n\n');
-    } else {
-      ending = (how) => (how === 'drop' ? response.destroy() : response.end(`data: ${JSON.stringify({ choices: [{ delta: { content: '```\n\nDone.' } }] })}\n\ndata: [DONE]\n\n`));
     }
   });
 });
@@ -34,7 +35,7 @@ await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${provider.address().port}`;
 const { context, sw, page, panel, server } = await setup();
 const providerEntry = (id) => ({ id, preset: 'deepseek', label: id, baseUrl: `${base}/${id}`, defaultModel: 'm-a', models: ['m-a'] });
-const useProviders = (ids) => sw.evaluate((value) => chrome.storage.local.set(value), {
+const useProviders = (ids, worker = sw) => worker.evaluate((value) => chrome.storage.local.set(value), {
   providers: ids.map(providerEntry),
   providerChain: [...ids.map((id) => ({ id, enabled: true })), { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }],
   providerKeys: Object.fromEntries(ids.map((id) => [id, 'k'])),
@@ -115,11 +116,7 @@ ok('a tab that stops drawing midway still ends with the whole block', isWhole(hi
 await context.close();
 
 const second = await setup();
-await second.sw.evaluate((value) => chrome.storage.local.set(value), {
-  providers: ['main', 'backup'].map(providerEntry),
-  providerChain: [{ id: 'main', enabled: true }, { id: 'backup', enabled: true }, { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }],
-  providerKeys: { main: 'k', backup: 'k' },
-});
+await useProviders(['main', 'backup'], second.sw);
 await second.panel.fill('#prompt', 'Fall back midway');
 await second.panel.press('#prompt', 'Enter');
 await second.panel.waitForFunction((last) => document.querySelector('.stream-tail pre code')?.textContent.includes(last), sent.at(-1), { timeout: 20000 });
