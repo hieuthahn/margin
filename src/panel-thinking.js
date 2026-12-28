@@ -98,6 +98,7 @@ export function createThinking (replyElement) {
       return;
     }
     if (labelText.data && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      textBox.querySelector('.thinking-label-out')?.remove();
       const leaving = document.createElement('span');
       leaving.className = 'thinking-label-out';
       leaving.setAttribute('aria-hidden', 'true');
