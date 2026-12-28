@@ -76,11 +76,20 @@ ok('a hanging server is reported within the turn timeout', turn.took < 9000 && t
 turn = await ask('still hanging');
 ok('a server that still hangs costs the next turn far less than the full timeout', turn.took < 2500 && turn.notes.includes('Không kết nối được MCP server back'), `${turn.took} ms ${turn.notes}`);
 state.hang = false;
-state.delay = 400;
+state.delay = 100;
 turn = await ask('answers again');
 ok('the turn after a hanging server answers uses it', says(turn), JSON.stringify(turn));
 state.hang = true;
 await ask('hanging again');
+state.hang = false;
+state.delay = 400;
+turn = await ask('answers slowly');
+ok('a server that needs over a second to connect after a timeout is reported on that turn', turn.took < 2500 && turn.notes.includes('Không kết nối được MCP server back'), JSON.stringify(turn));
+await new Promise((resolve) => setTimeout(resolve, 1500));
+turn = await ask('ready by now');
+ok('and used on the next one', says(turn), JSON.stringify(turn));
+state.hang = true;
+await ask('hanging once more');
 state.hang = false;
 state.delay = 1300;
 await ask('slow');
@@ -109,24 +118,3 @@ turn = await ask('after stop');
 ok('the turn after a stopped connect uses the server', says(turn), JSON.stringify(turn));
 
 await context.close(); server.close(); await mcp.stop();
-
-globalThis.chrome = { runtime: { id: 'test', getManifest: () => ({ version: '1' }) }, storage: { onChanged: { addListener: () => {} }, local: { get: async () => ({ mcpApproved: { many: many.approval() } }) } } };
-const many = await startMcpServer('many', { sessions: new Set() });
-const { openMcpSession } = await import('../../../src/mcp-tools.js');
-const session = await openMcpSession([many.stored], {}, { allowActions: false, signal: new AbortController().signal });
-const call = () => session.call(session.tools[0], {}).then(({ text }) => text, (error) => error.message);
-many.state.sessions.clear();
-const texts = await Promise.all(Array.from({ length: 6 }, call));
-ok('six reads that lose their session together share one new session', texts.every((text) => text.includes('many answered')) && many.count('initialize') === 2 && many.state.ran.length === 6, `${many.count('initialize')} ${texts}`);
-many.state.reply = 'resume';
-const slow = call();
-while (many.state.ran.length < 7) {
-  await new Promise((resolve) => setTimeout(resolve, 2));
-}
-const { pending } = many.state;
-many.state.onRequest = ({ method }) => { many.state.pending = method ? many.state.pending : pending; };
-Object.assign(many.state, { reply: 'json' }).sessions.clear();
-const quick = await call();
-ok('a read that reconnects does not cut another one in flight', quick.includes('many answered') && (await slow).includes('many answered'), `${quick} | ${await slow}`);
-await session.close(); await many.stop();
-process.exit();

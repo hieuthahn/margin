@@ -18,13 +18,17 @@ async function linkKey (server, headerLines) {
 }
 
 /**
- * Close the kept connections of servers that were changed, turned off, deleted or signed out.
+ * Close the kept connections of servers that were changed, turned off, deleted or signed out, or all of them when the settings cannot be read.
  * @returns {Promise<void>}
  */
 async function closeOutdatedLinks () {
-  const [servers, headers] = await Promise.all([loadMcpServers(), loadMcpHeaders()]);
-  const keys = await Promise.all(servers.filter((server) => server.enabled).map((server) => linkKey(server, headers[server.id] ?? '')));
-  keepOnlyLinks(new Set(keys));
+  try {
+    const [servers, headers] = await Promise.all([loadMcpServers(), loadMcpHeaders()]);
+    const keys = await Promise.all(servers.filter((server) => server.enabled).map((server) => linkKey(server, headers[server.id] ?? '')));
+    keepOnlyLinks(new Set(keys));
+  } catch {
+    keepOnlyLinks(new Set());
+  }
 }
 
 /**
@@ -65,20 +69,25 @@ function cutCancelledRequests (client) {
     const controller = new AbortController();
     running.set(message.id, controller);
 
-    return send(message, { ...options, requestSignal: controller.signal });
+    return send(message, { ...options, requestSignal: controller.signal }).catch((error) => {
+      running.delete(message.id);
+      throw error;
+    });
   };
 
   return client;
 }
 
 /**
- * Tell whether the server refused a call because it no longer knows the session, so the tool cannot have run.
+ * Tell whether the server refused a call with the HTTP status of an unknown session: 404 by the specification, 400 on many servers.
  * @param {import('@modelcontextprotocol/client').Client} client
- * @param {Error & { data?: { status?: number } }} error
- * @returns {boolean}
+ * @param {Error} error
+ * @returns {Promise<boolean>}
  */
-function lostSession (client, error) {
-  return Boolean(client.transport?.sessionId) && [400, 404].includes(error.data?.status);
+async function maySignalLostSession (client, error) {
+  const { SdkHttpError } = await import('@modelcontextprotocol/client');
+
+  return Boolean(client.transport?.sessionId) && error instanceof SdkHttpError && [400, 404].includes(error.data.status);
 }
 
 /**
@@ -96,51 +105,61 @@ function lostSession (client, error) {
 export async function openKeptServer (server, headerLines, { signal, timeout }) {
   chrome.storage.onChanged.addListener(onSettingsChanged);
   const key = await linkKey(server, headerLines);
-  const open = async (options) => cutCancelledRequests(await connect(server, headerLines, { ...options, timeout }));
-  let opened = await openLink(key, open, { signal, timeout });
+  const open = async (attempt) => cutCancelledRequests(await connect(server, headerLines, attempt));
+  const options = { signal, timeout, onKept: closeOutdatedLinks };
+  let opened = await openLink(key, open, options);
   let refreshing = null;
   const refresh = async () => {
     const { link } = opened;
-    opened = await openLink(key, open, { signal, timeout, current: link });
+    opened = await openLink(key, open, { ...options, current: link });
     releaseLink(link);
   };
-  const run = async (tool, args) => {
-    const { link, client } = opened;
+  const refreshOnce = () => {
+    refreshing ??= refresh().finally(() => {
+      refreshing = null;
+    });
+
+    return refreshing;
+  };
+  const run = async ({ link }, tool, args) => {
     holdLink(link);
     try {
-      return await client.callTool({ name: tool.name, arguments: args }, { signal });
+      return await link.client.callTool({ name: tool.name, arguments: args }, { signal });
     } finally {
       releaseLink(link);
     }
   };
-  const runChecked = async (tool, args) => {
-    refreshing ??= refresh().finally(() => {
-      refreshing = null;
-    });
-    await refreshing;
+  const runListed = async (tool, args) => {
     const definition = opened.tools.find((candidate) => candidate.name === tool.name);
     if (!definition || await toolHash(definition) !== tool.hash) {
       throw new Error('The server changed or removed this tool after it was listed, so Margin did not run it. Tell the user to check the tool in Settings.');
     }
 
-    return run(tool, args);
+    return run(opened, tool, args);
   };
 
   return {
     tools: opened.tools,
     call: async (tool, args) => {
       if (tool.kind !== 'read') {
-        return runChecked(tool, args);
+        await refreshOnce();
+
+        return runListed(tool, args);
       }
-      const { client } = opened;
+      const used = opened;
       try {
-        return await run(tool, args);
+        return await run(used, tool, args);
       } catch (error) {
-        if (!lostSession(client, error)) {
+        if (!await maySignalLostSession(used.link.client, error)) {
+          throw error;
+        }
+        await refreshOnce();
+        // The old session still answered the list, so the refusal was about this call.
+        if (opened.link === used.link) {
           throw error;
         }
 
-        return runChecked(tool, args);
+        return runListed(tool, args);
       }
     },
     close: async () => releaseLink(opened.link),

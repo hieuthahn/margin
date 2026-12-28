@@ -284,10 +284,9 @@ function functionName (server, name) {
  * Build a fetch that adds the user's headers only on requests to the server's own origin and sends no token over plain http.
  * @param {string} serverUrl
  * @param {Record<string, string>} headers
- * @param {() => void} onResponse
  * @returns {typeof fetch}
  */
-function fetchWithHeadersAt (serverUrl, headers, onResponse) {
+function fetchWithHeadersAt (serverUrl, headers) {
   const { origin, href } = new URL(serverUrl);
 
   return async (input, init = {}) => {
@@ -302,10 +301,8 @@ function fetchWithHeadersAt (serverUrl, headers, onResponse) {
     if (init.method === 'GET' && url.href === href && !merged.has('last-event-id')) {
       return new Response(null, { status: 405 });
     }
-    const response = await fetch(input, { ...init, headers: merged });
-    onResponse();
 
-    return response;
+    return fetch(input, { ...init, headers: merged });
   };
 }
 
@@ -313,10 +310,10 @@ function fetchWithHeadersAt (serverUrl, headers, onResponse) {
  * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
  * @param {McpServer} server
  * @param {string} headerLines
- * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean, onResponse?: () => void }} options aborting the signal closes an HTTP connection
+ * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean }} options aborting the signal closes an HTTP connection
  * @returns {Promise<import('@modelcontextprotocol/client').Client>}
  */
-export async function connect (server, headerLines, { signal, timeout, interactive = false, onResponse = () => {} }) {
+export async function connect (server, headerLines, { signal, timeout, interactive = false }) {
   const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import('@modelcontextprotocol/client');
   const headers = parseHeaderLines(headerLines);
   if (!server.command && Object.keys(headers).length && exposesSecret(server.url)) {
@@ -328,7 +325,7 @@ export async function connect (server, headerLines, { signal, timeout, interacti
     const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: server.command ? 'legacy' : 'auto' } });
     const transport = server.command
       ? nativeTransport(server)
-      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers, onResponse), requestInit: { signal } });
+      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers), requestInit: { signal } });
     if (!server.command) {
       signal.addEventListener('abort', () => transport.close(), { once: true });
     }

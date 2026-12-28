@@ -1,28 +1,21 @@
-const IDLE_MS = 5 * 60 * 1000;
-const ANSWER_MS = 1000;
+const KEEP_MS = 5 * 60 * 1000;
+const SHORT_WAIT_MS = 1000;
+const CONNECT_REQUESTS = 4;
 
 /**
  * @typedef {import('@modelcontextprotocol/client').Client} Client
- * @typedef {{
- *   key: string,
- *   client: Promise<Client>,
- *   answered: Promise<void>,
- *   responded: boolean,
- *   users: number,
- *   dropped: boolean,
- *   close: () => void,
- *   idle?: ReturnType<typeof setTimeout>,
- * }} Link
- * @typedef {(options: { signal: AbortSignal, onResponse: () => void }) => Promise<Client>} OpenClient
+ * @typedef {{ key: string, users: number, close: () => void, client?: Client, idle?: ReturnType<typeof setTimeout> }} Link
+ * @typedef {{ link: Link, tools: Array<object> }} OpenedLink
+ * @typedef {(options: { signal: AbortSignal, timeout: number }) => Promise<Client>} OpenClient
  */
 
-/** Keys carry headers, so links live only in this panel's memory. @type {Map<string, Link>} */
+/** Links that listed their tools once; keys carry headers, so they live only in this panel's memory. @type {Map<string, Link>} */
 const links = new Map();
-/** The timeout of each server that hung last time. @type {Map<string, Error>} */
-const hung = new Map();
+/** The last timeout of each server that timed out in the past minutes. @type {Map<string, { error: Error, expiry: ReturnType<typeof setTimeout> }>} */
+const timedOut = new Map();
 
 /**
- * Settle with a promise, or reject as soon as the signal aborts while the work goes on for later turns.
+ * Settle with a promise, or reject as soon as the signal aborts.
  * @template T
  * @param {Promise<T>} promise
  * @param {AbortSignal} signal
@@ -40,6 +33,19 @@ function untilAborted (promise, signal) {
 }
 
 /**
+ * Remember a server that timed out for a few minutes, or forget it after any other outcome.
+ * @param {string} key
+ * @param {Error & { code?: string }} [error]
+ */
+function noteOutcome (key, error) {
+  clearTimeout(timedOut.get(key)?.expiry);
+  timedOut.delete(key);
+  if (error?.code === 'REQUEST_TIMEOUT') {
+    timedOut.set(key, { error, expiry: setTimeout(() => timedOut.delete(key), KEEP_MS) });
+  }
+}
+
+/**
  * Keep a link open while a turn or a call uses it.
  * @param {Link} link
  */
@@ -49,17 +55,18 @@ export function holdLink (link) {
 }
 
 /**
- * Let go of a link: a dropped one closes with its last user, any other after five idle minutes.
+ * Let go of a link: a kept one closes after five idle minutes, any other with its last user.
  * @param {Link} link
  */
 export function releaseLink (link) {
   link.users -= 1;
-  if (link.users === 0) {
-    if (link.dropped) {
-      link.close();
-    } else {
-      link.idle = setTimeout(() => dropLink(link), IDLE_MS);
-    }
+  if (link.users > 0) {
+    return;
+  }
+  if (links.get(link.key) === link) {
+    link.idle = setTimeout(() => dropLink(link), KEEP_MS);
+  } else {
+    link.close();
   }
 }
 
@@ -71,7 +78,6 @@ function dropLink (link) {
   if (links.get(link.key) === link) {
     links.delete(link.key);
   }
-  link.dropped = true;
   clearTimeout(link.idle);
   if (link.users === 0) {
     link.close();
@@ -79,34 +85,12 @@ function dropLink (link) {
 }
 
 /**
- * Drop every link whose settings no longer hold.
+ * Drop every link and timeout whose settings no longer hold.
  * @param {Set<string>} keys the keys still in use
  */
 export function keepOnlyLinks (keys) {
-  for (const link of [...links.values()]) {
-    if (!keys.has(link.key)) {
-      dropLink(link);
-    }
-  }
-}
-
-/**
- * Start connecting; the attempt belongs to the panel, so stopping a turn does not end it.
- * @param {string} key
- * @param {OpenClient} open
- * @returns {Link}
- */
-function startLink (key, open) {
-  const controller = new AbortController();
-  const { promise: answered, resolve: onResponse } = Promise.withResolvers();
-  const link = { key, answered, responded: false, users: 0, dropped: false, close: () => controller.abort() };
-  answered.then(() => {
-    link.responded = true;
-  });
-  link.client = open({ signal: controller.signal, onResponse });
-  link.client.catch(() => dropLink(link));
-
-  return link;
+  [...links.values()].filter((link) => !keys.has(link.key)).forEach(dropLink);
+  [...timedOut.keys()].filter((key) => !keys.has(key)).forEach((key) => noteOutcome(key));
 }
 
 /**
@@ -120,70 +104,94 @@ export async function listServerTools (client, options) {
 }
 
 /**
- * Wait for a new link's client; a server that hung last time gets a short wait to show that it answers again.
- * @param {Link} link
- * @param {AbortSignal} signal
- * @returns {Promise<Client>}
+ * Connect and list the tools, then keep the link for later turns; closing the link ends the attempt.
+ * @param {string} key
+ * @param {OpenClient} open
+ * @param {{ timeout: number, onKept: () => void }} options
+ * @returns {{ link: Link, opened: Promise<OpenedLink> }}
  */
-async function clientOf (link, signal) {
-  const lastTimeout = hung.get(link.key);
-  if (lastTimeout) {
-    const late = new Promise((resolve) => setTimeout(() => resolve(true), ANSWER_MS));
-    const settled = link.client.catch(() => {});
-    if (await untilAborted(Promise.race([late, link.answered, settled]), signal) === true) {
-      throw lastTimeout;
+function startLink (key, open, { timeout, onKept }) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const link = { key, users: 0, close: () => controller.abort() };
+  const connect = async () => {
+    link.client = await open({ signal, timeout });
+    const tools = await listServerTools(link.client, { signal, timeout });
+    signal.throwIfAborted();
+    noteOutcome(key);
+    if (links.has(key)) {
+      dropLink(links.get(key));
     }
-  }
+    links.set(key, link);
+    onKept();
 
-  return untilAborted(link.client, signal);
+    return { link, tools };
+  };
+  // The SDK sets no timeout on the last message of the handshake, so the whole attempt gets one.
+  const limit = setTimeout(() => controller.abort(Object.assign(new Error('Request timed out'), { code: 'REQUEST_TIMEOUT' })), CONNECT_REQUESTS * timeout);
+  const opened = untilAborted(connect(), signal).finally(() => clearTimeout(limit));
+  opened.catch((error) => {
+    if (!signal.aborted || error.code === 'REQUEST_TIMEOUT') {
+      noteOutcome(key, error);
+    }
+  });
+
+  return { link, opened };
 }
 
 /**
- * Hold a link to a server and list its tools now, reconnecting once when the kept link no longer works.
+ * Open a new link for a turn. After a recent timeout the turn waits a second at most, while the attempt goes on for later turns.
  * @param {string} key
  * @param {OpenClient} open
- * @param {{ signal: AbortSignal, timeout?: number, current?: Link }} options `current` is the link the turn already holds
- * @returns {Promise<{ link: Link, client: Client, tools: Array<object> }>}
+ * @param {{ signal: AbortSignal, timeout: number, onKept: () => void }} options
+ * @returns {Promise<OpenedLink>}
  */
-export async function openLink (key, open, { signal, timeout, current }) {
-  const attempt = async (link) => {
+async function openNewLink (key, open, { signal, timeout, onKept }) {
+  const last = timedOut.get(key);
+  const { link, opened } = startLink(key, open, { timeout, onKept });
+  holdLink(link);
+  let timer;
+  const waits = last ? [opened, new Promise((resolve) => { timer = setTimeout(resolve, SHORT_WAIT_MS); })] : [opened];
+  try {
+    const result = await untilAborted(Promise.race(waits), signal);
+    if (result) {
+      return result;
+    }
+  } catch (error) {
+    releaseLink(link);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  opened.catch(() => {}).finally(() => releaseLink(link));
+  throw last.error;
+}
+
+/**
+ * Hold a link to a server and list its tools now, connecting again when the kept link no longer works.
+ * @param {string} key
+ * @param {OpenClient} open
+ * @param {{ signal: AbortSignal, timeout: number, onKept: () => void, current?: Link }} options `current` is the link the turn already holds
+ * @returns {Promise<OpenedLink>}
+ */
+export async function openLink (key, open, { signal, timeout, onKept, current }) {
+  signal.throwIfAborted();
+  const link = current ?? links.get(key);
+  if (link) {
     holdLink(link);
     try {
-      const client = await clientOf(link, signal);
-      const tools = await listServerTools(client, { signal, timeout });
-      hung.delete(key);
-
-      return { link, client, tools };
+      return { link, tools: await listServerTools(link.client, { signal, timeout }) };
     } catch (error) {
-      if (!signal.aborted && error !== hung.get(key)) {
+      if (!signal.aborted) {
         dropLink(link);
-        if (error.code === 'REQUEST_TIMEOUT') {
-          hung.set(key, error);
-        }
+        noteOutcome(key, error);
       }
       releaseLink(link);
-      throw error;
-    }
-  };
-  signal.throwIfAborted();
-  const dropped = Boolean(current?.dropped);
-  const kept = current ?? links.get(key);
-  if (kept?.responded) {
-    try {
-      return await attempt(kept);
-    } catch (error) {
       if (signal.aborted || error.code === 'REQUEST_TIMEOUT') {
         throw error;
       }
     }
-  } else if (kept) {
-    dropLink(kept);
-  }
-  const link = startLink(key, open);
-  link.dropped = dropped;
-  if (!dropped) {
-    links.set(key, link);
   }
 
-  return attempt(link);
+  return openNewLink(key, open, { signal, timeout, onKept });
 }
