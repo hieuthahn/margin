@@ -1,5 +1,5 @@
 const MIN_SECRET_CHARS = 8;
-const PUBLIC_HEADERS = /^(?:accept|content-type|user-agent)$/i;
+const PUBLIC_HEADERS = /^(?:accept(?:-.+)?|content-type|user-agent|(?:.+-)?version)$/i;
 const secrets = new Set();
 
 /**
