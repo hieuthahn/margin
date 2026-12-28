@@ -117,8 +117,6 @@ export async function sendFollowUp (question, items = []) {
           appendMessage('meta', t('chat.noSiteAccess', { host: hostOf(error.siteAccess) }));
         } else if (error.allSites) {
           appendMessage('meta', t('chat.tabHidden'));
-        } else if (error.frozen) {
-          appendMessage('meta', error.message);
         }
       }
     }

@@ -20,15 +20,23 @@ const web = createServer((req, res) => {
   } else if (pathname === '/reviews') {
     const cards = Array.from({ length: Number(searchParams.get('n')) }, (_, i) => `<div><h3>Model ${i} wireless</h3><div class="review-widget"><div class="stars">4.5 stars (${100 + i} ratings)</div></div><p>$${i} free shipping</p></div>`).join('');
     res.end(`<!doctype html><title>Shop</title><main><h1>Shop</h1>${cards}</main><iframe id="inner" src="/ready" width="500" height="400"></iframe>`);
-  } else if (pathname === '/busy') {
-    res.end(`<!doctype html><title>Busy</title>${words('BUSY')}<script>setTimeout(() => { const end = Date.now() + 20000; while (Date.now() < end); }, 200)</script>`);
+  } else if (pathname === '/replies') {
+    res.write(`<!doctype html><title>Replies</title>${words('EARLY')}`);
+    setTimeout(() => res.end(`<section class="comments"><button onclick="this.parentElement.innerHTML = [1, 2, 3].map((i) => '<div class=comment>REPLY number ' + i + ' from a reader of the plan</div>').join('')">Show comments</button></section>`), 350);
+  } else if (pathname === '/rows') {
+    res.write(`<!doctype html><title>Rows</title>${words('EARLY')}`);
+    setTimeout(() => res.end(`<div id="box" style="height:200px;overflow:auto"><div id="list" style="height:2000px;position:relative"></div></div><script>
+const draw = () => { const first = Math.floor(box.scrollTop / 40); list.innerHTML = Array.from({ length: 6 }, (_, i) => first + i).filter((i) => i < 50).map((i) => '<div data-index=' + i + ' style="position:absolute;height:40px;top:' + i * 40 + 'px">ROW-' + i + '</div>').join(''); };
+box.onscroll = draw; draw();</script>`), 350);
+  } else if (pathname === '/late-top') {
+    res.write('<!doctype html><title>Late top</title>');
+    setTimeout(() => res.end(shell(searchParams.get('frame'))), 5000);
   } else {
     res.end(`<!doctype html>${shell(searchParams.get('frame'))}`);
   }
 });
 await new Promise((resolve) => web.listen(0, resolve));
 const base = `http://127.0.0.1:${web.address().port}`;
-const other = `http://localhost:${web.address().port}`;
 const isIdle = () => !document.body.classList.contains('busy');
 
 /**
@@ -123,6 +131,24 @@ await panel.evaluate(() => {
     return 'data:image/jpeg;base64,AAAA';
   };
 });
+await panel.evaluate(() => {
+  const run = chrome.scripting.executeScript;
+  chrome.scripting.executeScript = async (injection) => {
+    const results = await run(injection);
+    if (injection.args?.[0] === 'capture-hide') {
+      throw new Error('The answer was lost');
+    }
+
+    return results;
+  };
+  window.restore = () => { chrome.scripting.executeScript = run; };
+});
+await runSkill(panel, 'design');
+await panel.waitForSelector('.message.error', { timeout: 8000 });
+const hideSteps = (await panel.evaluate(() => window.captureSteps)).join();
+ok('the sidebar comes back when hiding it fails', hideSteps.endsWith('controlOverlay capture-hide,controlOverlay capture-show'), hideSteps);
+await panel.evaluate(() => window.restore());
+
 for (const [pauseAfter, expected] of [
   ['collectDesignSignals', 'collectDesignSignals'],
   ['controlOverlay capture-hide', 'collectDesignSignals,controlOverlay capture-hide,controlOverlay capture-show'],
@@ -165,6 +191,24 @@ const nestLate = async (page, again) => {
 turn = await ask('/top?frame=/ready', { after: { file: nestLate } });
 ok('a nested frame that appears just before the articles are read is read in full', files === 2 && turn.sent.includes('INNERMOST part 11'), show(turn));
 
+const reload = (path) => async (page) => {
+  await page.evaluate((src) => { document.getElementById('inner').src = src; }, path);
+  await page.waitForFunction(() => document.getElementById('inner').contentDocument?.body?.textContent.includes('EARLY'), null, { polling: 10 });
+};
+let articles = 0;
+const reloadAfterArticles = async (page, again) => {
+  articles += 1;
+  await (articles === 2 ? reload('/replies')(page) : again());
+};
+turn = await ask('/top?frame=/ready', { after: { readArticle: reloadAfterArticles } });
+ok('comments of a frame that reloads after its article was read are opened and read', turn.sent.includes('REPLY number 3') && !turn.sent.includes(NOTE), show(turn));
+
+turn = await ask('/top?frame=/ready', { after: { collectPageExtras: reload('/rows') } });
+ok('a long list of a frame that reloads before lists are read is read in full', turn.sent.includes('ROW-49') && !turn.sent.includes(NOTE), show(turn));
+
+turn = await ask('/late-top?frame=/slow?ms=1600');
+ok('a slow page leaves its frames their own time to load', turn.sent.includes('LATE part 11') && !turn.sent.includes(NOTE), show(turn));
+
 const addStuckFrame = (page) => page.evaluate(() => {
   const frame = document.createElement('iframe');
   frame.src = '/slow';
@@ -194,26 +238,20 @@ ok('a frame that never finishes does not hold a skill', turn.took < 9000 && turn
 
 ok('the chat says that only a part of the page was read', turn.notes.includes('Shell · chỉ đọc được một phần'), turn.notes);
 
-turn = await ask(`/top?frame=${encodeURIComponent(`${other}/busy`)}`);
-ok('a frame whose scripts never yield does not hold the question', turn.took < 13000 && turn.sent.includes('SHELL part 11') && turn.sent.includes(NOTE), show(turn));
-
 turn = await ask('/top?frame=/slow', { after: { readArticle: (page) => { setTimeout(() => page.evaluate(() => document.getElementById('inner').remove()), 300); } } });
 ok('a frame removed while it loads ends the wait', turn.took < 9000 && turn.sent.includes('SHELL part 11'), show(turn));
 
 turn = await ask('/top', { after: { readArticle: (page) => page.goto(`${base}/slow`, { waitUntil: 'commit' }) } });
 ok('a tab that navigates midway to a page that never loads does not hold the question', turn.took < 9000 && turn.sent.includes('EARLY part 11') && !turn.sent.includes('SHELL part 0'), show(turn));
 
-turn = await ask('/top', { after: { readArticle: (page) => { page.evaluate(() => { const end = Date.now() + 20000; while (Date.now() < end); }).catch(() => {}); } } });
-ok('a page that freezes midway sends the article read before', turn.took < 15000 && turn.sent.includes('SHELL part 11'), show(turn));
-
 turn = await ask('/slow');
 ok('a page that never finishes loading is read as far as it has arrived', turn.took < 13000 && turn.sent.includes('EARLY part 11') && turn.sent.includes(NOTE), show(turn));
 
 const freeze = (page) => {
-  page.evaluate(() => { const end = Date.now() + 40000; while (Date.now() < end); }).catch(() => {});
+  page.evaluate(() => { const end = Date.now() + 17000; while (Date.now() < end); }).catch(() => {});
 };
-turn = await ask('/top', { prepare: freeze, limit: 30000 });
-ok('a page that is frozen from the start is left out, and the chat says so', turn.sent.length > 0 && !turn.sent.includes('SHELL') && turn.notes.includes('không phản hồi'), show(turn));
+turn = await ask('/top?frame=/ready', { after: { readArticle: freeze }, limit: 40000 });
+ok('a page that is busy for long is read in full once it answers', turn.sent.includes('SHELL part 11') && turn.sent.includes('READY part 11'), show(turn));
 
 turn = await ask('/reviews?n=60', { stopAfter: 1000 });
 ok('Stop while comments are expanded runs no further script in the page', turn.stopped < 1000 && turn.scripts.at(-1) === 'expandHiddenComments', show(turn));
@@ -221,6 +259,7 @@ ok('Stop while comments are expanded runs no further script in the page', turn.s
 for (const [label, path, options] of [
   ['the page itself loads', '/slow', { stopAfter: 1000 }],
   ['a frame loads', '/top?frame=/slow', { stopAfter: 1000 }],
+  ['the page is frozen', '/top', { stopAfter: 1000, prepare: freeze }],
   ['a skill reads the page', '/top?frame=/slow', { stopAfter: 1000, skill: true }],
 ]) {
   turn = await ask(path, options);

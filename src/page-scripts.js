@@ -5,6 +5,14 @@ import { collectPageExtras, fetchPageResource } from './page-extras.js';
 import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 
 /**
+ * Answer from the page; injected without injectImmediately, it answers once the document is parsed.
+ * @returns {boolean}
+ */
+export function isLoaded () {
+  return true;
+}
+
+/**
  * List the tools the page registered with WebMCP, read in the page's own world.
  * @returns {Promise<Array<{ name: string, description: string, inputSchema: object | string }>>}
  */
@@ -64,6 +72,7 @@ export const PAGE_SCRIPTS = Object.freeze({
   expandHiddenComments,
   expandTruncatedText,
   fetchPageResource,
+  isLoaded,
   readArticle,
   readPageTools,
   readYouTubeComments,
