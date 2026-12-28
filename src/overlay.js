@@ -223,6 +223,9 @@ export async function controlOverlay (action, tabId, token) {
       host.toggleAttribute('data-instant', instant);
       if (open) {
         await Promise.all([loaded, settled]);
+        if (handshakeFailed) {
+          startHandshake();
+        }
         keepInside();
         await nextFrame();
         host.setAttribute('data-open', '');
@@ -313,12 +316,14 @@ export async function controlOverlay (action, tabId, token) {
     let channels = [];
     let hostChannel = null;
     let handshake = 0;
+    let handshakeFailed = false;
     const listen = (channel) => (event) => {
       if (!alive()) {
         return;
       }
       if (event.data?.type === 'margin:port-ack') {
         clearInterval(handshake);
+        handshakeFailed = false;
         channels.filter((other) => other !== channel).forEach((other) => other.port1.close());
         channels = [channel];
         hostChannel = channel;
@@ -354,7 +359,8 @@ export async function controlOverlay (action, tabId, token) {
       frame.contentWindow?.postMessage({ type: 'margin:port', token }, new URL(frame.src).origin, [channel.port2]);
     };
     // The panel may still be starting when the frame loads, so the port is offered again until the panel confirms it.
-    frame.addEventListener('load', () => {
+    const startHandshake = () => {
+      handshakeFailed = false;
       clearInterval(handshake);
       channels.forEach((channel) => channel.port1.close());
       channels = [];
@@ -365,11 +371,13 @@ export async function controlOverlay (action, tabId, token) {
         tries += 1;
         if (tries > HANDSHAKE_TRIES) {
           clearInterval(handshake);
+          handshakeFailed = true;
         } else {
           offerPort();
         }
       }, HANDSHAKE_MS);
-    });
+    };
+    frame.addEventListener('load', startHandshake);
 
     return {
       isOpen: () => host.hasAttribute('data-open'),
