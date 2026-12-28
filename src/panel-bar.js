@@ -48,10 +48,12 @@ export async function runSkill (skill, note = '', items = []) {
 
   let material;
   try {
-    material = await gatherMaterial(skill.needs);
+    material = await gatherMaterial(skill.needs, controller.signal);
   } catch (error) {
     status.remove();
-    if (!controller.signal.aborted && questionElement.isConnected) {
+    if (controller.signal.aborted && questionElement.isConnected) {
+      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+    } else if (questionElement.isConnected) {
       showError(describeError(error), { detail: error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error), action: permissionAction(error), retry: () => runExclusive(() => runSkill(skill, note, items)) });
     }
     endRequest(controller);

@@ -1,0 +1,162 @@
+import { createServer } from 'node:http';
+import { ext, ok, setup } from '../harness.mjs';
+
+const { context, sw, server, chats } = await setup();
+const words = (name, count = 12) => Array.from({ length: count }, (_, i) => `<p>${name} part ${i}: the committee compared three routes and will vote in spring.</p>`).join('');
+const shell = (src) => `<title>Shell</title><article><h1>Shell</h1>${words('SHELL')}</article>${src ? `<iframe id="inner" src="${src}" width="500" height="400"></iframe>` : ''}`;
+const web = createServer((req, res) => {
+  const { pathname, searchParams } = new URL(req.url, 'http://x');
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  if (pathname === '/ready') {
+    res.end(`<!doctype html><title>Ready</title>${words('READY')}`);
+  } else if (pathname === '/slow') {
+    res.write(`<!doctype html><title>Slow</title>${words('EARLY')}`);
+    if (searchParams.has('ms')) {
+      setTimeout(() => res.end(words('LATE')), Number(searchParams.get('ms')));
+    }
+  } else if (pathname === '/nested') {
+    res.write(`<!doctype html><title>Nested</title>${words('NESTED', 6)}`);
+    setTimeout(() => res.end(words('INNERMOST')), 800);
+  } else if (pathname === '/busy') {
+    res.end(`<!doctype html><title>Busy</title>${words('BUSY')}<script>setTimeout(() => { const end = Date.now() + 20000; while (Date.now() < end); }, 200)</script>`);
+  } else {
+    res.end(`<!doctype html>${shell(searchParams.get('frame'))}`);
+  }
+});
+await new Promise((resolve) => web.listen(0, resolve));
+const base = `http://127.0.0.1:${web.address().port}`;
+const other = `http://localhost:${web.address().port}`;
+const isIdle = () => !document.body.classList.contains('busy');
+
+/**
+ * Ask about a page from a panel in a tab of its own, or press Stop after a while, running `after` steps once the named script has answered.
+ * The list of attachments that follows the read has its own suite, attach-slow-frame, so its scripts answer nothing here.
+ * @param {string} path
+ * @param {{ after?: Record<string, Function>, stopAfter?: number, skill?: boolean }} [options]
+ * @returns {Promise<{ sent: string, took: number, stopped: number, notes: string }>}
+ */
+async function ask (path, { after = {}, stopAfter = 0, skill = false } = {}) {
+  const page = await context.newPage();
+  const url = `${base}${path}`;
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.waitForTimeout(700);
+  const tabId = await sw.evaluate(async (target) => (await chrome.tabs.query({})).find((tab) => (tab.url || tab.pendingUrl) === target).id, url);
+  const panel = await context.newPage();
+  const pending = { ...after };
+  await panel.exposeFunction('afterScript', async (name) => {
+    const step = pending[name];
+    delete pending[name];
+    await step?.(page, () => { pending[name] = step; });
+  });
+  await panel.goto(`chrome-extension://${ext}/panel.html?source=${tabId}`);
+  await panel.waitForSelector('.preset');
+  await panel.evaluate(() => {
+    const run = chrome.scripting.executeScript.bind(chrome.scripting);
+    chrome.scripting.executeScript = async (injection) => {
+      if (document.querySelector('.message.assistant')) {
+        return [];
+      }
+      const results = await run(injection);
+      await window.afterScript(injection.func?.name ?? 'file');
+
+      return results;
+    };
+  });
+  const before = chats().length;
+  const startedAt = Date.now();
+  if (skill) {
+    await panel.click('.preset:has-text("Tóm tắt")');
+  } else {
+    await panel.fill('#prompt', 'Summarize this page');
+    await panel.press('#prompt', 'Enter');
+  }
+  let stopped = Infinity;
+  if (stopAfter) {
+    await panel.waitForTimeout(stopAfter);
+    const stopAt = Date.now();
+    await panel.click('#send');
+    stopped = await panel.waitForFunction(isIdle, null, { timeout: 4000 }).then(() => Date.now() - stopAt, () => Infinity);
+    await panel.waitForTimeout(1500);
+  } else {
+    while (chats().length === before && Date.now() - startedAt < 25000) {
+      await panel.waitForTimeout(50);
+    }
+  }
+  const answer = {
+    sent: chats().length > before ? JSON.stringify(chats().at(-1).json.messages) : '',
+    took: Date.now() - startedAt,
+    stopped,
+    notes: await panel.$$eval('.message', (list) => list.map((item) => `${item.className}: ${item.textContent}`).join(' | ')),
+  };
+  await panel.close();
+  await page.close().catch(() => {});
+
+  return answer;
+}
+const show = ({ sent, ...rest }) => JSON.stringify({ sent: sent.length, ...rest }).slice(0, 300);
+const NOTE = 'still loading';
+
+let turn = await ask('/top?frame=/ready');
+ok('a ready frame is read in full, with no note', turn.sent.includes('SHELL part 11') && turn.sent.includes('READY part 11') && !turn.sent.includes(NOTE), show(turn));
+
+turn = await ask('/top?frame=/slow?ms=1500');
+ok('a frame that loads within the limit is read in full, with no note', turn.sent.includes('LATE part 11') && !turn.sent.includes(NOTE), show(turn));
+
+const nest = (page) => page.evaluate(() => {
+  const frame = document.createElement('iframe');
+  Object.assign(frame, { src: '/nested', width: 500, height: 400 });
+  document.getElementById('inner').contentDocument.body.append(frame);
+
+  return new Promise((resolve) => {
+    const check = () => (frame.contentDocument?.body?.textContent.includes('NESTED') ? resolve() : setTimeout(check, 10));
+    check();
+  });
+});
+turn = await ask('/top?frame=/ready', { after: { expandTruncatedText: nest } });
+ok('a nested frame that appears while the page is read is read in full', turn.sent.includes('INNERMOST part 11') && turn.sent.includes('READY part 11') && !turn.sent.includes(NOTE), show(turn));
+
+let files = 0;
+const nestLate = async (page, again) => {
+  files += 1;
+  await (files === 2 ? nest(page) : again());
+};
+turn = await ask('/top?frame=/ready', { after: { file: nestLate } });
+ok('a nested frame that appears just before the articles are read is read in full', files === 2 && turn.sent.includes('INNERMOST part 11'), show(turn));
+
+turn = await ask('/top?frame=/slow?ms=16000');
+ok('a slower frame gives what has arrived, and the model is told', turn.took < 9000 && turn.sent.includes('SHELL part 11') && turn.sent.includes('EARLY part 11') && turn.sent.includes(NOTE), show(turn));
+
+turn = await ask('/top?frame=/slow');
+ok('a frame that never finishes does not hold the question', turn.took < 9000 && turn.sent.includes('SHELL part 11') && turn.sent.includes(NOTE), show(turn));
+
+turn = await ask('/top?frame=/slow', { skill: true });
+ok('a frame that never finishes does not hold a skill', turn.took < 9000 && turn.sent.includes('SHELL part 11'), show(turn));
+
+turn = await ask(`/top?frame=${encodeURIComponent(`${other}/busy`)}`);
+ok('a frame whose scripts never yield does not hold the question', turn.took < 13000 && turn.sent.includes('SHELL part 11') && turn.sent.includes(NOTE), show(turn));
+
+turn = await ask('/top?frame=/slow', { after: { readArticle: (page) => { setTimeout(() => page.evaluate(() => document.getElementById('inner').remove()), 300); } } });
+ok('a frame removed while it loads ends the wait', turn.took < 9000 && turn.sent.includes('SHELL part 11'), show(turn));
+
+turn = await ask('/top', { after: { readArticle: (page) => page.goto(`${base}/slow`, { waitUntil: 'commit' }) } });
+ok('a tab that navigates midway to a page that never loads does not hold the question', turn.took < 9000 && turn.sent.includes('EARLY part 11') && !turn.sent.includes('SHELL part 0'), show(turn));
+
+turn = await ask('/top', { after: { readArticle: (page) => { page.evaluate(() => { const end = Date.now() + 20000; while (Date.now() < end); }).catch(() => {}); } } });
+ok('a page that freezes midway sends the article read before', turn.took < 15000 && turn.sent.includes('SHELL part 11'), show(turn));
+
+turn = await ask('/slow');
+ok('a page that never finishes loading is read as far as it has arrived', turn.took < 13000 && turn.sent.includes('EARLY part 11') && turn.sent.includes(NOTE), show(turn));
+
+for (const [label, path, options] of [
+  ['the page itself loads', '/slow', { stopAfter: 1000 }],
+  ['a frame loads', '/top?frame=/slow', { stopAfter: 1000 }],
+  ['a skill reads the page', '/top?frame=/slow', { stopAfter: 1000, skill: true }],
+]) {
+  turn = await ask(path, options);
+  ok(`Stop while ${label} ends the turn at once and sends nothing`, turn.stopped < 1000 && !turn.sent && turn.notes.includes('message meta'), show(turn));
+}
+
+await context.close();
+server.close();
+web.closeAllConnections();
+web.close();

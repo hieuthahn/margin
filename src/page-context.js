@@ -14,8 +14,13 @@ import { collectVirtualLists } from './page-lists.js';
 import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 import { formatPageExtras } from './page-sections.js';
 import { readYouTubeComments } from './youtube-comments.js';
+import { untilStopped } from './until-stopped.js';
 
 const MAX_BODY_CHARS = 600000;
+const TOP_FRAME_MS = 5000;
+const INNER_FRAMES_MS = 2000;
+const FROZEN_FRAME_MS = 2000;
+const FRAMES_READ_MS = 20000;
 
 /**
  * Return the tab the panel reads: the one it was opened from, else the active tab of its window.
@@ -34,14 +39,28 @@ export async function getActiveTab () {
 }
 
 /**
+ * Wait for work no longer than a limit.
+ * @template T
+ * @param {Promise<T>} work
+ * @param {number} limitMs
+ * @returns {Promise<T | undefined>} undefined when the time ran out
+ */
+function within (work, limitMs) {
+  const late = Promise.withResolvers();
+  const timer = setTimeout(late.resolve, limitMs);
+
+  return Promise.race([work, late.promise]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Run a self-contained function in the tab and return its result.
  * @param {number} tabId
  * @param {Function} func
- * @param {'MAIN' | 'ISOLATED'} world
+ * @param {{ world?: 'MAIN' | 'ISOLATED', injectImmediately?: boolean }} [options] without injectImmediately the function waits until the page is parsed
  * @returns {Promise<any>}
  */
-async function runInTab (tabId, func, world = 'ISOLATED') {
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func, world });
+async function runInTab (tabId, func, options = {}) {
+  const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func, ...options });
 
   return injection?.result;
 }
@@ -65,12 +84,12 @@ function capBody (body) {
  * @returns {Promise<object>}
  */
 async function readYouTube (tab) {
-  const video = await runInTab(tab.id, readYouTubeFromPlayer, 'MAIN');
+  const video = await runInTab(tab.id, readYouTubeFromPlayer, { world: 'MAIN' });
   let transcript = video?.transcript;
   let source = video?.source ?? 'none';
 
   if (!transcript) {
-    transcript = await runInTab(tab.id, readYouTubeFromTranscriptPanel, 'MAIN');
+    transcript = await runInTab(tab.id, readYouTubeFromTranscriptPanel, { world: 'MAIN' });
     source = transcript ? 'transcript-panel' : `${source}, transcript-panel-empty`;
   }
   if (!transcript) {
@@ -93,12 +112,18 @@ async function readYouTube (tab) {
 
 /**
  * Read a regular page as article material plus what Readability drops, preferring the user's selection.
+ * A frame still loading after the limit is read as far as it has arrived, so it never holds the question.
  * @param {chrome.tabs.Tab} tab
+ * @param {AbortSignal} [signal]
  * @returns {Promise<object>}
  */
-async function readPage (tab) {
-  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['readability.js'] });
-  const article = await runInTab(tab.id, readArticle);
+async function readPage (tab, signal) {
+  const helper = { target: { tabId: tab.id }, files: ['readability.js'] };
+  const isParsed = Boolean(await within(chrome.scripting.executeScript(helper), TOP_FRAME_MS));
+  if (!isParsed) {
+    await chrome.scripting.executeScript({ ...helper, injectImmediately: true });
+  }
+  const article = await runInTab(tab.id, readArticle, { injectImmediately: true });
   if (article.selection.length > 40) {
     return { kind: 'selection', title: article.title, url: tab.url, source: 'selection', ...capBody(article.selection) };
   }
@@ -106,17 +131,21 @@ async function readPage (tab) {
   if (exported) {
     return { kind: 'article', title: article.title, url: tab.url, ...exported };
   }
-  const opened = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: expandTruncatedText })
+  signal?.throwIfAborted();
+  const opening = chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: expandTruncatedText, injectImmediately: !isParsed })
     .then((results) => results.reduce((sum, injection) => sum + (injection.result ?? 0), 0))
     .catch(() => 0);
-  const frames = (await readFrames(tab.id)).filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
+  const opened = await within(opening, INNER_FRAMES_MS);
+  const rushed = !isParsed || opened === undefined;
+  signal?.throwIfAborted();
+  const frames = (await readFrames(tab.id, rushed)).filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
   const top = frames.find((frame) => frame.frameId === 0)?.article ?? article;
   const framed = largestFrame(frames, top.text.length);
   const text = framed?.article.text ?? top.text;
   const byline = framed ? framed.article.byline : top.byline;
-  const expanded = opened + frames.reduce((sum, frame) => sum + frame.expanded, 0);
+  const expanded = (opened ?? 0) + frames.reduce((sum, frame) => sum + frame.expanded, 0);
   const sections = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
-  const extras = [expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
+  const extras = [rushed ? '(This page or a frame in it was still loading, so some of its text may be missing or cut.)' : '', expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
   const main = byline ? `Byline: ${byline}\n\n${text}` : text;
   const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);
   const cut = main.length > mainBudget;
@@ -149,18 +178,35 @@ async function readGoogleExport (tab) {
 }
 
 /**
+ * Add the article reader to every targeted frame once each is parsed, or as they are when that takes too long.
+ * @param {chrome.scripting.InjectionTarget} target
+ * @param {boolean} rushed whether the frames already used up the time to load
+ * @returns {Promise<void>}
+ */
+async function addReader (target, rushed) {
+  const helper = { target, files: ['readability.js'] };
+  const isAdded = !rushed && await within(chrome.scripting.executeScript(helper), INNER_FRAMES_MS);
+  if (!isAdded && !await within(chrome.scripting.executeScript({ ...helper, injectImmediately: true }), FROZEN_FRAME_MS)) {
+    throw new Error('A frame of the page is frozen.');
+  }
+}
+
+/**
  * Read every frame's article and extras, falling back to the top frame alone when frames refuse injection.
  * @param {number} tabId
+ * @param {boolean} rushed whether the frames already used up the time to load
  * @returns {Promise<Array<{ frameId: number, article: object | null, extras: object | null, expanded: number }>>}
  */
-async function readFrames (tabId) {
+async function readFrames (tabId, rushed) {
   const run = async (allFrames) => {
     const target = { tabId, allFrames };
-    await chrome.scripting.executeScript({ target, files: ['readability.js'] });
-    const articles = await chrome.scripting.executeScript({ target, func: readArticle });
-    const expansions = await chrome.scripting.executeScript({ target, func: expandHiddenComments }).catch(() => []);
-    const extras = await chrome.scripting.executeScript({ target, func: collectPageExtras });
-    const lists = await chrome.scripting.executeScript({ target, func: collectVirtualLists }).catch(() => []);
+    const inEach = (func) => chrome.scripting.executeScript({ target, func, injectImmediately: true });
+    await addReader(target, rushed);
+    const articles = await (rushed ? inEach(readArticle) : chrome.scripting.executeScript({ target, func: readArticle }));
+    const expansions = await inEach(expandHiddenComments).catch(() => []);
+    const parsed = rushed ? undefined : await within(chrome.scripting.executeScript({ target, func: collectPageExtras }), INNER_FRAMES_MS);
+    const extras = parsed ?? await inEach(collectPageExtras);
+    const lists = await inEach(collectVirtualLists).catch(() => []);
     const listsByFrame = new Map(lists.map((injection) => [injection.frameId, injection.result ?? []]));
     const extrasByFrame = new Map(extras.map((injection) => [injection.frameId, injection.result && { ...injection.result, lists: listsByFrame.get(injection.frameId) ?? [] }]));
     const expandedByFrame = new Map(expansions.map((injection) => [injection.frameId, injection.result?.clicked ?? 0]));
@@ -169,10 +215,11 @@ async function readFrames (tabId) {
       .map((injection) => ({ frameId: injection.frameId, article: injection.result ?? null, extras: extrasByFrame.get(injection.frameId) ?? null, expanded: expandedByFrame.get(injection.frameId) ?? 0 }))
       .sort((left, right) => left.frameId - right.frameId);
   };
+  const read = async (allFrames) => await within(run(allFrames), FRAMES_READ_MS) ?? Promise.reject(new Error('The page is frozen.'));
   try {
-    return await run(true);
+    return await read(true);
   } catch {
-    return run(false).catch(() => []);
+    return read(false).catch(() => []);
   }
 }
 
@@ -260,20 +307,31 @@ export async function readTabMaterial (tab) {
 }
 
 /**
- * Gather the page material a skill needs from the active tab.
+ * Read the active tab the way a skill or question needs it.
  * @param {'page' | 'page-screenshot' | 'design'} needs
+ * @param {AbortSignal} signal
  * @returns {Promise<object>}
  */
-export async function gatherMaterial (needs = 'page') {
+async function readMaterial (needs, signal) {
   const tab = await getActiveTab();
 
   return withSiteAccess(tab.url, async () => {
     if (needs === 'design') {
       return readDesign(tab);
     }
-    const material = /^https:\/\/(www\.|m\.)?youtube\.com\/(watch|live\/|shorts\/)/.test(tab.url) ? await readYouTube(tab) : await readPage(tab);
+    const material = /^https:\/\/(www\.|m\.)?youtube\.com\/(watch|live\/|shorts\/)/.test(tab.url) ? await readYouTube(tab) : await readPage(tab, signal);
     const screenshot = needs === 'page-screenshot' ? await captureIfAllowed(tab) : null;
 
     return screenshot ? { ...material, screenshotBase64: screenshot.split(',')[1] } : material;
   });
+}
+
+/**
+ * Gather the page material a skill or question needs from the active tab, rejecting the moment the user stops.
+ * @param {'page' | 'page-screenshot' | 'design'} needs
+ * @param {AbortSignal} signal
+ * @returns {Promise<object>}
+ */
+export function gatherMaterial (needs, signal) {
+  return untilStopped(readMaterial(needs, signal), signal);
 }
