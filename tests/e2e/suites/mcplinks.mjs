@@ -127,6 +127,35 @@ ok('a read that reconnects does not cut another one in flight', quick.includes('
 answerAgain();
 await session.close();
 
+for (const [kind, choose] of [['read', asRead], ['action', asAction]]) {
+  await choose();
+  session = await open();
+  state.reply = 'cut';
+  calls = 0;
+  count = handshakes();
+  const startedAt = Date.now();
+  const lost = await callFirst(session);
+  const took = Date.now() - startedAt;
+  ok(`a cut stream fails a kept ${kind} call at once and does not repeat it`, calls === 1 && took < 1000 && lost.includes('closed the connection before it answered'), `${calls} calls, ${took} ms, ${lost}`);
+  state.reply = 'json';
+  const after = await callFirst(session);
+  await session.close();
+  ok(`the connection still works after a cut ${kind} call`, after.includes('link answered') && handshakes() === count, after);
+}
+await asRead();
+session = await open();
+state.reply = 'cut';
+const ranBefore = state.ran.length;
+const lone = callFirst(session);
+while (state.ran.length === ranBefore) {
+  await wait(1);
+}
+state.reply = 'json';
+count = handshakes();
+const others = await Promise.all(Array.from({ length: 5 }, () => callFirst(session)));
+ok('a cut read leaves the reads beside it alone', (await lone).includes('closed the connection') && others.every((text) => text.includes('link answered')) && handshakes() === count, others.join());
+await session.close();
+
 pass(FIVE_MINUTES);
 ok('five idle minutes close the connection', await connectsAgain());
 
