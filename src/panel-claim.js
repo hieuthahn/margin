@@ -9,7 +9,7 @@ import { clearQueue, renderQueue, syncOnboardingLock } from './panel-session.js'
 import { t } from './i18n.js';
 import { state } from './panel-state.js';
 
-const WRITE_CONTROLS = '.reply-rate, .quick-action, .suggestion, .user-retry, .user-edit, .task-check';
+const WRITE_CONTROLS = '.reply-rate, .quick-action, .suggestion, .user-retry, .user-edit, .assistant .task-check';
 const leaving = new Set();
 let yieldWanted = null;
 let yieldRequester = null;

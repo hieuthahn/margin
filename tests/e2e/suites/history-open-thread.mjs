@@ -1,12 +1,13 @@
 import { setup, ok, panelUrl, reloadPanel } from '../harness.mjs';
 import { seed } from '../history-seed.mjs';
-import { BROKEN_MARKDOWN, longMessages, richMessages, storedChat } from '../history-rich-chat.mjs';
+import { BROKEN_MARKDOWN, longMessages, richMessages, sentMarkdown, storedChat } from '../history-rich-chat.mjs';
 
 const LONG = 200;
 const { context, sw, page, panel, server, port } = await setup();
 await seed(sw, [
   storedChat('rich', richMessages),
   storedChat('long', longMessages(LONG)),
+  storedChat('sent', sentMarkdown),
   storedChat('empty', []),
   storedChat('broken-user', [['user', BROKEN_MARKDOWN], ['assistant', 'After the broken question']]),
   storedChat('broken-reply', [['user', 'Before'], ['assistant', 'Good reply'], ['user', 'Asked'], ['assistant', BROKEN_MARKDOWN]]),
@@ -85,6 +86,39 @@ await other.waitForFunction(() => document.getElementById('readonly-bar').hidden
 ok('continuing here enables every control again', seen.writers > 0 && seen.disabled === 0 && !seen.inert, detail);
 await extra.close();
 await page.bringToFront();
+
+const sentLook = () => panel.evaluate(() => {
+  const users = [...document.querySelectorAll('#thread > .message.user')];
+  const inUsers = (selector) => users.flatMap((message) => [...message.querySelectorAll(selector)]);
+
+  return {
+    drawn: inUsers('.diagram, .diagram-skeleton, .diagram-failed').length,
+    code: inUsers('.code-block[data-language="mermaid"]').map((block) => block.checkVisibility()).join(' '),
+    replyDiagrams: document.querySelectorAll('.message.assistant .diagram svg').length,
+    sentBoxes: inUsers('.task-check').map((box) => box.disabled).join(' '),
+    replyBoxes: [...document.querySelectorAll('.message.assistant .task-check')].map((box) => box.disabled).join(' '),
+  };
+});
+const checkSent = async (path) => {
+  await panel.waitForSelector('.message.assistant .diagram svg', { timeout: 20000 });
+  await panel.waitForTimeout(600);
+  const sent = await sentLook();
+  const shown = JSON.stringify(sent);
+  ok(`${path}: Mermaid the user sent stays visible code, and the reply's is drawn`, sent.drawn === 0 && sent.code === 'true true' && sent.replyDiagrams === 1, shown);
+  ok(`${path}: a task box the user sent stays disabled, and the reply's can be ticked`, sent.sentBoxes === 'true true' && sent.replyBoxes === 'false', shown);
+};
+await openRow(panel, 'sent');
+await chatShown(panel, sentMarkdown.length);
+await checkSent('opened from History');
+await sw.evaluate(async () => {
+  const { conversations } = await chrome.storage.local.get('conversations');
+  const stored = conversations.find((entry) => entry.id === 'sent');
+  stored.updatedAt = Date.now();
+  stored.messages.push({ id: 'sent-more', role: 'assistant', text: 'Saved by another surface' });
+  await chrome.storage.local.set({ conversations });
+});
+await chatShown(panel, sentMarkdown.length + 1);
+await checkSent('redrawn from storage');
 
 await openRow(panel, 'empty');
 await panel.waitForFunction(() => !document.getElementById('chat-view').hidden);

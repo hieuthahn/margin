@@ -26,4 +26,11 @@ export const richMessages = [
   ['assistant', `${'A long paragraph that wraps in the panel. '.repeat(30)}\n\n${Array.from({ length: 30 }, (_, line) => `${line + 1}. Point`).join('\n')}`, { provider: 'DeepSeek · m-a', suggestions: ['Next one?', 'Another?'] }],
 ];
 
+export const sentMarkdown = [
+  ['user', '```mermaid\nflowchart TD\n  A[Mine] --> B[End]\n```\n\n```mermaid\nnot a diagram ((\n```\n'],
+  ['assistant', '```mermaid\nflowchart TD\n  A[Start] --> B[End]\n```\n\n- [ ] reply task\n'],
+  ['user', '- [ ] milk\n- [x] bread'],
+  ['assistant', 'Noted'],
+];
+
 export const longMessages = (count) => Array.from({ length: count }, (_, index) => (index % 2 ? ['assistant', `Reply ${index}\n\n- [ ] task`] : ['user', `Question **${index}**`]));

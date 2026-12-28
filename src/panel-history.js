@@ -242,7 +242,9 @@ export async function renderConversationThread (conversation) {
     thread.append(messages);
     applyReadOnly();
   }
-  renderDiagrams(thread).catch(() => {});
+  for (const reply of thread.querySelectorAll('.message.assistant')) {
+    renderDiagrams(reply).catch(() => {});
+  }
   followBottom();
   renderUsage();
 }
