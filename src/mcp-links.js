@@ -104,10 +104,10 @@ async function connectLink (key, open, { signal, timeout, onKept }) {
  * Hold a link to a server and list its tools now, connecting again when the kept link no longer works.
  * @param {string} key
  * @param {OpenClient} open
- * @param {{ signal: AbortSignal, timeout: number, onKept: () => void, current?: Link }} options `current` is the link the turn already holds
+ * @param {{ signal: AbortSignal, timeout: number, onKept: () => void, current?: Link, mayReconnect?: (client: Client, error: Error) => boolean | Promise<boolean> }} options `current` is the link the turn already holds
  * @returns {Promise<OpenedLink>}
  */
-export async function openLink (key, open, { signal, timeout, onKept, current }) {
+export async function openLink (key, open, { signal, timeout, onKept, current, mayReconnect = () => true }) {
   signal.throwIfAborted();
   const link = current ?? links.get(key);
   if (link) {
@@ -119,7 +119,7 @@ export async function openLink (key, open, { signal, timeout, onKept, current })
         dropLink(link);
       }
       releaseLink(link);
-      if (signal.aborted || error.code === 'REQUEST_TIMEOUT') {
+      if (signal.aborted || error.code === 'REQUEST_TIMEOUT' || !await mayReconnect(link.client, error)) {
         throw error;
       }
     }

@@ -1,3 +1,4 @@
+import { failCutRequests } from '../../../src/mcp-stream.js';
 import { ok } from '../harness.mjs';
 import { mcpTool, startMcpServer } from '../mock-mcp-server.mjs';
 
@@ -49,10 +50,18 @@ const pass = (duration) => [...longTimers].filter(({ ms }) => ms <= duration).fo
   timer.work();
 });
 let answerCall = null;
+let answerList = null;
+let transportSignal = null;
 let calls = 0;
 globalThis.fetch = async (input, init) => {
   const message = init?.body && init.method === 'POST' ? JSON.parse(init.body) : {};
   calls += message.method === 'tools/call' ? 1 : 0;
+  if (message.method === 'notifications/initialized') {
+    transportSignal = init.signal;
+  }
+  if (message.method === 'tools/list' && answerList) {
+    return answerList();
+  }
 
   return message.method === 'tools/call' && answerCall ? answerCall(message) : realFetch(input, init);
 };
@@ -105,7 +114,26 @@ for (const [label, answer, lists] of [
   const { text } = await turn();
   ok(`${label} does not repeat a read`, calls === 1 && handshakes() === count && mcp.count('tools/list') === listed + lists && !text.includes('answered'), `${calls} calls, ${mcp.count('tools/list') - listed} lists, ${text}`);
 }
-answerCall = null;
+const badArguments = () => new Response('{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":"Invalid arguments"}}', { status: 400 });
+for (const [label, answer] of [
+  ['an HTTP 502', () => new Response('Bad gateway', { status: 502 })],
+  ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+]) {
+  const failing = await open();
+  answerCall = badArguments;
+  answerList = () => {
+    answerList = null;
+
+    return answer();
+  };
+  calls = 0;
+  const count = handshakes();
+  const text = await callFirst(failing);
+  ok(`${label} from the list after a refused read does not repeat it`, calls === 1 && handshakes() === count && text.includes('Invalid arguments'), `${calls} calls, ${handshakes() - count} handshakes, ${text}`);
+  answerCall = null;
+  await failing.close();
+}
+await turn();
 
 let session = await open();
 state.sessions.clear();
@@ -155,6 +183,32 @@ count = handshakes();
 const others = await Promise.all(Array.from({ length: 5 }, () => callFirst(session)));
 ok('a cut read leaves the reads beside it alone', (await lone).includes('closed the connection') && others.every((text) => text.includes('link answered')) && handshakes() === count, others.join());
 await session.close();
+
+await headers('X-Try: streams');
+state.keepStreams = true;
+for (let i = 0; i < 3; i += 1) {
+  await turn();
+}
+await wait(100);
+ok('no answered request keeps its stream open on a kept connection', state.streams === 0, `${state.streams} streams`);
+state.keepStreams = false;
+
+const tracked = [];
+const failing = failCutRequests({ send: async (message, options) => {
+  tracked.push(options);
+  throw new Error('HTTP 500');
+} });
+await failing.send({ jsonrpc: '2.0', id: 7, method: 'tools/call' }).catch(() => {});
+let replies = 0;
+failing.onmessage = () => { replies += 1; };
+tracked[0].onRequestStreamEnd();
+ok('a request that failed is no longer tracked', replies === 0, `${replies} replies`);
+
+await headers('X-Try: broken list');
+answerList = () => new Response('Broken', { status: 500 });
+const broken = await turn();
+answerList = null;
+ok('a connection whose first tool list fails is closed', broken.text.includes('Broken') && transportSignal.aborted, broken.text);
 
 pass(FIVE_MINUTES);
 ok('five idle minutes close the connection', await connectsAgain());

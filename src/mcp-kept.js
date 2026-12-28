@@ -43,43 +43,7 @@ function onSettingsChanged (changes, area) {
 }
 
 /**
- * Cut a request's HTTP exchange when the client cancels it; the SDK only notifies a 2025 server, and a kept connection stays open.
- * @param {import('@modelcontextprotocol/client').Client} client
- * @returns {import('@modelcontextprotocol/client').Client}
- */
-function cutCancelledRequests (client) {
-  const { transport } = client;
-  const running = new Map();
-  const send = transport.send.bind(transport);
-  const receive = transport.onmessage;
-  transport.onmessage = (message, extra) => {
-    if (message.method === undefined) {
-      running.delete(message.id);
-    }
-    receive(message, extra);
-  };
-  transport.send = (message, options = {}) => {
-    if (message.method === 'notifications/cancelled') {
-      running.get(message.params.requestId)?.abort();
-      running.delete(message.params.requestId);
-    }
-    if (message.id === undefined || message.method === undefined || options.requestSignal) {
-      return send(message, options);
-    }
-    const controller = new AbortController();
-    running.set(message.id, controller);
-
-    return send(message, { ...options, requestSignal: controller.signal }).catch((error) => {
-      running.delete(message.id);
-      throw error;
-    });
-  };
-
-  return client;
-}
-
-/**
- * Tell whether the server refused a call with the HTTP status of an unknown session: 404 by the specification, 400 on many servers.
+ * Tell whether the server refused a request with the HTTP status of an unknown session: 404 by the specification, 400 on many servers.
  * @param {import('@modelcontextprotocol/client').Client} client
  * @param {Error} error
  * @returns {Promise<boolean>}
@@ -105,17 +69,17 @@ async function maySignalLostSession (client, error) {
 export async function openKeptServer (server, headerLines, { signal, timeout }) {
   chrome.storage.onChanged.addListener(onSettingsChanged);
   const key = await linkKey(server, headerLines);
-  const open = async (attempt) => cutCancelledRequests(await connect(server, headerLines, attempt));
+  const open = (attempt) => connect(server, headerLines, attempt);
   const options = { signal, timeout, onKept: closeOutdatedLinks };
   let opened = await openLink(key, open, options);
   let refreshing = null;
-  const refresh = async () => {
+  const refresh = async (mayReconnect) => {
     const { link } = opened;
-    opened = await openLink(key, open, { ...options, current: link });
+    opened = await openLink(key, open, { ...options, current: link, mayReconnect });
     releaseLink(link);
   };
-  const refreshOnce = () => {
-    refreshing ??= refresh().finally(() => {
+  const refreshOnce = (mayReconnect) => {
+    refreshing ??= refresh(mayReconnect).finally(() => {
       refreshing = null;
     });
 
@@ -153,7 +117,9 @@ export async function openKeptServer (server, headerLines, { signal, timeout }) 
         if (!await maySignalLostSession(used.link.client, error)) {
           throw error;
         }
-        await refreshOnce();
+        await refreshOnce(maySignalLostSession).catch(() => {
+          throw error;
+        });
         // The old session still answered the list, so the refusal was about this call.
         if (opened.link === used.link) {
           throw error;
