@@ -223,9 +223,6 @@ export async function controlOverlay (action, tabId, token) {
       host.toggleAttribute('data-instant', instant);
       if (open) {
         await Promise.all([loaded, settled]);
-        if (handshakeFailed) {
-          startHandshake();
-        }
         keepInside();
         await nextFrame();
         host.setAttribute('data-open', '');
@@ -317,6 +314,7 @@ export async function controlOverlay (action, tabId, token) {
     let hostChannel = null;
     let handshake = 0;
     let handshakeFailed = false;
+    let frameToken = token;
     const listen = (channel) => (event) => {
       if (!alive()) {
         return;
@@ -356,10 +354,10 @@ export async function controlOverlay (action, tabId, token) {
       const channel = new MessageChannel();
       channel.port1.onmessage = listen(channel);
       channels.push(channel);
-      frame.contentWindow?.postMessage({ type: 'margin:port', token }, new URL(frame.src).origin, [channel.port2]);
+      frame.contentWindow?.postMessage({ type: 'margin:port', token: frameToken }, new URL(frame.src).origin, [channel.port2]);
     };
     // The panel may still be starting when the frame loads, so the port is offered again until the panel confirms it.
-    const startHandshake = () => {
+    frame.addEventListener('load', () => {
       handshakeFailed = false;
       clearInterval(handshake);
       channels.forEach((channel) => channel.port1.close());
@@ -376,11 +374,16 @@ export async function controlOverlay (action, tabId, token) {
           offerPort();
         }
       }, HANDSHAKE_MS);
-    };
-    frame.addEventListener('load', startHandshake);
+    });
 
     return {
       isOpen: () => host.hasAttribute('data-open'),
+      reviveWith: (freshToken) => {
+        if (handshakeFailed) {
+          frameToken = freshToken;
+          frame.src = frame.getAttribute('src');
+        }
+      },
       setOpen,
       setCaptureHidden: async (hidden) => {
         host.toggleAttribute('data-capture', hidden);
@@ -412,6 +415,9 @@ export async function controlOverlay (action, tabId, token) {
     }
   }
   const overlay = globalThis.__marginOverlay;
+  if (['toggle', 'open', 'restore'].includes(action) && !overlay.isOpen()) {
+    overlay.reviveWith(token);
+  }
 
   switch (action) {
     case 'toggle':
