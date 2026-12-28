@@ -108,10 +108,13 @@ await send('stop me');
 while (state.ran.length === ran) {
   await new Promise((resolve) => setTimeout(resolve, 20));
 }
+const cutBefore = state.aborted;
 const stoppedAt = Date.now();
 await panel.click('#send');
 await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 5000 });
 ok('Stop during a call returns at once', Date.now() - stoppedAt < 1000, `${Date.now() - stoppedAt} ms`);
+await new Promise((resolve) => setTimeout(resolve, 300));
+ok('Stop cuts the running call on the server', state.aborted === cutBefore + 1, String(state.aborted - cutBefore));
 state.reply = 'json';
 count = handshakes();
 turn = await ask('after stop');

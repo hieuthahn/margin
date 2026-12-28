@@ -39,6 +39,39 @@ function onSettingsChanged (changes, area) {
 }
 
 /**
+ * Cut a request's HTTP exchange when the client cancels it; the SDK only notifies a 2025 server, and a kept connection stays open.
+ * @param {import('@modelcontextprotocol/client').Client} client
+ * @returns {import('@modelcontextprotocol/client').Client}
+ */
+function cutCancelledRequests (client) {
+  const { transport } = client;
+  const running = new Map();
+  const send = transport.send.bind(transport);
+  const receive = transport.onmessage;
+  transport.onmessage = (message, extra) => {
+    if (message.method === undefined) {
+      running.delete(message.id);
+    }
+    receive(message, extra);
+  };
+  transport.send = (message, options = {}) => {
+    if (message.method === 'notifications/cancelled') {
+      running.get(message.params.requestId)?.abort();
+      running.delete(message.params.requestId);
+    }
+    if (message.id === undefined || message.method === undefined || options.requestSignal) {
+      return send(message, options);
+    }
+    const controller = new AbortController();
+    running.set(message.id, controller);
+
+    return send(message, { ...options, requestSignal: controller.signal });
+  };
+
+  return client;
+}
+
+/**
  * Tell whether the server refused a call because it no longer knows the session, so the tool cannot have run.
  * @param {import('@modelcontextprotocol/client').Client} client
  * @param {Error & { data?: { status?: number } }} error
@@ -63,7 +96,7 @@ function lostSession (client, error) {
 export async function openKeptServer (server, headerLines, { signal, timeout }) {
   chrome.storage.onChanged.addListener(onSettingsChanged);
   const key = await linkKey(server, headerLines);
-  const open = (options) => connect(server, headerLines, { ...options, timeout });
+  const open = async (options) => cutCancelledRequests(await connect(server, headerLines, { ...options, timeout }));
   let opened = await openLink(key, open, { signal, timeout });
   let refreshing = null;
   const refresh = async () => {
