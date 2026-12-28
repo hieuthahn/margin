@@ -54,6 +54,11 @@ turn = await followUp(chat, `${base}/late.txt`);
 ok('a file the frame lists only once it has loaded is read in the same turn', turn.wait < 2500 && turn.result.includes('CONTENT OF /late.txt'), show(turn));
 await close(chat);
 
+chat = await browser.openChat('/top', `${other}/headless`);
+turn = await followUp(chat, `${other}/late.txt`);
+ok('a file of another site\'s frame that had not even answered is read in the same turn', turn.wait < 2500 && turn.result.includes('CONTENT OF /late.txt'), show(turn));
+await close(chat);
+
 chat = await browser.openChat('/top', '/never');
 turn = await followUp(chat, `${base}/unlisted.txt`);
 ok('a frame that never finishes does not hold the question', turn.wait < 2500, show(turn));

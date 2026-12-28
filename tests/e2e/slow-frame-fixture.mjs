@@ -31,6 +31,11 @@ export async function startServer () {
       } else if (pathname === '/plain') {
         res.writeHead(200, HTML);
         res.end('<!doctype html><title>Plain</title><article><h1>Plain</h1><p>Words alone.</p></article>');
+      } else if (pathname === '/headless') {
+        setTimeout(() => {
+          res.writeHead(200, HTML);
+          res.end(`${OPENING}<a href="/late.txt">Late file</a>`);
+        }, state.frameMs);
       } else if (pathname === '/ready') {
         res.writeHead(200, HTML);
         res.end(`${OPENING}<a href="/frame.txt">Frame file</a>`);

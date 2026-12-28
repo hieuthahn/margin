@@ -113,6 +113,17 @@ async function openList (tab, signal) {
   });
 
   /**
+   * Read one frame once it is parsed, and once more when its first document gave way to another meanwhile.
+   * @param {number} frameId
+   * @returns {Promise<void>}
+   */
+  const readParsed = async (frameId) => {
+    const read = () => readFrames(tab.id, { frameIds: [frameId] });
+    const [injection] = await read();
+    add(injection?.result ? [injection] : await read());
+  };
+
+  /**
    * Read frames again once they are parsed, until one brings what is looked for, the time is up or the user stops.
    * @param {Array<number>} frameIds
    * @param {number} timeout
@@ -120,16 +131,19 @@ async function openList (tab, signal) {
    * @returns {Promise<boolean>} true when every frame answered in time
    */
   const readAgain = (frameIds, timeout, isFound) => new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), timeout);
-    const reads = [everyFrame, ...frameIds.map((frameId) => readFrames(tab.id, { frameIds: [frameId] }).then(add))];
-    signal.addEventListener('abort', () => resolve(false), { once: true });
-    for (const read of reads) {
-      read.then(() => isFound() && resolve(true));
-    }
-    Promise.all(reads).then(() => {
+    const giveUp = () => finish(false);
+    const timer = setTimeout(giveUp, timeout);
+    const finish = (isComplete) => {
       clearTimeout(timer);
-      resolve(true);
-    });
+      signal.removeEventListener('abort', giveUp);
+      resolve(isComplete);
+    };
+    signal.addEventListener('abort', giveUp, { once: true });
+    const reads = [everyFrame, ...frameIds.map(readParsed)];
+    for (const read of reads) {
+      read.then(() => isFound() && finish(true));
+    }
+    Promise.all(reads).then(() => finish(true));
   });
 
   await Promise.race([everyFrame, topFrame]);
@@ -143,7 +157,7 @@ async function openList (tab, signal) {
     settle: async (url) => {
       const isReachable = () => Boolean(find(url)) && matchesFrameOrigin(find(url));
       const { origin } = URL.canParse(url) ? new URL(url) : {};
-      const frameIds = [...frames].filter(([, extras]) => origin && extras.origin === origin).map(([frameId]) => frameId);
+      const frameIds = [...frames].filter(([, extras]) => origin && (extras.origin === origin || extras.url === 'about:blank')).map(([frameId]) => frameId);
       if (!isReachable()) {
         deadline ||= Date.now() + LATE_FRAME_MS;
         await readAgain(frameIds, Math.max(READY_FRAME_MS, deadline - Date.now()), isReachable);
