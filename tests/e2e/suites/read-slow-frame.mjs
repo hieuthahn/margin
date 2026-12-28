@@ -224,8 +224,8 @@ for (const step of ['expandTruncatedText', 'expandHiddenComments']) {
   ok(`a frame that appears after ${step} and never finishes costs neither the ready frames nor the time`, turn.took < 9000 && turn.sent.includes('READY part 11') && turn.sent.includes(NOTE), show(turn));
 }
 
-turn = await ask('/reviews?n=700', { limit: 100000 });
-ok('a page that is slow but still works is read in full with its frames, with no note', turn.sent.includes('Model 699') && turn.sent.includes('READY part 11') && !turn.sent.includes(NOTE), show(turn));
+turn = await ask('/reviews?n=60', { after: { expandHiddenComments: () => new Promise((resolve) => { setTimeout(resolve, 21000); }) }, limit: 90000 });
+ok('a page that is slow but still works is read in full with its frames, with no note', turn.took > 21000 && turn.sent.includes('Model 59') && turn.sent.includes('READY part 11') && !turn.sent.includes(NOTE), show(turn));
 
 turn = await ask('/top?frame=/slow?ms=16000');
 ok('a slower frame gives what has arrived, and the model is told', turn.took < 9000 && turn.sent.includes('SHELL part 11') && turn.sent.includes('EARLY part 11') && turn.sent.includes(NOTE), show(turn));
