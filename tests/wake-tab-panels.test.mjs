@@ -136,22 +136,22 @@ test('a wake in Floating mode writes the same options for a panel in any state',
 });
 
 for (const sidebarMode of ['push', 'overlay']) {
-  test(`a wake reads the tabs of each window once in ${sidebarMode} mode`, async (t) => {
+  test(`a wake reads the tabs of each window twice, however many it holds, in ${sidebarMode} mode`, async (t) => {
     const base = sidebarMode === 'push' ? 30 : 33;
     const one = await wake(t, { sidebarMode, tabs: windowOf(base, 100) });
     await one.settle();
     const two = await wake(t, { sidebarMode, tabs: [...windowOf(base + 1, 60), ...windowOf(base + 2, 40)] });
     await two.settle();
-    assert.deepEqual([one.calls.query, one.calls.getContexts, one.calls.getOptions], [2, 1, 100]);
-    assert.deepEqual([two.calls.query, two.calls.getContexts, two.calls.getOptions], [3, 2, 100]);
+    assert.deepEqual([one.calls.query, one.calls.getContexts, one.calls.getOptions], [3, 2, 100]);
+    assert.deepEqual([two.calls.query, two.calls.getContexts, two.calls.getOptions], [5, 4, 100]);
   });
 }
 
-test('a refused open during the wake reads each window once more, not once per tab', async (t) => {
+test('a refused open during the wake reads each window twice more, not once per tab', async (t) => {
   const tabs = windowOf(40, 100);
   const browser = await wake(t, { sidebarMode: 'overlay', tabs, on: (call, count) => call === 'getOptions' && count === 50 && touchPanels() });
   await browser.settle();
-  assert.deepEqual([browser.calls.query, browser.calls.getContexts], [3, 2]);
+  assert.deepEqual([browser.calls.query, browser.calls.getContexts], [5, 4]);
   assert.deepEqual(browser.changes, []);
 });
 
@@ -162,7 +162,7 @@ test('a panel that opens during the wake keeps the active tab of its window off,
   const browser = await wake(t, { tabs: [...first, ...second], on: (call, count) => call === 'getOptions' && count === 2 && open(opened) });
   await browser.settle();
   assert.deepEqual(settled(browser.changes), [[opened.id, true], [second.at(-1).id, true]]);
-  assert.ok(browser.calls.getContexts <= 4, `getContexts ran ${browser.calls.getContexts} times`);
+  assert.ok(browser.calls.getContexts <= 9, `getContexts ran ${browser.calls.getContexts} times`);
 });
 
 test('a panel that closes during the wake frees the active tab of its window', async (t) => {
@@ -181,7 +181,7 @@ test('a panel that closes during the wake frees the active tab of its window', a
   });
   await browser.settle();
   assert.deepEqual(settled(browser.changes), [[tabs.at(-1).id, true]]);
-  assert.ok(browser.calls.getContexts <= 2, `getContexts ran ${browser.calls.getContexts} times`);
+  assert.ok(browser.calls.getContexts <= 4, `getContexts ran ${browser.calls.getContexts} times`);
 });
 
 test('a tab moved to another window during the wake is judged by the window it moved to', async (t) => {
@@ -204,27 +204,60 @@ test('a tab moved to another window during the wake is judged by the window it m
   assert.deepEqual(browser.changes, [[from[2].id, true]]);
 });
 
-test('a panel the browser drops without telling the worker holds its window only until the next tab switch', async (t) => {
+test('a panel the browser drops during the wake without telling the worker frees the active tab at once', async (t) => {
   const tabs = windowOf(80, 40);
-  const active = tabs.at(-1);
   const browser = await wake(t, { tabs, listed: [tabs[3].id], on: (call, count, { listed }) => call === 'getContexts' && count === 1 && listed.clear() });
   await browser.settle();
-  chrome.tabs.onActivated.dispatch({ tabId: active.id, windowId: active.windowId });
-  await browser.settle();
-  assert.equal(browser.changes.findLast(([id]) => id === active.id)?.[1], true);
+  assert.deepEqual(browser.changes, [[tabs.at(-1).id, true]]);
 });
 
-test('an open that expires during the wake holds its window only until the next tab switch', async (t) => {
+test('a panel the browser drops at any moment of the wake never leaves every tab of its window off', async (t) => {
+  let fired = true;
+  for (let at = 1; fired; at += 1) {
+    const tabs = windowOf(1000 + at, 8);
+    let count = 0;
+    fired = false;
+    const browser = await wake(t, {
+      tabs,
+      listed: [tabs[3].id],
+      on: (call, calls, { listed }) => {
+        count += 1;
+        if (count === at) {
+          fired = true;
+          listed.clear();
+        }
+      },
+    });
+    await browser.settle();
+    assert.equal(browser.changes.length > 0, true, `dropped at call ${at}`);
+  }
+});
+
+test('an open that expires during the wake frees the active tab at once', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   const tabs = windowOf(90, 40);
-  const active = tabs.at(-1);
-  noteOpen(tabs[3].id, active.windowId);
+  noteOpen(tabs[3].id, tabs[3].windowId);
   t.mock.timers.tick(2999);
-  const browser = await wake(t, { tabs, on: (call, count) => call === 'getContexts' && count === 1 && t.mock.timers.setTime(1_003_001) });
+  const browser = await wake(t, { tabs, on: (call, count) => call === 'getOptions' && count === 2 && t.mock.timers.setTime(1_003_001) });
   await browser.settle();
-  chrome.tabs.onActivated.dispatch({ tabId: active.id, windowId: active.windowId });
+  assert.deepEqual(browser.changes, [[tabs.at(-1).id, true]]);
+});
+
+test('a tab switch during the wake enables the tab the user switched to, not the one left', async (t) => {
+  const tabs = windowOf(98, 40);
+  const [target, left] = [tabs[3], tabs.at(-1)];
+  const browser = await wake(t, {
+    tabs,
+    on: (call, count) => {
+      if (call === 'getOptions' && count === 2) {
+        left.active = false;
+        target.active = true;
+        chrome.tabs.onActivated.dispatch({ tabId: target.id, windowId: target.windowId });
+      }
+    },
+  });
   await browser.settle();
-  assert.equal(browser.changes.findLast(([id]) => id === active.id)?.[1], true);
+  assert.deepEqual(new Map(browser.changes), new Map([[target.id, true]]));
 });
 
 test('Firefox points its sidebar at every tab without reading panels or tabs', async (t) => {
