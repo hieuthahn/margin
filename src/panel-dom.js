@@ -26,6 +26,13 @@ if (framed) {
     }
   });
 }
+
+/**
+ * Tell whether the panel may move the focus to itself, which inside a web page would take it from what the user is doing there.
+ * @returns {boolean}
+ */
+export const mayTakeFocus = () => !embedded || document.hasFocus();
+
 const frameTab = Number(panelParams.get('tab'));
 if (framed) {
   // A page can read the address of a frame it navigates away from, so the token comes in a message only this origin receives.

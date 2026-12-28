@@ -5,7 +5,7 @@ import { appendToComposer, attachUserActions } from './panel-user-actions.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
 import { contextText, imageBlocks, itemSummary, makeItem, withAttachmentText } from './context-items.js';
-import { chatBack, chatView, contextItems, emptyHint, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
+import { chatBack, chatView, contextItems, emptyHint, historySearch, historyToggle, historyView, itemsOfMessage, jumpButton, loadMarkdown, mayTakeFocus, onboardRoot, optionsButton, replyRecords, settingsFrame, settingsView, thread } from './panel-dom.js';
 import { describeActiveTab, wrapPageContent } from './prompts.js';
 import { readActiveTab, runTurn } from './panel-turn.js';
 import { t } from './i18n.js';
@@ -301,6 +301,9 @@ export function showView (view, pane = '', focusTarget = null) {
     openSettingsFrame(pane);
   } else {
     state.onboarding.refresh();
+    if (!mayTakeFocus()) {
+      return;
+    }
     if (focusTarget) {
       focusTarget.focus();
     } else if (isOnboardingLocked()) {
