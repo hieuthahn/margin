@@ -18,6 +18,7 @@ export const EN_ERRORS = Object.freeze({
     'error.insecureWebhook': 'Margin did not send page data to {host}, because http:// shows it to anyone on the network path. Use https://, or a server on this computer.',
     'error.insecureHeaders': 'Margin did not send the headers to {host}, because http:// shows them to anyone on the network path. Use https://, or a server on this computer.',
     'error.builtinMissing': 'This browser has no on-device AI. Use a recent Chrome or connect free Gemini.',
+    'error.pageFrozen': 'This page is not responding, so Margin could not read it.',
     'error.tabAsleep': 'The tab is asleep. Open it once, then try again.',
     'error.retry': 'Try again',
     'error.retrying': 'Trying again…',

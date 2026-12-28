@@ -18,6 +18,7 @@ export const VI_ERRORS = Object.freeze({
     'error.insecureWebhook': 'Margin không gửi dữ liệu trang tới {host} vì http:// để lộ dữ liệu cho bất kỳ ai trên đường truyền. Hãy dùng https://, hoặc một server chạy trên chính máy này.',
     'error.insecureHeaders': 'Margin không gửi header tới {host} vì http:// để lộ header cho bất kỳ ai trên đường truyền. Hãy dùng https://, hoặc một server chạy trên chính máy này.',
     'error.builtinMissing': 'Trình duyệt này chưa có AI trên máy. Dùng Chrome bản mới, hoặc kết nối Gemini miễn phí.',
+    'error.pageFrozen': 'Trang này không phản hồi nên Margin không đọc được.',
     'error.tabAsleep': 'Tab đang ngủ. Mở tab đó một lần rồi thử lại.',
     'error.retry': 'Thử lại',
     'error.retrying': 'Đang thử lại…',
