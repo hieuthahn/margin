@@ -52,6 +52,7 @@ const EXPECTED = Object.freeze({
   bar: 'expects a microphone, and Firefox has no Web Speech recognition',
   polish2: 'expects Chrome\'s shortcut text and page, while Firefox reports Alt+M and Margin records the key itself',
   perms: 'expects no host_permissions, and Firefox\'s getManifest fills in an empty list',
+  'read-slow-frame': 'steps in between two page reads through exposeFunction, which the BiDi layer lacks',
   'native-opt': 'expects identity to be optional, and the Firefox build declares it required',
   e2e: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
   tasks: 'expects a native host error, and the Firefox run withholds nativeMessaging to keep the installed host out',
