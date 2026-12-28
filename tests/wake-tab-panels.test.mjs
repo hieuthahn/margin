@@ -260,6 +260,31 @@ test('a tab switch during the wake enables the tab the user switched to, not the
   assert.deepEqual(new Map(browser.changes), new Map([[target.id, true]]));
 });
 
+test('a panel the browser drops during the wake leaves the hidden panel of the active tab disabled', async (t) => {
+  const tabs = windowOf(200, 8);
+  const active = tabs.at(-1);
+  globalThis.chrome = fake;
+  open(active, false);
+  const browser = await wake(t, { tabs, listed: [tabs[3].id], enabled: [active.id], on: (call, count, { listed }) => call === 'getContexts' && count === 1 && listed.clear() });
+  await browser.settle();
+  assert.deepEqual(browser.changes, [[active.id, false]]);
+});
+
+for (const left of [1, 10]) {
+  test(`a tab switch reads the panels of its window once with ${left} left to disable`, async (t) => {
+    const tabs = windowOf(210 + left, 100);
+    const browser = await wake(t, { tabs, enabled: tabs.slice(0, left - 1).map((tab) => tab.id) });
+    await browser.settle();
+    const before = { ...browser.calls };
+    tabs.at(-1).active = false;
+    tabs[50].active = true;
+    chrome.tabs.onActivated.dispatch({ tabId: tabs[50].id, windowId: tabs[50].windowId });
+    await browser.settle();
+    const [query, getContexts, getOptions] = ['query', 'getContexts', 'getOptions'].map((name) => browser.calls[name] - before[name]);
+    assert.deepEqual([query, getContexts, getOptions], [2 + left, 1, 100]);
+  });
+}
+
 test('Firefox points its sidebar at every tab without reading panels or tabs', async (t) => {
   const pointed = [];
   const browser = await wake(t, { tabs: [] });
