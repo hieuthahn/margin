@@ -98,8 +98,12 @@ export async function launchSidePanel () {
   const browser = ardia ? await connectSocket(ardia.endpoint) : await connectBrowser(dir);
   const helper = await context.newPage();
   await helper.goto(`chrome-extension://${ext}/options.html`);
-  const helperSession = await context.newCDPSession(helper);
-  const helperCdp = { send: (method, params) => withinLimit(helperSession.send(method, params), method, params) };
+  const openHelperSession = async () => {
+    const session = await context.newCDPSession(helper);
+
+    return { on: session.on.bind(session), send: (method, params) => withinLimit(session.send(method, params), method, params) };
+  };
+  const helperCdp = await openHelperSession();
   await sw.evaluate(() => {
     globalThis.openCalls = [];
     const open = chrome.sidePanel.open.bind(chrome.sidePanel);
@@ -152,7 +156,7 @@ export async function launchSidePanel () {
    */
   const nativeOpen = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
   const stopWorker = async () => {
-    const workerCdp = await context.newCDPSession(helper);
+    const workerCdp = await openHelperSession();
     const stopped = new Promise((resolve) => {
       workerCdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => versions.some((version) => version.runningStatus === 'stopped') && resolve(true));
       setTimeout(resolve, 6000, false);
