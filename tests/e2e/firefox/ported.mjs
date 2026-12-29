@@ -34,6 +34,7 @@ const SKIPPED = Object.freeze({
   'sidepanel-two-windows': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   'sidepanel-per-tab': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   'sidepanel-mode-during-sync': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
+  'restored-focus': 'Chrome only: it starts Chrome itself, because leaving a tab moves the focus only without focus emulation',
   backgroundtab: 'Chrome only: it starts Chrome itself, because a hidden tab needs raw CDP without focus emulation',
   commentgroups: 'Chrome only: it launches a plain browser page, which the compat layer does not offer',
   'overlay-restore': 'it drives and inspects Chrome\'s service worker, and Firefox restores the panel only once the page has loaded, which its own suite overlay-restore covers',
