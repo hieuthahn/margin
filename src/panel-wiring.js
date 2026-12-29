@@ -1,4 +1,4 @@
-import { anchorAbove, composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, mayTakeFocus, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
+import { anchorAbove, chatView, composer, contextItems, emptyHint, contextList, embedded, fileInput, historyView, jumpButton, loadMarkdown, mayTakeFocus, micButton, moreChip, onboardRoot, onHostMessage, PAGE_CHIP_ID, postToHost, queue, queueList, replyRecords, slashMenu, tabPanel, thread, tipsPill, toolsChip, toolsPop, toolTips } from './panel-dom.js';
 import { connectToBackground, isOnboardingLocked, renderQueue, resumeConversation, runExclusive, steerNow, stopAll, syncConversation, submitText, trackPendingSubmit, updateSendState } from './panel-session.js';
 import { appendToComposer, runUserAction } from './panel-user-actions.js';
 import { seekVideo } from './timestamps.js';
@@ -52,6 +52,12 @@ export function wireThreadAndComposer () {
   updateSendState();
   if (mayTakeFocus()) {
     state.promptInput.focus();
+  } else {
+    window.addEventListener('focus', () => {
+      if (document.activeElement === document.body && !chatView.hidden && !isOnboardingLocked()) {
+        state.promptInput.editor.view.focus();
+      }
+    }, { once: true });
   }
   (globalThis.requestIdleCallback ?? setTimeout)(() => loadMarkdown());
   wireThreadScroll();
