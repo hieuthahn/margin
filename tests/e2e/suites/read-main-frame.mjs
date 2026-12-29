@@ -44,10 +44,10 @@ const answer = (count = held.length) => held.splice(0, count).forEach((release) 
  * Ask about a page whose iframe the server holds back. The test releases it a set time after Margin starts to wait for frames,
  * or once the articles were read, while Margin is kept from reading on.
  * @param {{ frame?: string, style?: string, ad?: number, long?: number, frameset?: number, more?: number }} params
- * @param {{ answerAfter?: number, answerCount?: number, afterArticles?: boolean, refusesMeasure?: boolean, stopAfter?: number }} [options]
+ * @param {{ answerAfter?: number, answerCount?: number, afterArticles?: boolean, refusesMeasure?: boolean, refusesArticle?: boolean, stopAfter?: number }} [options]
  * @returns {Promise<{ sent: string, took: number, stopped: number, notes: string }>} took counts from the start of the wait for frames
  */
-async function ask ({ frame = '/unfinished', style = FILLS, ...rest }, { answerAfter, answerCount, afterArticles = false, refusesMeasure = false, stopAfter } = {}) {
+async function ask ({ frame = '/unfinished', style = FILLS, ...rest }, { answerAfter, answerCount, afterArticles = false, refusesMeasure = false, refusesArticle = false, stopAfter } = {}) {
   held.length = 0;
   const page = await context.newPage();
   const url = `${base}/top?${new URLSearchParams({ frame, style, ...rest })}`;
@@ -60,7 +60,7 @@ async function ask ({ frame = '/unfinished', style = FILLS, ...rest }, { answerA
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${ext}/panel.html?source=${tabId}`);
   await panel.waitForSelector('.preset');
-  await panel.evaluate(([pauses, refuses]) => {
+  await panel.evaluate(([pauses, refuses, failsArticle]) => {
     const run = chrome.scripting.executeScript.bind(chrome.scripting);
     Object.assign(window, { waitsForFrames: false, resume: null });
     const executeScript = async (injection) => {
@@ -69,6 +69,9 @@ async function ask ({ frame = '/unfinished', style = FILLS, ...rest }, { answerA
         throw new Error('Frame with ID 7 was removed.');
       }
       const results = await run(injection);
+      if (failsArticle && injection.target.allFrames && injection.func?.name === 'readArticle') {
+        return results.map(({ frameId, result }) => (frameId === 0 ? { frameId, result } : { frameId, error: new Error('Failed') }));
+      }
       if (pauses && injection.target.allFrames && injection.func?.name === 'readArticle') {
         await new Promise((resolve) => { window.resume = resolve; });
       }
@@ -76,7 +79,7 @@ async function ask ({ frame = '/unfinished', style = FILLS, ...rest }, { answerA
       return results;
     };
     Object.defineProperty(chrome, 'scripting', { value: { ...chrome.scripting, executeScript }, configurable: true });
-  }, [afterArticles, refusesMeasure]);
+  }, [afterArticles, refusesMeasure, refusesArticle]);
   const before = chats().length;
   await panel.fill('#prompt', 'Summarize this page');
   await panel.press('#prompt', 'Enter');
@@ -154,6 +157,9 @@ for (const [label, style] of [
 
 turn = await ask({ more: 1, long: 1 }, { refusesMeasure: true });
 ok('a page whose frames cannot be measured is read as before, with its hidden text opened and the note', turn.took < 5500 && turn.sent.includes('OPENED rest') && turn.sent.includes('START part 11') && turn.sent.includes(NOTE), show(turn));
+
+turn = await ask({ style: SMALL, long: 1 }, { answerAfter: 2500, refusesArticle: true });
+ok('a late frame whose article cannot be read keeps the note', turn.sent.includes('SHELL part 39') && !turn.sent.includes('FRAME part 11') && turn.sent.includes(NOTE), show(turn));
 
 turn = await ask({}, { stopAfter: 3500 });
 ok('Stop while Margin waits for the frame that fills the view ends the turn at once', turn.stopped < 1000 && !turn.sent, show(turn));

@@ -178,7 +178,7 @@ async function readPage (tab, signal) {
   const late = page.lateFrames();
   const isPartial = late !== null && (late.has(framed?.frameId ?? 0)
     || frames.some((frame) => frame.extras?.loadingOrigin !== '')
-    || [...late].some((frameId) => !answered.some((frame) => frame.frameId === frameId)));
+    || [...late].some((frameId) => !answered.some((frame) => frame.frameId === frameId && frame.article)));
   const extras = [isPartial ? '(This page or a frame in it was still loading, so some of its text may be missing or cut.)' : '', expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
   const main = byline ? `Byline: ${byline}\n\n${text}` : text;
   const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);
