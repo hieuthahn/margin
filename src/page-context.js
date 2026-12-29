@@ -23,6 +23,7 @@ const PAGE_LOAD_MS = 5000;
 const FRAMES_LOAD_MS = 2000;
 const MAIN_FRAME_LOAD_MS = 6000;
 const MAIN_FRAME_CHECK_MS = 100;
+const UNMEASURED_FRAME = -1;
 
 /**
  * Return the tab the panel reads: the one it was opened from, else the active tab of its window.
@@ -90,7 +91,8 @@ function openPage (tabId, signal) {
       const loaded = await Promise.race([execute({ func: isLoaded }, allFrames, false), timeout]).finally(() => clearTimeout(timer));
       timeLeft[scope] = loaded ? Math.max(0, timeLeft[scope] - (Date.now() - startedAt)) : 0;
       if (!loaded && allFrames) {
-        await waitForMainFrame();
+        late = new Set([UNMEASURED_FRAME]);
+        await waitForMainFrame().catch(() => {});
       }
     }
 
