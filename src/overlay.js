@@ -448,15 +448,17 @@ export async function controlOverlay (action, tabId, token) {
       await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
     }
     // The starting panel would delay the page's own first paint on a slow machine; a page that paints nothing gets it after the limit.
-    await new Promise((resolve) => {
-      new PerformanceObserver((list, observer) => {
-        if (list.getEntriesByName('first-contentful-paint').length) {
-          observer.disconnect();
-          resolve();
-        }
-      }).observe({ type: 'paint', buffered: true });
-      setTimeout(resolve, PAINT_LIMIT_MS);
+    // All calls share one wait, so an older click never runs after a newer one.
+    globalThis.__marginPainted ??= new Promise((resolve) => {
+      const observer = new PerformanceObserver((list) => list.getEntriesByName('first-contentful-paint').length && finish());
+      const finish = () => {
+        observer.disconnect();
+        resolve();
+      };
+      observer.observe({ type: 'paint', buffered: true });
+      setTimeout(finish, PAINT_LIMIT_MS);
     });
+    await globalThis.__marginPainted;
     if (action === 'restore' && globalThis.__marginOverlay) {
       return 'kept';
     }
