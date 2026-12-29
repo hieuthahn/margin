@@ -13,6 +13,32 @@ export function isLoaded () {
 }
 
 /**
+ * Measure this frame's view: its area, whether it still loads, and whether a frame the user can see and use fills half of it.
+ * @returns {{ area: number, loading: boolean, hasMainFrame: boolean }}
+ */
+export function measureView () {
+  const area = innerWidth * innerHeight;
+  const span = (start, end, limit) => Math.max(0, Math.min(end, limit) - Math.max(start, 0));
+  const isMain = (frame) => {
+    const { left, right, top, bottom } = frame.getBoundingClientRect();
+
+    return span(left, right, innerWidth) * span(top, bottom, innerHeight) * 2 >= area
+      && frame.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      && getComputedStyle(frame).pointerEvents !== 'none';
+  };
+  const awaitsAnswer = () => {
+    try {
+      return location.href === 'about:blank' && self.frameElement.loading !== 'lazy' && /^https?:/.test(self.frameElement.src);
+    } catch {
+      return false;
+    }
+  };
+  const awaitsScripts = document.readyState === 'interactive' && performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd === 0;
+
+  return { area, loading: document.readyState === 'loading' || awaitsScripts || awaitsAnswer(), hasMainFrame: [...document.querySelectorAll('iframe, frame')].some(isMain) };
+}
+
+/**
  * List the tools the page registered with WebMCP, read in the page's own world.
  * @returns {Promise<Array<{ name: string, description: string, inputSchema: object | string }>>}
  */
@@ -73,6 +99,7 @@ export const PAGE_SCRIPTS = Object.freeze({
   expandTruncatedText,
   fetchPageResource,
   isLoaded,
+  measureView,
   readArticle,
   readPageTools,
   readYouTubeComments,
