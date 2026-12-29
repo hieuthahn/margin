@@ -13,8 +13,9 @@ export function isLoaded () {
 }
 
 /**
- * Measure this frame's view: its area, whether it still loads, and whether a frame the user can see and use fills half of it.
- * @returns {{ area: number, loading: boolean, hasMainFrame: boolean }}
+ * Measure this frame's view: its area, whether it still loads, and the area from which a frame in it may hold the main content.
+ * That is half the view once a frame the user can see and use fills it, 0 in a frameset, which has no text of its own, else null.
+ * @returns {{ area: number, loading: boolean, mainFrameArea: number | null }}
  */
 export function measureView () {
   const area = innerWidth * innerHeight;
@@ -35,7 +36,13 @@ export function measureView () {
   };
   const awaitsScripts = document.readyState === 'interactive' && performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd === 0;
 
-  return { area, loading: document.readyState === 'loading' || awaitsScripts || awaitsAnswer(), hasMainFrame: [...document.querySelectorAll('iframe, frame')].some(isMain) };
+  const hasMainFrame = [...document.querySelectorAll('iframe')].some(isMain);
+
+  return {
+    area,
+    loading: document.readyState === 'loading' || awaitsScripts || awaitsAnswer(),
+    mainFrameArea: document.body?.tagName === 'FRAMESET' ? 0 : hasMainFrame ? area / 2 : null,
+  };
 }
 
 /**

@@ -19,6 +19,12 @@ const web = createServer((req, res) => {
     start();
     res.write(words('START'));
     held.push(() => res.end(words('FRAME')));
+  } else if (pathname === '/ready') {
+    start();
+    res.end(words('READY', 40));
+  } else if (searchParams.has('frameset')) {
+    start();
+    res.end(`<title>Set</title><frameset cols="20%,80%"><frame src="${searchParams.get('frame')}"><frame src="/ready"></frameset>`);
   } else {
     start();
     res.end(`<title>Shell</title><style>body{margin:0}iframe{display:block;border:0}</style><h1>Shell</h1><article>${words('SHELL', searchParams.has('long') ? 40 : 3)}</article><iframe id="inner" src="${searchParams.get('frame')}" style="${searchParams.get('style')}"></iframe>${searchParams.has('ad') ? '<iframe src="/unfinished" width="300" height="250"></iframe>' : ''}`);
@@ -35,7 +41,7 @@ const answer = (count = held.length) => held.splice(0, count).forEach((release) 
 /**
  * Ask about a page whose iframe the server holds back. The test releases it a set time after Margin starts to wait for frames,
  * or once the articles were read, while Margin is kept from reading on.
- * @param {{ frame?: string, style?: string, ad?: number, long?: number }} params
+ * @param {{ frame?: string, style?: string, ad?: number, long?: number, frameset?: number }} params
  * @param {{ answerAfter?: number, answerCount?: number, afterArticles?: boolean, stopAfter?: number }} [options]
  * @returns {Promise<{ sent: string, took: number, stopped: number, notes: string }>} took counts from the start of the wait for frames
  */
@@ -116,6 +122,9 @@ for (const [label, frame] of [
   turn = await ask({ frame }, { answerAfter: 3500 });
   ok(`a frame that fills the view and ${label} yet is waited for and read in full, with no note`, isWhole(turn), show(turn));
 }
+
+turn = await ask({ frame: '/unanswered', frameset: 1 }, { answerAfter: 3500 });
+ok('every frame of a frameset is waited for, since the page has no text of its own', isWhole(turn) && turn.sent.includes('READY part 39'), show(turn));
 
 turn = await ask({ style: SMALL, long: 1 }, { afterArticles: true });
 ok('a small frame that finishes before its text is read gets no note', isWhole(turn), show(turn));

@@ -55,7 +55,7 @@ async function runInTab (tabId, func, world = 'ISOLATED') {
 
 /**
  * Run scripts in a tab once its frames are loaded, or as they are when loading takes longer than the page and its frames each may take.
- * A frame that fills half the view gets more time, since what the user came to read may sit there. Every call rejects once the user stopped.
+ * A frame that fills half the view, or any in a frameset, gets more time, since what the user came to read may sit there. Every call rejects once the user stopped.
  * @param {number} tabId
  * @param {AbortSignal} [signal]
  * @returns {{ run: (script: object, allFrames?: boolean) => Promise<Array<chrome.scripting.InjectionResult>>, lateFrames: () => Set<number> | null }} lateFrames names the frames still loading when the time ran out
@@ -72,10 +72,10 @@ function openPage (tabId, signal) {
     const deadline = Date.now() + MAIN_FRAME_LOAD_MS;
     for (;;) {
       const views = await execute({ func: measureView }, true, true);
-      const top = views.find(({ frameId }) => frameId === 0)?.result;
+      const minArea = views.find(({ frameId }) => frameId === 0)?.result?.mainFrameArea ?? Infinity;
       const loading = views.filter(({ result }) => result?.loading);
       late = new Set(loading.map(({ frameId }) => frameId));
-      if (!top?.hasMainFrame || !loading.some(({ frameId, result }) => frameId !== 0 && result.area * 2 >= top.area) || Date.now() >= deadline) {
+      if (!loading.some(({ frameId, result }) => frameId !== 0 && result.area >= minArea) || Date.now() >= deadline) {
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, MAIN_FRAME_CHECK_MS));
