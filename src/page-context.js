@@ -165,14 +165,18 @@ async function readPage (tab, signal) {
   const opened = await page.run({ func: expandTruncatedText }, true)
     .then((results) => results.reduce((sum, injection) => sum + (injection.result ?? 0), 0))
     .catch(() => 0);
-  const frames = (await readFrames(page)).filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
+  const answered = await readFrames(page);
+  const frames = answered.filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
   const top = frames.find((frame) => frame.frameId === 0)?.article ?? article;
   const framed = largestFrame(frames, top.text.length);
   const text = framed?.article.text ?? top.text;
   const byline = framed ? framed.article.byline : top.byline;
   const expanded = opened + frames.reduce((sum, frame) => sum + frame.expanded, 0);
   const sections = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
-  const isPartial = page.lateFrames() !== null && (page.lateFrames().has(framed?.frameId ?? 0) || frames.some((frame) => frame.extras?.loadingOrigin !== ''));
+  const late = page.lateFrames();
+  const isPartial = late !== null && (late.has(framed?.frameId ?? 0)
+    || frames.some((frame) => frame.extras?.loadingOrigin !== '')
+    || [...late].some((frameId) => !answered.some((frame) => frame.frameId === frameId)));
   const extras = [isPartial ? '(This page or a frame in it was still loading, so some of its text may be missing or cut.)' : '', expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
   const main = byline ? `Byline: ${byline}\n\n${text}` : text;
   const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);

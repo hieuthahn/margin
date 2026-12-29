@@ -35,7 +35,6 @@ export function measureView () {
     }
   };
   const awaitsScripts = document.readyState === 'interactive' && performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd === 0;
-
   const hasMainFrame = [...document.querySelectorAll('iframe')].some(isMain);
 
   return {
