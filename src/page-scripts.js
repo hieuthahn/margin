@@ -13,6 +13,38 @@ export function isLoaded () {
 }
 
 /**
+ * Measure this frame's view: its area, whether it still loads, and the area from which a frame in it may hold the main content.
+ * That is half the view once a frame the user can see and use fills it, 0 in a frameset, which has no text of its own, else null.
+ * @returns {{ area: number, loading: boolean, mainFrameArea: number | null }}
+ */
+export function measureView () {
+  const area = innerWidth * innerHeight;
+  const span = (start, end, limit) => Math.max(0, Math.min(end, limit) - Math.max(start, 0));
+  const isMain = (frame) => {
+    const { left, right, top, bottom } = frame.getBoundingClientRect();
+
+    return span(left, right, innerWidth) * span(top, bottom, innerHeight) * 2 >= area
+      && frame.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      && getComputedStyle(frame).pointerEvents !== 'none';
+  };
+  const awaitsAnswer = () => {
+    try {
+      return location.href === 'about:blank' && self.frameElement.loading !== 'lazy' && /^https?:/.test(self.frameElement.src);
+    } catch {
+      return false;
+    }
+  };
+  const awaitsScripts = document.readyState === 'interactive' && performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd === 0;
+  const hasMainFrame = [...document.querySelectorAll('iframe')].some(isMain);
+
+  return {
+    area,
+    loading: document.readyState === 'loading' || awaitsScripts || awaitsAnswer(),
+    mainFrameArea: document.body?.tagName === 'FRAMESET' ? 0 : hasMainFrame ? area / 2 : null,
+  };
+}
+
+/**
  * List the tools the page registered with WebMCP, read in the page's own world.
  * @returns {Promise<Array<{ name: string, description: string, inputSchema: object | string }>>}
  */
@@ -73,6 +105,7 @@ export const PAGE_SCRIPTS = Object.freeze({
   expandTruncatedText,
   fetchPageResource,
   isLoaded,
+  measureView,
   readArticle,
   readPageTools,
   readYouTubeComments,

@@ -13,7 +13,7 @@ import { fetchTextExport, googleExport } from './google-export.js';
 import { collectVirtualLists } from './page-lists.js';
 import { expandHiddenComments, expandTruncatedText } from './page-expand.js';
 import { formatPageExtras } from './page-sections.js';
-import { isLoaded } from './page-scripts.js';
+import { isLoaded, measureView } from './page-scripts.js';
 import { untilStopped } from './until-stopped.js';
 import { readYouTubeComments } from './youtube-comments.js';
 
@@ -21,6 +21,9 @@ const MAX_BODY_CHARS = 600000;
 const READER = Object.freeze({ files: ['readability.js'] });
 const PAGE_LOAD_MS = 5000;
 const FRAMES_LOAD_MS = 2000;
+const MAIN_FRAME_LOAD_MS = 6000;
+const MAIN_FRAME_CHECK_MS = 100;
+const UNMEASURED_FRAME = -1;
 
 /**
  * Return the tab the panel reads: the one it was opened from, else the active tab of its window.
@@ -53,18 +56,31 @@ async function runInTab (tabId, func, world = 'ISOLATED') {
 
 /**
  * Run scripts in a tab once its frames are loaded, or as they are when loading takes longer than the page and its frames each may take.
- * Every call rejects once the user stopped.
+ * A frame that fills half the view, or any in a frameset, gets more time, since what the user came to read may sit there. Every call rejects once the user stopped.
  * @param {number} tabId
  * @param {AbortSignal} [signal]
- * @returns {{ run: (script: object, allFrames?: boolean) => Promise<Array<chrome.scripting.InjectionResult>>, wasCut: () => boolean }}
+ * @returns {{ run: (script: object, allFrames?: boolean) => Promise<Array<chrome.scripting.InjectionResult>>, lateFrames: () => Set<number> | null }} lateFrames names the frames still loading when the time ran out
  */
 function openPage (tabId, signal) {
   const timeLeft = { page: PAGE_LOAD_MS, frames: FRAMES_LOAD_MS };
-  let isCut = false;
+  let late = null;
   const execute = (script, allFrames, injectImmediately) => {
     signal?.throwIfAborted();
 
     return chrome.scripting.executeScript({ ...script, target: { tabId, allFrames }, injectImmediately });
+  };
+  const waitForMainFrame = async () => {
+    const deadline = Date.now() + MAIN_FRAME_LOAD_MS;
+    for (;;) {
+      const views = await execute({ func: measureView }, true, true);
+      const minArea = views.find(({ frameId }) => frameId === 0)?.result?.mainFrameArea ?? Infinity;
+      const loading = views.filter(({ result }) => result?.loading);
+      late = new Set(loading.map(({ frameId }) => frameId));
+      if (!loading.some(({ frameId, result }) => frameId !== 0 && result.area >= minArea) || Date.now() >= deadline) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, MAIN_FRAME_CHECK_MS));
+    }
   };
   const run = async (script, allFrames = false) => {
     const scope = allFrames ? 'frames' : 'page';
@@ -74,13 +90,16 @@ function openPage (tabId, signal) {
       const timer = setTimeout(resolve, timeLeft[scope]);
       const loaded = await Promise.race([execute({ func: isLoaded }, allFrames, false), timeout]).finally(() => clearTimeout(timer));
       timeLeft[scope] = loaded ? Math.max(0, timeLeft[scope] - (Date.now() - startedAt)) : 0;
-      isCut ||= !loaded;
+      if (!loaded && allFrames) {
+        late = new Set([UNMEASURED_FRAME]);
+        await waitForMainFrame().catch(() => {});
+      }
     }
 
     return execute(script, allFrames, true);
   };
 
-  return { run, wasCut: () => isCut };
+  return { run, lateFrames: () => late };
 }
 
 /**
@@ -148,14 +167,19 @@ async function readPage (tab, signal) {
   const opened = await page.run({ func: expandTruncatedText }, true)
     .then((results) => results.reduce((sum, injection) => sum + (injection.result ?? 0), 0))
     .catch(() => 0);
-  const frames = (await readFrames(page)).filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
+  const answered = await readFrames(page);
+  const frames = answered.filter((frame) => frame.frameId === 0 || frame.article?.area > 0);
   const top = frames.find((frame) => frame.frameId === 0)?.article ?? article;
   const framed = largestFrame(frames, top.text.length);
   const text = framed?.article.text ?? top.text;
   const byline = framed ? framed.article.byline : top.byline;
   const expanded = opened + frames.reduce((sum, frame) => sum + frame.expanded, 0);
   const sections = formatPageExtras(frames.map((frame) => frame.extras).filter(Boolean), { mainText: text, mainUrl: framed?.article.url ?? '' });
-  const extras = [page.wasCut() ? '(This page or a frame in it was still loading, so some of its text may be missing or cut.)' : '', expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
+  const late = page.lateFrames();
+  const isPartial = late !== null && (late.has(framed?.frameId ?? 0)
+    || frames.some((frame) => frame.extras?.loadingOrigin !== '')
+    || [...late].some((frameId) => !answered.some((frame) => frame.frameId === frameId && frame.article)));
+  const extras = [isPartial ? '(This page or a frame in it was still loading, so some of its text may be missing or cut.)' : '', expanded ? `(Margin expanded ${expanded} "show more" controls on the page before reading.)` : '', sections].filter(Boolean).join('\n\n');
   const main = byline ? `Byline: ${byline}\n\n${text}` : text;
   const mainBudget = Math.max(MAX_BODY_CHARS / 2, MAX_BODY_CHARS - extras.length - 2);
   const cut = main.length > mainBudget;
@@ -167,7 +191,7 @@ async function readPage (tab, signal) {
     url: tab.url,
     source: [framed ? `iframe ${new URL(framed.article.url).origin}, ${framed.article.source}` : article.source, expanded ? `expanded ${expanded}` : ''].filter(Boolean).join(', '),
     ...capBody(body),
-    ...(cut || page.wasCut() ? { truncated: true } : {}),
+    ...(cut || isPartial ? { truncated: true } : {}),
   };
 }
 
@@ -220,7 +244,7 @@ async function readFrames (page) {
  * Apps such as Claude artifacts or Notion embeds show their content in a cross-origin iframe the top page cannot see.
  * @param {Array<{ frameId: number, article: object | null }>} frames
  * @param {number} topLength
- * @returns {{ article: object } | null}
+ * @returns {{ frameId: number, article: object } | null}
  */
 function largestFrame (frames, topLength) {
   const best = frames
