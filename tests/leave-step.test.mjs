@@ -13,7 +13,7 @@ const { streamReply } = await import('../src/llm.js');
 const { forgetSlowFailures } = await import('../src/slow-failures.js');
 
 const IMAGE = [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AA' } }, { type: 'text', text: 'q' }];
-const TOOL = { id: 't1', name: 'look', description: 'Look.', enabled: true, url: 'https://hook.test/', method: 'GET', parameters: [], confirm: false };
+const TOOL = { id: 't1', name: 'look', description: 'Look.', enabled: true, url: 'https://hook.test/', method: 'GET', inputSchema: '', bodyTemplate: '', timeoutSeconds: 5 };
 const encoder = new TextEncoder();
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 let clock = 0;
