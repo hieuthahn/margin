@@ -15,19 +15,19 @@ import { openPageTools } from './webmcp.js';
 import { openPageAttachments } from './page-attachments.js';
 import { isNativeProvider } from './providers/catalog.js';
 import { fasterGeminiModel, modelEfforts, resolveEffort } from './providers.js';
-import { watchWait } from './panel-wait.js';
+import { announceReply, watchWait } from './panel-wait.js';
 import { createThinking } from './panel-thinking.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { renderContext } from './panel-composer.js';
 import { markFirstAnswer } from './panel-notices.js';
-import { renderUsage } from './panel-usage.js';
+import { knownAccounts, renderUsage } from './panel-usage.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
 import { needsOnboarding } from './onboarding/setup.js';
 import { offerSetup } from './panel-history.js';
 import { leaveIfDeleted } from './panel-persist.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
-import { chainNote, isSkipShown, shortReason } from './panel-chain-notes.js';
+import { chainNote, isSkipShown, shortReason, stepLabel } from './panel-chain-notes.js';
 import { untilStopped } from './until-stopped.js';
 import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
 
@@ -85,24 +85,12 @@ export function confirmToolCall (replyElement, { tool, request, signal }) {
 }
 
 /**
- * Tell screen readers once how a reply ended, since the streaming thread itself stays silent.
- * @param {string} message empty when an error card speaks for itself
- */
-function announceReply (message) {
-  const status = document.getElementById('reply-status');
-  status.textContent = '';
-  if (message) {
-    setTimeout(() => { status.textContent = message; }, 50);
-  }
-}
-
-/**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
- * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
+ * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string, readPage?: () => Promise<string | Array<object> | null> }} route task names the skill, or chat, whose learned rules apply; readPage returns the content with the page text it leaves out
  * @returns {Promise<boolean>} false when the turn ended in an error or was stopped
  */
-export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
+export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat', readPage }) {
   const conversation = state.conversation;
   const controller = state.activeRequest ?? new AbortController();
   state.activeRequest = controller;
@@ -148,6 +136,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   let turnUsage = null;
   let modelVersion = '';
   let waitingProvider = '';
+  let nextOffer = null;
   let switchTo = null;
   const wait = watchWait(thinking, (model) => {
     switchTo = { provider: waitingProvider, model };
@@ -181,6 +170,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       providerKeys,
       system: [buildSystemPrompt(settings.language, settings.roles), lessonsPrompt(lessons, task)].filter(Boolean).join('\n\n'),
       content: withLanguage(content, settings.language),
+      readPage: readPage && (async () => {
+        const full = await readPage();
+
+        return full && withLanguage(full, settings.language);
+      }),
       sessions: conversation?.sessions ?? {},
       accountOrder: settings.accountOrder,
       accountsOff: settings.accountsOff, accountSelection: settings.accountSelection,
@@ -194,6 +188,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       pageAttachments,
       mcpHeaders,
       remembersFailures: true,
+      knownAccounts,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {
@@ -211,7 +206,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
           modelVersion = '';
           thinking.setLabel(`${providerLabel(settings, event.provider)} · ${event.model}`);
           waitingProvider = event.provider;
-          wait.restart(fasterModel(settings, event.provider, event.model));
+          nextOffer = { find: event.findNext, label: (step) => stepLabel(settings, step), leave: event.leave };
+          wait.restart({ fasterModel: event.mayHaveRunTool ? '' : fasterModel(settings, event.provider, event.model), next: nextOffer });
+        } else if (event.type === 'output') {
+          nextOffer = null;
+          wait.dropNext();
         } else if (event.type === 'model-version') {
           modelVersion = event.version;
           rememberModelVersion(event.provider, event.model, event.version);
@@ -227,7 +226,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
             thinking.setLabel(event.label);
           }
           if (working) {
-            wait.restart();
+            wait.restart({ next: nextOffer });
           }
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
@@ -256,8 +255,12 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
             thinking.resume();
           }
           replyElement.before(chainNote('chat.fallback', settings, event));
+        } else if (event.type === 'stayed') {
+          replyElement.before(chainNote('chat.stayed', settings, { from: waitingProvider, reason: '' }));
+        } else if (event.type === 'left') {
+          replyElement.before(chainNote('chat.left', settings, event));
         } else if (event.type === 'skipped' && !isSkipShown(event.from)) {
-          const note = chainNote('chat.skipped', settings, event);
+          const note = chainNote(event.left ? 'chat.leftSkipped' : 'chat.skipped', settings, event);
           note.dataset.skipped = event.from;
           replyElement.before(note);
         }
@@ -288,6 +291,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       renderUsage({ fresh: true });
     }
   } catch (error) {
+    wait.stop();
     let onThread = replyElement.isConnected;
     const partial = renderer?.finish().markdown ?? '';
     if (!partial) {
@@ -313,7 +317,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
         detail: noAi ? t('error.hostMissing') : error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error),
         action: permissionAction(error),
         retry: (card) => runExclusive(async () => {
-          if (await runTurn(content, { profile, useBrowserTools, task })) {
+          if (await runTurn(content, { profile, useBrowserTools, task, readPage })) {
             card.remove();
           }
         }),
@@ -333,7 +337,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     announceReply(state.conversation !== conversation ? '' : ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
   }
   if (switchTo && state.conversation === conversation && mayWrite(conversation.id)) {
-    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task }, conversation);
+    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task, readPage }, conversation);
   }
 
   return ok;

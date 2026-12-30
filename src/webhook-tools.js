@@ -1,12 +1,15 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { t } from './i18n.js';
+import { hasOrigin } from './permissions.js';
 import { exposesSecret, hostOf } from './secure-url.js';
 import { hideSentSecrets, rememberSentSecrets } from './sent-secrets.js';
+import { parseArguments } from './tool-loop.js';
 
 const TOOLS_KEY = 'webhookTools';
 const HEADERS_KEY = 'webhookHeaders';
 const RESULT_LIMIT = 8000;
 const DEFAULT_TIMEOUT_SECONDS = 20;
+export const TOOL_CHANGED = 'The user removed, turned off or changed this tool in Settings after this turn started, so Margin did not run it. Do not call it again in this turn.';
 const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w]*)\s*\}\}/g;
 
 /**
@@ -214,6 +217,25 @@ export function buildWebhookRequest (tool, args, headerLines = '') {
 }
 
 /**
+ * Tell the model why a call must not go out: the settings no longer build the request the user approved.
+ * @param {WebhookTool} tool
+ * @param {Record<string, unknown>} args
+ * @param {WebhookRequest} approved
+ * @returns {Promise<string>} empty when the call may run
+ */
+export async function webhookRefusal (tool, args, approved) {
+  try {
+    const stored = await chrome.storage.local.get([TOOLS_KEY, HEADERS_KEY]);
+    const now = (stored[TOOLS_KEY] ?? []).map(normalizeWebhook).find(({ id, enabled }) => enabled && id === tool.id);
+    const request = now && buildWebhookRequest(now, args, stored[HEADERS_KEY]?.[tool.id] ?? '');
+
+    return JSON.stringify(request) === JSON.stringify(approved) ? '' : TOOL_CHANGED;
+  } catch {
+    return 'Margin could not read its settings, so it did not run this tool.';
+  }
+}
+
+/**
  * Send a webhook request and return its status and text, cut to a size the model can read.
  * @param {WebhookRequest} request
  * @param {{ timeoutSeconds: number, signal: AbortSignal }} options
@@ -239,4 +261,57 @@ export async function sendWebhook (request, { timeoutSeconds, signal }) {
   const text = hideSentSecrets(await response.text());
 
   return { status: response.status, text: text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}\n[cut at ${RESULT_LIMIT} characters]` : text };
+}
+
+/**
+ * Run one webhook tool call after the user approves the exact request, returning text for the model.
+ * @param {import('./tool-loop.js').ToolCall} call
+ * @param {{
+ *   webhookTools: Array<WebhookTool>,
+ *   webhookHeaders: Record<string, string>,
+ *   confirmTool: (request: { tool: WebhookTool, request: WebhookRequest, signal: AbortSignal }) => Promise<boolean>,
+ *   signal: AbortSignal,
+ *   onEvent: (event: object) => void,
+ * }} context
+ * @returns {Promise<string>}
+ */
+export async function callWebhook (call, { webhookTools, webhookHeaders, confirmTool, signal, onEvent }) {
+  const tool = webhookTools.find((candidate) => candidate.enabled && candidate.name === call.name);
+  if (!tool) {
+    return `There is no tool named ${call.name}.`;
+  }
+  const args = parseArguments(call.arguments);
+  if (!args) {
+    return 'The arguments were not valid JSON. Call the tool again with a JSON object.';
+  }
+  const request = buildWebhookRequest(tool, args, webhookHeaders[tool.id] ?? '');
+  if (!await hasOrigin(request.url)) {
+    onEvent({ type: 'notice', code: 'tool-access', label: tool.name, host: hostOf(request.url) });
+
+    return `Margin may not reach ${hostOf(request.url)}. Tell the user to allow it in Settings, under Webhook tools.`;
+  }
+  if (!await confirmTool({ tool, request, signal })) {
+    return 'The user declined this call. Do not retry it unless the user asks.';
+  }
+  const refusal = await webhookRefusal(tool, args, request);
+  if (refusal) {
+    return refusal;
+  }
+  onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: tool.name }), doneLabel: t('tool.called', { name: tool.name }) });
+  onEvent({ type: 'tool-sent', name: tool.name });
+  try {
+    const { status, text } = await sendWebhook(request, { timeoutSeconds: tool.timeoutSeconds, signal });
+    if (status >= 400) {
+      onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: tool.name }) });
+    }
+
+    return `HTTP ${status}\n${text}`;
+  } catch (error) {
+    if (signal.aborted) {
+      throw error;
+    }
+    onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: tool.name }) });
+
+    return error.name === 'TimeoutError' ? `The call timed out after ${tool.timeoutSeconds} seconds.` : `The call failed: ${error.message}`;
+  }
 }

@@ -58,7 +58,7 @@ function strings (list) {
  * @param {Partial<BrowserTool>} raw
  * @returns {BrowserTool}
  */
-function normalizeTool (raw) {
+export function normalizeTool (raw) {
   const base = raw.preset === 'crest' ? crestPreset() : {};
 
   return {

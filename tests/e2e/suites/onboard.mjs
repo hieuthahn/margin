@@ -121,7 +121,7 @@ async function open ({ stub }) {
   await panel.waitForSelector('#onboard:not([hidden]) .onboard-key');
   await panel.evaluate(() => { const input = document.querySelector('.onboard-key'); input.value = ' AIzaSyD-0123456789abcdefghijklmnopqrstu '; input.dispatchEvent(new Event('paste')); });
   await panel.waitForSelector('.message.meta:has-text("Xong. Hỏi gì đó")', { timeout: 5000 });
-  const chat = await (async () => { await panel.fill('#prompt', 'Xin chào'); await panel.press('#prompt', 'Enter'); await panel.waitForSelector('.message.assistant', { timeout: 8000 }); return log.filter((e) => e.url.endsWith('/chat/completions')).at(-1); })();
+  const chat = await (async () => { await panel.fill('#prompt', 'Xin chào'); await panel.press('#prompt', 'Enter'); await panel.waitForSelector('.message.assistant:has-text("Xin chào")', { timeout: 8000 }); return log.filter((e) => e.url.endsWith('/chat/completions')).at(-1); })();
   ok('C: pasting a Gemini-shaped key connects without a click', chat.auth === 'Bearer AIzaSyD-0123456789abcdefghijklmnopqrstu', chat.auth);
   await context.close(); server.close();
 }

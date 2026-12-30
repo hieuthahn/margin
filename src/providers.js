@@ -214,9 +214,10 @@ function stripThinking (onText) {
  * @param {ReadableStream<Uint8Array>} body
  * @param {(text: string) => void} onText
  * @param {(usage: { input: number, output: number }) => void} onUsage
+ * @param {() => void} onOutput called for text, reasoning and tool calls alike
  * @returns {Promise<import('./tool-loop.js').ModelTurn>}
  */
-async function readChatStream (body, onText, onUsage) {
+async function readChatStream (body, onText, onUsage, onOutput) {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   let text = '';
@@ -249,6 +250,9 @@ async function readChatStream (body, onText, onUsage) {
         onUsage({ input: chunk.usage.prompt_tokens ?? 0, output: chunk.usage.completion_tokens ?? 0 });
       }
       const delta = chunk.choices?.[0]?.delta;
+      if (delta?.content || delta?.reasoning_content || delta?.reasoning || delta?.tool_calls?.length) {
+        onOutput();
+      }
       if (delta?.content) {
         text += delta.content;
         onText(delta.content);
@@ -275,6 +279,7 @@ async function readChatStream (body, onText, onUsage) {
  *   transcript: Array<{ role: string, text: string }>,
  *   signal: AbortSignal,
  *   onText: (text: string) => void,
+ *   onOutput?: () => void,
  *   onNotice?: (label: string) => void,
  *   onUsage?: (usage: { input: number, output: number }) => void,
  *   tools?: Array<object>,
@@ -285,9 +290,9 @@ async function readChatStream (body, onText, onUsage) {
  * }} params
  * @returns {Promise<void>}
  */
-export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onNotice = () => {}, onUsage = () => {}, tools = [], callTool, isParallel, onToolLimit = () => {}, beforeRequest = async () => {} }) {
+export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onOutput = () => {}, onNotice = () => {}, onUsage = () => {}, tools = [], callTool, isParallel, onToolLimit = () => {}, beforeRequest = async () => {} }) {
   if (provider.kind === 'anthropic') {
-    return streamAnthropic({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools, callTool, isParallel, onToolLimit, beforeRequest });
+    return streamAnthropic({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onOutput, onUsage, tools, callTool, isParallel, onToolLimit, beforeRequest });
   }
   let withImages = true;
   let wroteText = false;
@@ -324,7 +329,7 @@ export async function streamChat ({ provider, model, effort, maxTokens, system, 
     return readChatStream(response.body, (text) => {
       emit(separate ? `\n\n${text}` : text);
       separate = false;
-    }, onUsage);
+    }, onUsage, onOutput);
   };
 
   if (!tools.length || !callTool) {

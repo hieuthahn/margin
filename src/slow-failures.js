@@ -23,10 +23,10 @@ export function connectionOf (provider, { providers, providerKeys }) {
 }
 
 /**
- * Notice the providers that keep the user waiting and then fail in one turn; keep stores them once another one answered.
+ * Notice the providers that keep the user waiting in one turn until they fail or the user leaves; keep stores them once another one answered.
  * A lost connection covers every model of its provider, and a request that started before its provider was last forgotten does not count.
  * @param {Settings} settings
- * @returns {{ start: () => void, notice: (step: Step, error: Error & { network?: boolean, status?: number, waitedMs?: number }) => void, keep: () => void }}
+ * @returns {{ start: () => void, notice: (step: Step, error: { message: string, network?: boolean, status?: number, waitedMs?: number, left?: boolean }) => void, keep: () => void }}
  */
 export function watchSlowFailures (settings) {
   const noticed = new Map();
@@ -37,9 +37,9 @@ export function watchSlowFailures (settings) {
       countAtStart = forgetCount;
     },
     notice: ({ provider, model }, error) => {
-      const isOutage = error.network || error.status === 429 || error.status >= 500;
+      const isOutage = error.left || error.network || error.status === 429 || error.status >= 500;
       if (isOutage && error.waitedMs >= SLOW_MS) {
-        noticed.set(provider, { model: error.network ? null : model, connection: connectionOf(provider, settings), reason: error.message, until: Date.now() + SKIP_MS, countAtStart });
+        noticed.set(provider, { model: error.network ? null : model, connection: connectionOf(provider, settings), reason: error.message, left: Boolean(error.left), until: Date.now() + SKIP_MS, countAtStart });
       }
     },
     keep: () => {
@@ -74,7 +74,7 @@ export function forgetSlowFailures (provider) {
  * @template {Step} T
  * @param {Array<T>} chain
  * @param {Settings} settings
- * @returns {{ chain: Array<T>, skipped: Array<{ provider: string, reason: string }> }} skipped names the steps passed over before the new first one
+ * @returns {{ chain: Array<T>, skipped: Array<{ provider: string, reason: string, left: boolean }> }} skipped names the steps passed over before the new first one
  */
 export function putSlowFailuresLast (chain, settings) {
   const isDown = ({ provider, model }) => {
@@ -92,6 +92,6 @@ export function putSlowFailuresLast (chain, settings) {
 
   return {
     chain: [...working, ...movable.filter(isDown), ...chain.slice(movable.length)],
-    skipped: passedOver.map(({ provider }) => ({ provider, reason: failures.get(provider).reason })),
+    skipped: passedOver.map(({ provider }) => ({ provider, reason: failures.get(provider).reason, left: failures.get(provider).left })),
   };
 }

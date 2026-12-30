@@ -17,6 +17,7 @@ const open = async (id) => {
   const target = await h.waitFor(() => h.sidePanelFor(id));
   if (target) {
     await pause(1500);
+    await h.panelReady(await h.attach(target.targetId));
   }
 
   return target;
@@ -31,12 +32,13 @@ const openNative = async (id) => {
   const target = await h.waitFor(() => h.sidePanelFor(id));
   if (target) {
     await pause(1500);
+    await h.panelReady(await h.attach(target.targetId));
   }
 
   return target;
 };
 const closeFrom = async (session, id) => {
-  await h.pressKey(session, { key: 'm', code: 'KeyM', keyCode: 77, alt: true });
+  await h.closeByShortcut(session);
 
   return gone(id);
 };

@@ -19,8 +19,9 @@ const hashOf = ({ name, description, inputSchema }) => createHash('sha256').upda
  * @param {object} [options]
  */
 export async function startMcpServer (name, options = {}) {
-  const state = { tools: [mcpTool('look')], reply: 'json', delay: 0, hang: false, sessions: null, lostSession: 404, token: '', get: 405, onRequest: () => {}, log: [], ran: [], aborted: 0, keepStreams: false, streams: 0, ...options };
+  const state = { tools: [mcpTool('look')], reply: 'json', delay: 0, hang: false, sessions: null, lostSession: 404, token: '', get: 405, onRequest: () => {}, log: [], ran: [], aborted: 0, keepStreams: false, streams: 0, received: 0, ...options };
   const server = createServer((req, res) => {
+    state.received += 1;
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     let body = '';
     req.on('data', (chunk) => { body += chunk; });

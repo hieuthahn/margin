@@ -1,5 +1,6 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { openKeptServer } from './mcp-kept.js';
+import { assertMcpLive } from './mcp-live.js';
 import { listServerTools } from './mcp-links.js';
 import { parseHeaderLines } from './webhook-tools.js';
 import { closeReason, connectHost } from './permissions.js';
@@ -59,7 +60,7 @@ function strings (list) {
  * @param {Partial<McpServer>} raw
  * @returns {McpServer}
  */
-function normalizeServer (raw) {
+export function normalizeServer (raw) {
   return {
     id: String(raw.id ?? ''),
     name: String(raw.name ?? '').trim(),
@@ -285,9 +286,10 @@ function functionName (server, name) {
  * Build a fetch that adds the user's headers only on requests to the server's own origin and sends no token over plain http.
  * @param {string} serverUrl
  * @param {Record<string, string>} headers
+ * @param {() => Promise<void>} [beforeRequest] rejects to keep a request from going out
  * @returns {typeof fetch}
  */
-function fetchWithHeadersAt (serverUrl, headers) {
+function fetchWithHeadersAt (serverUrl, headers, beforeRequest = async () => {}) {
   const { origin, href } = new URL(serverUrl);
 
   return async (input, init = {}) => {
@@ -304,6 +306,8 @@ function fetchWithHeadersAt (serverUrl, headers) {
       return new Response(null, { status: 405 });
     }
 
+    await beforeRequest();
+
     return fetch(input, { ...init, headers: merged });
   };
 }
@@ -312,10 +316,10 @@ function fetchWithHeadersAt (serverUrl, headers) {
  * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
  * @param {McpServer} server
  * @param {string} headerLines
- * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean }} options aborting the signal closes an HTTP connection
+ * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean, beforeRequest?: () => Promise<void> }} options aborting the signal closes an HTTP connection
  * @returns {Promise<import('@modelcontextprotocol/client').Client>}
  */
-export async function connect (server, headerLines, { signal, timeout, interactive = false }) {
+export async function connect (server, headerLines, { signal, timeout, interactive = false, beforeRequest }) {
   const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import('@modelcontextprotocol/client');
   const headers = parseHeaderLines(headerLines);
   if (!server.command && Object.keys(headers).length && exposesSecret(server.url)) {
@@ -327,7 +331,7 @@ export async function connect (server, headerLines, { signal, timeout, interacti
     const client = new Client({ name: 'margin', version: chrome.runtime.getManifest().version }, { versionNegotiation: { mode: server.command ? 'legacy' : 'auto' } });
     const transport = server.command
       ? nativeTransport(server)
-      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers), requestInit: { signal } });
+      : new StreamableHTTPClientTransport(new URL(server.url), { authProvider, fetch: fetchWithHeadersAt(server.url, headers, beforeRequest), requestInit: { signal } });
     if (!server.command) {
       signal.throwIfAborted();
       signal.addEventListener('abort', () => transport.close(), { once: true });
@@ -420,11 +424,18 @@ async function openServer (server, headerLines, signal) {
   if (!server.command) {
     return openKeptServer(server, headerLines, { signal, timeout: TURN_TIMEOUT_MS });
   }
+  await assertMcpLive(server, headerLines);
   const options = { signal, timeout: LOCAL_TIMEOUT_MS };
   const client = await connect(server, headerLines, options);
   const close = () => client.close().catch(() => {});
+  const call = async (tool, args, onSend) => {
+    await assertMcpLive(server, headerLines, tool);
+    onSend();
+
+    return client.callTool({ name: tool.name, arguments: args }, { signal });
+  };
   try {
-    return { tools: await listServerTools(client, options), call: (tool, args) => client.callTool({ name: tool.name, arguments: args }, { signal }), close };
+    return { tools: await listServerTools(client, options), call, close };
   } catch (error) {
     await close();
     throw error;
@@ -441,7 +452,7 @@ async function openServer (server, headerLines, signal) {
  *   held: Array<McpTool>,
  *   failed: Array<{ server: McpServer, message: string, signIn: boolean }>,
  *   instructions: Array<string>,
- *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<{ text: string, failed: boolean }>,
+ *   call: (tool: McpTool, args: Record<string, unknown>, onSend: () => void) => Promise<{ text: string, failed: boolean }>,
  *   close: () => Promise<void>,
  * }>}
  */
@@ -463,6 +474,9 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
         (tool.status === 'approved' ? tools : held).push(tool);
       }
     } catch (error) {
+      if (error.notRun) {
+        return;
+      }
       failed.push({ server, message: hideSentSecrets(error.message), signIn: Boolean(error.needsSignIn || error.cause?.needsSignIn) });
     }
   }));
@@ -482,8 +496,8 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
     held,
     failed,
     instructions: servers.filter((server) => opened.has(server.id) && server.instructions).map((server) => server.instructions),
-    call: async (tool, args) => {
-      const result = await opened.get(tool.server.id).call(tool, args);
+    call: async (tool, args, onSend) => {
+      const result = await opened.get(tool.server.id).call(tool, args, onSend);
 
       return { text: resultText(result), failed: Boolean(result.isError) };
     },

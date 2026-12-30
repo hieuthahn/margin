@@ -150,11 +150,25 @@ export async function launchSidePanel () {
   };
   const panelState = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `Promise.all([chrome.sidePanel.getOptions({ tabId: ${tabId} }), chrome.sidePanel.getPanelBehavior()]).then(([options, behavior]) => ({ ...options, openOnClick: behavior.openPanelOnActionClick }))`, awaitPromise: true, returnByValue: true }).then((reply) => reply.result.value);
 
+  const staleTabs = async (tabId) => {
+    const others = await sw.evaluate(async (id) => (await chrome.tabs.query({ windowId: (await chrome.tabs.get(id)).windowId })).map((tab) => tab.id).filter((other) => other !== id), tabId);
+    const stale = await Promise.all(others.map(async (other) => (await panelState(other)).enabled && !(await sidePanelFor(other))));
+
+    return stale.some(Boolean);
+  };
+
   /**
    * Stand in for the browser's own toolbar click, which automation cannot press: open the tab's panel from a real gesture.
+   * It first waits until the worker has disabled the tabs left behind, because Chrome closes a shown panel when a background tab is disabled.
    * @param {number} tabId
    */
-  const nativeOpen = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
+  const nativeOpen = async (tabId) => {
+    if (!await waitFor(async () => !(await staleTabs(tabId)), 15000)) {
+      throw new Error('the worker left the side panel of another tab enabled for 15 s');
+    }
+
+    return helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
+  };
   const stopWorker = async () => {
     const workerCdp = await openHelperSession();
     const stopped = new Promise((resolve) => {
@@ -173,12 +187,24 @@ export async function launchSidePanel () {
     }
   };
   const toggle = (tabId) => sw.evaluate(async (id) => { chrome.action.onClicked.dispatch(await chrome.tabs.get(id)); }, tabId);
-  const pressKey = (sessionId, { key, code, keyCode, alt = false }) => ['keyDown', 'keyUp'].reduce((chain, type) => chain.then(() => browser.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keyCode, modifiers: alt ? 1 : 0 }, sessionId)), Promise.resolve());
+  const isReady = (sessionId) => evalIn(sessionId, "Boolean(document.getElementById('more-chip')?.title)").catch(() => false);
+  const panelReady = (sessionId) => waitFor(() => isReady(sessionId), 15000);
+
+  /**
+   * Press Alt+M in a side panel once it listens for keys. The key-down closes the panel, so no key-up follows: Chrome rejects one for a closed panel.
+   * @param {string} sessionId
+   */
+  const closeByShortcut = async (sessionId) => {
+    if (!await panelReady(sessionId)) {
+      throw new Error('the side panel was not ready for the shortcut within 15 s');
+    }
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'm', code: 'KeyM', windowsVirtualKeyCode: 77, modifiers: 1 }, sessionId);
+  };
   const close = async () => {
     browser.close();
     await (ardia ? ardia.close() : context.close());
     server.close();
   };
 
-  return { context, sw, server, port, browser, helper, tabIdOf, sidePanels, sidePanelFor, waitFor, attach, evalIn, clickIn, grantOpen, nativeOpen, panelState, stopWorker, toggle, pressKey, close };
+  return { context, sw, server, port, browser, helper, tabIdOf, sidePanels, sidePanelFor, waitFor, attach, evalIn, clickIn, grantOpen, nativeOpen, panelState, stopWorker, toggle, panelReady, closeByShortcut, close };
 }

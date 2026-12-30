@@ -93,9 +93,10 @@ function toAnthropicHistory (history) {
  * @param {ReadableStream<Uint8Array>} body
  * @param {(text: string) => void} onText
  * @param {(usage: { input: number, output: number }) => void} onUsage
+ * @param {() => void} onOutput called when any block starts, thinking and tool calls included
  * @returns {Promise<import('./tool-loop.js').ModelTurn>}
  */
-async function readAnthropicStream (body, onText, onUsage) {
+async function readAnthropicStream (body, onText, onUsage, onOutput) {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   let input = 0;
@@ -131,6 +132,7 @@ async function readAnthropicStream (body, onText, onUsage) {
         const usage = event.message?.usage ?? {};
         input = (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
       } else if (event.type === 'content_block_start') {
+        onOutput();
         blocks[event.index] = { ...event.content_block };
         inputs[event.index] = '';
       } else if (event.type === 'content_block_delta') {
@@ -190,6 +192,7 @@ function toolOptions (tools, forbid) {
  *   transcript: Array<{ role: string, text: string }>,
  *   signal: AbortSignal,
  *   onText: (text: string) => void,
+ *   onOutput: () => void,
  *   onUsage: (usage: { input: number, output: number }) => void,
  *   tools?: Array<object>,
  *   callTool?: (call: import('./tool-loop.js').ToolCall) => Promise<string>,
@@ -199,7 +202,7 @@ function toolOptions (tools, forbid) {
  * }} params
  * @returns {Promise<void>}
  */
-export async function streamAnthropic ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools = [], callTool, isParallel, onToolLimit = () => {}, beforeRequest = async () => {} }) {
+export async function streamAnthropic ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onOutput, onUsage, tools = [], callTool, isParallel, onToolLimit = () => {}, beforeRequest = async () => {} }) {
   let wroteText = false;
   const requestTurn = async (history, turnTools) => {
     await beforeRequest();
@@ -227,7 +230,7 @@ export async function streamAnthropic ({ provider, model, effort, maxTokens, sys
       onText(separate ? `\n\n${text}` : text);
       separate = false;
       wroteText = true;
-    }, onUsage);
+    }, onUsage, onOutput);
   };
   const messages = toAnthropicMessages(transcript, content);
 

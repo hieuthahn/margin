@@ -4,7 +4,7 @@ import { mcpTool, startMcpServer } from '../mock-mcp-server.mjs';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const listeners = new Set();
-const store = {};
+const store = { allowActions: true };
 let storageFails = false;
 const set = async (values) => {
   Object.assign(store, values);
@@ -16,12 +16,12 @@ globalThis.chrome = {
   storage: {
     onChanged: { addListener: (listener) => listeners.add(listener) },
     local: {
-      get: async (key) => {
+      get: async (keys) => {
         if (storageFails) {
           throw new Error('storage refused');
         }
 
-        return key in store ? { [key]: structuredClone(store[key]) } : {};
+        return Object.fromEntries([keys].flat().filter((key) => key in store).map((key) => [key, structuredClone(store[key])]));
       },
       set,
     },
@@ -77,7 +77,7 @@ const open = async (signal = new AbortController().signal, headerLines = null) =
 
   return Object.assign(session, { took: Date.now() - startedAt });
 };
-const callFirst = (session) => session.call(session.tools[0], {}).then(({ text }) => text, (error) => error.message);
+const callFirst = (session) => session.call(session.tools[0], {}, () => {}).then(({ text }) => text, (error) => error.message);
 const turn = async () => {
   const session = await open();
   const text = session.tools.length ? await callFirst(session) : session.failed[0]?.message;
@@ -291,7 +291,7 @@ answerAgain();
 await wait(50);
 await session.close();
 await headers('X-Try: list');
-ok('settings that change during a reconnect leave no connection behind', text.includes('link answered') && await connectsAgain(), text);
+ok('settings that change during a reconnect stop the call and leave no connection behind', text.includes('did not run') && await connectsAgain(), text);
 await asRead();
 
 await turn();

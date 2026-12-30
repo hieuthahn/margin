@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 import { assertLive } from './live-chain.js';
+import { isCliActionLive, readLiveBrowserTools } from './mcp-live.js';
 import { closeReason, connectHost } from './permissions.js';
 
 /**
@@ -33,16 +34,16 @@ export function requestHost (message, replyType) {
 }
 
 /**
- * Show a browser action a CLI wants to run with its exact input, resolving true only when the user allows it.
+ * Show a browser action a CLI wants to run with its exact input, resolving true only when the user allows it and the settings still do.
  * @param {{ name: unknown, input: unknown }} message
- * @param {{ confirmTool?: Function, signal: AbortSignal }} context
+ * @param {{ confirmTool?: Function, browserTools: Array<object>, signal: AbortSignal }} context
  * @returns {Promise<boolean>}
  */
-async function confirmNativeTool ({ name, input }, { confirmTool, signal }) {
+async function confirmNativeTool ({ name, input }, { confirmTool, browserTools, signal }) {
   const label = String(name);
   const request = { method: 'MCP', url: label, headers: {}, body: JSON.stringify(input ?? {}, null, 2) };
 
-  return Boolean(confirmTool) && await confirmTool({ tool: { name: label }, request, signal });
+  return Boolean(confirmTool) && await confirmTool({ tool: { name: label }, request, signal }) && await isCliActionLive(label, browserTools);
 }
 
 /**
@@ -51,13 +52,14 @@ async function confirmNativeTool ({ name, input }, { confirmTool, signal }) {
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: string }>}
  */
-export function streamNative (step, { providers, providerKeys, system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, allowActions, browserTools, confirmTool, signal, onText, onEvent }) {
+export function streamNative (step, { providers, providerKeys, system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, allowActions, browserTools = [], confirmTool, signal, onText, onOutput, onToolCall, onEvent }) {
   return new Promise((resolve, reject) => {
     const port = connectHost();
     let checking = Array.isArray(accountSelection?.[step.provider]);
     let timer;
     let settled = false;
     let answered = false;
+    let startedTools = [];
     const settle = (callback) => {
       if (!settled) {
         settled = true;
@@ -72,10 +74,17 @@ export function streamNative (step, { providers, providerKeys, system, content, 
     };
     signal.addEventListener('abort', abort);
 
-    const send = (accounts) => port.postMessage({ type: 'run', chain: [step], system, content, sessions, ...accounts, transcript, askActions: Boolean(allowActions && confirmTool), browserTools });
     const fail = (message) => {
       port.disconnect();
       settle(() => reject(new Error(message)));
+    };
+    const send = async (accounts) => {
+      const live = browserTools.length ? await readLiveBrowserTools(browserTools) : { browserTools, allowActions: true };
+      const current = accounts && browserTools.length === 0 ? accounts : await assertLive(step, { providers, providerKeys });
+      startedTools = live.browserTools;
+      if (!settled) {
+        port.postMessage({ type: 'run', chain: [step], system, content, sessions, ...current, transcript, askActions: Boolean(allowActions && live.allowActions && confirmTool), browserTools: startedTools });
+      }
     };
     port.onMessage.addListener((message) => {
       if (settled) return;
@@ -83,10 +92,16 @@ export function streamNative (step, { providers, providerKeys, system, content, 
         checking = false;
         clearTimeout(timer);
         if (message.type !== 'pong' || message.accountSelection !== true) return fail(t('onboard.cli.upgrade'));
-        assertLive(step, { providers, providerKeys }).then((accounts) => settled || send(accounts), (error) => fail(error.message));
+        send().catch((error) => fail(error.message));
         return;
       }
       answered = true;
+      if (['output', 'activity', 'confirm-tool'].includes(message.type)) {
+        onOutput();
+      }
+      if (['activity', 'confirm-tool'].includes(message.type)) {
+        onToolCall();
+      }
       if (message.type === 'delta') {
         onText(message.text);
       } else if (message.type === 'done') {
@@ -96,12 +111,12 @@ export function streamNative (step, { providers, providerKeys, system, content, 
         port.disconnect();
         settle(() => reject(new Error(message.message.replace(/^\w+: /, ''))));
       } else if (message.type === 'confirm-tool') {
-        confirmNativeTool(message, { confirmTool, signal }).then((allowed) => {
+        confirmNativeTool(message, { confirmTool, browserTools: startedTools, signal }).then((allowed) => {
           if (!settled) {
             port.postMessage({ type: 'tool-answer', id: message.id, allowed });
           }
         });
-      } else if (message.type !== 'provider') {
+      } else if (!['provider', 'output'].includes(message.type)) {
         onEvent(message);
       }
     });
@@ -114,6 +129,6 @@ export function streamNative (step, { providers, providerKeys, system, content, 
     if (checking) {
       timer = setTimeout(() => fail(t('onboard.cli.timeout')), 4000);
       port.postMessage({ type: 'ping' });
-    } else send({ accountOrder, accountsOff, accountSelection });
+    } else send({ accountOrder, accountsOff, accountSelection }).catch((error) => fail(error.message));
   });
 }

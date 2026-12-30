@@ -47,6 +47,14 @@ await panel.click('[data-tool-answer="deny"]');
 await waitReply();
 ok('deny runs nothing in the page', (await pageCalls()) === 1);
 
+await ask('Tắt tool của trang giữa chừng');
+await panel.waitForSelector('.message.tool-call .tool-call-action', { timeout: 10000 });
+await sw.evaluate(() => chrome.storage.local.set({ pageTools: false }));
+await panel.click('[data-tool-answer="allow"]');
+await waitReply();
+ok('page tools turned off while the card was open do not run, and the model hears it', (await pageCalls()) === 1 && chats().at(-1).json.messages.some((m) => m.role === 'tool' && m.content.includes('did not run')), await pageCalls());
+await sw.evaluate(() => chrome.storage.local.set({ pageTools: true }));
+
 await ask('Đổi trang giữa chừng');
 await panel.waitForSelector('.message.tool-call .tool-call-action', { timeout: 10000 });
 await page.evaluate(() => history.pushState({}, '', '/page?moved=1'));

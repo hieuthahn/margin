@@ -35,6 +35,18 @@ export async function setup ({ model = 'm-a', userDataDir = '', storage = { barE
  * @returns {Promise<void>}
  */
 export const caretSettled = (panel) => panel.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 20))));
+/**
+ * Wait until the mock server received a number of chat requests; the reply bubble and the busy state show before a request goes out.
+ * @param {() => Array<object>} chats
+ * @param {number} count
+ * @returns {Promise<void>}
+ */
+export async function requestsArrived (chats, count) {
+  const end = Date.now() + 10000;
+  while (chats().length < count && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
 export async function showAllSkills (panel) {
   if (await panel.getAttribute('.preset-open', 'aria-expanded') !== 'true') {
     await panel.click('.preset-open');

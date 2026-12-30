@@ -1,4 +1,4 @@
-import { setup, ok } from '../harness.mjs';
+import { requestsArrived, setup, ok } from '../harness.mjs';
 
 const { context, sw, panel, server, port, chats } = await setup({ model: 'm-a' });
 const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations ?? []);
@@ -77,6 +77,7 @@ const beforeStop = chats().length;
 await panel.fill('#prompt', 'Streaming turn');
 await panel.press('#prompt', 'Enter');
 await panel.waitForFunction(() => document.body.classList.contains('busy'), null, { timeout: 10000 });
+await requestsArrived(chats, beforeStop + 1);
 await panel.locator('#attach-input').setInputFiles({
   name: 'stopped.txt',
   mimeType: 'text/plain',
