@@ -150,11 +150,25 @@ export async function launchSidePanel () {
   };
   const panelState = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `Promise.all([chrome.sidePanel.getOptions({ tabId: ${tabId} }), chrome.sidePanel.getPanelBehavior()]).then(([options, behavior]) => ({ ...options, openOnClick: behavior.openPanelOnActionClick }))`, awaitPromise: true, returnByValue: true }).then((reply) => reply.result.value);
 
+  const staleTabs = async (tabId) => {
+    const others = await sw.evaluate(async (id) => (await chrome.tabs.query({ windowId: (await chrome.tabs.get(id)).windowId })).map((tab) => tab.id).filter((other) => other !== id), tabId);
+    const stale = await Promise.all(others.map(async (other) => (await panelState(other)).enabled && !(await sidePanelFor(other))));
+
+    return stale.some(Boolean);
+  };
+
   /**
    * Stand in for the browser's own toolbar click, which automation cannot press: open the tab's panel from a real gesture.
+   * It first waits until the worker has disabled the tabs left behind, because Chrome closes a shown panel when a background tab is disabled.
    * @param {number} tabId
    */
-  const nativeOpen = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
+  const nativeOpen = async (tabId) => {
+    if (!await waitFor(async () => !(await staleTabs(tabId)), 15000)) {
+      throw new Error('the worker left the side panel of another tab enabled for 15 s');
+    }
+
+    return helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
+  };
   const stopWorker = async () => {
     const workerCdp = await openHelperSession();
     const stopped = new Promise((resolve) => {
