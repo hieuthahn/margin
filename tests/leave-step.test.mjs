@@ -155,7 +155,7 @@ test('thinking of an Anthropic model is output', async () => {
   await turn.reply;
 });
 
-test('a step left before its tool call runs no tool', async () => {
+test('a tool call that arrives with the press keeps the step, and runs once', async () => {
   let release;
   plan.a = (signal) => new Response(new ReadableStream({
     start (controller) {
@@ -166,12 +166,14 @@ test('a step left before its tool call runs no tool', async () => {
   const confirmTool = mock.fn(async () => true);
   const turn = start(['a', 'b'], { webhookTools: [TOOL], confirmTool });
   await settled();
-  const next = await turn.step().findNext();
+  const leaving = turn.leave();
   release();
-  turn.step().leave(next);
-  assert.equal(await turn.reply, 'b');
-  assert.equal(confirmTool.mock.callCount(), 0);
-  assert.equal(bodies.some(([id]) => id === 'hook'), false);
+  await leaving;
+  await settled();
+  assert.equal(turn.asked(), 'a');
+  assert.equal(confirmTool.mock.callCount(), 1);
+  turn.controller.abort();
+  await turn.reply;
 });
 
 test('Stop wins over leaving', async () => {
@@ -313,4 +315,47 @@ test('nothing is offered once an earlier step may have run a tool', async () => 
   assert.equal(turn.step().mayHaveRunTool, true);
   turn.controller.abort();
   await turn.reply;
+});
+
+const without = (id) => { stored.providers = stored.providers.filter((item) => item.id !== id); };
+const turnedOff = (id) => { stored.providerChain = stored.providerChain.map((step) => (step.id === id ? { ...step, enabled: false } : step)); };
+const withNewKey = (id) => { stored.providerKeys = { ...stored.providerKeys, [id]: 'new' }; };
+
+for (const [name, change] of Object.entries({ removed: without, 'turned off': turnedOff, changed: withNewKey })) {
+  test(`a provider that was ${name} during the wait is not offered`, async () => {
+    plan.a = silent;
+    const turn = start(['a', 'b', 'c']);
+    await settled();
+    change('b');
+    assert.equal((await turn.step().findNext()).provider, 'c');
+    change('c');
+    assert.equal(await turn.step().findNext(), null);
+    turn.controller.abort();
+    await turn.reply;
+  });
+
+  test(`a press on a provider that was ${name} meanwhile keeps the wait when nobody else is left`, async () => {
+    let finish;
+    plan.a = () => new Promise((resolve) => { finish = () => resolve(answer('a')); });
+    const turn = start(['a', 'b']);
+    await settled();
+    const next = await turn.step().findNext();
+    change('b');
+    assert.equal(await turn.step().leave(next), false);
+    finish();
+    assert.equal(await turn.reply, 'a');
+    assert.deepEqual(bodies.map(([id]) => id), ['a']);
+  });
+}
+
+test('a press skips the offered provider when it is gone and the one after it cannot be used', async () => {
+  plan.a = silent;
+  const turn = start(['a', 'b', 'c', 'd']);
+  await settled();
+  const next = await turn.step().findNext();
+  without('b');
+  granted.blockedOrigins = ['c.test'];
+  await turn.step().leave(next);
+  assert.equal(await turn.reply, 'd');
+  assert.deepEqual(bodies.map(([id]) => id), ['a', 'd']);
 });
