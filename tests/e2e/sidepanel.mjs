@@ -5,6 +5,28 @@ import { startMock } from './mock.mjs';
 import { launchArdia } from './ardia.mjs';
 import { ext } from './harness.mjs';
 
+const COMMAND_LIMIT_MS = 30_000;
+
+/**
+ * Reject when the browser leaves a DevTools command unanswered. It also prints a failed check, so a caller that catches the rejection cannot hide it.
+ * @param {Promise<any>} answer
+ * @param {string} method
+ * @param {object} [params]
+ * @returns {Promise<any>}
+ */
+function withinLimit (answer, method, params) {
+  let timer;
+  const limit = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      const message = `DevTools did not answer ${method} ${JSON.stringify(params ?? {}).slice(0, 200)} within ${COMMAND_LIMIT_MS / 1000} s`;
+      console.log('FAIL', message);
+      reject(new Error(message));
+    }, COMMAND_LIMIT_MS);
+  });
+
+  return Promise.race([answer, limit]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Open a raw DevTools client on the browser, since Playwright cannot see the native side panel's target.
  * @param {string} dir - The browser's user data directory.
@@ -17,7 +39,7 @@ async function connectBrowser (dir) {
 }
 
 /**
- * Open a raw DevTools client on a browser's WebSocket endpoint; calls reject once the socket is closed.
+ * Open a raw DevTools client on a browser's WebSocket endpoint; calls reject once the socket is closed or an answer takes too long.
  * @param {string} url
  * @returns {Promise<{ send: Function, close: Function }>}
  */
@@ -42,7 +64,7 @@ export async function connectSocket (url) {
   });
 
   return {
-    send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    send: (method, params = {}, sessionId) => withinLimit(new Promise((resolve, reject) => {
       if (socket.readyState !== WebSocket.OPEN) {
         reject(new Error('the DevTools socket is closed'));
 
@@ -51,7 +73,7 @@ export async function connectSocket (url) {
       counter += 1;
       pending.set(counter, (data) => (data.error ? reject(new Error(data.error.message)) : resolve(data.result)));
       socket.send(JSON.stringify({ id: counter, method, params, sessionId }));
-    }),
+    }), method, params),
     close: () => socket.close(),
   };
 }
@@ -76,7 +98,12 @@ export async function launchSidePanel () {
   const browser = ardia ? await connectSocket(ardia.endpoint) : await connectBrowser(dir);
   const helper = await context.newPage();
   await helper.goto(`chrome-extension://${ext}/options.html`);
-  const helperCdp = await context.newCDPSession(helper);
+  const openHelperSession = async () => {
+    const session = await context.newCDPSession(helper);
+
+    return { on: session.on.bind(session), send: (method, params) => withinLimit(session.send(method, params), method, params) };
+  };
+  const helperCdp = await openHelperSession();
   await sw.evaluate(() => {
     globalThis.openCalls = [];
     const open = chrome.sidePanel.open.bind(chrome.sidePanel);
@@ -129,7 +156,7 @@ export async function launchSidePanel () {
    */
   const nativeOpen = (tabId) => helperCdp.send('Runtime.evaluate', { expression: `chrome.sidePanel.open({ tabId: ${tabId} })`, userGesture: true, awaitPromise: true });
   const stopWorker = async () => {
-    const workerCdp = await context.newCDPSession(helper);
+    const workerCdp = await openHelperSession();
     const stopped = new Promise((resolve) => {
       workerCdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => versions.some((version) => version.runningStatus === 'stopped') && resolve(true));
       setTimeout(resolve, 6000, false);
