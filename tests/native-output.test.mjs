@@ -53,11 +53,12 @@ process.stdin.on('data', (chunk) => {
  * Run one turn through the real native host and list the message types it sends back.
  * @param {'claude' | 'chatgpt'} provider
  * @param {string} content
+ * @param {object} [fields] more fields of the panel's message
  * @returns {Promise<Array<object>>}
  */
-function run (provider, content) {
+function run (provider, content, fields = {}) {
   const host = spawn(process.execPath, [HOST], { env: { PATH: process.env.PATH, HOME: home, MARGIN_ACCOUNTS_HOME: home, MARGIN_CLAUDE_BIN: claude, MARGIN_CODEX_BIN: codex } });
-  const body = Buffer.from(JSON.stringify({ type: 'run', chain: [{ provider, model: 'm', effort: 'low' }], system: 's', content, sessions: {}, transcript: [], browserTools: [] }));
+  const body = Buffer.from(JSON.stringify({ type: 'run', chain: [{ provider, model: 'm', effort: 'low' }], system: 's', content, sessions: {}, transcript: [], browserTools: [], ...fields }));
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length, 0);
   host.stdin.write(Buffer.concat([header, body]));
@@ -90,4 +91,14 @@ for (const provider of ['claude', 'chatgpt']) {
 
 test('the echo of the question is no output', async () => {
   assert.deepEqual(typesOf(await run('chatgpt', 'silent')), []);
+});
+
+test('a panel of version 0.2.4 gets the messages it knows, and only the output report on top', async () => {
+  const known = ['provider', 'notice', 'activity', 'delta', 'usage', 'model-version', 'fallback', 'confirm-tool', 'done', 'error'];
+  for (const provider of ['claude', 'chatgpt']) {
+    const messages = await run(provider, 'thinks', { accountOrder: {}, accountsOff: {}, askActions: false });
+    assert.deepEqual(messages.filter((message) => !known.includes(message.type)), [{ type: 'output' }], JSON.stringify(messages));
+    assert.equal(messages.filter((message) => message.type === 'delta').map((message) => message.text).join(''), 'answer');
+    assert.equal(messages.at(-1).type, 'done');
+  }
 });

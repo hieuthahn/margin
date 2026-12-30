@@ -20,6 +20,8 @@ const SKIPPED = Object.freeze({
   bridge: 'needs a Chrome profile that carries its own native host',
   local: 'needs a Chrome profile that carries its own native host',
   'switch-silent-cli': 'needs a Chrome profile that carries its own native host',
+  'switch-old-host': 'needs a Chrome profile that carries its own native host',
+  'codex-images': 'needs a Chrome profile that carries its own native host',
   tools: 'needs a Chrome profile that carries its own native host',
   framerelay: 'Chrome only: it strips Chrome APIs to stand in for Firefox, which the Firefox suites cover directly',
   pushmode: 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client, while the Firefox suite pushmode covers sidebarAction',
