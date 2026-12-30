@@ -4,7 +4,7 @@ export const VI_ERRORS = Object.freeze({
     'error.rateLimited': 'Đã hết hạn mức hoặc gửi quá nhanh (HTTP 429). Đợi một lát, hoặc chọn model hay dịch vụ khác.',
     'error.providerConflict': 'Dịch vụ AI đã thay đổi ở cửa sổ khác.',
     'error.providerReload': 'Bỏ thay đổi chưa lưu và tải lại',
-    'error.providerRemoved': 'Dịch vụ AI này đã bị xóa khỏi cài đặt.',
+    'error.providerChanged': 'Dịch vụ AI này đã bị xóa, bị tắt hoặc đổi địa chỉ hay key trong Cài đặt, nên Margin ngừng gửi tới đó.',
     'error.noProvider': 'Chưa bật dịch vụ AI nào có model cho tác vụ này. Mở Cài đặt để thêm hoặc bật một dịch vụ.',
     'error.noAnswer': 'Không dịch vụ AI nào trả lời.',
     'error.hostMissing': 'Chưa cài native host. Chạy bash native-host/install.sh trong thư mục extension rồi tải lại extension, hoặc thêm một dịch vụ AI qua API trong Cài đặt.',

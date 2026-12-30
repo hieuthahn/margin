@@ -30,7 +30,7 @@ export async function readLiveSteps (steps, request) {
 export async function assertLive (step, request) {
   const { steps, accounts } = await readLiveSteps([step], request);
   if (steps.length === 0) {
-    throw new Error(t('error.providerRemoved'));
+    throw new Error(t('error.providerChanged'));
   }
 
   return accounts;

@@ -356,6 +356,15 @@ test('a provider turned off before it refuses an image is not sent the question 
   assert.equal(turn.asked, 'a>b');
 });
 
+test('the reason of a stopped turn is true for a removed, a turned off and a changed provider', async () => {
+  for (const change of [() => removeProvider('a'), () => turnOff('a'), () => { stored.providerKeys.a = 'other'; }]) {
+    const before = structuredClone(stored);
+    const { error } = await runTurn({ ...readsAttachment(change), chain: [{ provider: 'a', model: 'a' }] });
+    stored = before;
+    assert.equal(error, 'This provider was removed, turned off, or given a new address or key in Settings, so Margin stopped sending to it.');
+  }
+});
+
 for (const preset of ['custom', 'anthropic']) {
   test(`a provider of kind ${preset} removed while the access to local tools is checked is not asked`, async (context) => {
     stored.providers[0].preset = preset;

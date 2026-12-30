@@ -4,7 +4,7 @@ export const EN_ERRORS = Object.freeze({
     'error.rateLimited': 'Out of quota or sending too fast (HTTP 429). Wait a moment, or pick another model or service.',
     'error.providerConflict': 'AI services changed in another window.',
     'error.providerReload': 'Discard unsaved edits and reload',
-    'error.providerRemoved': 'This provider was removed from settings.',
+    'error.providerChanged': 'This provider was removed, turned off, or given a new address or key in Settings, so Margin stopped sending to it.',
     'error.noProvider': 'No enabled provider has a model for this task. Open Settings to add or enable one.',
     'error.noAnswer': 'No provider answered.',
     'error.hostMissing': 'The native host is not installed. Run bash native-host/install.sh in the extension folder and reload the extension, or add an API provider in Settings.',
