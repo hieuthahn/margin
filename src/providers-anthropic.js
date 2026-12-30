@@ -195,12 +195,14 @@ function toolOptions (tools, forbid) {
  *   callTool?: (call: import('./tool-loop.js').ToolCall) => Promise<string>,
  *   isParallel?: (call: import('./tool-loop.js').ToolCall) => boolean,
  *   onToolLimit?: () => void,
+ *   beforeRequest?: () => Promise<void>,
  * }} params
  * @returns {Promise<void>}
  */
-export async function streamAnthropic ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools = [], callTool, isParallel, onToolLimit = () => {} }) {
+export async function streamAnthropic ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools = [], callTool, isParallel, onToolLimit = () => {}, beforeRequest = async () => {} }) {
   let wroteText = false;
   const requestTurn = async (history, turnTools) => {
+    await beforeRequest();
     const response = await providerFetch(provider.baseUrl, 'messages', {
       method: 'POST',
       apiKey: provider.apiKey,

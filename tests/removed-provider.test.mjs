@@ -293,6 +293,28 @@ test('a provider removed while a tool server connects is not asked', async () =>
   assert.equal(turn.asked.replace(/^(mcp>)+/, ''), 'b');
 });
 
+test('a provider turned off before it refuses an image is not sent the question again without it', async () => {
+  plan.a = () => { turnOff('a'); return new Response('{}', { status: 400 }); };
+  const content = [{ type: 'text', text: 'q' }, { type: 'image', source: { media_type: 'image/png', data: 'AA==' } }];
+  const turn = await runTurn({ content });
+  assert.equal(turn.asked, 'a>b');
+});
+
+for (const preset of ['custom', 'anthropic']) {
+  test(`a provider of kind ${preset} removed while the access to local tools is checked is not asked`, async (context) => {
+    stored.providers[0].preset = preset;
+    context.mock.method(chrome.permissions, 'contains', async ({ permissions }) => {
+      if (permissions && stored.providers.some((provider) => provider.id === 'a')) {
+        removeProvider('a');
+      }
+
+      return true;
+    });
+    const turn = await runTurn({ browserTools: [{ name: 'local', command: 'tool' }] });
+    assert.equal(turn.asked, 'b');
+  });
+}
+
 test('a turn the first provider answers reads the settings once', async () => {
   assert.equal((await runTurn()).reads, 1);
 });

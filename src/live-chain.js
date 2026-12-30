@@ -27,9 +27,27 @@ export async function readLiveSteps (steps, request) {
  * @param {Parameters<typeof readLiveSteps>[1]} request
  * @returns {Promise<void>}
  */
-export async function assertLive (step, request) {
+async function assertLive (step, request) {
   const { steps } = await readLiveSteps([step], request);
   if (steps.length === 0) {
     throw new Error(t('error.providerRemoved'));
   }
+}
+
+/**
+ * Build the check that runs before each request of a step, skipping the first one when nothing slow happened since the settings were read.
+ * @param {{ provider: string }} step
+ * @param {Parameters<typeof readLiveSteps>[1]} request
+ * @param {{ justRead: boolean }} options
+ * @returns {() => Promise<void>}
+ */
+export function checkBeforeSend (step, request, { justRead }) {
+  let isFresh = justRead;
+
+  return async () => {
+    if (!isFresh) {
+      await assertLive(step, request);
+    }
+    isFresh = false;
+  };
 }
