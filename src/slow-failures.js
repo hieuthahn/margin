@@ -20,20 +20,26 @@ function connectionOf (provider, { providers, providerKeys }) {
 }
 
 /**
- * Remember a step whose provider kept the user waiting and then failed; a lost connection covers all its models.
- * @param {Step} step
- * @param {Error & { network?: boolean, status?: number, waitedMs?: number }} error
+ * Notice the providers that keep the user waiting and then fail in one turn; keep stores them once another one answered.
+ * A lost connection covers every model of its provider.
  * @param {Settings} settings
- * @returns {boolean} whether the failure was slow enough to remember
+ * @returns {{ notice: (step: Step, error: Error & { network?: boolean, status?: number, waitedMs?: number }) => void, keep: () => void }}
  */
-export function rememberSlowFailure ({ provider, model }, error, settings) {
-  const isOutage = error.network || error.status === 429 || error.status >= 500;
-  if (!isOutage || !(error.waitedMs >= SLOW_MS)) {
-    return false;
-  }
-  failures.set(provider, { model: error.network ? null : model, connection: connectionOf(provider, settings), reason: error.message, until: Date.now() + SKIP_MS });
+export function watchSlowFailures (settings) {
+  const noticed = new Map();
 
-  return true;
+  return {
+    notice: ({ provider, model }, error) => {
+      const isOutage = error.network || error.status === 429 || error.status >= 500;
+      if (isOutage && error.waitedMs >= SLOW_MS) {
+        noticed.set(provider, { model: error.network ? null : model, connection: connectionOf(provider, settings), reason: error.message, until: Date.now() + SKIP_MS });
+      }
+    },
+    keep: () => {
+      noticed.forEach((failure, provider) => failures.set(provider, failure));
+      noticed.clear();
+    },
+  };
 }
 
 /**

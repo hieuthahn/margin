@@ -89,3 +89,24 @@ test('a slow provider is still asked before the built-in model when the others f
   Object.assign(plan, { a: fail, b: fail });
   assert.equal(await ask(['a', 'b', 'builtin']), 'b>a>builtin');
 });
+
+test('a second request does not follow a failure before another provider answered', async () => {
+  const held = Promise.withResolvers();
+  const reached = Promise.withResolvers();
+  Object.assign(plan, { a: failSlowly, b: () => { reached.resolve(); return held.promise; } });
+  const first = ask(['a', 'b']);
+  await reached.promise;
+  Object.assign(plan, { a: undefined, b: undefined });
+  assert.equal(await ask(['a', 'b'], { remembersFailures: false }), 'a');
+  held.resolve(answer('b'));
+  assert.equal(await first, 'a>b');
+});
+
+test('a turn that nobody answered leaves an earlier failure as it was', async () => {
+  plan.a = failSlowly;
+  assert.equal(await ask(['a', 'b']), 'a>b');
+  plan.b = fail;
+  assert.equal(await ask(['a', 'b']), 'b>a>none');
+  Object.assign(plan, { a: undefined, b: undefined });
+  assert.equal(await ask(['a', 'b']), 'b');
+});
