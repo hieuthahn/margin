@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { loadSettingsAndKeys } from './settings.js';
 import { connectionOf } from './slow-failures.js';
 
@@ -18,4 +19,17 @@ export async function readLiveSteps (steps, request) {
     steps: steps.filter(({ provider }) => enabled.has(provider) && connectionOf(provider, { providers, providerKeys }) === connectionOf(provider, request)),
     accounts: { accountOrder, accountsOff, accountSelection },
   };
+}
+
+/**
+ * Refuse to go on with a provider the settings no longer allow since the turn started.
+ * @param {{ provider: string }} step
+ * @param {Parameters<typeof readLiveSteps>[1]} request
+ * @returns {Promise<void>}
+ */
+export async function assertLive (step, request) {
+  const { steps } = await readLiveSteps([step], request);
+  if (steps.length === 0) {
+    throw new Error(t('error.providerRemoved'));
+  }
 }

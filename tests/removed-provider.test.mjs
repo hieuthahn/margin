@@ -26,6 +26,7 @@ globalThis.chrome = {
   i18n: { getUILanguage: () => 'en' },
 };
 const { streamReply } = await import('../src/llm.js');
+const { ATTACHMENT_TOOL_NAME } = await import('../src/page-attachments.js');
 const { buildChain, loadProviderKeys, loadSettings } = await import('../src/settings.js');
 const { forgetSlowFailures } = await import('../src/slow-failures.js');
 
@@ -233,6 +234,63 @@ test('a CLI runs without the account turned off while the one before it waited',
   const sent = fakeHost(() => { stored.accountsOff = { claude: ['work'] }; });
   await runTurn();
   assert.deepEqual(sent[1].accountsOff.claude, ['work']);
+});
+
+const callsTool = (name) => () => stream({ tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: '{}' } }] });
+
+/**
+ * Let provider a call one page tool, which runs a change before it returns, then answer.
+ * @param {() => void} change
+ * @returns {object} the request fields to run the turn with
+ */
+function readsAttachment (change) {
+  plan.a = () => {
+    plan.a = undefined;
+
+    return callsTool(ATTACHMENT_TOOL_NAME)();
+  };
+
+  return {
+    confirmTool: async () => true,
+    pageAttachments: {
+      tool: { type: 'function', function: { name: ATTACHMENT_TOOL_NAME, parameters: {} } },
+      labelOf: () => 'file.pdf',
+      call: async () => { change(); return { text: 'the file' }; },
+    },
+  };
+}
+
+test('a provider removed while its tool ran does not get the result', async () => {
+  const turn = await runTurn(readsAttachment(() => removeProvider('a')));
+  assert.equal(turn.asked, 'a>b');
+  assert.deepEqual(turn.notes, ['fallback a>b']);
+});
+
+test('an unrelated change while a tool ran lets the provider go on', async () => {
+  const turn = await runTurn(readsAttachment(() => { stored.providerChain.reverse(); removeProvider('b'); }));
+  assert.equal(turn.asked, 'a>a');
+  assert.equal(turn.error, '');
+});
+
+test('a provider removed after its action ran ends the turn, so the action does not run twice', async () => {
+  plan.a = callsTool('send_note');
+  plan.tool = () => { removeProvider('a'); return new Response('done'); };
+  const turn = await runTurn({
+    confirmTool: async () => true,
+    webhookTools: [{ id: 't', name: 'send_note', description: 'Sends a note', enabled: true, method: 'GET', url: 'https://tool.test/', inputSchema: '{"type":"object","properties":{}}', bodyTemplate: '', timeoutSeconds: 5 }],
+  });
+  assert.equal(turn.asked, 'a>tool');
+  assert.deepEqual(turn.notes, []);
+  assert.match(turn.error, /removed/);
+});
+
+test('a provider removed while a tool server connects is not asked', async () => {
+  plan.mcp = () => { removeProvider('a'); return new Response('', { status: 500 }); };
+  const turn = await runTurn({
+    confirmTool: async () => true,
+    mcpServers: [{ id: 'm', name: 'm', url: 'https://mcp.test/', enabled: true }],
+  });
+  assert.equal(turn.asked.replace(/^(mcp>)+/, ''), 'b');
 });
 
 test('a turn the first provider answers reads the settings once', async () => {
