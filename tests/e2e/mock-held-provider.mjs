@@ -4,13 +4,14 @@ const CORS = Object.freeze({ 'Access-Control-Allow-Origin': '*', 'Access-Control
 
 /**
  * Start a chat provider where each model answers, fails or stays held until the test decides how it ends.
- * @returns {Promise<{ url: string, plan: Record<string, 'ok' | 'empty' | 'hold' | 'cut' | number>, asked: Array<string>, held: (model: string) => Promise<HeldRequest>, close: () => void }>}
+ * @returns {Promise<{ url: string, plan: Record<string, 'ok' | 'empty' | 'hold' | 'cut' | number>, asked: Array<string>, requests: Array<string>, held: (model: string) => Promise<HeldRequest>, close: () => void }>}
  *
  * @typedef {{ json: object, write: (delta: object) => void, end: () => void, fail: (status: number) => void, cut: () => void }} HeldRequest
  */
 export async function startHeldProvider () {
   const plan = {};
   const asked = [];
+  const requests = [];
   const waiting = [];
   const takers = [];
   const pair = () => {
@@ -23,6 +24,7 @@ export async function startHeldProvider () {
     }
   };
   const server = createServer(async (request, response) => {
+    requests.push(`${request.method} ${request.url}`);
     // Browsers repeat a request by themselves when its connection dies, so a cut also ends the repeats.
     response.shouldKeepAlive = false;
     if (request.method !== 'POST') {
@@ -66,6 +68,7 @@ export async function startHeldProvider () {
     url: `http://127.0.0.1:${server.address().port}/v1`,
     plan,
     asked,
+    requests,
     held: (model) => new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`no request for ${model}, asked ${asked.join()}`)), 20000);
       takers.push({ model, resolve: (entry) => { clearTimeout(timer); resolve(entry); } });
