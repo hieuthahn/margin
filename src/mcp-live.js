@@ -31,3 +31,24 @@ export async function assertMcpLive (server, headerLines, tool) {
     throw Object.assign(new Error(TOOL_CHANGED), { notRun: true });
   }
 }
+
+/**
+ * Tell whether an action a CLI asks for, named "label · action" by the host, may still run.
+ * @param {string} name
+ * @param {Array<{ name: string, label: string, actionTools: Array<string> }>} browserTools the tools the CLI started with
+ * @returns {Promise<boolean>}
+ */
+export async function isCliActionLive (name, browserTools) {
+  const actionOf = (tool) => tool.actionTools.find((action) => name === `${tool.label} · ${action}`);
+  const owner = browserTools.find(actionOf);
+  try {
+    if (!owner) {
+      return Boolean((await chrome.storage.local.get('allowActions')).allowActions);
+    }
+    await assertMcpLive(localMcpServers([owner])[0], '', { name: actionOf(owner), kind: 'action' });
+
+    return true;
+  } catch {
+    return false;
+  }
+}

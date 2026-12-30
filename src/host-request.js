@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 import { assertLive } from './live-chain.js';
+import { isCliActionLive } from './mcp-live.js';
 import { closeReason, connectHost } from './permissions.js';
 
 /**
@@ -33,16 +34,16 @@ export function requestHost (message, replyType) {
 }
 
 /**
- * Show a browser action a CLI wants to run with its exact input, resolving true only when the user allows it.
+ * Show a browser action a CLI wants to run with its exact input, resolving true only when the user allows it and the settings still do.
  * @param {{ name: unknown, input: unknown }} message
- * @param {{ confirmTool?: Function, signal: AbortSignal }} context
+ * @param {{ confirmTool?: Function, browserTools: Array<object>, signal: AbortSignal }} context
  * @returns {Promise<boolean>}
  */
-async function confirmNativeTool ({ name, input }, { confirmTool, signal }) {
+async function confirmNativeTool ({ name, input }, { confirmTool, browserTools, signal }) {
   const label = String(name);
   const request = { method: 'MCP', url: label, headers: {}, body: JSON.stringify(input ?? {}, null, 2) };
 
-  return Boolean(confirmTool) && await confirmTool({ tool: { name: label }, request, signal });
+  return Boolean(confirmTool) && await confirmTool({ tool: { name: label }, request, signal }) && await isCliActionLive(label, browserTools);
 }
 
 /**
@@ -102,7 +103,7 @@ export function streamNative (step, { providers, providerKeys, system, content, 
         port.disconnect();
         settle(() => reject(new Error(message.message.replace(/^\w+: /, ''))));
       } else if (message.type === 'confirm-tool') {
-        confirmNativeTool(message, { confirmTool, signal }).then((allowed) => {
+        confirmNativeTool(message, { confirmTool, browserTools, signal }).then((allowed) => {
           if (!settled) {
             port.postMessage({ type: 'tool-answer', id: message.id, allowed });
           }
