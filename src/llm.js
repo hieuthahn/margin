@@ -242,6 +242,7 @@ export async function streamReply (request) {
       const run = isBuiltinProvider(step.provider) ? streamBuiltin : isNativeProvider(step.provider) ? streamNative : streamHttp;
       const content = isFallback ? request.content : await contentFor(step, request);
       const accounts = request.readPage || wasLeft ? await assertLive(step, request) : live.accounts;
+      watch.signal.throwIfAborted();
       const reply = await run(step, {
         ...request,
         ...accounts,

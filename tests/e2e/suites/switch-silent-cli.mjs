@@ -137,6 +137,27 @@ ok('no button when the page the question was about is gone', await panel.$('.wai
 await panel.click('#send');
 await panel.waitForFunction(() => !document.body.classList.contains('busy'));
 
+await openSession();
+await panel.evaluate(() => {
+  const get = chrome.storage.local.get.bind(chrome.storage.local);
+  const gate = new Promise((resolve) => { window.releaseReads = resolve; });
+  chrome.storage.local.get = async (keys) => {
+    if (Array.isArray(keys) && keys.includes('providerChain') && document.querySelector('.reply-pending .activity')?.textContent.startsWith('Claude')) {
+      window.isReadHeld = true;
+      await gate;
+    }
+
+    return get(keys);
+  };
+});
+await send('stopped before it starts');
+const wasHeld = await panel.waitForFunction(() => window.isReadHeld, null, { timeout: 5000 }).then(() => true, () => false);
+await panel.click('#send');
+await panel.evaluate(() => window.releaseReads());
+const isFree = await panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 5000 }).then(() => true, () => false);
+await panel.waitForTimeout(500);
+ok('Stop while the settings are read before the CLI starts frees the panel and starts no CLI', wasHeld && isFree && !existsSync(join(home, 'pid')), `${wasHeld} ${isFree} ${existsSync(join(home, 'pid'))}`);
+
 await env.sw.evaluate(() => chrome.storage.local.get(['providers', 'providerKeys', 'providerChain']).then(({ providers, providerKeys, providerChain }) => chrome.storage.local.set({ providers: [...providers, { ...providers[0], id: 'c', label: 'C', defaultModel: 'c', models: ['c'] }], providerKeys: { ...providerKeys, c: 'k' }, providerChain: [...providerChain, { id: 'c', enabled: true }] })));
 await panel.click('#new-chat');
 next = held('b');

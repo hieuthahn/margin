@@ -412,3 +412,25 @@ test('a provider turned off between the press and its request gets no request', 
   assert.equal(await turn.reply, 'c');
   assert.deepEqual(bodies.map(([id]) => id), ['a', 'c']);
 });
+
+test('Stop while the settings are read before a CLI step sends nothing and ends the turn', async () => {
+  const sent = [];
+  const listeners = { addListener: () => {} };
+  mock.method(chrome.runtime, 'connectNative', () => ({ postMessage: (message) => sent.push(message.type), disconnect: () => {}, onMessage: listeners, onDisconnect: listeners }));
+  const { get } = chrome.storage.local;
+  let release;
+  let isHeld = false;
+  mock.method(chrome.storage.local, 'get', async (keys) => {
+    if (isHeld) {
+      await new Promise((resolve) => { release = resolve; });
+    }
+
+    return get(keys);
+  });
+  const turn = start(['claude'], { sessions: { claude: 's' }, readPage: async () => 'PAGE q', onEvent: (event) => { isHeld ||= event.type === 'provider'; } });
+  await settled();
+  turn.controller.abort();
+  release();
+  assert.equal(await Promise.race([turn.reply, settled().then(settled).then(() => 'still waiting')]), 'error AbortError');
+  assert.deepEqual(sent, []);
+});
