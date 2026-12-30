@@ -21,6 +21,7 @@ const SKIPPED = Object.freeze({
   local: 'needs a Chrome profile that carries its own native host',
   'switch-silent-cli': 'needs a Chrome profile that carries its own native host',
   'switch-old-host': 'needs a Chrome profile that carries its own native host',
+  'cli-action-once': 'needs a Chrome profile that carries its own native host',
   'codex-images': 'needs a Chrome profile that carries its own native host',
   tools: 'needs a Chrome profile that carries its own native host',
   framerelay: 'Chrome only: it strips Chrome APIs to stand in for Firefox, which the Firefox suites cover directly',
