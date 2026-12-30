@@ -29,7 +29,10 @@ await panel.waitForFunction(() => window.missedOffers === 20, null, { polling: 1
 // The overlay gives up one 250 ms step after its last offer.
 await page.waitForTimeout(1000);
 ok('a restored panel that got no token shows no controls', await panel.evaluate(() => document.querySelectorAll('button, input').length) === 0);
-await finishLoading();
+// Chrome reports the tab as loading again while the panel restarts, so restores overlap.
+await Promise.all([finishLoading(), finishLoading(), finishLoading()]);
 ok('the next restore starts that panel with the token it was given', await panel.waitForSelector('.preset', { timeout: 8000 }).then(() => true, () => false));
+const unspent = await sw.evaluate(async () => Object.keys(await chrome.storage.session.get(null)).filter((key) => key.startsWith('panelToken:')).length);
+ok('restores that arrive while it starts leave it alone', unspent === 1, `${unspent} unspent tokens, 1 from the first restore expected`);
 await context.close();
 server.close();

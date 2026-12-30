@@ -26,7 +26,7 @@ export async function controlOverlay (action, tabId, token) {
       chrome.runtime.sendMessage(message).catch(() => {});
     }
   };
-  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  const nextFrame = () => new Promise(requestAnimationFrame);
 
   const build = () => {
     const listening = new AbortController();
@@ -302,10 +302,7 @@ export async function controlOverlay (action, tabId, token) {
     let selectionTimer = 0;
     const shareSelection = () => {
       const text = String(getSelection() ?? '').trim();
-      if (!host.hasAttribute('data-open') || text.length < 3 || text === lastSelection) {
-        return;
-      }
-      if (!hostChannel) {
+      if (!hostChannel || !host.hasAttribute('data-open') || text.length < 3 || text === lastSelection) {
         return;
       }
       lastSelection = text;
@@ -411,12 +408,14 @@ export async function controlOverlay (action, tabId, token) {
     return {
       isOpen: () => host.hasAttribute('data-open'),
       reviveWith: (freshToken) => {
-        if (handshakeFailed) {
-          frameToken = freshToken;
-          frame.src = frame.getAttribute('src');
+        if (!handshakeFailed) {
+          return false;
         }
+        handshakeFailed = false;
+        frameToken = freshToken;
+        frame.src = frame.getAttribute('src');
 
-        return handshakeFailed;
+        return true;
       },
       setOpen,
       toggle: () => setOpen(!wanted),
