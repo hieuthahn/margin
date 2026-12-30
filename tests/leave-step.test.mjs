@@ -359,3 +359,56 @@ test('a press skips the offered provider when it is gone and the one after it ca
   assert.equal(await turn.reply, 'd');
   assert.deepEqual(bodies.map(([id]) => id), ['a', 'd']);
 });
+
+/**
+ * Run a change while the press on a later step checks the site access of provider b.
+ * @param {() => void} change
+ */
+const duringAccessCheck = (change) => {
+  const { contains } = chrome.permissions;
+  mock.method(chrome.permissions, 'contains', async (wanted) => {
+    const isGranted = await contains(wanted);
+    if (wanted.origins?.some((origin) => origin.includes('b.test'))) {
+      change();
+    }
+
+    return isGranted;
+  });
+};
+
+test('a provider turned off while a press checks its site access gets no request', async () => {
+  plan.a = silent;
+  const turn = start(['a', 'b', 'c']);
+  await settled();
+  duringAccessCheck(() => turnedOff('b'));
+  await turn.leave();
+  assert.equal(await turn.reply, 'c');
+  assert.deepEqual(bodies.map(([id]) => id), ['a', 'c']);
+});
+
+test('the wait goes on when the only other provider is turned off while a press checks its site access', async () => {
+  let finish;
+  plan.a = () => new Promise((resolve) => { finish = () => resolve(answer('a')); });
+  const turn = start(['a', 'b']);
+  await settled();
+  duringAccessCheck(() => turnedOff('b'));
+  assert.equal(await turn.leave(), false);
+  finish();
+  assert.equal(await turn.reply, 'a');
+  assert.deepEqual(bodies.map(([id]) => id), ['a']);
+});
+
+test('a provider turned off between the press and its request gets no request', async () => {
+  plan.a = silent;
+  const events = [];
+  const turn = start(['a', 'b', 'c'], { onEvent: (event) => {
+    events.push(event);
+    if (event.type === 'left') {
+      turnedOff('b');
+    }
+  } });
+  await settled();
+  await events.find((event) => event.type === 'provider').leave();
+  assert.equal(await turn.reply, 'c');
+  assert.deepEqual(bodies.map(([id]) => id), ['a', 'c']);
+});

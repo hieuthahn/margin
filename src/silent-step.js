@@ -70,7 +70,7 @@ export async function contentFor (step, request) {
 }
 
 /**
- * Find the first step the settings still allow and the user can use now.
+ * Find the first step the user can use now and the settings still allow after that check.
  * @param {Array<Step>} steps
  * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
  * @returns {Promise<LiveStep | null>}
@@ -80,7 +80,10 @@ async function findUsable (steps, request) {
   const current = { ...request, ...live.accounts };
   for (const step of live.steps) {
     if (await isUsable(step, current) && (await readContent(step, current)).isComplete) {
-      return { steps: [step], accounts: live.accounts };
+      const checked = await readLiveSteps([step], request).catch(() => null);
+      if (checked?.steps.length) {
+        return checked;
+      }
     }
   }
 

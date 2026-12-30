@@ -232,6 +232,7 @@ export async function streamReply (request) {
   const noteAnswer = () => request.remembersFailures && slowFailures.keep();
   let mayHaveRunTool = false;
   let isFallback = false;
+  let wasLeft = false;
   for (let index = 0; index < chain.length;) {
     const step = chain[index];
     const watch = watchSilentStep(mayHaveRunTool ? [] : chain.slice(index + 1), request);
@@ -241,7 +242,7 @@ export async function streamReply (request) {
     try {
       const run = isBuiltinProvider(step.provider) ? streamBuiltin : isNativeProvider(step.provider) ? streamNative : streamHttp;
       const content = isFallback ? request.content : await contentFor(step, request);
-      const accounts = request.readPage ? await assertLive(step, request) : live.accounts;
+      const accounts = request.readPage || wasLeft ? await assertLive(step, request) : live.accounts;
       const reply = await run(step, {
         ...request,
         ...accounts,
@@ -278,6 +279,7 @@ export async function streamReply (request) {
       slowFailures.notice(step, left ? { left: true, message: '', waitedMs } : error);
       request.onEvent({ type: left ? 'left' : 'fallback', from: step.provider, to: next.provider, reason: left ? '' : error.message });
       isFallback = !left;
+      wasLeft = Boolean(left);
       index = chain.indexOf(next);
     }
   }
