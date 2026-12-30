@@ -76,7 +76,7 @@ export const sentTo = (host) => env.log.filter((entry) => entry.host === host).m
 /**
  * Run a turn whose provider a calls the given tools once, then answers. With onSilence, a stays silent, the user leaves it after onSilence ran, and b does the same instead.
  * @param {Array<string>} calls
- * @param {{ onCard?: () => void, onAsked?: () => void, onSilence?: () => void, pageTools?: object }} [on] onCard runs while a card waits for its Allow, onAsked while the model writes its calls
+ * @param {{ onCard?: () => unknown, onAsked?: () => void, onSilence?: () => void, pageTools?: object }} [on] onCard runs while a card waits for its Allow, and returns false to deny, onAsked while the model writes its calls
  * @returns {Promise<{ results: Array<string>, error: string, cards: number, notes: Array<string>, asked: string }>}
  */
 export async function runTurn (calls, { onCard = () => {}, onAsked = () => {}, onSilence, pageTools = null } = {}) {
@@ -111,7 +111,7 @@ export async function runTurn (calls, { onCard = () => {}, onAsked = () => {}, o
     providerKeys, webhookTools, webhookHeaders, mcpServers, mcpHeaders, pageTools,
     browserTools: hostBrowserTools(browserTools),
     system: 's', content: 'q', transcript: [], sessions: {},
-    confirmTool: async () => { cards += 1; await onCard(); return true; },
+    confirmTool: async () => { cards += 1; return await onCard() !== false; },
     signal: new AbortController().signal,
     onText: () => {},
     onEvent: ({ type, code, leave: leaveStep }) => {
@@ -126,6 +126,6 @@ export async function runTurn (calls, { onCard = () => {}, onAsked = () => {}, o
   return {
     cards, notes, error,
     asked: chats.map((entry) => entry.host[0]).join('>'),
-    results: chats.at(-1).body.messages.filter((message) => message.role === 'tool').map((message) => message.content),
+    results: (chats.at(-1)?.body.messages ?? []).filter((message) => message.role === 'tool').map((message) => message.content),
   };
 }
