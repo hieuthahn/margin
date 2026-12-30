@@ -331,9 +331,10 @@ test('an unrelated change while a tool ran lets the provider go on', async () =>
 test('a provider removed after its action ran ends the turn, so the action does not run twice', async () => {
   plan.a = callsTool('send_note');
   plan.tool = () => { removeProvider('a'); return new Response('done'); };
+  stored.webhookTools = [{ id: 't', name: 'send_note', description: 'Sends a note', enabled: true, method: 'GET', url: 'https://tool.test/', inputSchema: '{"type":"object","properties":{}}', bodyTemplate: '', timeoutSeconds: 5 }];
   const turn = await runTurn({
     confirmTool: async () => true,
-    webhookTools: [{ id: 't', name: 'send_note', description: 'Sends a note', enabled: true, method: 'GET', url: 'https://tool.test/', inputSchema: '{"type":"object","properties":{}}', bodyTemplate: '', timeoutSeconds: 5 }],
+    webhookTools: stored.webhookTools,
   });
   assert.equal(turn.asked, 'a>tool');
   assert.deepEqual(turn.notes, []);

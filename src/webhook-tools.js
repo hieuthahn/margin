@@ -9,6 +9,7 @@ const TOOLS_KEY = 'webhookTools';
 const HEADERS_KEY = 'webhookHeaders';
 const RESULT_LIMIT = 8000;
 const DEFAULT_TIMEOUT_SECONDS = 20;
+export const TOOL_CHANGED = 'The user removed, turned off or changed this tool in Settings after this turn started, so Margin did not run it. Do not call it again in this turn.';
 const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w]*)\s*\}\}/g;
 
 /**
@@ -216,6 +217,25 @@ export function buildWebhookRequest (tool, args, headerLines = '') {
 }
 
 /**
+ * Tell the model why a call must not go out: the settings no longer build the request the user approved.
+ * @param {WebhookTool} tool
+ * @param {Record<string, unknown>} args
+ * @param {WebhookRequest} approved
+ * @returns {Promise<string>} empty when the call may run
+ */
+export async function webhookRefusal (tool, args, approved) {
+  try {
+    const stored = await chrome.storage.local.get([TOOLS_KEY, HEADERS_KEY]);
+    const now = (stored[TOOLS_KEY] ?? []).map(normalizeWebhook).find(({ id, enabled }) => enabled && id === tool.id);
+    const request = now && buildWebhookRequest(now, args, stored[HEADERS_KEY]?.[tool.id] ?? '');
+
+    return JSON.stringify(request) === JSON.stringify(approved) ? '' : TOOL_CHANGED;
+  } catch {
+    return 'Margin could not read its settings, so it did not run this tool.';
+  }
+}
+
+/**
  * Send a webhook request and return its status and text, cut to a size the model can read.
  * @param {WebhookRequest} request
  * @param {{ timeoutSeconds: number, signal: AbortSignal }} options
@@ -272,6 +292,10 @@ export async function callWebhook (call, { webhookTools, webhookHeaders, confirm
   }
   if (!await confirmTool({ tool, request, signal })) {
     return 'The user declined this call. Do not retry it unless the user asks.';
+  }
+  const refusal = await webhookRefusal(tool, args, request);
+  if (refusal) {
+    return refusal;
   }
   onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: tool.name }), doneLabel: t('tool.called', { name: tool.name }) });
   onEvent({ type: 'tool-sent', name: tool.name });
