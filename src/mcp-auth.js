@@ -68,6 +68,29 @@ export async function mcpSignInId (server) {
 }
 
 /**
+ * Name the sign-in stored for a server, whether its tokens still hold or not: only the user changes it, by signing in or out.
+ * @param {{ [AUTH_KEY]?: Record<string, McpAuthEntry> }} stored
+ * @param {{ id: string, url: string }} server
+ * @returns {string}
+ */
+export function signInOf (stored, server) {
+  const entry = stored[AUTH_KEY]?.[server.id];
+
+  return entry?.url === server.url && (entry.tokens || entry.verifier) ? `signed-in ${entry.verifier ?? ''}` : '';
+}
+
+/**
+ * Read the sign-ins a turn starts with by server id, for assertMcpLive to compare later.
+ * @param {Array<{ id: string, url: string }>} servers
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function loadSignIns (servers) {
+  const stored = servers.length ? await chrome.storage.local.get(AUTH_KEY) : {};
+
+  return Object.fromEntries(servers.map((server) => [server.id, signInOf(stored, server)]));
+}
+
+/**
  * Forget a server's tokens and client registration.
  * @param {{ id: string }} server
  * @returns {Promise<void>}
@@ -117,6 +140,7 @@ async function signInWindow (authorizationUrl, redirectUrl) {
 
 /**
  * Build the SDK's OAuth client for one server; only an interactive one may open a sign-in window.
+ * The stored verifier names the user's sign-in, so a new one is saved only with the tokens it brought.
  * @param {{ id: string, url: string, name: string }} server
  * @param {{ interactive: boolean }} options
  * @returns {import('@modelcontextprotocol/client').OAuthClientProvider & { signedInCode: () => string }}
@@ -124,6 +148,7 @@ async function signInWindow (authorizationUrl, redirectUrl) {
 export function mcpAuthProvider (server, { interactive }) {
   const redirectUrl = chrome.identity?.getRedirectURL('mcp') ?? `https://${chrome.runtime.id}.chromiumapp.org/mcp`;
   let code = '';
+  let newVerifier = '';
 
   return {
     get redirectUrl () {
@@ -142,9 +167,11 @@ export function mcpAuthProvider (server, { interactive }) {
     clientInformation: async () => (await readAuth(server)).client,
     saveClientInformation: (client) => updateAuth(server, (entry) => ({ ...entry, client })),
     tokens: async () => (await readAuth(server)).tokens,
-    saveTokens: (tokens) => updateAuth(server, (entry) => ({ ...entry, tokens })),
-    saveCodeVerifier: (verifier) => updateAuth(server, (entry) => ({ ...entry, verifier })),
-    codeVerifier: async () => (await readAuth(server)).verifier ?? '',
+    saveTokens: (tokens) => updateAuth(server, (entry) => ({ ...entry, tokens, ...(code ? { verifier: newVerifier } : {}) })),
+    saveCodeVerifier: (verifier) => {
+      newVerifier = verifier;
+    },
+    codeVerifier: () => newVerifier,
     invalidateCredentials: (scope) => updateAuth(server, (entry) => {
       const next = { ...entry };
       if (scope === 'all' || scope === 'tokens') {
