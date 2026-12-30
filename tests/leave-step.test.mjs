@@ -110,6 +110,22 @@ for (const [name, wait] of [['never answers', silent], ['sends headers only', si
   });
 }
 
+test('text that a provider still sends after the user left it is dropped', async () => {
+  plan.a = (signal) => new Response(new ReadableStream({
+    start (controller) {
+      signal.addEventListener('abort', () => {
+        controller.enqueue(line({ content: 'late' }));
+        controller.close();
+      });
+    },
+  }));
+  const turn = start(['a', 'b']);
+  await settled();
+  await turn.leave();
+  assert.equal(await turn.reply, 'b');
+  assert.deepEqual(turn.texts, ['b']);
+});
+
 test('leaving twice moves one step', async () => {
   Object.assign(plan, { a: silent, b: silent });
   const turn = start(['a', 'b', 'c']);
