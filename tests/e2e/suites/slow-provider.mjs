@@ -86,6 +86,23 @@ const none = await ask('still none');
 ok('when no provider answered, the order stays', none === 'a>b', none);
 provider.plan.b = 'ok';
 
+await useChain(['a', 'b']);
+provider.plan.b = 'empty';
+await slowFailure('empty reply');
+provider.plan.b = 'ok';
+const afterEmpty = await ask('after empty');
+ok('a reply without text still counts as an answer', afterEmpty === 'b', afterEmpty);
+
+await useChain(['a', 'b']);
+await slowFailure('repeated error');
+provider.plan.b = 503;
+await ask('all fail');
+await env.panel.locator('.message.error .error-retry').last().click();
+await env.panel.waitForFunction(() => document.querySelector('.message.error:last-of-type .error-count')?.textContent === '×2' && !document.body.classList.contains('busy'), null, { timeout: 20000 });
+const kinds = await env.panel.$$eval('#thread > .message', (items) => items.slice(items.findLastIndex((item) => item.matches('.user'))).map((item) => (item.matches('.error') ? 'error' : item.dataset.skipped ? 'skipped' : item.matches('.is-fallback') ? 'fallback' : 'other')).join());
+ok('a repeated error stays one card and drops the notes in between', kinds === 'other,skipped,fallback,error' || kinds === 'other,fallback,error', kinds);
+provider.plan.b = 'ok';
+
 await useChain(['a']);
 await slowFailure('alone');
 provider.plan.a = 503;

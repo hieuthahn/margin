@@ -4,7 +4,7 @@ const CORS = Object.freeze({ 'Access-Control-Allow-Origin': '*', 'Access-Control
 
 /**
  * Start a chat provider where each model answers, fails or stays held until the test decides how it ends.
- * @returns {Promise<{ url: string, plan: Record<string, 'ok' | 'hold' | number>, asked: Array<string>, held: (model: string) => Promise<HeldRequest>, close: () => void }>}
+ * @returns {Promise<{ url: string, plan: Record<string, 'ok' | 'empty' | 'hold' | number>, asked: Array<string>, held: (model: string) => Promise<HeldRequest>, close: () => void }>}
  *
  * @typedef {{ json: object, write: (delta: object) => void, end: () => void, fail: (status: number) => void, cut: () => void }} HeldRequest
  */
@@ -48,6 +48,9 @@ export async function startHeldProvider () {
     if (behaviour === 'hold') {
       waiting.push({ json, write, end, fail, cut: () => response.destroy() });
       pair();
+    } else if (behaviour === 'empty') {
+      write({});
+      end();
     } else if (behaviour === 'ok') {
       write({ content: `Answer from ${json.model}.` });
       end();

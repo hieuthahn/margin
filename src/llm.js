@@ -177,12 +177,12 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
   const parallelNames = await parallelToolNames([...mcpTools.values()]);
   const openEvents = orderEventsByCall(track);
   const askedAt = performance.now();
-  let responded = false;
+  let calledTool = false;
   await streamChat({
     tools,
     isParallel: (call) => parallelNames.has(call.name),
     callTool: (call) => {
-      responded = true;
+      calledTool = true;
       if (mcpTools.has(call.name)) {
         const events = openEvents();
 
@@ -216,14 +216,11 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
     content,
     transcript,
     signal,
-    onText: (text) => {
-      responded = true;
-      onText(text);
-    },
+    onText,
     onNotice: (label) => onEvent({ type: 'activity', label }),
     onUsage: (usage) => onEvent({ type: 'usage', ...usage }),
   }).catch(async (error) => {
-    const waitedMs = responded ? 0 : performance.now() - askedAt;
+    const waitedMs = calledTool ? 0 : performance.now() - askedAt;
     const failure = error.network && !await hasOrigin(config.baseUrl) ? siteAccessError(config.baseUrl, 'error.providerAccess') : error;
     throw Object.assign(failure, { waitedMs }, sent ? { toolRan: true } : {});
   }).finally(() => session?.close());
@@ -310,7 +307,10 @@ export async function streamReply (request) {
     request.onText(text);
   };
   try {
-    return await runChain(chain, { ...request, onText }, (provider) => slowProviders.push(provider));
+    const reply = await runChain(chain, { ...request, onText }, (provider) => slowProviders.push(provider));
+    answered = true;
+
+    return reply;
   } finally {
     if (!answered) {
       slowProviders.forEach((provider) => forgetSlowFailures(provider));
