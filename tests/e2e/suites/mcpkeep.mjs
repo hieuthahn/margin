@@ -99,6 +99,31 @@ before = state.log.length;
 await ask('second account');
 ok('signing in as someone else starts a new session', handshakes() === count + 1 && state.log.slice(before).every((entry) => entry.auth === 'Bearer second'), JSON.stringify(state.log.slice(before).map((entry) => entry.auth)));
 
+await patchServer({ readTools: [], actionTools: ['look'] });
+const accountChanges = {
+  'signing in as someone else': () => signedIn('third'),
+  'signing out': () => sw.evaluate(() => chrome.storage.local.remove('mcpAuth')),
+};
+for (const [label, change] of Object.entries(accountChanges)) {
+  await signedIn('second');
+  await send(`${label} during the card`);
+  await card();
+  await change();
+  const { received } = state;
+  await allow();
+  turn = await settle();
+  ok(`${label} while the card is open keeps the action from running, and sends no request`, state.received === received && turn.result.includes('did not run'), `${state.received - received} ${JSON.stringify(turn)}`);
+}
+await signedIn('second');
+await send('refresh during the card');
+await card();
+await set({ mcpAuth: { kept: { url: mcp.url, tokens: { access_token: 'fresh', token_type: 'Bearer' }, verifier: 'v-second' } } });
+const ranBefore = state.ran.length;
+await allow();
+turn = await settle();
+ok('a refreshed token of the same account runs the action once, with the new token', says(turn) && state.ran.length === ranBefore + 1 && state.log.at(-1).auth === 'Bearer fresh', JSON.stringify([turn, state.log.at(-1)]));
+await patchServer({ readTools: ['look'], actionTools: [] });
+
 const saved = await sw.evaluate(async () => JSON.stringify(await chrome.storage.session.get(null)));
 ok('no session or tool list is written to storage', !saved.includes('kept') && !saved.includes('second'), saved);
 
