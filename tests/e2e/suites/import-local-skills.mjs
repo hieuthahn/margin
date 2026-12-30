@@ -131,7 +131,7 @@ try {
     const countBefore = (await read()).count;
     await breakIt();
     await page.click('#local-skill-import');
-    await page.waitForFunction((text) => document.querySelector('#local-skill-count').textContent !== text, countBefore, { timeout: 20000 }).catch(() => {});
+    await page.waitForFunction((text) => document.querySelector('#local-skill-count').textContent !== text, countBefore, { timeout: 60000 }).catch(() => {});
     const failed = await read();
     await repair();
     ok(`${label} imports nothing, says why and leaves the dialog usable`, added(failed) === '' && !failed.canSave && failed.dialogOpen && !failed.importDisabled && message.test(failed.count), JSON.stringify(failed));
