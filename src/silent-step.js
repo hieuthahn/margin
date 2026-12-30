@@ -1,4 +1,5 @@
 import { builtinAvailability, isBuiltinProvider } from './builtin-ai.js';
+import { readLiveSteps } from './live-chain.js';
 import { hasNative, hasOrigin } from './permissions.js';
 import { isNativeProvider, PROVIDER_PRESETS } from './providers/catalog.js';
 import { enabledAccount } from './providers/subscriptions.js';
@@ -69,15 +70,38 @@ export async function contentFor (step, request) {
 }
 
 /**
+ * Find the first step the settings still allow and the user can use now.
+ * @param {Array<Step>} steps
+ * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
+ * @returns {Promise<LiveStep | null>}
+ */
+async function findUsable (steps, request) {
+  const live = await readLiveSteps(steps, request).catch(() => ({ steps: [] }));
+  const current = { ...request, ...live.accounts };
+  for (const step of live.steps) {
+    if (await isUsable(step, current) && (await readContent(step, current)).isComplete) {
+      return { steps: [step], accounts: live.accounts };
+    }
+  }
+
+  return null;
+}
+
+/**
  * Watch one step of a chain, which the user may leave for a later one until its provider sends any output.
+ * Leaving looks for the next step again, and keeps the wait when none is left or the answer started meanwhile.
  * @param {Array<Step>} laterSteps
  * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
- * @returns {{ signal: AbortSignal, noteOutput: () => void, findNext: () => Promise<Step | null>, leave: (next: Step | null) => void, leftFor: () => Step | null }}
+ * @returns {{ signal: AbortSignal, noteOutput: () => void, findNext: () => Promise<Step | null>, leave: () => Promise<boolean>, leftFor: () => LiveStep | null }}
+ *
+ * @typedef {{ steps: [Step], accounts: object }} LiveStep
  */
 export function watchSilentStep (laterSteps, request) {
   const controller = new AbortController();
   let hasOutput = false;
+  let isLeaving = false;
   let target = null;
+  const canLeave = () => !hasOutput && !controller.signal.aborted && !request.signal.aborted;
 
   return {
     signal: AbortSignal.any([request.signal, controller.signal]),
@@ -87,20 +111,26 @@ export function watchSilentStep (laterSteps, request) {
         request.onEvent({ type: 'output' });
       }
     },
-    findNext: async () => {
-      for (const step of laterSteps) {
-        if (await isUsable(step, request) && (await readContent(step, request)).isComplete) {
-          return step;
-        }
+    findNext: async () => (await findUsable(laterSteps, request))?.steps[0] ?? null,
+    leave: async () => {
+      if (isLeaving || !canLeave()) {
+        return false;
       }
+      isLeaving = true;
+      const next = await findUsable(laterSteps, request);
+      isLeaving = false;
+      if (!canLeave()) {
+        return false;
+      }
+      if (!next) {
+        request.onEvent({ type: 'stayed' });
 
-      return null;
-    },
-    leave: (next) => {
-      if (next && !hasOutput && !controller.signal.aborted && !request.signal.aborted) {
-        target = next;
-        controller.abort(new DOMException('Left', 'AbortError'));
+        return false;
       }
+      target = next;
+      controller.abort(new DOMException('Left', 'AbortError'));
+
+      return true;
     },
     leftFor: () => target,
   };

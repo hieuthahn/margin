@@ -255,6 +255,8 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
             thinking.resume();
           }
           replyElement.before(chainNote('chat.fallback', settings, event));
+        } else if (event.type === 'stayed') {
+          replyElement.before(chainNote('chat.stayed', settings, { from: waitingProvider, reason: '' }));
         } else if (event.type === 'left') {
           replyElement.before(chainNote('chat.left', settings, event));
         } else if (event.type === 'skipped' && !isSkipShown(event.from)) {

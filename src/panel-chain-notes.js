@@ -59,9 +59,9 @@ export function isSkipShown (provider) {
 
 /**
  * Add a note saying why another provider answers.
- * @param {'chat.fallback' | 'chat.skipped' | 'chat.left' | 'chat.leftSkipped'} key
+ * @param {'chat.fallback' | 'chat.skipped' | 'chat.left' | 'chat.leftSkipped' | 'chat.stayed'} key
  * @param {object} settings
- * @param {{ from: string, to: string, reason: string }} event
+ * @param {{ from: string, to?: string, reason: string }} event
  * @returns {HTMLElement}
  */
 export function chainNote (key, settings, { from, to, reason }) {

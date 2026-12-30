@@ -35,7 +35,7 @@ export function announceReply (message) {
  * @param {(model: string) => void} onSwitch
  * @returns {{ restart: (offers?: { fasterModel?: string, next?: NextOffer | null }) => void, dropNext: () => void, stop: () => void }}
  *
- * @typedef {{ find: () => Promise<object | null>, label: (step: object) => string, leave: (step: object) => void }} NextOffer
+ * @typedef {{ find: () => Promise<object | null>, label: (step: object) => string, leave: () => void }} NextOffer
  */
 export function watchWait (thinking, onSwitch) {
   const typing = thinking.element;
@@ -80,7 +80,7 @@ export function watchWait (thinking, onSwitch) {
     const current = nextToken;
     const step = await offer.find();
     if (step && current === nextToken && !button) {
-      showButton(offer.label(step), () => offer.leave(step));
+      showButton(offer.label(step), offer.leave);
     }
   };
 

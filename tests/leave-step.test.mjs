@@ -72,7 +72,7 @@ function start (ids, request = {}) {
 
   return {
     events, texts, controller, reply, asked, step,
-    leave: async () => step().leave(await step().findNext()),
+    leave: () => step().leave(),
   };
 }
 
@@ -115,11 +115,11 @@ test('leaving twice moves one step', async () => {
   const turn = start(['a', 'b', 'c']);
   await settled();
   const first = turn.step();
-  const next = await first.findNext();
-  first.leave(next);
-  first.leave(next);
+  await first.findNext();
+  first.leave();
+  first.leave();
   await settled();
-  first.leave(next);
+  first.leave();
   await settled();
   assert.equal(turn.asked(), 'a>b');
   await turn.leave();
@@ -180,9 +180,9 @@ test('Stop wins over leaving', async () => {
   plan.a = silent;
   const turn = start(['a', 'b']);
   await settled();
-  const next = await turn.step().findNext();
+  await turn.step().findNext();
   turn.controller.abort();
-  turn.step().leave(next);
+  turn.step().leave();
   assert.equal(await turn.reply, 'error AbortError');
   assert.equal(turn.asked(), 'a');
 });
@@ -339,9 +339,9 @@ for (const [name, change] of Object.entries({ removed: without, 'turned off': tu
     plan.a = () => new Promise((resolve) => { finish = () => resolve(answer('a')); });
     const turn = start(['a', 'b']);
     await settled();
-    const next = await turn.step().findNext();
+    await turn.step().findNext();
     change('b');
-    assert.equal(await turn.step().leave(next), false);
+    assert.equal(await turn.step().leave(), false);
     finish();
     assert.equal(await turn.reply, 'a');
     assert.deepEqual(bodies.map(([id]) => id), ['a']);
@@ -352,10 +352,10 @@ test('a press skips the offered provider when it is gone and the one after it ca
   plan.a = silent;
   const turn = start(['a', 'b', 'c', 'd']);
   await settled();
-  const next = await turn.step().findNext();
+  await turn.step().findNext();
   without('b');
   granted.blockedOrigins = ['c.test'];
-  await turn.step().leave(next);
+  await turn.step().leave();
   assert.equal(await turn.reply, 'd');
   assert.deepEqual(bodies.map(([id]) => id), ['a', 'd']);
 });

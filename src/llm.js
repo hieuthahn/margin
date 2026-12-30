@@ -12,7 +12,7 @@ import { callWebhook, toFunctionTools } from './webhook-tools.js';
 import { localMcpServers, openMcpSession } from './mcp-tools.js';
 import { hasMcpSignIn } from './mcp-auth.js';
 import { hideSentSecrets } from './sent-secrets.js';
-import { checkBeforeSend, readLiveSteps } from './live-chain.js';
+import { assertLive, checkBeforeSend, readLiveSteps } from './live-chain.js';
 import { contentFor, watchSilentStep } from './silent-step.js';
 import { forgetSlowFailures, putSlowFailuresLast, watchSlowFailures } from './slow-failures.js';
 
@@ -241,10 +241,12 @@ export async function streamReply (request) {
     request.onEvent({ type: 'provider', provider: step.provider, model: step.model, effort: step.effort, findNext: watch.findNext, leave: watch.leave, mayHaveRunTool });
     try {
       const run = isBuiltinProvider(step.provider) ? streamBuiltin : isNativeProvider(step.provider) ? streamNative : streamHttp;
+      const content = isFallback ? request.content : await contentFor(step, request);
+      const accounts = request.readPage ? await assertLive(step, request) : live.accounts;
       const reply = await run(step, {
         ...request,
-        ...live.accounts,
-        content: isFallback ? request.content : await contentFor(step, request),
+        ...accounts,
+        content,
         signal: watch.signal,
         onOutput: watch.noteOutput,
         onToolCall: () => {
@@ -268,7 +270,7 @@ export async function streamReply (request) {
         throw error;
       }
       const left = watch.leftFor();
-      live = await readLiveSteps(chain.slice(left ? chain.indexOf(left) : index + 1), request).catch(() => null);
+      live = left ?? await readLiveSteps(chain.slice(index + 1), request).catch(() => null);
       const next = live?.steps[0];
       if (!next || request.signal.aborted) {
         throw error;

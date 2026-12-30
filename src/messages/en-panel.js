@@ -147,6 +147,7 @@ export const EN_PANEL = Object.freeze({
     'chat.skipped': '{from} was slow and then failed a moment ago, so Margin asks {to} first. Pick the model again to retry it now.',
     'wait.elapsed': '{label} · waiting {n}s',
     'chat.left': 'You left {from} before it answered. Margin asks {to}.',
+    'chat.stayed': 'There is no other provider to switch to any more. Margin keeps waiting for {from}.',
     'chat.leftSkipped': 'You left {from} a moment ago, so Margin asks {to} first. Pick the model again to go back to it now.',
     'wait.offered': 'Still waiting. You can switch to {model}.',
     'wait.switch': 'Switch to {model}',
