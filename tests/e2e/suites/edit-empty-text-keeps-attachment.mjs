@@ -12,7 +12,9 @@ await panel.waitForSelector('.message.assistant .reply-actions');
 await panel.hover('.message.user');
 await panel.click('.message.user .user-edit');
 await panel.waitForSelector('.message.user.editing .inline-input');
-await panel.fill('.message.user.editing .inline-input', '');
+await panel.press('.message.user.editing .inline-input', 'ControlOrMeta+A');
+await panel.press('.message.user.editing .inline-input', 'Backspace');
+ok('the edited text is cleared', await panel.textContent('.message.user.editing .inline-input') === '');
 await sw.evaluate(() => chrome.storage.local.set({ conversations: [] }));
 await panel.waitForFunction(() => document.querySelectorAll('.message').length === 0, null, { timeout: 5000 });
 
