@@ -29,49 +29,64 @@ export function announceReply (message) {
 }
 
 /**
- * Count the seconds a reply waits for its first token, and offer another model once the wait runs long.
- * One button at a time: a faster model of the same provider first, else the next provider the user can use.
+ * Count the seconds a reply waits for its first token, and offer other models once the wait runs long.
+ * A faster model of the same provider comes first, and the next provider the user can use joins below it later.
  * @param {ReturnType<typeof import('./panel-thinking.js').createThinking>} thinking
  * @param {(model: string) => void} onSwitch
  * @returns {{ restart: (offers?: { fasterModel?: string, next?: NextOffer | null }) => void, dropNext: () => void, stop: () => void }}
  *
- * @typedef {{ find: () => Promise<object | null>, label: (step: object) => string, leave: () => void }} NextOffer
+ * @typedef {{ find: () => Promise<object | null>, label: (step: object) => string, leave: () => Promise<boolean> }} NextOffer
  */
 export function watchWait (thinking, onSwitch) {
   const typing = thinking.element;
   const thresholds = waitThresholds();
+  const buttons = { faster: null, next: null };
   let timer = null;
   let generation = 0;
   let nextOffer = null;
-  let button = null;
   let nextToken = 0;
-  let offersNext = false;
+  let isLeaving = false;
 
-  const removeButton = () => {
+  const removeButton = (kind) => {
+    const button = buttons[kind];
     if (!button) {
       return;
     }
     const hadFocus = button === document.activeElement;
     button.remove();
-    button = null;
+    buttons[kind] = null;
     announceReply('');
     if (hadFocus) {
       state.promptInput.focus();
     }
   };
 
-  const showButton = (model, onPress) => {
-    button = document.createElement('button');
+  const dropNext = () => {
+    nextToken += 1;
+    nextOffer = null;
+    removeButton('next');
+  };
+
+  const showButton = (kind, model, onPress) => {
+    const button = document.createElement('button');
     button.type = 'button';
     button.className = 'wait-switch';
     button.textContent = t('wait.switch', { model });
     button.title = button.textContent;
     button.addEventListener('click', () => {
-      removeButton();
+      dropNext();
+      removeButton('faster');
       onPress();
     }, { once: true });
+    buttons[kind] = button;
     typing.append(button);
     announceReply(t('wait.offered', { model }));
+  };
+
+  const leaveWith = async (offer) => {
+    isLeaving = true;
+    await offer.leave().catch(() => false);
+    isLeaving = false;
   };
 
   const offerNext = async () => {
@@ -79,16 +94,8 @@ export function watchWait (thinking, onSwitch) {
     nextOffer = null;
     const current = nextToken;
     const step = await offer.find();
-    if (step && current === nextToken && !button) {
-      showButton(offer.label(step), offer.leave);
-    }
-  };
-
-  const dropNext = () => {
-    nextToken += 1;
-    nextOffer = null;
-    if (offersNext) {
-      removeButton();
+    if (step && current === nextToken) {
+      showButton('next', offer.label(step), () => leaveWith(offer));
     }
   };
 
@@ -97,14 +104,13 @@ export function watchWait (thinking, onSwitch) {
     clearInterval(timer);
     timer = null;
     dropNext();
-    removeButton();
+    removeButton('faster');
     thinking.setElapsed(null);
   };
 
   const restart = async ({ fasterModel = '', next = null } = {}) => {
     stop();
-    nextOffer = fasterModel ? null : next;
-    offersNext = !fasterModel;
+    nextOffer = next;
     const current = generation;
     const startedAt = Date.now();
     const limits = await thresholds;
@@ -116,8 +122,8 @@ export function watchWait (thinking, onSwitch) {
       if (waited >= limits.notice) {
         thinking.setElapsed(Math.floor(waited / 1000));
       }
-      if (waited >= limits.offer && fasterModel && !button) {
-        showButton(fasterModel.replace(/^models\//, ''), () => onSwitch(fasterModel));
+      if (waited >= limits.offer && fasterModel && !buttons.faster && !isLeaving) {
+        showButton('faster', fasterModel.replace(/^models\//, ''), () => onSwitch(fasterModel));
       }
       if (waited >= limits.next && nextOffer) {
         offerNext();

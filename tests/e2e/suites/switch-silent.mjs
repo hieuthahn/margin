@@ -166,15 +166,71 @@ ok('a background request shows no button', await label() === null);
 request.fail(400);
 await panel.waitForTimeout(300);
 
-await store({ devWaitMs: { notice: 1000, offer: 2000, next: 3000 }, providers: [{ id: 'gm', preset: 'gemini', label: 'Gemini', baseUrl: provider.url, defaultModel: 'models/gemini-3.8-flash', models: ['models/gemini-3.8-flash', 'models/gemini-3.1-flash-lite'] }, { id: 'b', preset: 'custom', label: 'B', baseUrl: provider.url, defaultModel: 'b', models: ['b'] }], providerKeys: { gm: 'k', b: 'k' }, providerChain: [{ id: 'gm', enabled: true }, { id: 'b', enabled: true }] });
-await panel.click('#new-chat');
-provider.plan['models/gemini-3.8-flash'] = 'hold';
-await send('gemini');
-await provider.held('models/gemini-3.8-flash');
-await passTime(10_000);
-await offered();
-await panel.waitForTimeout(1500);
-ok('Gemini keeps its own offer and shows one button', (await panel.$$eval(button, (items) => items.map((item) => item.textContent))).join() === 'Chuyển sang gemini-3.1-flash-lite', await label());
+const FAST = 'Chuyển sang gemini-3.1-flash-lite';
+const NEXT = 'Chuyển sang B · b';
+const labels = () => panel.$$eval(button, (items) => items.map((item) => item.textContent).join(' | '));
+const shows = (wanted) => panel.waitForFunction(([selector, text]) => [...document.querySelectorAll(selector)].map((item) => item.textContent).join(' | ') === text, [button, wanted], { timeout: 6000 }).then(() => true, () => false);
+const press = (text) => panel.click(`${button}:text-is("${text}")`, { timeout: 3000 }).catch(() => {});
+const holdGemini = async () => {
+  await store({ devWaitMs: { notice: 1000 }, modelOverride: null, providers: [{ id: 'gm', preset: 'gemini', label: 'Gemini', baseUrl: provider.url, defaultModel: 'models/gemini-3.8-flash', models: ['models/gemini-3.8-flash', 'models/gemini-3.1-flash-lite'] }, { id: 'b', preset: 'custom', label: 'B', baseUrl: provider.url, defaultModel: 'b', models: ['b'] }], providerKeys: { gm: 'k', b: 'k' }, providerChain: [{ id: 'gm', enabled: true }, { id: 'b', enabled: true }] });
+  await panel.evaluate(() => window.dispatchEvent(new Event('online')));
+  await panel.click('#new-chat');
+  provider.plan['models/gemini-3.8-flash'] = 'hold';
+  provider.asked.length = 0;
+  await send('gemini');
+
+  return provider.held('models/gemini-3.8-flash');
+};
+
+request = await holdGemini();
+await passTime(30_000);
+ok('Gemini offers its faster model first, alone', await shows(FAST), await labels());
+const place = () => panel.$eval(button, (element) => { window.firstOffer ??= element; const { x, y, width } = element.getBoundingClientRect(); return JSON.stringify([element === window.firstOffer, x, y, width]); });
+const before = await place();
+await passTime(31_000);
+ok('after a minute the next provider comes below it', await shows(`${FAST} | ${NEXT}`), await labels());
+ok('the first button stays the same and in its place', await place() === before, `${before} ${await place()}`);
+ok('the second button starts below the first', await panel.$$eval(button, ([first, second]) => Boolean(second) && second.getBoundingClientRect().top >= first.getBoundingClientRect().bottom));
+await panel.waitForFunction(() => document.getElementById('reply-status').textContent.includes('B · b'), null, { timeout: 3000 }).catch(() => {});
+ok('a screen reader hears the new offer only', await panel.textContent('#reply-status') === 'Vẫn đang chờ. Bạn có thể chuyển sang B · b.', await panel.textContent('#reply-status'));
+request.write({ reasoning_content: 'Hmm' });
+ok('reasoning takes only the next provider away', await shows(FAST), await labels());
+finish(request, 'Gemini after all.');
+await idle();
+ok('the answer takes the faster model away too', await labels() === '' && provider.asked.length === 1, await labels());
+
+await holdGemini();
+await passTime(61_000);
+await shows(`${FAST} | ${NEXT}`);
+provider.plan.b = 'hold';
+await press(NEXT);
+request = await Promise.race([provider.held('b'), panel.waitForTimeout(4000)]);
+ok('pressing the next provider removes both buttons and asks it', Boolean(request) && await labels() === '', await labels());
+if (request) {
+  finish(request, 'Answer from b.');
+  await idle();
+} else {
+  await stop();
+}
+provider.plan.b = 'ok';
+
+await holdGemini();
+await passTime(61_000);
+await shows(`${FAST} | ${NEXT}`);
+await panel.evaluate((selector) => { document.querySelector(selector).click(); window.leftAfterPress = document.querySelectorAll(selector).length; }, button);
+for (let i = 0; i < 100 && provider.asked.length < 2; i += 1) {
+  await panel.waitForTimeout(50);
+}
+await idle();
+ok('pressing the faster model removes both buttons and asks that model', await panel.evaluate(() => window.leftAfterPress) === 0 && provider.asked.join('>') === 'models/gemini-3.8-flash>models/gemini-3.1-flash-lite', provider.asked.join('>'));
+
+await holdGemini();
+await passTime(61_000);
+await shows(`${FAST} | ${NEXT}`);
+await store({ providerChain: [{ id: 'gm', enabled: true }, { id: 'b', enabled: false }] });
+await press(NEXT);
+await panel.waitForFunction(() => document.getElementById('thread').textContent.includes('Không còn'), null, { timeout: 3000 }).catch(() => {});
+ok('when nobody is left to switch to, the faster model is offered again', (await thread()).includes('Không còn') && await shows(FAST), await labels());
 await stop();
 
 await env.context.close();
