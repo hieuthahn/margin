@@ -1,4 +1,4 @@
-import { caretSettled, setup, ok } from '../harness.mjs';
+import { caretSettled, requestsArrived, setup, ok } from '../harness.mjs';
 const { context, panel, server, chats } = await setup({ model: 'slow' });
 const send = async (text) => { await panel.fill('#prompt', text); await panel.press('#prompt', 'Enter'); };
 await send('Câu một');
@@ -19,7 +19,7 @@ ok('queue drains in order', users.join('|') === 'Câu một|Câu hai|Câu ba s�
 ok('three requests total', chats().length === 3);
 ok('queue hidden after drain', await panel.$eval('#queue', (q) => q.hidden));
 await send('Câu bốn');
-await panel.waitForTimeout(300);
+await requestsArrived(chats, 4);
 await send('Câu năm');
 await panel.click('#send');
 await panel.waitForTimeout(800);
