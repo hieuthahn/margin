@@ -131,3 +131,20 @@ test('an approved action of a tool the turn did not start does not run', async (
   save({ allowActions: true, browserTools: [box] });
   assert.equal(await isCliActionLive('Unknown · write', [box]), false);
 });
+
+for (const [name, accountSelection] of [['with chosen accounts', { claude: ['home'] }], ['without them', {}]]) {
+  test(`a CLI ${name} that is turned off while its local tools are read does not start`, async (context) => {
+    save({ accountSelection });
+    const { get } = chrome.storage.local;
+    context.mock.method(chrome.storage.local, 'get', async (keys) => {
+      const stored = await get(keys);
+      if (String(keys) === 'browserTools,allowActions') {
+        save({ providerChain: [{ id: 'claude', enabled: false }] });
+      }
+
+      return stored;
+    });
+    await runClaude([box]);
+    assert.deepEqual(runs, []);
+  });
+}

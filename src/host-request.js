@@ -80,9 +80,10 @@ export function streamNative (step, { providers, providerKeys, system, content, 
     };
     const send = async (accounts) => {
       const live = browserTools.length ? await readLiveBrowserTools(browserTools) : { browserTools, allowActions: true };
+      const current = accounts && browserTools.length === 0 ? accounts : await assertLive(step, { providers, providerKeys });
       startedTools = live.browserTools;
       if (!settled) {
-        port.postMessage({ type: 'run', chain: [step], system, content, sessions, ...accounts, transcript, askActions: Boolean(allowActions && live.allowActions && confirmTool), browserTools: startedTools });
+        port.postMessage({ type: 'run', chain: [step], system, content, sessions, ...current, transcript, askActions: Boolean(allowActions && live.allowActions && confirmTool), browserTools: startedTools });
       }
     };
     port.onMessage.addListener((message) => {
@@ -91,7 +92,7 @@ export function streamNative (step, { providers, providerKeys, system, content, 
         checking = false;
         clearTimeout(timer);
         if (message.type !== 'pong' || message.accountSelection !== true) return fail(t('onboard.cli.upgrade'));
-        assertLive(step, { providers, providerKeys }).then(send).catch((error) => fail(error.message));
+        send().catch((error) => fail(error.message));
         return;
       }
       answered = true;
