@@ -31,7 +31,7 @@ const call = async (change) => {
   const page = await openPageTools();
   change();
 
-  return page.call(page.tools[0], {});
+  return page.call(page.tools[0], {}, () => {});
 };
 
 test('a page tool runs while the setting stays on', async () => {

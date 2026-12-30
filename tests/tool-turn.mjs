@@ -76,10 +76,10 @@ export const sentTo = (host) => env.log.filter((entry) => entry.host === host).m
 /**
  * Run a turn whose provider a calls the given tools once, then answers. With onSilence, a stays silent, the user leaves it after onSilence ran, and b does the same instead.
  * @param {Array<string>} calls
- * @param {{ onCard?: () => void, onAsked?: () => void, onSilence?: () => void }} [on] onCard runs while a card waits for its Allow, onAsked while the model writes its calls
+ * @param {{ onCard?: () => void, onAsked?: () => void, onSilence?: () => void, pageTools?: object }} [on] onCard runs while a card waits for its Allow, onAsked while the model writes its calls
  * @returns {Promise<{ results: Array<string>, error: string, cards: number, notes: Array<string>, asked: string }>}
  */
-export async function runTurn (calls, { onCard = () => {}, onAsked = () => {}, onSilence } = {}) {
+export async function runTurn (calls, { onCard = () => {}, onAsked = () => {}, onSilence, pageTools = null } = {}) {
   let cards = 0;
   let leave = null;
   const notes = [];
@@ -108,7 +108,7 @@ export async function runTurn (calls, { onCard = () => {}, onAsked = () => {}, o
   const error = await streamReply({
     ...settings,
     chain: settings.providerChain.filter((step) => step.enabled).map(({ id }) => ({ provider: id, model: id })),
-    providerKeys, webhookTools, webhookHeaders, mcpServers, mcpHeaders,
+    providerKeys, webhookTools, webhookHeaders, mcpServers, mcpHeaders, pageTools,
     browserTools: hostBrowserTools(browserTools),
     system: 's', content: 'q', transcript: [], sessions: {},
     confirmTool: async () => { cards += 1; await onCard(); return true; },
