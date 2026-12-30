@@ -184,7 +184,8 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
 /**
  * Stream a reply by trying each provider in the chain, falling back on failure to the next one the settings still allow.
  * Until a step sends output, its provider event lets the caller leave it for a later one.
- * With readPage, content lacks the page text, and a step without its own CLI session gets the question readPage returns.
+ * With readPage, content lacks the page text: a step without its own CLI session gets the question readPage returns,
+ * except right after a failure, where the next request must not wait for a slow page.
  * With remembersFailures, a slow failure moves that provider behind the others for a while, once another one answered.
  * @param {{
  *   chain: Array<{ provider: string, model: string, effort?: string }>,
@@ -231,6 +232,7 @@ export async function streamReply (request) {
   const slowFailures = watchSlowFailures(request);
   const noteAnswer = () => request.remembersFailures && slowFailures.keep();
   let mayHaveRunTool = false;
+  let isFallback = false;
   for (let index = 0; index < chain.length;) {
     const step = chain[index];
     const watch = watchSilentStep(mayHaveRunTool ? [] : chain.slice(index + 1), request);
@@ -242,7 +244,7 @@ export async function streamReply (request) {
       const reply = await run(step, {
         ...request,
         ...live.accounts,
-        content: await contentFor(step, request),
+        content: isFallback ? request.content : await contentFor(step, request),
         signal: watch.signal,
         onOutput: watch.noteOutput,
         onToolCall: () => {
@@ -274,6 +276,7 @@ export async function streamReply (request) {
       const waitedMs = isNativeProvider(step.provider) ? performance.now() - startedAt : error.waitedMs;
       slowFailures.notice(step, left ? { left: true, message: '', waitedMs } : error);
       request.onEvent({ type: left ? 'left' : 'fallback', from: step.provider, to: next.provider, reason: left ? '' : error.message });
+      isFallback = !left;
       index = chain.indexOf(next);
     }
   }

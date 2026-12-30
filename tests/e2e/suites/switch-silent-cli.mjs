@@ -129,13 +129,6 @@ ok('so does the message after it, which passes over that CLI', lastOf(request).i
 await release(request);
 
 await openSession();
-next = held('b');
-await send('follow-up that fails');
-request = await next;
-ok('a CLI that fails hands the page text over as well', lastOf(request).includes(PAGE_TEXT), lastOf(request).slice(0, 200));
-await release(request);
-
-await openSession();
 await send('follow-up, then the page changes');
 await started();
 await env.page.evaluate(() => history.pushState({}, '', '/page?other'));
