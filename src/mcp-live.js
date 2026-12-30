@@ -1,4 +1,5 @@
 import { hostBrowserTools, normalizeTool } from './browser-tools.js';
+import { AUTH_KEY, signInOf } from './mcp-auth.js';
 import { HEADERS_KEY, SERVERS_KEY, localMcpServers, normalizeServer, toolKind } from './mcp-tools.js';
 import { TOOL_CHANGED, parseHeaderLines } from './webhook-tools.js';
 
@@ -50,17 +51,17 @@ export async function readLiveBrowserTools (browserTools) {
 }
 
 /**
- * Read the settings once and refuse a server that was removed, turned off or changed since the turn started, or a tool of it that may no longer run.
+ * Read the settings once and refuse a server that was removed, turned off, changed or signed in or out since the turn started, or a tool of it that may no longer run.
  * @param {import('./mcp-tools.js').McpServer} server
  * @param {string} headerLines
- * @param {{ name: string, kind: import('./mcp-tools.js').McpTool['kind'] }} [tool]
+ * @param {{ tool?: { name: string, kind: import('./mcp-tools.js').McpTool['kind'] }, signIn?: string }} [asked] signIn is the one the turn started with
  * @returns {Promise<void>}
  */
-export async function assertMcpLive (server, headerLines, tool) {
-  const stored = await chrome.storage.local.get([SERVERS_KEY, HEADERS_KEY, 'browserTools', 'allowActions']);
+export async function assertMcpLive (server, headerLines, { tool, signIn = '' } = {}) {
+  const stored = await chrome.storage.local.get([SERVERS_KEY, HEADERS_KEY, AUTH_KEY, 'browserTools', 'allowActions']);
   const servers = server.command ? localServersIn(stored) : (stored[SERVERS_KEY] ?? []).map(normalizeServer);
   const now = servers.find(({ id, enabled }) => enabled && id === server.id);
-  const isSame = now && connectionOf(now, stored[HEADERS_KEY]?.[server.id] ?? '') === connectionOf(server, headerLines);
+  const isSame = now && signInOf(stored, server) === signIn && connectionOf(now, stored[HEADERS_KEY]?.[server.id] ?? '') === connectionOf(server, headerLines);
   const kind = isSame && tool ? toolKind(now, tool.name) : 'read';
   if (!isSame || !(kind === 'read' || (kind === 'action' && tool.kind === 'action' && stored.allowActions))) {
     throw Object.assign(new Error(TOOL_CHANGED), { notRun: true });
@@ -77,7 +78,7 @@ export async function assertMcpLive (server, headerLines, tool) {
 export async function isCliActionLive (name, browserTools) {
   const asked = browserTools.flatMap((tool) => tool.actionTools
     .filter((action) => name === `${String(tool.label || tool.name).slice(0, 40)} · ${action}`)
-    .map((action) => assertMcpLive(localMcpServers([tool])[0], '', { name: action, kind: 'action' })));
+    .map((action) => assertMcpLive(localMcpServers([tool])[0], '', { tool: { name: action, kind: 'action' } })));
 
   return asked.length > 0 && Promise.all(asked).then(() => true, () => false);
 }

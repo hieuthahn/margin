@@ -418,18 +418,19 @@ function resultText (result) {
  * @param {McpServer} server
  * @param {string} headerLines
  * @param {AbortSignal} signal
+ * @param {string} [signIn] the one the turn started with
  * @returns {ReturnType<typeof openKeptServer>}
  */
-async function openServer (server, headerLines, signal) {
+async function openServer (server, headerLines, signal, signIn) {
   if (!server.command) {
-    return openKeptServer(server, headerLines, { signal, timeout: TURN_TIMEOUT_MS });
+    return openKeptServer(server, headerLines, { signal, timeout: TURN_TIMEOUT_MS, signIn });
   }
   await assertMcpLive(server, headerLines);
   const options = { signal, timeout: LOCAL_TIMEOUT_MS };
   const client = await connect(server, headerLines, options);
   const close = () => client.close().catch(() => {});
   const call = async (tool, args, onSend) => {
-    await assertMcpLive(server, headerLines, tool);
+    await assertMcpLive(server, headerLines, { tool });
     onSend();
 
     return client.callTool({ name: tool.name, arguments: args }, { signal });
@@ -446,7 +447,7 @@ async function openServer (server, headerLines, signal) {
  * Open every enabled server for one turn; tools that are blocked, unlisted, unapproved or changed stay out.
  * @param {Array<McpServer>} servers
  * @param {Record<string, string>} headers
- * @param {{ allowActions: boolean, signal: AbortSignal }} options
+ * @param {{ allowActions: boolean, signal: AbortSignal, signIns?: Record<string, string> }} options
  * @returns {Promise<{
  *   tools: Array<McpTool>,
  *   held: Array<McpTool>,
@@ -456,7 +457,7 @@ async function openServer (server, headerLines, signal) {
  *   close: () => Promise<void>,
  * }>}
  */
-export async function openMcpSession (servers, headers, { allowActions, signal }) {
+export async function openMcpSession (servers, headers, { allowActions, signal, signIns = {} }) {
   const approved = await loadApprovedTools();
   const opened = new Map();
   const tools = [];
@@ -464,7 +465,7 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
   const failed = [];
   await Promise.all(servers.filter((server) => server.enabled && !findMcpProblem([server])).map(async (server) => {
     try {
-      const connection = await openServer(server, headers[server.id] ?? '', signal);
+      const connection = await openServer(server, headers[server.id] ?? '', signal, signIns[server.id]);
       opened.set(server.id, connection);
       for (const tool of await describeTools(server, connection.tools, approvedFor(approved, server))) {
         const usable = tool.kind === 'read' || (tool.kind === 'action' && allowActions);

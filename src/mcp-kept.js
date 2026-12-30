@@ -60,17 +60,18 @@ async function maySignalLostSession (client, error) {
  * An action lists them again right before it runs, since its approval may take minutes; a read runs on the turn's list.
  * @param {McpServer} server
  * @param {string} headerLines
- * @param {{ signal: AbortSignal, timeout: number }} options
+ * @param {{ signal: AbortSignal, timeout: number, signIn?: string }} options signIn is the one the turn started with
  * @returns {Promise<{
  *   tools: Array<object>,
  *   call: (tool: McpTool, args: Record<string, unknown>, onSend: () => void) => Promise<object>,
  *   close: () => Promise<void>,
  * }>}
  */
-export async function openKeptServer (server, headerLines, { signal, timeout }) {
+export async function openKeptServer (server, headerLines, { signal, timeout, signIn }) {
   chrome.storage.onChanged.addListener(onSettingsChanged);
+  const assertLive = (tool) => assertMcpLive(server, headerLines, { tool, signIn });
   const key = await linkKey(server, headerLines);
-  const open = (attempt) => connect(server, headerLines, { ...attempt, beforeRequest: () => assertMcpLive(server, headerLines) });
+  const open = (attempt) => connect(server, headerLines, { ...attempt, beforeRequest: () => assertLive() });
   const options = { signal, timeout, onKept: closeOutdatedLinks };
   let opened = await openLink(key, open, options);
   let refreshing = null;
@@ -89,7 +90,7 @@ export async function openKeptServer (server, headerLines, { signal, timeout }) 
   const run = async ({ link }, tool, args, onSend) => {
     holdLink(link);
     try {
-      await assertMcpLive(server, headerLines, tool);
+      await assertLive(tool);
       onSend();
 
       return await link.client.callTool({ name: tool.name, arguments: args }, { signal });
@@ -110,7 +111,7 @@ export async function openKeptServer (server, headerLines, { signal, timeout }) 
     tools: opened.tools,
     call: async (tool, args, onSend) => {
       if (tool.kind !== 'read') {
-        await assertMcpLive(server, headerLines, tool);
+        await assertLive(tool);
         await refreshOnce();
 
         return runListed(tool, args, onSend);

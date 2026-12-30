@@ -10,7 +10,7 @@ import { declaresPermission } from './platform.js';
 import { MAX_TOOL_ROUNDS, orderEventsByCall, parseArguments } from './tool-loop.js';
 import { callWebhook, toFunctionTools } from './webhook-tools.js';
 import { localMcpServers, openMcpSession } from './mcp-tools.js';
-import { hasMcpSignIn } from './mcp-auth.js';
+import { hasMcpSignIn, loadSignIns } from './mcp-auth.js';
 import { hideSentSecrets } from './sent-secrets.js';
 import { assertLive, checkBeforeSend, readLiveSteps } from './live-chain.js';
 import { contentFor, watchSilentStep } from './silent-step.js';
@@ -101,10 +101,10 @@ async function callPageTool (call, tool, { pageTools, confirmTool, signal, onEve
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: null }>}
  */
-async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, browserTools = [], pageTools = null, pageAttachments = null, allowActions = false, confirmTool, signal, onText, onOutput, onToolCall, onEvent }) {
+async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, mcpSignIns = {}, browserTools = [], pageTools = null, pageAttachments = null, allowActions = false, confirmTool, signal, onText, onOutput, onToolCall, onEvent }) {
   const config = providers.find((provider) => provider.id === step.provider);
   const servers = [...(browserTools.length && await hasNative() ? localMcpServers(browserTools) : []), ...mcpServers];
-  const session = confirmTool && servers.some((server) => server.enabled) ? await openMcpSession(servers, mcpHeaders, { allowActions, signal }) : null;
+  const session = confirmTool && servers.some((server) => server.enabled) ? await openMcpSession(servers, mcpHeaders, { allowActions, signal, signIns: mcpSignIns }) : null;
   for (const { server, message, signIn } of session?.failed ?? []) {
     onEvent({ type: 'notice', code: signIn ? 'mcp-signin' : 'mcp-failed', label: server.name, reason: message, local: Boolean(server.command) });
   }
@@ -218,6 +218,7 @@ export async function streamReply (request) {
   if (request.chain.length === 0) {
     throw new Error(t('error.noProvider'));
   }
+  const mcpSignIns = await loadSignIns(request.mcpServers ?? []);
   let live = await readLiveSteps(request.chain, request);
   request.signal.throwIfAborted();
   if (live.steps.length === 0) {
@@ -246,6 +247,7 @@ export async function streamReply (request) {
       const reply = await run(step, {
         ...request,
         ...accounts,
+        mcpSignIns,
         content,
         signal: watch.signal,
         onOutput: watch.noteOutput,
