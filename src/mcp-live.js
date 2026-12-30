@@ -68,22 +68,16 @@ export async function assertMcpLive (server, headerLines, tool) {
 }
 
 /**
- * Tell whether an action a CLI asks for, named "label · action" by the host, may still run.
- * @param {string} name
+ * Tell whether an action a CLI asks for may still run. The host asks only for actions of the tools it started, so a name none of them has is refused.
+ * Tools with the same label cannot be told apart, so each of them must still allow the action.
+ * @param {string} name "label · action", with the label resolveBrowserTools of the host gives: the tool's name when it has none, cut to 40 characters
  * @param {Array<{ name: string, label: string, actionTools: Array<string> }>} browserTools the tools the CLI started with
  * @returns {Promise<boolean>}
  */
 export async function isCliActionLive (name, browserTools) {
-  const actionOf = (tool) => tool.actionTools.find((action) => name === `${tool.label} · ${action}`);
-  const owner = browserTools.find(actionOf);
-  try {
-    if (!owner) {
-      return Boolean((await chrome.storage.local.get('allowActions')).allowActions);
-    }
-    await assertMcpLive(localMcpServers([owner])[0], '', { name: actionOf(owner), kind: 'action' });
+  const asked = browserTools.flatMap((tool) => tool.actionTools
+    .filter((action) => name === `${String(tool.label || tool.name).slice(0, 40)} · ${action}`)
+    .map((action) => assertMcpLive(localMcpServers([tool])[0], '', { name: action, kind: 'action' })));
 
-    return true;
-  } catch {
-    return false;
-  }
+  return asked.length > 0 && Promise.all(asked).then(() => true, () => false);
 }

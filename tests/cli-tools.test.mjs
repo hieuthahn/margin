@@ -10,7 +10,7 @@ let runs = [];
 let answers = [];
 
 /**
- * Stand in for the native host with its own tool code, for a CLI that asks to use the write action of the first tool. It runs no local server for other providers.
+ * Stand in for the native host with its own tool code, for a CLI that asks to use the write action of the last tool. It runs no local server for other providers.
  * @returns {object} a port
  */
 function hostPort () {
@@ -37,7 +37,7 @@ function hostPort () {
     runs.push(message);
     const { tools } = resolveBrowserTools({ ...message, allowActions: message.askActions });
     if (tools.some((tool) => tool.actions.length)) {
-      const { response } = await answerClaudeControl({ request_id: '1', request: { subtype: 'can_use_tool', tool_name: `mcp__${tools[0].name}__write`, input: {} } }, tools, say);
+      const { response } = await answerClaudeControl({ request_id: '1', request: { subtype: 'can_use_tool', tool_name: `mcp__${tools.at(-1).name}__write`, input: {} } }, tools, say);
       answers.push(response.response.behavior);
     }
     say({ type: 'done', provider: 'claude', model: 'm', sessionId: 's' });
@@ -108,4 +108,26 @@ test('a CLI does not start when its local tools cannot be checked', async (conte
   });
   await runClaude([box]);
   assert.deepEqual(runs, []);
+});
+
+for (const [name, label] of [['a short label', 'Box'], ['no label', ''], ['a label of more than 40 characters', 'A tool with a name that goes on and on and on'], ['a label with a dot', 'Box · one']]) {
+  test(`an approved action of a tool with ${name} runs only while the tool stays`, async () => {
+    const tool = { ...box, label };
+    await runClaude([tool]);
+    assert.deepEqual(answers, ['allow']);
+    await runClaude([tool], { onCard: () => save({ browserTools: [] }) });
+    assert.deepEqual(answers, ['deny']);
+  });
+}
+
+test('an approved action does not run when one of two tools with the same label was removed', async () => {
+  const twin = { ...other, label: 'Box' };
+  await runClaude([box, twin], { onCard: () => save({ browserTools: [box] }) });
+  assert.deepEqual(answers, ['deny']);
+});
+
+test('an approved action of a tool the turn did not start does not run', async () => {
+  const { isCliActionLive } = await import('../src/mcp-live.js');
+  save({ allowActions: true, browserTools: [box] });
+  assert.equal(await isCliActionLive('Unknown · write', [box]), false);
 });
