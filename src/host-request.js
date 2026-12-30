@@ -51,7 +51,7 @@ async function confirmNativeTool ({ name, input }, { confirmTool, signal }) {
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: string }>}
  */
-export function streamNative (step, { providers, providerKeys, system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, allowActions, browserTools, confirmTool, signal, onText, onOutput, onEvent }) {
+export function streamNative (step, { providers, providerKeys, system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, allowActions, browserTools, confirmTool, signal, onText, onOutput, onToolCall, onEvent }) {
   return new Promise((resolve, reject) => {
     const port = connectHost();
     let checking = Array.isArray(accountSelection?.[step.provider]);
@@ -89,6 +89,9 @@ export function streamNative (step, { providers, providerKeys, system, content, 
       answered = true;
       if (['output', 'activity', 'confirm-tool'].includes(message.type)) {
         onOutput();
+      }
+      if (['activity', 'confirm-tool'].includes(message.type)) {
+        onToolCall();
       }
       if (message.type === 'delta') {
         onText(message.text);

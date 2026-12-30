@@ -201,7 +201,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
           thinking.setLabel(`${providerLabel(settings, event.provider)} · ${event.model}`);
           waitingProvider = event.provider;
           nextOffer = { find: event.findNext, label: (step) => stepLabel(settings, step), leave: event.leave };
-          wait.restart({ fasterModel: fasterModel(settings, event.provider, event.model), next: nextOffer });
+          wait.restart({ fasterModel: event.mayHaveRunTool ? '' : fasterModel(settings, event.provider, event.model), next: nextOffer });
         } else if (event.type === 'output') {
           nextOffer = null;
           wait.dropNext();

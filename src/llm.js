@@ -103,7 +103,7 @@ async function callPageTool (call, tool, { pageTools, confirmTool, signal, onEve
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: null }>}
  */
-async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, browserTools = [], pageTools = null, pageAttachments = null, allowActions = false, confirmTool, signal, onText, onOutput, onEvent }) {
+async function streamHttp (step, { providers, providerKeys, system, content, transcript, webhookTools = [], webhookHeaders = {}, mcpServers = [], mcpHeaders = {}, browserTools = [], pageTools = null, pageAttachments = null, allowActions = false, confirmTool, signal, onText, onOutput, onToolCall, onEvent }) {
   const config = providers.find((provider) => provider.id === step.provider);
   const servers = [...(browserTools.length && await hasNative() ? localMcpServers(browserTools) : []), ...mcpServers];
   const session = confirmTool && servers.some((server) => server.enabled) ? await openMcpSession(servers, mcpHeaders, { allowActions, signal }) : null;
@@ -134,6 +134,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
     isParallel: (call) => parallelNames.has(call.name),
     callTool: (call) => {
       calledTool = true;
+      onToolCall();
       if (mcpTools.has(call.name)) {
         const events = openEvents();
 
@@ -226,12 +227,13 @@ export async function streamReply (request) {
   }
   const slowFailures = watchSlowFailures(request);
   const noteAnswer = () => request.remembersFailures && slowFailures.keep();
+  let mayHaveRunTool = false;
   for (let index = 0; index < chain.length;) {
     const step = chain[index];
-    const watch = watchSilentStep(chain.slice(index + 1), request);
+    const watch = watchSilentStep(mayHaveRunTool ? [] : chain.slice(index + 1), request);
     const startedAt = performance.now();
     slowFailures.start();
-    request.onEvent({ type: 'provider', provider: step.provider, model: step.model, effort: step.effort, findNext: watch.findNext, leave: watch.leave });
+    request.onEvent({ type: 'provider', provider: step.provider, model: step.model, effort: step.effort, findNext: watch.findNext, leave: watch.leave, mayHaveRunTool });
     try {
       const run = isBuiltinProvider(step.provider) ? streamBuiltin : isNativeProvider(step.provider) ? streamNative : streamHttp;
       const reply = await run(step, {
@@ -239,6 +241,9 @@ export async function streamReply (request) {
         ...live.accounts,
         signal: watch.signal,
         onOutput: watch.noteOutput,
+        onToolCall: () => {
+          mayHaveRunTool = true;
+        },
         onText: (text) => {
           if (!watch.signal.aborted) {
             watch.noteOutput();
