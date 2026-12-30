@@ -22,6 +22,13 @@ export async function readYouTubeComments () {
 
     return isDone();
   };
+  // After a move inside the tab, YouTube shows the message of the video before until it renders the one in the address.
+  const isOff = () => {
+    const rendered = document.querySelector('ytd-watch-flexy')?.getAttribute('video-id');
+    const message = section.querySelector('ytd-message-renderer');
+
+    return rendered === new URLSearchParams(location.search).get('v') && !section.hidden && Boolean(message?.offsetHeight) && !section.querySelector('ytd-continuation-item-renderer');
+  };
   const textOf = (thread, selector) => (thread.querySelector(selector)?.innerText ?? '').replace(/\s+/g, ' ').trim();
 
   const replyCounts = new Map();
@@ -40,7 +47,8 @@ export async function readYouTubeComments () {
   let batches = 0;
   try {
     section.scrollIntoView({ block: 'start' });
-    if (await waitFor(() => threads().length > 0, FIRST_WAIT_MS)) {
+    await waitFor(() => threads().length > 0 || isOff(), FIRST_WAIT_MS);
+    if (threads().length > 0) {
       batches = 1;
       const first = threads().length;
       const more = section.querySelector('ytd-continuation-item-renderer');
