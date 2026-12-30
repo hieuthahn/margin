@@ -234,7 +234,8 @@ test('only a step the user can use now is offered', async () => {
   granted.native = false;
   assert.equal(await nextOf(['a', 'claude']), null, 'no native access');
   assert.equal(await nextOf(['a', 'gone'], { providers: [{ id: 'a', baseUrl: 'https://a.test/v1' }] }), null, 'a removed provider');
-  assert.equal(await nextOf(['a', 'x'], { providers: [{ id: 'a', baseUrl: 'https://a.test/v1' }, { id: 'x', preset: 'openai', baseUrl: 'https://x.test/v1' }], providerKeys: { a: 'k' } }), null, 'no key');
+  assert.equal(await nextOf(['a', 'x'], { providers: [{ id: 'a', baseUrl: 'https://a.test/v1' }, { id: 'x', preset: 'openai', baseUrl: 'https://api.openai.com/v1/' }], providerKeys: { a: 'k' } }), null, 'no key');
+  assert.equal(await nextOf(['a', 'x'], { providers: [{ id: 'a', baseUrl: 'https://a.test/v1' }, { id: 'x', preset: 'openai', baseUrl: 'https://proxy.test/v1' }], providerKeys: { a: 'k' } }), 'x', 'a preset behind a proxy of its own needs no key');
   assert.equal(await nextOf(['a', 'builtin']), 'builtin');
   assert.equal(await nextOf(['a', 'builtin'], { content: IMAGE }), null, 'the built-in model reads no images');
   globalThis.LanguageModel.availability = async () => 'downloadable';

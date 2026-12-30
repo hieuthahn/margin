@@ -100,6 +100,18 @@ await idle();
 const answers = await panel.$$eval('.message.assistant', (items) => items.map((item) => item.textContent));
 ok('an answer that arrives with the press gives one reply from one provider', answers.length === 1 && answers[0].includes('Racing text') !== answers[0].includes('Answer from b.'), `${raced} ${JSON.stringify(answers)}`);
 
+await env.page.evaluate(() => document.querySelector('article').insertAdjacentHTML('beforeend', '<p><a href="/files/spec.pdf">spec.pdf</a></p>'));
+await useChain(['a', 'b']);
+request = await holdFirst('uses a tool', 1000);
+request.write({ tool_calls: [{ index: 0, id: 'c1', type: 'function', function: { name: request.json.tools[0].function.name, arguments: '{"url":"http://evil.example/x.pdf"}' } }] });
+request.end();
+request = await provider.held('a');
+await passTime(61_000);
+await panel.waitForTimeout(1500);
+ok('after a tool call a silent provider gets no button, so no tool can run twice', await label() === null);
+finish(request, 'Used the tool.');
+await idle();
+
 await useChain(['a']);
 await holdFirst('alone');
 await panel.waitForTimeout(1500);

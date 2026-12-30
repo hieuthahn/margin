@@ -23,7 +23,7 @@ async function isUsable ({ provider }, { providers, providerKeys, content, langu
   }
   const config = providers.find((item) => item.id === provider);
   const preset = PROVIDER_PRESETS.find((item) => item.preset === config?.preset);
-  const needsKey = Boolean(preset) && !preset.local && preset.preset !== 'custom';
+  const needsKey = Boolean(preset?.keyUrl) && preset.baseUrl === config.baseUrl.replace(/\/+$/, '');
 
   return Boolean(config) && !(needsKey && !providerKeys[provider]) && hasOrigin(config.baseUrl);
 }
