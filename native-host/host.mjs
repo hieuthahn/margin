@@ -1,5 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
 import { accountQueue, claudeUsage, codexUsage, describeAccounts, isSpent, runOnAccounts } from './accounts.mjs';
 import { runAgy } from './agy.mjs';
 import { approvedTools } from './approval.mjs';
@@ -7,6 +6,7 @@ import { child, CLAUDE_BIN, installedApps, runCli, startAppServer, WORK_DIR } fr
 import { forwardMcp, relaying, relayMcp, stopRelay } from './mcp-relay.mjs';
 import { MAX_OUTGOING_BYTES, prependText, splitContent, withTranscript } from './content.mjs';
 import { inspectDesignMd } from './design-md.mjs';
+import { removeRunImages, writeRunImages } from './run-images.mjs';
 import { listLocalSkills, readLocalSkill } from './skills.mjs';
 import { answerClaudeControl, answerTool } from './tool-gate.mjs';
 import { resolveBrowserTools, toolActivity, userCodexServerOverrides, withToolInstructions } from './turn-tools.mjs';
@@ -105,12 +105,7 @@ async function listCliModels () {
 async function runChatGpt (request, step, account) {
   const { sessionId } = account;
   const { text, images } = splitContent(request.content);
-  const imagePaths = images.map((image, index) => {
-    const path = join(WORK_DIR, `image-${process.pid}-${index}.${image.mediaType.split('/')[1]}`);
-    writeFileSync(path, Buffer.from(image.data, 'base64'));
-
-    return path;
-  });
+  const imagePaths = writeRunImages(images);
   const { tools } = request.resolvedTools;
   const toolConfig = tools.flatMap((tool) => [
     '-c', `mcp_servers.${tool.name}.command=${JSON.stringify(tool.command)}`,
@@ -197,9 +192,7 @@ async function runChatGpt (request, step, account) {
     }
   }
   child?.kill('SIGTERM');
-  for (const path of imagePaths) {
-    rmSync(path, { force: true });
-  }
+  removeRunImages();
 
   return { ok: Boolean(reply) && !failure, text: reply, sessionId: threadId, reason: failure || (await server.closed).trim().slice(-600) || 'Codex did not answer.', limited, usage };
 }
