@@ -39,5 +39,31 @@ ok('comments come after the transcript', sent.indexOf('CAP-ALPHA') < sent.indexO
 ok('the page scrolls back to where it was', Math.abs(await page.evaluate(() => window.scrollY) - scrollBefore) <= 1);
 ok('the page did not navigate', page.url() === videoUrl);
 
+/**
+ * Ask about another video in a new panel and tell what was sent and how long the page was read.
+ * @param {string} id
+ * @returns {Promise<{ text: string, took: number }>}
+ */
+async function askAbout (id) {
+  await page.goto(`https://www.youtube.com/watch?v=${id}`);
+  await page.waitForTimeout(300);
+  await page.evaluate((src) => { const f = document.createElement('iframe'); f.src = src; f.id = 'crest'; f.style.cssText = 'position:fixed;right:0;top:0;width:420px;height:100vh;border:0'; document.body.append(f); }, await panelUrl(sw));
+  const next = await (await page.waitForSelector('#crest')).contentFrame();
+  await next.waitForSelector('.preset, .message');
+  const count = chats().length;
+  await next.fill('#prompt', 'Người xem nói gì?');
+  const startedAt = Date.now();
+  await next.press('#prompt', 'Enter');
+  for (let wait = 0; chats().length === count && wait < 400; wait += 1) {
+    await next.waitForTimeout(50);
+  }
+
+  return { text: JSON.stringify(chats().at(-1).json.messages.at(-1)), took: Date.now() - startedAt };
+}
+const off = await askAbout('yt-comments-off');
+ok('a video whose comments are off is read without waiting for them', off.text.includes('CAP-ALPHA') && off.took < 3500, `${off.took} ms`);
+const after = await askAbout('yt-after-off');
+ok('the message of the video before does not hide the comments that load after it', ['YT-C0-1', 'YT-C1-3', 'YT-R1-3-3'].every((mark) => after.text.includes(mark)), `${after.took} ms ${after.text.slice(-200)}`);
+
 await context.close();
 server.close();
