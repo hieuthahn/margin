@@ -174,13 +174,14 @@ export async function launchSidePanel () {
   };
   const toggle = (tabId) => sw.evaluate(async (id) => { chrome.action.onClicked.dispatch(await chrome.tabs.get(id)); }, tabId);
   const isReady = (sessionId) => evalIn(sessionId, "Boolean(document.getElementById('more-chip')?.title)").catch(() => false);
+  const panelReady = (sessionId) => waitFor(() => isReady(sessionId), 15000);
 
   /**
    * Press Alt+M in a side panel once it listens for keys. The key-down closes the panel, so no key-up follows: Chrome rejects one for a closed panel.
    * @param {string} sessionId
    */
   const closeByShortcut = async (sessionId) => {
-    if (!await waitFor(() => isReady(sessionId), 15000)) {
+    if (!await panelReady(sessionId)) {
       throw new Error('the side panel was not ready for the shortcut within 15 s');
     }
     await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'm', code: 'KeyM', windowsVirtualKeyCode: 77, modifiers: 1 }, sessionId);
@@ -191,5 +192,5 @@ export async function launchSidePanel () {
     server.close();
   };
 
-  return { context, sw, server, port, browser, helper, tabIdOf, sidePanels, sidePanelFor, waitFor, attach, evalIn, clickIn, grantOpen, nativeOpen, panelState, stopWorker, toggle, closeByShortcut, close };
+  return { context, sw, server, port, browser, helper, tabIdOf, sidePanels, sidePanelFor, waitFor, attach, evalIn, clickIn, grantOpen, nativeOpen, panelState, stopWorker, toggle, panelReady, closeByShortcut, close };
 }

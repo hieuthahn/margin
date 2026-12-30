@@ -17,6 +17,7 @@ const open = async (id) => {
   const target = await h.waitFor(() => h.sidePanelFor(id));
   if (target) {
     await pause(1500);
+    await h.panelReady(await h.attach(target.targetId));
   }
 
   return target;
@@ -31,6 +32,7 @@ const openNative = async (id) => {
   const target = await h.waitFor(() => h.sidePanelFor(id));
   if (target) {
     await pause(1500);
+    await h.panelReady(await h.attach(target.targetId));
   }
 
   return target;
