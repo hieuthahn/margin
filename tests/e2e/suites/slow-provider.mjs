@@ -24,7 +24,7 @@ ok('the next message starts with the provider that works', second === 'b', secon
 const third = await ask('third');
 ok('so does the message after it', third === 'b', third);
 const shown = await notes();
-ok('one note tells why the first provider was not asked, without claiming it failed again', shown.length === 2 && shown[1].startsWith('Vừa rồi A chậm rồi báo lỗi, nên B trả lời trước.'), JSON.stringify(shown));
+ok('one note tells why the first provider was not asked, without claiming it failed again', shown.length === 2 && shown[1] === 'Vừa rồi A chậm rồi báo lỗi, nên Margin hỏi B trước. Chọn lại model để thử ngay.', JSON.stringify(shown));
 
 await passTime(121_000);
 provider.plan.a = 'ok';

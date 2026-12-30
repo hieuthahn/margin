@@ -144,7 +144,7 @@ export const VI_PANEL = Object.freeze({
     'reason.failed': 'gặp lỗi',
     'reason.busy': 'đang quá tải',
     'chat.fallback': '{from} {reason}, chuyển sang {to}.',
-    'chat.skipped': 'Vừa rồi {from} chậm rồi báo lỗi, nên {to} trả lời trước. Chọn lại model để thử ngay.',
+    'chat.skipped': 'Vừa rồi {from} chậm rồi báo lỗi, nên Margin hỏi {to} trước. Chọn lại model để thử ngay.',
     'wait.elapsed': '{label} · đã chờ {n} giây',
     'wait.switch': 'Chuyển sang {model}',
     'wait.switched': 'Model chờ quá lâu, đã chuyển sang {model}.',
