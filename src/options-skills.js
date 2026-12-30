@@ -1,5 +1,5 @@
 import { createDropdown } from './dropdown.js';
-import { isMissingHost, listLocalSkills, readLocalSkill } from './llm.js';
+import { isMissingHost, listLocalSkills, readLocalSkills } from './llm.js';
 import { buildDragHandle, makeSortable } from './sortable.js';
 import { t } from './i18n.js';
 import { linkDisclosure, setDisclosure } from './options-disclosure.js';
@@ -188,22 +188,32 @@ export function mountSkillManager ({ root, onChange, onStatus, getTasks }) {
       openEditors.add(id);
       added++;
     }
-    render();
-    changed();
 
     return added;
   };
 
   const importTexts = (files) => {
     let added = 0;
-    for (const { text, source } of files) {
-      const drafts = parseSkillFile(text, source);
-      if (drafts.length === 0) {
-        onStatus(t('options.importNone', { name: nameFromSource(source) || source }));
-
-        return;
+    let emptySource = null;
+    try {
+      for (const { text, source } of files) {
+        const drafts = parseSkillFile(text, source);
+        if (drafts.length === 0) {
+          emptySource = source;
+          break;
+        }
+        added += addDrafts(drafts, 'imported');
       }
-      added += addDrafts(drafts, 'imported');
+    } finally {
+      if (added > 0) {
+        render();
+        changed();
+      }
+    }
+    if (emptySource !== null) {
+      onStatus(t('options.importNone', { name: nameFromSource(emptySource) || emptySource }));
+
+      return;
     }
     onStatus(t('options.imported', { n: added }));
     list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -270,6 +280,8 @@ export function mountSkillManager ({ root, onChange, onStatus, getTasks }) {
 
   root.querySelector('#add-skill').addEventListener('click', () => {
     addDrafts([{ id: 'skill', label: t('options.newSkill'), slash: 'skill', instruction: '', needs: 'page', profile: 'chat' }], 'user');
+    render();
+    changed();
     list.querySelector(`[data-id="${skills.at(-1).id}"] [data-skill-field="label"]`)?.select();
   });
 
@@ -387,9 +399,10 @@ export function mountSkillManager ({ root, onChange, onStatus, getTasks }) {
   localImport.addEventListener('click', async () => {
     localImport.disabled = true;
     try {
-      const files = await Promise.all([...picked].map(async (path) => ({ text: await readLocalSkill(path), source: path })));
+      const paths = [...picked];
+      const texts = await readLocalSkills(paths);
       dialog.close();
-      importTexts(files);
+      importTexts(paths.map((source, index) => ({ text: texts[index], source })));
     } catch (error) {
       localCount.textContent = error.message;
       localImport.disabled = false;

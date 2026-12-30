@@ -1,4 +1,4 @@
-import { requestHost, streamNative } from './host-request.js';
+import { requestHost, requestHostInOrder, streamNative } from './host-request.js';
 import { t } from './i18n.js';
 import { ATTACHMENT_TOOL_NAME, ATTACHMENT_TOOL_RULE } from './page-attachments.js';
 import { isBuiltinProvider, streamBuiltin } from './builtin-ai.js';
@@ -359,12 +359,14 @@ export async function listLocalSkills () {
 }
 
 /**
- * Read one local SKILL.md through the native host.
- * @param {string} path
- * @returns {Promise<string>}
+ * Read local SKILL.md files through one native host process, returning their texts in the same order.
+ * @param {Array<string>} paths
+ * @returns {Promise<Array<string>>}
  */
-export async function readLocalSkill (path) {
-  return (await requestHost({ type: 'read-skill', path }, 'skill')).text;
+export async function readLocalSkills (paths) {
+  const replies = await requestHostInOrder(paths.map((path) => ({ type: 'read-skill', path })), 'skill');
+
+  return replies.map((reply) => reply.text);
 }
 
 /**
