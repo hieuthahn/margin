@@ -47,7 +47,7 @@ async function confirmNativeTool ({ name, input }, { confirmTool, browserTools, 
 }
 
 /**
- * Stream one reply from a CLI provider through the native host.
+ * Stream one reply from a CLI provider through the native host. An error after an action the user allowed carries toolRan, so nothing asks for the action again.
  * @param {{ provider: string, model: string, effort?: string }} step
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: string }>}
@@ -60,6 +60,8 @@ export function streamNative (step, { providers, providerKeys, system, content, 
     let settled = false;
     let answered = false;
     let startedTools = [];
+    let toolRan = false;
+    const rejectWith = (message) => settle(() => reject(Object.assign(new Error(message), toolRan ? { toolRan } : {})));
     const settle = (callback) => {
       if (!settled) {
         settled = true;
@@ -76,7 +78,7 @@ export function streamNative (step, { providers, providerKeys, system, content, 
 
     const fail = (message) => {
       port.disconnect();
-      settle(() => reject(new Error(message)));
+      rejectWith(message);
     };
     const send = async (accounts) => {
       const live = browserTools.length ? await readLiveBrowserTools(browserTools) : { browserTools, allowActions: true };
@@ -102,17 +104,19 @@ export function streamNative (step, { providers, providerKeys, system, content, 
       if (['activity', 'confirm-tool'].includes(message.type)) {
         onToolCall();
       }
-      if (message.type === 'delta') {
+      if (toolRan && message.type === 'notice' && message.code === 'account-switched') {
+        fail(t('error.limitAfterAction'));
+      } else if (message.type === 'delta') {
         onText(message.text);
       } else if (message.type === 'done') {
         port.disconnect();
         settle(() => resolve({ provider: message.provider, model: message.model, sessionId: message.sessionId }));
       } else if (message.type === 'error') {
-        port.disconnect();
-        settle(() => reject(new Error(message.message.replace(/^\w+: /, ''))));
+        fail(message.message.replace(/^\w+: /, ''));
       } else if (message.type === 'confirm-tool') {
         confirmNativeTool(message, { confirmTool, browserTools: startedTools, signal }).then((allowed) => {
           if (!settled) {
+            toolRan ||= allowed;
             port.postMessage({ type: 'tool-answer', id: message.id, allowed });
           }
         });
@@ -123,7 +127,7 @@ export function streamNative (step, { providers, providerKeys, system, content, 
 
     port.onDisconnect.addListener(() => {
       const reason = closeReason(port, { answered }) ?? t('error.hostDisconnected');
-      settle(() => reject(new Error(reason)));
+      rejectWith(reason);
     });
 
     if (checking) {

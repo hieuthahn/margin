@@ -27,6 +27,7 @@ export const EN_ERRORS = Object.freeze({
     'error.notWebTab': 'This tab is not a web page (http/https), so Margin cannot read it.',
     'error.noTranscript': 'Could not get the transcript of this video. Turn on "Show transcript" on YouTube and try again.',
     'error.transcriptSources': 'Transcript sources tried: {source}',
+    'error.limitAfterAction': 'This account reached its usage limit after an action ran, so Margin ended this turn instead of moving on to another account.',
     'error.hostDisconnected': 'The native host disconnected.',
     'error.hostExited': 'The native host exited before it started. Run bash native-host/install.sh in the extension folder to refresh it, then try again.',
     'error.hostBadReply': 'The native host sent an unexpected reply.',
