@@ -10,6 +10,7 @@ const label = () => panel.$eval(button, (element) => element.textContent).catch(
 const offered = () => panel.waitForSelector(button, { timeout: 6000 }).then(label, () => null);
 const gone = () => panel.waitForFunction((selector) => !document.querySelector(selector), button, { timeout: 6000 }).then(() => true, () => false);
 const focusIn = (selector) => panel.evaluate((wanted) => Boolean(document.activeElement?.closest(wanted)), selector);
+const focusReturns = () => panel.waitForFunction(() => document.activeElement?.closest('#composer'), null, { timeout: 3000 }).then(() => true, () => false);
 const thread = () => panel.$eval('#thread', (element) => element.textContent);
 const holdFirst = async (text, ms = 61_000) => {
   provider.plan.a = 'hold';
@@ -50,8 +51,9 @@ await panel.focus(button);
 await panel.press(button, 'Enter');
 let second = await provider.held('b');
 ok('pressing it sends the same question to the next provider', JSON.stringify(second.json.messages.at(-1)).includes('press it'));
-ok('the button leaves and the focus goes back to the composer', await label() === null && await focusIn('#composer'));
+ok('the button leaves and the focus goes back to the composer', await label() === null && await focusReturns());
 ok('a note says that the user left, not that the provider failed', (await notes()).at(-1) === 'Bạn đã chuyển khỏi A khi chưa có câu trả lời. Margin hỏi B.', (await notes()).at(-1));
+await wait(61_000);
 await passTime(61_000);
 ok('the button returns for the provider after that', await offered() === 'Chuyển sang C · c', await label());
 await panel.evaluate((selector) => { const element = document.querySelector(selector); element.click(); element.click(); }, button);
@@ -82,7 +84,7 @@ await panel.focus(button).catch(() => {});
 finish(request, 'Late but here.');
 await idle();
 ok('an answer that comes while the button shows is kept', (await thread()).includes('Late but here.') && await label() === null && provider.asked.join('>') === 'a');
-ok('the focus is not lost when the answer removes the button', await focusIn('#composer'));
+ok('the focus is not lost when the answer removes the button', await focusReturns());
 
 await useChain(['a', 'b']);
 request = await holdFirst('both at once');
@@ -117,7 +119,7 @@ await offered();
 provider.plan.a = 'ok';
 await panel.fill('#prompt', 'steer to this');
 await panel.press('#prompt', 'Enter');
-await panel.click('.queued button >> nth=0').catch(() => {});
+await panel.click('.queued-now');
 await panel.waitForFunction(() => [...document.querySelectorAll('.message.user')].some((item) => item.textContent.includes('steer to this')) && document.querySelector('.message.assistant .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 15000 }).catch(() => {});
 ok('steering while the button shows drops it and keeps the order', await label() === null && provider.asked.join('>') === 'a>a', provider.asked.join('>'));
 

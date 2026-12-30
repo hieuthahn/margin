@@ -1,3 +1,4 @@
+import { isBuiltinProvider } from './builtin-ai.js';
 import { t } from './i18n.js';
 import { isMissingHost } from './llm.js';
 import { thread } from './panel-dom.js';
@@ -34,6 +35,18 @@ export function shortReason (reason, generic = t('reason.failed')) {
 }
 
 /**
+ * Name a step the way the waiting pill does.
+ * @param {object} settings
+ * @param {{ provider: string, model: string }} step
+ * @returns {string}
+ */
+export function stepLabel (settings, { provider, model }) {
+  const label = providerLabel(settings, provider);
+
+  return isBuiltinProvider(provider) ? label : `${label} · ${model}`;
+}
+
+/**
  * Tell whether the thread already says a provider is passed over, with no newer failure since.
  * @param {string} provider
  * @returns {boolean}
@@ -46,7 +59,7 @@ export function isSkipShown (provider) {
 
 /**
  * Add a note saying why another provider answers.
- * @param {'chat.fallback' | 'chat.skipped'} key
+ * @param {'chat.fallback' | 'chat.skipped' | 'chat.left' | 'chat.leftSkipped'} key
  * @param {object} settings
  * @param {{ from: string, to: string, reason: string }} event
  * @returns {HTMLElement}

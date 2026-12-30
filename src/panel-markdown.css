@@ -597,8 +597,8 @@ body.busy .quick-action {
 }
 
 .wait-switch {
-  flex-basis: 100%;
-  max-width: max-content;
+  overflow: clip;
+  max-inline-size: 100%;
   height: 28px;
   padding: 0 12px;
   border: 1px solid var(--border);
@@ -607,6 +607,8 @@ body.busy .quick-action {
   color: var(--text);
   font: inherit;
   font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 

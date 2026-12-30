@@ -15,7 +15,7 @@ import { openPageTools } from './webmcp.js';
 import { openPageAttachments } from './page-attachments.js';
 import { isNativeProvider } from './providers/catalog.js';
 import { fasterGeminiModel, modelEfforts, resolveEffort } from './providers.js';
-import { watchWait } from './panel-wait.js';
+import { announceReply, watchWait } from './panel-wait.js';
 import { createThinking } from './panel-thinking.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { renderContext } from './panel-composer.js';
@@ -27,7 +27,7 @@ import { offerSetup } from './panel-history.js';
 import { leaveIfDeleted } from './panel-persist.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
-import { chainNote, isSkipShown, shortReason } from './panel-chain-notes.js';
+import { chainNote, isSkipShown, shortReason, stepLabel } from './panel-chain-notes.js';
 import { untilStopped } from './until-stopped.js';
 import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
 
@@ -85,18 +85,6 @@ export function confirmToolCall (replyElement, { tool, request, signal }) {
 }
 
 /**
- * Tell screen readers once how a reply ended, since the streaming thread itself stays silent.
- * @param {string} message empty when an error card speaks for itself
- */
-function announceReply (message) {
-  const status = document.getElementById('reply-status');
-  status.textContent = '';
-  if (message) {
-    setTimeout(() => { status.textContent = message; }, 50);
-  }
-}
-
-/**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
  * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
@@ -148,6 +136,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
   let turnUsage = null;
   let modelVersion = '';
   let waitingProvider = '';
+  let nextOffer = null;
   let switchTo = null;
   const wait = watchWait(thinking, (model) => {
     switchTo = { provider: waitingProvider, model };
@@ -211,7 +200,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
           modelVersion = '';
           thinking.setLabel(`${providerLabel(settings, event.provider)} · ${event.model}`);
           waitingProvider = event.provider;
-          wait.restart(fasterModel(settings, event.provider, event.model));
+          nextOffer = { find: event.findNext, label: (step) => stepLabel(settings, step), leave: event.leave };
+          wait.restart({ fasterModel: fasterModel(settings, event.provider, event.model), next: nextOffer });
+        } else if (event.type === 'output') {
+          nextOffer = null;
+          wait.dropNext();
         } else if (event.type === 'model-version') {
           modelVersion = event.version;
           rememberModelVersion(event.provider, event.model, event.version);
@@ -227,7 +220,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
             thinking.setLabel(event.label);
           }
           if (working) {
-            wait.restart();
+            wait.restart({ next: nextOffer });
           }
         } else if (event.type === 'notice' && event.code === 'tool-limit') {
           replyElement.before(appendMessage('meta', t('chat.toolLimit', { n: event.rounds })));
@@ -256,8 +249,10 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
             thinking.resume();
           }
           replyElement.before(chainNote('chat.fallback', settings, event));
+        } else if (event.type === 'left') {
+          replyElement.before(chainNote('chat.left', settings, event));
         } else if (event.type === 'skipped' && !isSkipShown(event.from)) {
-          const note = chainNote('chat.skipped', settings, event);
+          const note = chainNote(event.left ? 'chat.leftSkipped' : 'chat.skipped', settings, event);
           note.dataset.skipped = event.from;
           replyElement.before(note);
         }
@@ -288,6 +283,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       renderUsage({ fresh: true });
     }
   } catch (error) {
+    wait.stop();
     let onThread = replyElement.isConnected;
     const partial = renderer?.finish().markdown ?? '';
     if (!partial) {
