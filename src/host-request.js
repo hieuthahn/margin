@@ -87,7 +87,7 @@ export function streamNative (step, { providers, providerKeys, system, content, 
         return;
       }
       answered = true;
-      if (['thinking', 'activity', 'confirm-tool'].includes(message.type)) {
+      if (['output', 'activity', 'confirm-tool'].includes(message.type)) {
         onOutput();
       }
       if (message.type === 'delta') {
@@ -104,7 +104,7 @@ export function streamNative (step, { providers, providerKeys, system, content, 
             port.postMessage({ type: 'tool-answer', id: message.id, allowed });
           }
         });
-      } else if (!['provider', 'thinking'].includes(message.type)) {
+      } else if (!['provider', 'output'].includes(message.type)) {
         onEvent(message);
       }
     });

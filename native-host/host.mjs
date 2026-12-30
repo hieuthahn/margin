@@ -27,16 +27,16 @@ function send (message) {
 }
 
 /**
- * Make a function that tells the browser once that the model is thinking, without the thought itself.
+ * Make a function that tells the browser once that the model started its output, without the content.
  * @returns {() => void}
  */
-function thinkingNotice () {
+function outputNotice () {
   let sent = false;
 
   return () => {
     if (!sent) {
       sent = true;
-      send({ type: 'thinking' });
+      send({ type: 'output' });
     }
   };
 }
@@ -126,20 +126,21 @@ async function runChatGpt (request, step, account) {
   let limited = false;
   let usage = null;
   const commentaryItems = new Set();
-  const noteThinking = thinkingNotice();
+  const noteOutput = outputNotice();
   let finishTurn;
   const turnFinished = new Promise((resolve) => {
     finishTurn = resolve;
   });
 
   const server = startAppServer(args, ({ method, params }) => {
+    if (method === 'item/started' && !['userMessage', 'hookPrompt'].includes(params.item?.type)) {
+      noteOutput();
+    }
     if (method === 'item/agentMessage/delta' && !commentaryItems.has(params.itemId)) {
       reply += params.delta;
       send({ type: 'delta', text: params.delta });
     } else if (method === 'item/started' && params.item?.type === 'agentMessage' && params.item.phase === 'commentary') {
       commentaryItems.add(params.item.id);
-    } else if (method === 'item/started' && params.item?.type === 'reasoning') {
-      noteThinking();
     } else if (method === 'item/started' && params.item?.type === 'mcpToolCall') {
       send({ type: 'activity', label: toolActivity(tools, params.item.server, params.item.tool) });
     } else if (method === 'item/completed' && commentaryItems.has(params.item?.id) && params.item.text) {
@@ -242,7 +243,7 @@ async function runClaude (request, step, account) {
 
   let reply = '';
   let resultEvent = null;
-  const noteThinking = thinkingNotice();
+  const noteOutput = outputNotice();
   let rateLimit = null;
   const { stderr } = await runCli(CLAUDE_BIN, args, input, (event, stdin) => {
     if (event.type === 'control_request') {
@@ -252,8 +253,8 @@ async function runClaude (request, step, account) {
       if (event.event?.type === 'content_block_delta' && delta?.type === 'text_delta') {
         reply += delta.text;
         send({ type: 'delta', text: delta.text });
-      } else if (event.event?.content_block?.type === 'thinking' || delta?.type === 'thinking_delta') {
-        noteThinking();
+      } else if (event.event?.type === 'content_block_start') {
+        noteOutput();
       }
     } else if (event.type === 'assistant') {
       for (const block of event.message?.content ?? []) {
