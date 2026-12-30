@@ -26,6 +26,21 @@ function send (message) {
   process.stdout.write(Buffer.concat([header, body]));
 }
 
+/**
+ * Make a function that tells the browser once that the model is thinking, without the thought itself.
+ * @returns {() => void}
+ */
+function thinkingNotice () {
+  let sent = false;
+
+  return () => {
+    if (!sent) {
+      sent = true;
+      send({ type: 'thinking' });
+    }
+  };
+}
+
 const CLAUDE_ALIASES = [
   { id: 'haiku', displayName: 'Haiku', efforts: ['low', 'medium', 'high', 'xhigh'] },
   { id: 'sonnet', displayName: 'Sonnet', efforts: ['low', 'medium', 'high', 'xhigh'] },
@@ -111,6 +126,7 @@ async function runChatGpt (request, step, account) {
   let limited = false;
   let usage = null;
   const commentaryItems = new Set();
+  const noteThinking = thinkingNotice();
   let finishTurn;
   const turnFinished = new Promise((resolve) => {
     finishTurn = resolve;
@@ -122,6 +138,8 @@ async function runChatGpt (request, step, account) {
       send({ type: 'delta', text: params.delta });
     } else if (method === 'item/started' && params.item?.type === 'agentMessage' && params.item.phase === 'commentary') {
       commentaryItems.add(params.item.id);
+    } else if (method === 'item/started' && params.item?.type === 'reasoning') {
+      noteThinking();
     } else if (method === 'item/started' && params.item?.type === 'mcpToolCall') {
       send({ type: 'activity', label: toolActivity(tools, params.item.server, params.item.tool) });
     } else if (method === 'item/completed' && commentaryItems.has(params.item?.id) && params.item.text) {
@@ -224,6 +242,7 @@ async function runClaude (request, step, account) {
 
   let reply = '';
   let resultEvent = null;
+  const noteThinking = thinkingNotice();
   let rateLimit = null;
   const { stderr } = await runCli(CLAUDE_BIN, args, input, (event, stdin) => {
     if (event.type === 'control_request') {
@@ -233,6 +252,8 @@ async function runClaude (request, step, account) {
       if (event.event?.type === 'content_block_delta' && delta?.type === 'text_delta') {
         reply += delta.text;
         send({ type: 'delta', text: delta.text });
+      } else if (event.event?.content_block?.type === 'thinking' || delta?.type === 'thinking_delta') {
+        noteThinking();
       }
     } else if (event.type === 'assistant') {
       for (const block of event.message?.content ?? []) {
