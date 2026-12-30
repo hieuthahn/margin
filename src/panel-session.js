@@ -79,18 +79,19 @@ export async function rememberConversation (conversationId) {
 }
 
 /**
- * Reopen the conversation this tab showed before it navigated.
+ * Reopen the conversation this tab showed before it navigated, unless the user started another one while it was read.
  * @returns {Promise<void>}
  */
 export async function resumeConversation () {
+  const { threadResets } = state;
   const resumeKey = await resumeKeyPromise;
   if (!resumeKey) {
     return;
   }
   const { [resumeKey]: conversationId } = await chrome.storage.session.get(resumeKey);
   const stored = conversationId && (await listConversations()).find((candidate) => candidate.id === conversationId);
-  if (stored && !state.conversation) {
-    await openConversation(stored);
+  if (stored && !state.conversation && !state.activeRequest && state.threadResets === threadResets) {
+    await openConversation(stored, { keepsView: true });
   }
 }
 
