@@ -343,9 +343,10 @@ test('a provider removed after its action ran ends the turn, so the action does 
 
 test('a provider removed while a tool server connects is not asked', async () => {
   plan.mcp = () => { removeProvider('a'); return new Response('', { status: 500 }); };
+  stored.mcpServers = [{ id: 'm', name: 'm', url: 'https://mcp.test/', enabled: true }];
   const turn = await runTurn({
     confirmTool: async () => true,
-    mcpServers: [{ id: 'm', name: 'm', url: 'https://mcp.test/', enabled: true }],
+    mcpServers: stored.mcpServers,
   });
   assert.equal(turn.asked.replace(/^(mcp>)+/, ''), 'b');
 });

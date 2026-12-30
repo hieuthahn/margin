@@ -50,11 +50,10 @@ async function callMcp (call, tool, { session, confirmTool, signal, onEvent }) {
     if (!await confirmTool({ tool: { name: label }, request, signal })) {
       return 'The user declined this call. Do not retry it unless the user asks.';
     }
-    onEvent({ type: 'tool-sent', name: label });
   }
   onEvent({ type: 'activity', step: true, label: t('tool.calling', { name: label }), doneLabel: t('tool.called', { name: label }) });
   try {
-    const { text, failed } = await session.call(tool, args);
+    const { text, failed } = await session.call(tool, args, () => tool.kind === 'action' && onEvent({ type: 'tool-sent', name: label }));
     if (failed) {
       onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: label }) });
     }
@@ -66,7 +65,7 @@ async function callMcp (call, tool, { session, confirmTool, signal, onEvent }) {
     }
     onEvent({ type: 'step-failed', doneLabel: t('tool.failed', { name: label }) });
 
-    return `The call failed: ${hideSentSecrets(error.message)}`;
+    return error.notRun ? error.message : `The call failed: ${hideSentSecrets(error.message)}`;
   }
 }
 

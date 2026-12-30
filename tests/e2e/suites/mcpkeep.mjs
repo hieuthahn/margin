@@ -79,15 +79,15 @@ await send('header changed during the card');
 await card();
 await set({ mcpHeaders: { kept: 'Authorization: later' } });
 state.sessions.clear();
+const replaced = handshakes();
 await allow();
 turn = await settle();
-const replaced = handshakes();
 await set({ mcpHeaders: {} });
 await send('header back');
 await card();
 await allow();
 const back = await settle();
-ok('a connection reopened with settings that changed during the turn is not kept', says(turn) && says(back) && handshakes() === replaced + 1, `${handshakes() - replaced} ${JSON.stringify(turn)}`);
+ok('no connection is opened again with settings that changed during the turn, and the next turn opens one', turn.result.includes('did not run') && says(back) && handshakes() === replaced + 1, `${handshakes() - replaced} ${JSON.stringify(turn)}`);
 await patchServer({ readTools: ['look'], actionTools: [] });
 
 const signedIn = (token) => set({ mcpAuth: { kept: { url: mcp.url, tokens: { access_token: token, token_type: 'Bearer' }, verifier: `v-${token}` } } });

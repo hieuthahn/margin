@@ -1,5 +1,6 @@
 import { AUTH_KEY, mcpSignInId } from './mcp-auth.js';
 import { holdLink, keepOnlyLinks, openLink, releaseLink } from './mcp-links.js';
+import { assertMcpLive } from './mcp-live.js';
 import { HEADERS_KEY, SERVERS_KEY, connect, loadMcpHeaders, loadMcpServers, toolHash } from './mcp-tools.js';
 
 /**
@@ -62,14 +63,14 @@ async function maySignalLostSession (client, error) {
  * @param {{ signal: AbortSignal, timeout: number }} options
  * @returns {Promise<{
  *   tools: Array<object>,
- *   call: (tool: McpTool, args: Record<string, unknown>) => Promise<object>,
+ *   call: (tool: McpTool, args: Record<string, unknown>, onSend: () => void) => Promise<object>,
  *   close: () => Promise<void>,
  * }>}
  */
 export async function openKeptServer (server, headerLines, { signal, timeout }) {
   chrome.storage.onChanged.addListener(onSettingsChanged);
   const key = await linkKey(server, headerLines);
-  const open = (attempt) => connect(server, headerLines, attempt);
+  const open = (attempt) => connect(server, headerLines, { ...attempt, beforeRequest: () => assertMcpLive(server, headerLines) });
   const options = { signal, timeout, onKept: closeOutdatedLinks };
   let opened = await openLink(key, open, options);
   let refreshing = null;
@@ -85,34 +86,38 @@ export async function openKeptServer (server, headerLines, { signal, timeout }) 
 
     return refreshing;
   };
-  const run = async ({ link }, tool, args) => {
+  const run = async ({ link }, tool, args, onSend) => {
     holdLink(link);
     try {
+      await assertMcpLive(server, headerLines, tool);
+      onSend();
+
       return await link.client.callTool({ name: tool.name, arguments: args }, { signal });
     } finally {
       releaseLink(link);
     }
   };
-  const runListed = async (tool, args) => {
+  const runListed = async (tool, args, onSend) => {
     const definition = opened.tools.find((candidate) => candidate.name === tool.name);
     if (!definition || await toolHash(definition) !== tool.hash) {
       throw new Error('The server changed or removed this tool after it was listed, so Margin did not run it. Tell the user to check the tool in Settings.');
     }
 
-    return run(opened, tool, args);
+    return run(opened, tool, args, onSend);
   };
 
   return {
     tools: opened.tools,
-    call: async (tool, args) => {
+    call: async (tool, args, onSend) => {
       if (tool.kind !== 'read') {
+        await assertMcpLive(server, headerLines, tool);
         await refreshOnce();
 
-        return runListed(tool, args);
+        return runListed(tool, args, onSend);
       }
       const used = opened;
       try {
-        return await run(used, tool, args);
+        return await run(used, tool, args, onSend);
       } catch (error) {
         if (!await maySignalLostSession(used.link.client, error)) {
           throw error;
@@ -125,7 +130,7 @@ export async function openKeptServer (server, headerLines, { signal, timeout }) 
           throw error;
         }
 
-        return runListed(tool, args);
+        return runListed(tool, args, onSend);
       }
     },
     close: async () => releaseLink(opened.link),
