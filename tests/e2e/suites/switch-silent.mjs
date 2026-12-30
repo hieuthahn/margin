@@ -87,6 +87,24 @@ ok('an answer that comes while the button shows is kept', (await thread()).inclu
 ok('the focus is not lost when the answer removes the button', await focusReturns());
 
 await useChain(['a', 'b']);
+request = await holdFirst('answers with the offer');
+await panel.evaluate((selector) => {
+  window.heard = [];
+  new MutationObserver(() => window.heard.push(document.getElementById('reply-status').textContent)).observe(document.getElementById('reply-status'), { childList: true, characterData: true, subtree: true });
+  new MutationObserver((_, observer) => {
+    const element = document.querySelector(selector);
+    if (element) {
+      observer.disconnect();
+      element.click();
+    }
+  }).observe(document.getElementById('thread'), { childList: true, subtree: true });
+}, button);
+await idle();
+await panel.waitForTimeout(200);
+const heard = (await panel.evaluate(() => window.heard)).filter(Boolean);
+ok('an offer that is gone at once is not announced', heard.length > 0 && !heard.some((text) => text.includes('Vẫn đang chờ')), JSON.stringify(heard));
+
+await useChain(['a', 'b']);
 request = await holdFirst('both at once');
 await offered();
 request.write({ content: 'Racing text ' });

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
-const home = mkdtempSync(join(tmpdir(), 'margin-thinking-'));
+const home = mkdtempSync(join(tmpdir(), 'margin-output-'));
 after(() => rmSync(home, { recursive: true, force: true }));
 const HOST = new URL('../native-host/host.mjs', import.meta.url).pathname;
 const script = (name, body) => {
@@ -16,10 +16,12 @@ const script = (name, body) => {
   return path;
 };
 const claude = script('claude', `
-process.stdin.resume();
+let input = '';
+process.stdin.on('data', (chunk) => { input += chunk; });
 process.stdin.on('end', () => {
   const event = (value) => out({ type: 'stream_event', event: value });
-  event({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } });
+  event({ type: 'message_start', message: {} });
+  event({ type: 'content_block_start', index: 0, content_block: { type: input.includes('tool') ? 'tool_use' : 'thinking' } });
   event({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'secret thought' } });
   event({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'more' } });
   event({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'answer' } });
@@ -33,11 +35,13 @@ process.stdin.on('data', (chunk) => {
   const lines = buffer.split('\\n');
   buffer = lines.pop();
   for (const line of lines) {
-    const { id, method } = JSON.parse(line);
+    const { id, method, params } = JSON.parse(line);
     if (id === undefined) continue;
     out({ id, result: method === 'thread/start' ? { thread: { id: 't' } } : {} });
     if (method === 'turn/start') {
-      out({ method: 'item/started', params: { item: { id: 'r', type: 'reasoning', summary: [], content: [] } } });
+      out({ method: 'item/started', params: { item: { id: 'u', type: 'userMessage', content: [] } } });
+      if (params.input[0].text.includes('silent')) { out({ method: 'turn/completed', params: { turn: { status: 'completed' } } }); continue; }
+      out({ method: 'item/started', params: { item: { id: 'r', type: params.input[0].text.includes('tool') ? 'mcpToolCall' : 'reasoning', server: 's', tool: 't' } } });
       out({ method: 'item/agentMessage/delta', params: { itemId: 'i', delta: 'answer' } });
       out({ method: 'turn/completed', params: { turn: { status: 'completed' } } });
     }
@@ -48,11 +52,12 @@ process.stdin.on('data', (chunk) => {
 /**
  * Run one turn through the real native host and list the message types it sends back.
  * @param {'claude' | 'chatgpt'} provider
+ * @param {string} content
  * @returns {Promise<Array<object>>}
  */
-function run (provider) {
+function run (provider, content) {
   const host = spawn(process.execPath, [HOST], { env: { PATH: process.env.PATH, HOME: home, MARGIN_ACCOUNTS_HOME: home, MARGIN_CLAUDE_BIN: claude, MARGIN_CODEX_BIN: codex } });
-  const body = Buffer.from(JSON.stringify({ type: 'run', chain: [{ provider, model: 'm', effort: 'low' }], system: 's', content: 'q', sessions: {}, transcript: [], browserTools: [] }));
+  const body = Buffer.from(JSON.stringify({ type: 'run', chain: [{ provider, model: 'm', effort: 'low' }], system: 's', content, sessions: {}, transcript: [], browserTools: [] }));
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length, 0);
   host.stdin.write(Buffer.concat([header, body]));
@@ -71,11 +76,18 @@ function run (provider) {
   }));
 }
 
+const typesOf = (messages) => messages.map((message) => message.type).filter((type) => ['output', 'delta', 'done'].includes(type));
+
 for (const provider of ['claude', 'chatgpt']) {
-  test(`the host says once that ${provider} is thinking, without the thought itself`, async () => {
-    const messages = await run(provider);
-    const types = messages.map((message) => message.type).filter((type) => ['thinking', 'delta', 'done'].includes(type));
-    assert.deepEqual(types, ['thinking', 'delta', 'done'], JSON.stringify(messages));
-    assert.deepEqual(messages.find((message) => message.type === 'thinking'), { type: 'thinking' });
-  });
+  for (const content of ['thinks', 'calls a tool']) {
+    test(`the host says once that ${provider} started its output when it ${content}, without the content`, async () => {
+      const messages = await run(provider, content);
+      assert.deepEqual(typesOf(messages), ['output', 'delta', 'done'], JSON.stringify(messages));
+      assert.deepEqual(messages.find((message) => message.type === 'output'), { type: 'output' });
+    });
+  }
 }
+
+test('the echo of the question is no output', async () => {
+  assert.deepEqual(typesOf(await run('chatgpt', 'silent')), []);
+});

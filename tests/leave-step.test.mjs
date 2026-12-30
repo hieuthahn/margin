@@ -251,3 +251,62 @@ test('leaving goes to the offered step, past one the user cannot use', async () 
   assert.equal(await turn.reply, 'c');
   assert.equal(turn.asked(), 'a>c');
 });
+
+test('a CLI whose accounts are all off is not offered', async () => {
+  plan.a = silent;
+  const account = (key, login = true) => ({ key, login });
+  const known = async (list) => ({ claude: list });
+  const next = async (request) => {
+    const turn = start(['a', 'claude'], request);
+    await settled();
+    const step = await turn.step().findNext();
+    turn.controller.abort();
+    await turn.reply;
+
+    return step?.provider ?? null;
+  };
+  assert.equal(await next({ accountSelection: { claude: [] } }), null, 'nothing selected');
+  assert.equal(await next({ accountSelection: { claude: ['x', 'y'] }, accountsOff: { claude: ['x', 'y'] } }), null, 'every selected one is off');
+  assert.equal(await next({ accountsOff: { claude: ['x', 'y'] }, knownAccounts: () => known([account('x'), account('y')]) }), null, 'every known one is off');
+  assert.equal(await next({ accountSelection: { claude: ['x'] }, knownAccounts: () => known([account('x', false)]) }), null, 'the selected one is signed out');
+  assert.equal(await next({ accountsOff: { claude: ['x'] }, knownAccounts: () => known([account('x'), account('y')]) }), 'claude', 'one is on');
+  assert.equal(await next({ accountsOff: { claude: ['x'] }, knownAccounts: () => null }), 'claude', 'the host was not asked yet');
+});
+
+test('a step without its own CLI session gets the page text, and the page is read once', async () => {
+  const readPage = mock.fn(async () => 'PAGE q');
+  plan.a = silent;
+  const turn = start(['a', 'b'], { readPage, sessions: { claude: 's' } });
+  await settled();
+  await turn.leave();
+  assert.equal(await turn.reply, 'b');
+  assert.deepEqual(bodies.map(([, body]) => JSON.parse(body).messages.at(-1).content), ['PAGE q', 'PAGE q']);
+  assert.equal(readPage.mock.callCount() > 0, true);
+});
+
+test('a step that would miss the page text is not offered, but a fallback still runs without it', async () => {
+  plan.a = silent;
+  let turn = start(['a', 'b'], { readPage: async () => null });
+  await settled();
+  assert.equal(await turn.step().findNext(), null);
+  turn.controller.abort();
+  await turn.reply;
+  plan.a = () => new Response('{}', { status: 500 });
+  turn = start(['a', 'b'], { readPage: async () => null });
+  assert.equal(await turn.reply, 'b');
+  assert.equal(JSON.parse(bodies.at(-1)[1]).messages.at(-1).content, 'q');
+});
+
+test('nothing is offered once an earlier step may have run a tool', async () => {
+  let round = 0;
+  const call = new Response(new ReadableStream({ start (controller) { controller.enqueue(line({ tool_calls: [{ index: 0, id: 'c', function: { name: 'nothing', arguments: '{}' } }] })); controller.close(); } }));
+  Object.assign(plan, { a: () => (round++ ? new Response('{}', { status: 500 }) : call), b: silent });
+  const turn = start(['a', 'b', 'c'], { webhookTools: [TOOL], confirmTool: async () => true });
+  await settled();
+  await settled();
+  assert.equal(turn.asked(), 'a>b');
+  assert.equal(await turn.step().findNext(), null);
+  assert.equal(turn.step().mayHaveRunTool, true);
+  turn.controller.abort();
+  await turn.reply;
+});
