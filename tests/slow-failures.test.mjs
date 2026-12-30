@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 
+const IDS = ['a', 'b', 'c', 'builtin'];
+const stored = {
+  providers: IDS.map((id) => ({ id, baseUrl: `https://${id}.test/v1` })),
+  providerKeys: Object.fromEntries(IDS.map((id) => [id, 'k'])),
+  providerChain: IDS.map((id) => ({ id, enabled: true })),
+};
 globalThis.location = new URL('chrome-extension://test/panel.html');
 globalThis.chrome = {
   runtime: { getManifest: () => ({ permissions: [], optional_permissions: [] }), getURL: (path) => path, id: 'test' },
   permissions: { contains: async () => true },
-  storage: { local: { get: async () => ({}), set: async () => {} }, session: { get: async () => ({}), set: async () => {} }, onChanged: { addListener: () => {} } },
+  storage: { local: { get: async () => structuredClone(stored), set: async () => {} }, session: { get: async () => ({}), set: async () => {} }, onChanged: { addListener: () => {} } },
   i18n: { getUILanguage: () => 'en' },
 };
 const { streamReply } = await import('../src/llm.js');
