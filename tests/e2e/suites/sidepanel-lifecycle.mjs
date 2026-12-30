@@ -25,7 +25,7 @@ const second = await openPanel(other);
 await page.bringToFront();
 ok('each window has its own visible panel', await visible(first) && await visible(second));
 
-await h.pressKey(first, { key: 'm', code: 'KeyM', keyCode: 77, alt: true });
+await h.closeByShortcut(first);
 ok('the panel shortcut closes the active panel', await h.waitFor(async () => !(await h.sidePanelFor(id))));
 await pause(500);
 ok('closing in one window leaves the other window alone', await visible(second));

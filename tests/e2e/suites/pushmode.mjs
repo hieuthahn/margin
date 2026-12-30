@@ -36,7 +36,7 @@ const openNative = async (id) => {
   return target;
 };
 const closeFrom = async (session, id) => {
-  await h.pressKey(session, { key: 'm', code: 'KeyM', keyCode: 77, alt: true });
+  await h.closeByShortcut(session);
 
   return gone(id);
 };
