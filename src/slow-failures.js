@@ -3,6 +3,8 @@ import { isBuiltinProvider } from './builtin-ai.js';
 const SLOW_MS = 3000;
 const SKIP_MS = 120_000;
 const failures = new Map();
+const forgottenAt = new Map();
+let allForgottenAt = 0;
 let forgetCount = 0;
 
 /**
@@ -22,7 +24,7 @@ function connectionOf (provider, { providers, providerKeys }) {
 
 /**
  * Notice the providers that keep the user waiting and then fail in one turn; keep stores them once another one answered.
- * A lost connection covers every model of its provider, and a request that started before the last forgetting does not count.
+ * A lost connection covers every model of its provider, and a request that started before its provider was last forgotten does not count.
  * @param {Settings} settings
  * @returns {{ start: () => void, notice: (step: Step, error: Error & { network?: boolean, status?: number, waitedMs?: number }) => void, keep: () => void }}
  */
@@ -42,7 +44,7 @@ export function watchSlowFailures (settings) {
     },
     keep: () => {
       for (const [provider, { countAtStart: count, ...failure }] of noticed) {
-        if (count === forgetCount) {
+        if (count >= Math.max(allForgottenAt, forgottenAt.get(provider) ?? 0)) {
           failures.set(provider, failure);
         }
       }
@@ -59,8 +61,10 @@ export function forgetSlowFailures (provider) {
   forgetCount += 1;
   if (provider) {
     failures.delete(provider);
+    forgottenAt.set(provider, forgetCount);
   } else {
     failures.clear();
+    allForgottenAt = forgetCount;
   }
 }
 

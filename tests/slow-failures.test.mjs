@@ -151,3 +151,16 @@ test('a provider that answered another request meanwhile keeps its place', async
   await first;
   assert.equal(await ask(['a', 'b']), 'a');
 });
+
+test('an answer of another provider meanwhile does not hide the slow failure', async () => {
+  const held = Promise.withResolvers();
+  const reached = Promise.withResolvers();
+  Object.assign(plan, { a: failSlowly, b: () => { reached.resolve(); return held.promise; } });
+  const first = ask(['a', 'b']);
+  await reached.promise;
+  plan.b = undefined;
+  assert.equal(await ask(['b'], { remembersFailures: false }), 'b');
+  held.resolve(answer('b'));
+  await first;
+  assert.equal(await ask(['a', 'b']), 'b');
+});
