@@ -87,10 +87,10 @@ export function confirmToolCall (replyElement, { tool, request, signal }) {
 /**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
- * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
+ * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string, readPage?: () => Promise<string | Array<object> | null> }} route task names the skill, or chat, whose learned rules apply; readPage returns the content with the page text it leaves out
  * @returns {Promise<boolean>} false when the turn ended in an error or was stopped
  */
-export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat' }) {
+export async function runTurn (content, { profile, useBrowserTools, readAttachments = useBrowserTools, task = 'chat', readPage }) {
   const conversation = state.conversation;
   const controller = state.activeRequest ?? new AbortController();
   state.activeRequest = controller;
@@ -170,6 +170,11 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       providerKeys,
       system: [buildSystemPrompt(settings.language, settings.roles), lessonsPrompt(lessons, task)].filter(Boolean).join('\n\n'),
       content: withLanguage(content, settings.language),
+      readPage: readPage && (async () => {
+        const full = await readPage();
+
+        return full && withLanguage(full, settings.language);
+      }),
       sessions: conversation?.sessions ?? {},
       accountOrder: settings.accountOrder,
       accountsOff: settings.accountsOff, accountSelection: settings.accountSelection,
@@ -310,7 +315,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
         detail: noAi ? t('error.hostMissing') : error?.siteAccess || error?.allSites ? t('permission.otherRoutes') : errorDetail(error),
         action: permissionAction(error),
         retry: (card) => runExclusive(async () => {
-          if (await runTurn(content, { profile, useBrowserTools, task })) {
+          if (await runTurn(content, { profile, useBrowserTools, task, readPage })) {
             card.remove();
           }
         }),
@@ -330,7 +335,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     announceReply(state.conversation !== conversation ? '' : ok ? t('reply.ready') : controller.signal.aborted && !switchTo ? t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped') : '');
   }
   if (switchTo && state.conversation === conversation && mayWrite(conversation.id)) {
-    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task }, conversation);
+    return await rerunWith(switchTo, settings, content, { profile, useBrowserTools, task, readPage }, conversation);
   }
 
   return ok;

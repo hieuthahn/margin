@@ -44,6 +44,31 @@ async function isUsable ({ provider }, request) {
 }
 
 /**
+ * Read what a step still needs of the page: nothing when its CLI session holds it or the question already carries it.
+ * @param {Step} step
+ * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
+ * @returns {Promise<{ content: string | Array<object>, isComplete: boolean }>}
+ */
+async function readContent ({ provider }, { content, sessions, readPage }) {
+  if (!readPage || (isNativeProvider(provider) && sessions?.[provider])) {
+    return { content, isComplete: true };
+  }
+  const withPage = await readPage();
+
+  return { content: withPage ?? content, isComplete: withPage !== null };
+}
+
+/**
+ * Return the question for one step, with the page text when that step does not have it yet.
+ * @param {Step} step
+ * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
+ * @returns {Promise<string | Array<object>>}
+ */
+export async function contentFor (step, request) {
+  return (await readContent(step, request)).content;
+}
+
+/**
  * Watch one step of a chain, which the user may leave for a later one until its provider sends any output.
  * @param {Array<Step>} laterSteps
  * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
@@ -64,7 +89,7 @@ export function watchSilentStep (laterSteps, request) {
     },
     findNext: async () => {
       for (const step of laterSteps) {
-        if (await isUsable(step, request)) {
+        if (await isUsable(step, request) && (await readContent(step, request)).isComplete) {
           return step;
         }
       }

@@ -273,15 +273,14 @@ test('a CLI whose accounts are all off is not offered', async () => {
   assert.equal(await next({ accountsOff: { claude: ['x'] }, knownAccounts: () => null }), 'claude', 'the host was not asked yet');
 });
 
-test('a step without its own CLI session gets the page text, and the page is read once', async () => {
-  const readPage = mock.fn(async () => 'PAGE q');
+test('a step without its own CLI session gets the page text', async () => {
+  const readPage = async () => 'PAGE q';
   plan.a = silent;
   const turn = start(['a', 'b'], { readPage, sessions: { claude: 's' } });
   await settled();
   await turn.leave();
   assert.equal(await turn.reply, 'b');
   assert.deepEqual(bodies.map(([, body]) => JSON.parse(body).messages.at(-1).content), ['PAGE q', 'PAGE q']);
-  assert.equal(readPage.mock.callCount() > 0, true);
 });
 
 test('a step that would miss the page text is not offered, but a fallback still runs without it', async () => {

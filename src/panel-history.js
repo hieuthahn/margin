@@ -30,6 +30,25 @@ export async function primaryKeepsSession () {
 }
 
 /**
+ * Make a function that reads the page once, when a provider without the CLI's session turns out to need its text.
+ * @param {{ title: string, url: string }} tab the page the question is about
+ * @param {(pageText: string) => string | Array<object>} ask
+ * @param {AbortSignal} signal
+ * @returns {() => Promise<string | Array<object> | null>} null when that page can no longer be read
+ */
+function pageReader (tab, ask, signal) {
+  const read = async () => {
+    const material = state.pageExcluded ? null : await gatherMaterial('page', signal).catch(() => null);
+    signal.throwIfAborted();
+
+    return material?.url === tab.url ? ask(`${describeActiveTab({ title: material.title, url: material.url })}\n${wrapPageContent(material)}`) : null;
+  };
+  let reading = null;
+
+  return () => (reading ??= read());
+}
+
+/**
  * Send a follow-up question, attaching page text when the conversation is new.
  * @param {string} question
  * @returns {Promise<void>}
@@ -84,7 +103,7 @@ export async function sendFollowUp (question, items = []) {
       if (questionElement.isConnected) {
         attachUserActions(questionElement, recorded);
       }
-      const tabLine = state.pageExcluded ? '' : describeActiveTab(await readActiveTab());
+      const tab = state.pageExcluded ? null : await readActiveTab();
       if (controller.signal.aborted) {
         if (questionElement.isConnected) {
           appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
@@ -92,7 +111,8 @@ export async function sendFollowUp (question, items = []) {
 
         return;
       }
-      await runTurn(withItems([tabLine, extra.contextText, question].filter(Boolean).join('\n\n')), { profile: 'chat', useBrowserTools: true });
+      const ask = (pageText) => withItems([pageText, extra.contextText, question].filter(Boolean).join('\n\n'));
+      await runTurn(ask(describeActiveTab(tab)), { profile: 'chat', useBrowserTools: true, readPage: tab ? pageReader(tab, ask, controller.signal) : undefined });
 
       return;
     }
