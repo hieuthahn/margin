@@ -81,3 +81,13 @@ test('a local server runs its tools after an unrelated change', async () => {
   assert.deepEqual(ran, ['look', 'write']);
   assert.equal(started, 2);
 });
+
+test('a CLI is told no when actions or its tool were turned off while the card was open, and yes otherwise', async () => {
+  save({ providerChain: [{ id: 'claude', enabled: true }], allowActions: true });
+  const run = (onCard) => runTurn([], { onCard }).catch(() => {});
+  await run(() => {});
+  await run(() => save({ allowActions: false }));
+  save({ allowActions: true });
+  await run(() => save({ browserTools: [] }));
+  assert.deepEqual(answers, [true, false, false]);
+});
