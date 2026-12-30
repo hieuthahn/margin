@@ -206,6 +206,7 @@ async function streamHttp (step, { providers, providerKeys, system, content, tra
  *   confirmTool?: (call: { tool: import('./webhook-tools.js').WebhookTool, request: import('./webhook-tools.js').WebhookRequest, signal: AbortSignal }) => Promise<boolean>,
  *   language?: string,
  *   remembersFailures?: boolean,
+ *   knownAccounts?: () => Promise<Awaited<ReturnType<typeof listCliAccounts>> | null> | null,
  *   signal: AbortSignal,
  *   onText: (text: string) => void,
  *   onEvent: (event: { type: string, [key: string]: any }) => void,

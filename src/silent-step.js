@@ -1,10 +1,24 @@
 import { builtinAvailability, isBuiltinProvider } from './builtin-ai.js';
 import { hasNative, hasOrigin } from './permissions.js';
 import { isNativeProvider, PROVIDER_PRESETS } from './providers/catalog.js';
+import { enabledAccount } from './providers/subscriptions.js';
 
 /**
  * @typedef {{ provider: string, model: string, effort?: string }} Step
  */
+
+/**
+ * Tell whether a CLI may have an account to run on, as far as the settings and the last answer of the host say.
+ * @param {string} provider
+ * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
+ * @returns {Promise<boolean>}
+ */
+async function mayHaveAccount (provider, { accountSelection = {}, accountsOff = {}, knownAccounts }) {
+  const isOn = (account) => enabledAccount({ accountSelection, accountsOff }, provider, account);
+  const accounts = (await knownAccounts?.())?.[provider] ?? accountSelection[provider]?.map((key) => ({ key, login: true }));
+
+  return !accounts || accounts.some(isOn);
+}
 
 /**
  * Tell whether the user can use a step now; the built-in model reads no images, so it does not count for a message with one.
@@ -12,14 +26,15 @@ import { isNativeProvider, PROVIDER_PRESETS } from './providers/catalog.js';
  * @param {Parameters<typeof import('./llm.js').streamReply>[0]} request
  * @returns {Promise<boolean>}
  */
-async function isUsable ({ provider }, { providers, providerKeys, content, language }) {
+async function isUsable ({ provider }, request) {
+  const { providers, providerKeys, content, language } = request;
   if (isBuiltinProvider(provider)) {
     const hasImage = Array.isArray(content) && content.some((block) => block.type === 'image');
 
     return !hasImage && await builtinAvailability(language) === 'available';
   }
   if (isNativeProvider(provider)) {
-    return hasNative();
+    return await hasNative() && mayHaveAccount(provider, request);
   }
   const config = providers.find((item) => item.id === provider);
   const preset = PROVIDER_PRESETS.find((item) => item.preset === config?.preset);

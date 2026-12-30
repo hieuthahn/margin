@@ -20,7 +20,7 @@ import { createThinking } from './panel-thinking.js';
 import { isBuiltinProvider } from './builtin-ai.js';
 import { renderContext } from './panel-composer.js';
 import { markFirstAnswer } from './panel-notices.js';
-import { renderUsage } from './panel-usage.js';
+import { knownAccounts, renderUsage } from './panel-usage.js';
 import { errorDetail, permissionAction, showError } from './panel-errors.js';
 import { needsOnboarding } from './onboarding/setup.js';
 import { offerSetup } from './panel-history.js';
@@ -183,6 +183,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       pageAttachments,
       mcpHeaders,
       remembersFailures: true,
+      knownAccounts,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {

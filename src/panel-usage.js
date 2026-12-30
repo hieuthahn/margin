@@ -38,6 +38,14 @@ function cliAccounts (request, fresh) {
 }
 
 /**
+ * Return the accounts the host last reported, without asking it again.
+ * @returns {ReturnType<typeof cliAccounts> | null}
+ */
+export function knownAccounts () {
+  return accountsAsk?.reply ?? null;
+}
+
+/**
  * Read the quota of a provider: its plan accounts, or its API key balance.
  * @param {Awaited<ReturnType<typeof loadSettings>>} settings
  * @param {string} provider
