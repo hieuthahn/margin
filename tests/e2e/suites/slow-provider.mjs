@@ -62,6 +62,22 @@ const last = await ask('all down');
 ok('the slow one is still tried when the others fail', last === 'b>c>a', last);
 Object.assign(provider.plan, { b: 'ok', c: 'ok' });
 
+await useChain(['a', 'b', 'c']);
+Object.assign(provider.plan, { a: 'hold', b: 'hold' });
+await send('two slow');
+let request = await provider.held('a');
+await wait(10_000);
+request.fail(503);
+request = await provider.held('b');
+await wait(10_000);
+request.cut();
+await idle();
+Object.assign(provider.plan, { a: 503, b: 503 });
+const two = [await ask('two slow, second'), await ask('two slow, third')];
+const twoNotes = (await notes()).slice(2);
+ok('two slow providers are both passed over, each with one note', two.join() === 'c,c' && twoNotes.length === 2, `${two.join()} ${JSON.stringify(twoNotes)}`);
+provider.plan.b = 'ok';
+
 await useChain(['a', 'b']);
 provider.plan.b = 503;
 await slowFailure('none works');

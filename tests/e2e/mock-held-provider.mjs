@@ -102,6 +102,7 @@ export async function driveChain ({ panel, sw }, provider) {
     wait: (ms) => panel.evaluate((amount) => { window.clock.wait += amount; }, ms),
     passTime: (ms) => panel.evaluate((amount) => { window.clock.date += amount; }, ms),
     useChain: async (ids, extra = {}) => {
+      await panel.evaluate(() => { window.clock.date += 121_000; });
       await store({
         providers: ids.map((id) => ({ id, preset: 'custom', label: id.toUpperCase(), baseUrl: provider.url, defaultModel: id, models: [id] })),
         providerKeys: Object.fromEntries(ids.map((id) => [id, 'k'])),

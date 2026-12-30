@@ -125,6 +125,32 @@ function announceReply (message) {
 }
 
 /**
+ * Tell whether the thread already says a provider is passed over, with no newer failure since.
+ * @param {string} provider
+ * @returns {boolean}
+ */
+function isSkipShown (provider) {
+  const notes = [...thread.querySelectorAll('.is-fallback')];
+
+  return notes.slice(notes.findLastIndex((note) => !note.dataset.skipped) + 1).some((note) => note.dataset.skipped === provider);
+}
+
+/**
+ * Add a note saying why another provider answers.
+ * @param {'chat.fallback' | 'chat.skipped'} key
+ * @param {object} settings
+ * @param {{ from: string, to: string, reason: string }} event
+ * @returns {HTMLElement}
+ */
+function chainNote (key, settings, { from, to, reason }) {
+  const note = appendMessage('meta', t(key, { from: providerLabel(settings, from), reason: shortReason(reason), to: providerLabel(settings, to) }));
+  note.title = reason;
+  note.classList.add('is-fallback');
+
+  return note;
+}
+
+/**
  * Send one user turn through the provider chain and stream the reply into the thread.
  * @param {string | Array<object>} content
  * @param {{ profile: string, useBrowserTools: boolean, readAttachments?: boolean, task?: string }} route task names the skill, or chat, whose learned rules apply
@@ -221,6 +247,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       pageTools,
       pageAttachments,
       mcpHeaders,
+      remembersFailures: true,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {
@@ -282,9 +309,10 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
             working = true;
             thinking.resume();
           }
-          const note = appendMessage('meta', t('chat.fallback', { from: providerLabel(settings, event.from), reason: shortReason(event.reason), to: providerLabel(settings, event.to) }));
-          note.title = event.reason;
-          note.classList.add('is-fallback');
+          replyElement.before(chainNote('chat.fallback', settings, event));
+        } else if (event.type === 'skipped' && !isSkipShown(event.from)) {
+          const note = chainNote('chat.skipped', settings, event);
+          note.dataset.skipped = event.from;
           replyElement.before(note);
         }
       },

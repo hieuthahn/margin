@@ -144,6 +144,7 @@ export const EN_PANEL = Object.freeze({
     'reason.failed': 'failed',
     'reason.busy': 'is overloaded',
     'chat.fallback': '{from} {reason}, switching to {to}.',
+    'chat.skipped': '{from} was slow and then failed a moment ago, so {to} answers first. Pick the model again to retry it now.',
     'wait.elapsed': '{label} · waiting {n}s',
     'wait.switch': 'Switch to {model}',
     'wait.switched': 'The model kept you waiting, so Margin switched to {model}.',
