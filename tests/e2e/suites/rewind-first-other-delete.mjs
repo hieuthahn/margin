@@ -1,4 +1,4 @@
-import { setup, ok } from '../harness.mjs';
+import { caretSettled, setup, ok } from '../harness.mjs';
 
 const { context, sw, page, panel, server, chats } = await setup({ model: 'm-a' });
 const idle = () => panel.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 15000 });
@@ -32,6 +32,7 @@ const requestsBefore = chats().length;
 await panel.hover('.message.user');
 await panel.click('.message.user .user-edit');
 await panel.waitForSelector('.message.user.editing .inline-input');
+await caretSettled(panel);
 await panel.fill('.message.user.editing .inline-input', 'Edited question with a file');
 await deleteWhilePanelWaitsForLock(() => panel.click('.message.user.editing .inline-send'));
 await panel.waitForFunction(() => document.querySelectorAll('.message').length === 0, null, { timeout: 5000 }).catch(() => {});

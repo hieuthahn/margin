@@ -156,9 +156,24 @@ const grant = await grantOpened;
 await grant?.waitForSelector('#grant-list li');
 const lines = await grant?.$$eval('#grant-list li', (items) => items.map((item) => item.textContent));
 ok('a permission request opens Margin\'s own window that names the site', Boolean(lines?.some((line) => line.includes('example.org'))), JSON.stringify(lines));
-await grant?.click('#grant-cancel');
+await narrow.sw.evaluate(() => {
+  globalThis.grantAnswers = [];
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.type === 'margin:grant-result') {
+      globalThis.grantAnswers.push(message.granted);
+    }
+  });
+});
+// The click closes its own window, sometimes before Playwright settles it.
+await grant?.click('#grant-cancel').catch((error) => {
+  if (!error.message.includes('Target page, context or browser has been closed')) {
+    throw error;
+  }
+});
 ok('declining in that window answers the frame with false', await granted === false);
 await grant?.waitForEvent('close', { timeout: 5000 }).catch(() => {});
+const answers = await narrow.sw.evaluate(() => globalThis.grantAnswers);
+ok('the refusal comes from the button, not from a window that closed by itself', answers.length === 1 && answers[0] === false, JSON.stringify(answers));
 ok('the permission window closes after the answer', Boolean(grant?.isClosed()));
 
 await narrow.context.close();

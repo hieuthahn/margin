@@ -28,6 +28,13 @@ export async function setup ({ model = 'm-a', userDataDir = '', storage = { barE
 
   return { context, sw, page, panel, server, port, chats, lastUser };
 }
+/**
+ * Wait out the caret reset after an editor gets the focus, which would undo the selection fill() replaces.
+ * tiptap focuses one frame later, and ProseMirror restores its caret 20 ms after that.
+ * @param {import('playwright-core').Frame | import('playwright-core').Page} panel
+ * @returns {Promise<void>}
+ */
+export const caretSettled = (panel) => panel.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 20))));
 export async function showAllSkills (panel) {
   if (await panel.getAttribute('.preset-open', 'aria-expanded') !== 'true') {
     await panel.click('.preset-open');

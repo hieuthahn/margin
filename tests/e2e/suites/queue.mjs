@@ -1,4 +1,4 @@
-import { setup, ok } from '../harness.mjs';
+import { caretSettled, setup, ok } from '../harness.mjs';
 const { context, panel, server, chats } = await setup({ model: 'slow' });
 const send = async (text) => { await panel.fill('#prompt', text); await panel.press('#prompt', 'Enter'); };
 await send('Câu một');
@@ -9,8 +9,7 @@ ok('two queued rows', (await panel.$$eval('.queued .queued-text', (r) => r.map((
 ok('send button labelled queue while drafting', true);
 await panel.fill('#prompt', 'x'); ok('aria queue', (await panel.getAttribute('#send', 'aria-label')) === 'Thêm vào hàng đợi'); await panel.fill('#prompt', '');
 await panel.locator('.queued', { hasText: 'Câu ba' }).locator('.queued-edit').click();
-// The composer puts its caret at the end one frame after the click, which would undo the selection fill() replaces.
-await panel.evaluate(() => new Promise(requestAnimationFrame));
+await caretSettled(panel);
 ok('edit moves text back', (await panel.textContent('#prompt')) === 'Câu ba' && (await panel.$$('.queued')).length === 1);
 await panel.fill('#prompt', 'Câu ba sửa'); await panel.press('#prompt', 'Enter');
 ok('only one request while first streams', chats().length === 1, chats().length);
