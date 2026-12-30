@@ -415,10 +415,12 @@ export async function controlOverlay (action, tabId, token) {
           frameToken = freshToken;
           frame.src = frame.getAttribute('src');
         }
+
+        return handshakeFailed;
       },
       setOpen,
       toggle: () => setOpen(!wanted),
-      restore: () => (wanted ? 'kept' : setOpen(true, { instant: true })),
+      restore: (revived) => (wanted && !revived ? 'kept' : setOpen(true, { instant: true })),
       isDetached: () => frame.contentWindow !== panelWindow,
       discard: () => {
         wanted = false;
@@ -495,19 +497,15 @@ export async function controlOverlay (action, tabId, token) {
     }
   }
   const overlay = globalThis.__marginOverlay;
-  if (['toggle', 'open', 'restore'].includes(action) && !overlay.isOpen()) {
-    overlay.reviveWith(token);
-  }
+  const revived = !overlay.isOpen() && overlay.reviveWith(token);
 
   switch (action) {
     case 'toggle':
       return overlay.toggle();
     case 'open':
       return overlay.setOpen(true);
-    case 'heal':
-      return overlay.isOpen();
     case 'restore':
-      return overlay.restore();
+      return overlay.restore(revived);
     case 'close':
       return overlay.setOpen(false);
     case 'capture-hide':

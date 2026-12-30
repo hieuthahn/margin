@@ -38,6 +38,7 @@ const SKIPPED = Object.freeze({
   backgroundtab: 'Chrome only: it starts Chrome itself, because a hidden tab needs raw CDP without focus emulation',
   commentgroups: 'Chrome only: it launches a plain browser page, which the compat layer does not offer',
   'overlay-restore': 'it drives and inspects Chrome\'s service worker, and Firefox restores the panel only once the page has loaded, which its own suite overlay-restore covers',
+  'overlay-restore-late-token': 'it sends events to Chrome\'s service worker, which the Firefox layer does not offer',
   'overlay-paint-wait': 'Firefox restores the panel only once the page has loaded, so nothing waits for the first paint',
   heal: 'Chrome only: it reloads the extension through chrome://extensions',
   'heal-errors': 'Chrome only: it reloads the extension through chrome://extensions',
