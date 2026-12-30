@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 
+let stored = {};
 const granted = { native: true, blockedOrigins: [] };
 globalThis.location = new URL('chrome-extension://test/panel.html');
 globalThis.chrome = {
   runtime: { getManifest: () => ({ permissions: ['nativeMessaging'], optional_permissions: [] }), getURL: (path) => path, id: 'test', connectNative: () => {} },
   permissions: { contains: async ({ origins = [], permissions = [] }) => (permissions.length === 0 || granted.native) && !origins.some((origin) => granted.blockedOrigins.some((id) => origin.includes(id))) },
-  storage: { local: { get: async () => ({}), set: async () => {} }, session: { get: async () => ({}), set: async () => {} }, onChanged: { addListener: () => {} } },
+  storage: { local: { get: async () => structuredClone(stored), set: async () => {} }, session: { get: async () => ({}), set: async () => {} }, onChanged: { addListener: () => {} } },
   i18n: { getUILanguage: () => 'en' },
 };
 const { streamReply } = await import('../src/llm.js');
@@ -47,10 +48,14 @@ function start (ids, request = {}) {
   const events = [];
   const texts = [];
   const controller = new AbortController();
+  const providers = request.providers ?? ids.map((id) => ({ id, preset: id === 'claude-api' ? 'anthropic' : 'custom', baseUrl: `https://${id}.test/v1` }));
+  const providerKeys = request.providerKeys ?? Object.fromEntries(ids.map((id) => [id, 'k']));
+  const { accountSelection, accountsOff } = request;
+  stored = { providers, providerKeys, providerChain: ids.map((id) => ({ id, enabled: true })), accountSelection, accountsOff };
   const reply = streamReply({
     chain: ids.map((provider) => ({ provider, model: provider })),
-    providers: ids.map((id) => ({ id, preset: id === 'claude-api' ? 'anthropic' : 'custom', baseUrl: `https://${id}.test/v1` })),
-    providerKeys: Object.fromEntries(ids.map((id) => [id, 'k'])),
+    providers,
+    providerKeys,
     system: 's',
     content: 'q',
     transcript: [],
