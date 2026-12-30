@@ -27,6 +27,7 @@ import { offerSetup } from './panel-history.js';
 import { leaveIfDeleted } from './panel-persist.js';
 import { getActiveTab } from './page-context.js';
 import { state } from './panel-state.js';
+import { chainNote, isSkipShown, shortReason } from './panel-chain-notes.js';
 import { untilStopped } from './until-stopped.js';
 import { lessonsPrompt, loadLessons } from './feedback-lessons.js';
 
@@ -43,35 +44,6 @@ export async function reachableChain (chain) {
   }
 
   return await hasNative() && await hostInstalled() ? chain : chain.filter((step) => !optional(step));
-}
-
-/**
- * Shorten a provider failure reason for display.
- * @param {string} reason
- * @param {string} [generic] what to show when the reason matches no known cause
- * @returns {string}
- */
-export function shortReason (reason, generic = t('reason.failed')) {
-  if (/usage limit|rate limit|quota|429|exceeded|too many/i.test(reason)) {
-    return t('reason.quota');
-  }
-  if (/HTTP (502|503|529)\b/.test(reason)) {
-    return t('reason.busy');
-  }
-  if (isMissingHost(reason)) {
-    return t('reason.noHost');
-  }
-  if (/HTTP 40[13]|invalid api key|incorrect api key/i.test(reason)) {
-    return t('reason.badKey');
-  }
-  if (/log ?in|auth|unauthori/i.test(reason)) {
-    return t('reason.login');
-  }
-  if (reason === t('error.nativeAccess')) {
-    return t('reason.noAccess');
-  }
-
-  return generic;
 }
 
 /**
@@ -221,6 +193,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       pageTools,
       pageAttachments,
       mcpHeaders,
+      remembersFailures: true,
       confirmTool: (call) => confirmToolCall(replyElement, call),
       signal: controller.signal,
       onText: (text) => {
@@ -282,9 +255,10 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
             working = true;
             thinking.resume();
           }
-          const note = appendMessage('meta', t('chat.fallback', { from: providerLabel(settings, event.from), reason: shortReason(event.reason), to: providerLabel(settings, event.to) }));
-          note.title = event.reason;
-          note.classList.add('is-fallback');
+          replyElement.before(chainNote('chat.fallback', settings, event));
+        } else if (event.type === 'skipped' && !isSkipShown(event.from)) {
+          const note = chainNote('chat.skipped', settings, event);
+          note.dataset.skipped = event.from;
           replyElement.before(note);
         }
       },

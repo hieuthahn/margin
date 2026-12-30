@@ -18,6 +18,7 @@ import { collapseTips, renderRoleAsk, renderShortcutNotice, renderToolTips } fro
 import { loadCliModels, loadSettings, saveModelOverride, saveSettings } from './settings.js';
 import { isNativeProvider } from './providers/catalog.js';
 import { modelEfforts, resolveEffort } from './providers.js';
+import { forgetSlowFailures } from './slow-failures.js';
 import { loadBrowserTools, saveBrowserTools } from './browser-tools.js';
 import { recommendedTool } from './tool-recommendations.js';
 import { loadMcpServers, saveMcpServers } from './mcp-tools.js';
@@ -244,6 +245,9 @@ export function wireBarAndTools () {
     if (area !== 'local') {
       return;
     }
+    if (changes.providerChain || changes.modelOverride) {
+      forgetSlowFailures();
+    }
     if (changes.skills || changes.role || (changes.skillPins && JSON.stringify(changes.skillPins.newValue ?? {}) !== JSON.stringify(state.skillPins ?? {}))) {
       refreshSkills().then(refreshBar);
     } else if (['providers', 'providerChain', 'taskModels', 'browserTools', 'webhookTools', 'mcpServers', 'allowActions', 'modelOverride', 'cliModels', 'modelVersions', 'barExpanded'].some((key) => changes[key])) {
@@ -264,7 +268,9 @@ export function wireBarAndTools () {
       renderShortcutNotice();
     }
   });
+  window.addEventListener('online', () => forgetSlowFailures());
   state.modelPicker.addEventListener('pick', (event) => {
+    forgetSlowFailures();
     if (event.detail === 'auto' && !state.modelOverride) {
       saveModelOverride(null);
     }
