@@ -18,8 +18,8 @@ let forgetCount = 0;
  * @param {Settings} settings
  * @returns {string}
  */
-function connectionOf (provider, { providers, providerKeys }) {
-  return JSON.stringify([providers.find((item) => item.id === provider)?.baseUrl, providerKeys[provider]]);
+export function connectionOf (provider, { providers, providerKeys }) {
+  return JSON.stringify([providers.find((item) => item.id === provider)?.baseUrl, providerKeys[provider] ?? '']);
 }
 
 /**

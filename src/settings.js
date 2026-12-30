@@ -189,12 +189,32 @@ function normalizeChain (chain, providers) {
   return [...kept, ...missing];
 }
 
+const SETTINGS_KEYS = Object.freeze([...Object.keys(DEFAULT_SETTINGS), 'role', 'providerMode', 'firstAnswerAt', 'modelOverride']);
+
 /**
  * Load settings from local extension storage, filling defaults per task and provider.
  * @returns {Promise<typeof DEFAULT_SETTINGS>}
  */
 export async function loadSettings () {
-  const stored = await chrome.storage.local.get([...Object.keys(DEFAULT_SETTINGS), 'role', 'providerMode', 'firstAnswerAt', 'modelOverride']);
+  return settingsFrom(await chrome.storage.local.get(SETTINGS_KEYS));
+}
+
+/**
+ * Load settings and API keys in one read, so both come from the same save.
+ * @returns {Promise<{ settings: typeof DEFAULT_SETTINGS, providerKeys: Record<string, string> }>}
+ */
+export async function loadSettingsAndKeys () {
+  const { providerKeys, ...stored } = await chrome.storage.local.get([...SETTINGS_KEYS, 'providerKeys']);
+
+  return { settings: settingsFrom(stored), providerKeys: providerKeys ?? {} };
+}
+
+/**
+ * Fill the defaults of stored settings per task and provider.
+ * @param {Record<string, any>} stored
+ * @returns {typeof DEFAULT_SETTINGS}
+ */
+function settingsFrom (stored) {
   const providers = stored.providers ?? [];
   const customTasks = (stored.customTasks ?? []).filter((task) => isTaskId(task?.id) && !TASKS[task.id])
     .map((task) => ({ id: task.id, label: String(task.label ?? '') }));

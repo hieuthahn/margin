@@ -281,12 +281,13 @@ async function readChatStream (body, onText, onUsage) {
  *   callTool?: (call: import('./tool-loop.js').ToolCall) => Promise<string>,
  *   isParallel?: (call: import('./tool-loop.js').ToolCall) => boolean,
  *   onToolLimit?: () => void,
+ *   beforeRequest?: () => Promise<void>,
  * }} params
  * @returns {Promise<void>}
  */
-export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onNotice = () => {}, onUsage = () => {}, tools = [], callTool, isParallel, onToolLimit = () => {} }) {
+export async function streamChat ({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onNotice = () => {}, onUsage = () => {}, tools = [], callTool, isParallel, onToolLimit = () => {}, beforeRequest = async () => {} }) {
   if (provider.kind === 'anthropic') {
-    return streamAnthropic({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools, callTool, isParallel, onToolLimit });
+    return streamAnthropic({ provider, model, effort, maxTokens, system, content, transcript, signal, onText, onUsage, tools, callTool, isParallel, onToolLimit, beforeRequest });
   }
   let withImages = true;
   let wroteText = false;
@@ -297,12 +298,16 @@ export async function streamChat ({ provider, model, effort, maxTokens, system, 
   const userTurn = () => ({ role: 'user', content: toChatContent(content, withImages) });
   const messages = [{ role: 'system', content: system }, ...transcript.map((message) => ({ role: message.role, content: message.text })), userTurn()];
   const userIndex = messages.length - 1;
-  const send = (turnMessages, turnTools) => providerFetch(provider.baseUrl, 'chat/completions', {
-    method: 'POST',
-    apiKey: provider.apiKey,
-    signal,
-    body: JSON.stringify({ model, stream: true, messages: toChatHistory(turnMessages, withImages), ...(turnTools.length ? { tools: turnTools } : {}) }),
-  });
+  const send = async (turnMessages, turnTools) => {
+    await beforeRequest();
+
+    return providerFetch(provider.baseUrl, 'chat/completions', {
+      method: 'POST',
+      apiKey: provider.apiKey,
+      signal,
+      body: JSON.stringify({ model, stream: true, messages: toChatHistory(turnMessages, withImages), ...(turnTools.length ? { tools: turnTools } : {}) }),
+    });
+  };
   const requestTurn = async (turnMessages, turnTools) => {
     let response = await send(turnMessages, turnTools);
     if (!response.ok && withImages && (hasImages(content) || turnMessages.some((message) => message.images?.length)) && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403 && response.status !== 429) {
