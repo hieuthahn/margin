@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { assertLive } from './live-chain.js';
 import { closeReason, connectHost } from './permissions.js';
 
 /**
@@ -50,7 +51,7 @@ async function confirmNativeTool ({ name, input }, { confirmTool, signal }) {
  * @param {object} request
  * @returns {Promise<{ provider: string, model: string, sessionId: string }>}
  */
-export function streamNative (step, { system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, allowActions, browserTools, confirmTool, signal, onText, onEvent }) {
+export function streamNative (step, { providers, providerKeys, system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, allowActions, browserTools, confirmTool, signal, onText, onEvent }) {
   return new Promise((resolve, reject) => {
     const port = connectHost();
     let checking = Array.isArray(accountSelection?.[step.provider]);
@@ -71,7 +72,7 @@ export function streamNative (step, { system, content, sessions, accountOrder, a
     };
     signal.addEventListener('abort', abort);
 
-    const send = () => port.postMessage({ type: 'run', chain: [step], system, content, sessions, accountOrder, accountsOff, accountSelection, transcript, askActions: Boolean(allowActions && confirmTool), browserTools });
+    const send = (accounts) => port.postMessage({ type: 'run', chain: [step], system, content, sessions, ...accounts, transcript, askActions: Boolean(allowActions && confirmTool), browserTools });
     const fail = (message) => {
       port.disconnect();
       settle(() => reject(new Error(message)));
@@ -82,7 +83,7 @@ export function streamNative (step, { system, content, sessions, accountOrder, a
         checking = false;
         clearTimeout(timer);
         if (message.type !== 'pong' || message.accountSelection !== true) return fail(t('onboard.cli.upgrade'));
-        send();
+        assertLive(step, { providers, providerKeys }).then((accounts) => settled || send(accounts), (error) => fail(error.message));
         return;
       }
       answered = true;
@@ -113,6 +114,6 @@ export function streamNative (step, { system, content, sessions, accountOrder, a
     if (checking) {
       timer = setTimeout(() => fail(t('onboard.cli.timeout')), 4000);
       port.postMessage({ type: 'ping' });
-    } else send();
+    } else send({ accountOrder, accountsOff, accountSelection });
   });
 }

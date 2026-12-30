@@ -236,6 +236,62 @@ test('a CLI runs without the account turned off while the one before it waited',
   assert.deepEqual(sent[1].accountsOff.claude, ['work']);
 });
 
+/**
+ * Stand in for a native host that checks its version before a Claude run, with a change before its answer arrives.
+ * @param {() => void} onPing
+ * @returns {Array<object>} the runs it receives
+ */
+function pingedHost (onPing) {
+  stored = { providerChain: [{ id: 'claude', enabled: true }], accountSelection: { claude: ['home', 'work'] } };
+  const runs = [];
+  chrome.runtime.connectNative = () => {
+    const listeners = [];
+
+    return {
+      onMessage: { addListener: (listener) => listeners.push(listener) },
+      onDisconnect: { addListener: () => {} },
+      disconnect: () => {},
+      postMessage: (message) => {
+        if (message.type === 'ping') {
+          onPing();
+        } else {
+          runs.push(message);
+        }
+        queueMicrotask(() => listeners.forEach((listener) => listener(message.type === 'ping' ? { type: 'pong', accountSelection: true } : { type: 'done', provider: 'claude' })));
+      },
+    };
+  };
+
+  return runs;
+}
+
+test('a CLI turned off while its host answers the version check does not get the question', async () => {
+  const runs = pingedHost(() => turnOff('claude'));
+  const turn = await runTurn();
+  assert.equal(runs.length, 0);
+  assert.notEqual(turn.error, '');
+});
+
+test('a CLI runs without the account turned off while its host answers the version check', async () => {
+  const runs = pingedHost(() => { stored.accountsOff = { claude: ['work'] }; });
+  assert.equal((await runTurn()).error, '');
+  assert.deepEqual(runs[0].accountsOff.claude, ['work']);
+});
+
+test('a CLI does not get the question when the settings cannot be read after the version check', async () => {
+  const runs = pingedHost(() => { readFails = true; });
+  assert.equal((await runTurn()).error, 'storage is gone');
+  assert.equal(runs.length, 0);
+});
+
+test('Stop while the settings are read after the version check keeps the question from the CLI', async (context) => {
+  const controller = new AbortController();
+  const { get } = chrome.storage.local;
+  const runs = pingedHost(() => context.mock.method(chrome.storage.local, 'get', async () => { controller.abort(); return get(); }));
+  await runTurn({ signal: controller.signal });
+  assert.equal(runs.length, 0);
+});
+
 const callsTool = (name) => () => stream({ tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: '{}' } }] });
 
 /**

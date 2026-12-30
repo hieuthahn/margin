@@ -22,16 +22,18 @@ export async function readLiveSteps (steps, request) {
 }
 
 /**
- * Refuse to go on with a provider the settings no longer allow since the turn started.
+ * Refuse to go on with a provider the settings no longer allow since the turn started, else return the CLI accounts to use now.
  * @param {{ provider: string }} step
  * @param {Parameters<typeof readLiveSteps>[1]} request
- * @returns {Promise<void>}
+ * @returns {Promise<Awaited<ReturnType<typeof readLiveSteps>>['accounts']>}
  */
-async function assertLive (step, request) {
-  const { steps } = await readLiveSteps([step], request);
+export async function assertLive (step, request) {
+  const { steps, accounts } = await readLiveSteps([step], request);
   if (steps.length === 0) {
     throw new Error(t('error.providerRemoved'));
   }
+
+  return accounts;
 }
 
 /**
