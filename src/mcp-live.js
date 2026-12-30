@@ -13,6 +13,43 @@ function connectionOf ({ url, command, args }, headerLines) {
 }
 
 /**
+ * Shape the stored browser tools that are on as local servers.
+ * @param {{ browserTools?: Array<object> }} stored
+ * @returns {Array<import('./mcp-tools.js').McpServer>}
+ */
+function localServersIn ({ browserTools = [] }) {
+  return localMcpServers(hostBrowserTools(browserTools.map(normalizeTool)));
+}
+
+/**
+ * Read the settings once and keep the browser tools a CLI may still start, each with the lists that still hold.
+ * @template {{ name: string, readTools: Array<string>, actionTools: Array<string> }} T
+ * @param {Array<T>} browserTools the tools the turn started with
+ * @returns {Promise<{ browserTools: Array<T>, allowActions: boolean }>}
+ */
+export async function readLiveBrowserTools (browserTools) {
+  const stored = await chrome.storage.local.get(['browserTools', 'allowActions']);
+  const servers = localServersIn(stored);
+
+  return {
+    allowActions: Boolean(stored.allowActions),
+    browserTools: browserTools.flatMap((tool) => {
+      const [server] = localMcpServers([tool]);
+      const now = servers.find(({ id }) => id === server.id);
+      if (!now || connectionOf(now, '') !== connectionOf(server, '')) {
+        return [];
+      }
+
+      return [{
+        ...tool,
+        readTools: tool.readTools.filter((name) => toolKind(now, name) === 'read'),
+        actionTools: tool.actionTools.filter((name) => ['read', 'action'].includes(toolKind(now, name))),
+      }];
+    }),
+  };
+}
+
+/**
  * Read the settings once and refuse a server that was removed, turned off or changed since the turn started, or a tool of it that may no longer run.
  * @param {import('./mcp-tools.js').McpServer} server
  * @param {string} headerLines
@@ -21,9 +58,7 @@ function connectionOf ({ url, command, args }, headerLines) {
  */
 export async function assertMcpLive (server, headerLines, tool) {
   const stored = await chrome.storage.local.get([SERVERS_KEY, HEADERS_KEY, 'browserTools', 'allowActions']);
-  const servers = server.command
-    ? localMcpServers(hostBrowserTools((stored.browserTools ?? []).map(normalizeTool)))
-    : (stored[SERVERS_KEY] ?? []).map(normalizeServer);
+  const servers = server.command ? localServersIn(stored) : (stored[SERVERS_KEY] ?? []).map(normalizeServer);
   const now = servers.find(({ id, enabled }) => enabled && id === server.id);
   const isSame = now && connectionOf(now, stored[HEADERS_KEY]?.[server.id] ?? '') === connectionOf(server, headerLines);
   const kind = isSame && tool ? toolKind(now, tool.name) : 'read';
