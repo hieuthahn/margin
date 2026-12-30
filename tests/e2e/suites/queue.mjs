@@ -1,4 +1,4 @@
-import { caretSettled, requestsArrived, setup, ok } from '../harness.mjs';
+import { caretSettled, emptyPrompt, ok, requestsArrived, setup } from '../harness.mjs';
 const { context, panel, server, chats } = await setup({ model: 'slow' });
 const send = async (text) => { await panel.fill('#prompt', text); await panel.press('#prompt', 'Enter'); };
 await send('Câu một');
@@ -7,7 +7,7 @@ await send('Câu hai');
 await send('Câu ba');
 ok('two queued rows', (await panel.$$eval('.queued .queued-text', (r) => r.map((x) => x.textContent))).join() === 'Câu hai,Câu ba');
 ok('send button labelled queue while drafting', true);
-await panel.fill('#prompt', 'x'); ok('aria queue', (await panel.getAttribute('#send', 'aria-label')) === 'Thêm vào hàng đợi'); await panel.fill('#prompt', '');
+await panel.fill('#prompt', 'x'); ok('aria queue', (await panel.getAttribute('#send', 'aria-label')) === 'Thêm vào hàng đợi'); await emptyPrompt(panel);
 await panel.locator('.queued', { hasText: 'Câu ba' }).locator('.queued-edit').click();
 await caretSettled(panel);
 ok('edit moves text back', (await panel.textContent('#prompt')) === 'Câu ba' && (await panel.$$('.queued')).length === 1);

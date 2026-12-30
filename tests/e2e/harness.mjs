@@ -47,6 +47,19 @@ export async function requestsArrived (chats, count) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
+/**
+ * Empty the prompt with the keyboard: `fill('')` presses Delete before the editor has read the new selection, so the text can stay.
+ * @param {import('playwright-core').Page | import('playwright-core').Frame} panel
+ * @returns {Promise<void>}
+ */
+export async function emptyPrompt (panel) {
+  await panel.press('#prompt', 'ControlOrMeta+A');
+  await panel.press('#prompt', 'Delete');
+  const left = await panel.textContent('#prompt');
+  if (left) {
+    throw new Error(`the prompt still holds ${JSON.stringify(left)}`);
+  }
+}
 export async function showAllSkills (panel) {
   if (await panel.getAttribute('.preset-open', 'aria-expanded') !== 'true') {
     await panel.click('.preset-open');

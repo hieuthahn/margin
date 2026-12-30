@@ -1,11 +1,11 @@
-import { setup, ok } from '../harness.mjs';
+import { emptyPrompt, setup, ok } from '../harness.mjs';
 const { context, sw, page, panel, server } = await setup({ model: 'slow', storage: { barExpanded: true, firstAnswerAt: 1 } });
 await panel.waitForSelector('.tool-tips:not([hidden]) .tips-need');
 ok('tips show everyday needs first', (await panel.$$eval('.tips-need', (b) => b.map((x) => x.textContent))).join() === 'So sánh nhiều trang,Hỏi về file,Làm giúp trên web,Web lỗi hay chậm,Tài liệu lập trình');
 ok('first need shows built-in features', (await panel.$$eval('.tips-panel:not([inert]) .tips-tool strong', (s) => s.map((x) => x.textContent))).join() === 'Nhắc tới tab khác bằng @,Bôi đen để hỏi một đoạn');
 await panel.click('.tips-panel:not([inert]) .tips-try');
 ok('try mention puts @ in the composer and opens the menu', (await panel.textContent('#prompt')) === '@' && await panel.$eval('#slash-menu', (m) => !m.hidden));
-await panel.fill('#prompt', ''); await page.keyboard.press('Escape');
+await emptyPrompt(panel); await page.keyboard.press('Escape');
 await page.screenshot({ path: 'tips.png', clip: { x: 480, y: 0, width: 420, height: 900 } });
 await panel.click('.tips-need:has-text("Tài liệu lập trình")');
 await panel.waitForTimeout(200);

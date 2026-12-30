@@ -1,4 +1,4 @@
-import { setup, ok, ext, overlaySource } from '../harness.mjs';
+import { emptyPrompt, setup, ok, ext, overlaySource } from '../harness.mjs';
 const { context, sw, page, server, port } = await setup();
 const origin = `http://127.0.0.1:${port}`;
 const tabOf = (needle) => sw.evaluate(async (n) => (await chrome.tabs.query({})).find((t) => (t.url ?? '').includes(n))?.id, needle);
@@ -83,7 +83,7 @@ await tabB.waitForSelector('.slash-menu:not([hidden]) [role="option"], .slash-me
 const mention = await tabB.$$eval('.slash-menu *', (n) => n.map((e) => e.textContent).join(' '));
 ok('the @ list offers the page tabs and leaves out the panel tab', mention.includes('Trang thử') && !mention.includes('Margin'), mention.slice(0, 200));
 await tabB.keyboard.press('Escape');
-await tabB.fill('#prompt', '');
+await emptyPrompt(tabB);
 
 await pageB.close();
 await tabB.waitForFunction(() => !document.querySelector('#context-chips [data-id="active-page"]'), null, { timeout: 5000 });
