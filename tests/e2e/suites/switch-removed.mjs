@@ -74,7 +74,7 @@ for (const [name, change] of Object.entries(changes)) {
   await press();
   await panel.waitForTimeout(500);
   const waiting = await panel.evaluate(() => document.body.classList.contains('busy') && !document.querySelector('.message.error'));
-  ok(`${name} while the button shows, with nobody else: the wait goes on and the panel says so`, waiting && await label() === null && (await panel.textContent('#thread')).includes('Không còn provider khác để chuyển. Margin vẫn chờ A.'), await panel.textContent('#thread'));
+  ok(`${name} while the button shows, with nobody else: the wait goes on and the panel says so`, waiting && await label() === null && (await panel.textContent('#thread')).includes('Không còn dịch vụ AI nào khác để chuyển. Margin vẫn chờ A.'), await panel.textContent('#thread'));
   if (waiting) {
     request.write({ content: 'Late but here.' });
     request.end();

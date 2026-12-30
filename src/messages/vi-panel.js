@@ -147,7 +147,7 @@ export const VI_PANEL = Object.freeze({
     'chat.skipped': 'Vừa rồi {from} chậm rồi báo lỗi, nên Margin hỏi {to} trước. Chọn lại model để thử ngay.',
     'wait.elapsed': '{label} · đã chờ {n} giây',
     'chat.left': 'Bạn đã chuyển khỏi {from} khi chưa có câu trả lời. Margin hỏi {to}.',
-    'chat.stayed': 'Không còn provider khác để chuyển. Margin vẫn chờ {from}.',
+    'chat.stayed': 'Không còn dịch vụ AI nào khác để chuyển. Margin vẫn chờ {from}.',
     'chat.leftSkipped': 'Bạn vừa chuyển khỏi {from}, nên Margin hỏi {to} trước. Chọn lại model để quay lại ngay.',
     'wait.offered': 'Vẫn đang chờ. Bạn có thể chuyển sang {model}.',
     'wait.switch': 'Chuyển sang {model}',
