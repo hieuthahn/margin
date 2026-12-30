@@ -1,6 +1,6 @@
 # Margin on the Chrome Web Store
 
-Updated 2026-12-29
+Updated 2026-12-30
 
 ## Listing
 
@@ -12,6 +12,7 @@ Margin uses the side panel for chat, activeTab and scripting for page interactio
 
 ## Version history
 
+- 0.2.5, prepared 2026-12-30 from 4b1c800. Offers the next provider after a minute without a reply, and asks a provider that was slow and then failed last for a short while. Restores the panel on a page sooner. A running turn follows the settings: a provider, tool or MCP sign-in that was removed or changed gets no further request, and a CLI that fails after an allowed action ends the turn. No new permissions and no listing or asset changes.
 - 0.2.4, prepared 2026-12-29 from f34a1d7. Opens long chats, reads comment-heavy pages and streams long code blocks faster, and no longer waits without limit for slow frames. Keeps MCP server connections between turns and runs read-only tools at the same time. Keeps the reader's place while a reply streams, and hardens how the panel connects to the page and how tool answers reach the model. No new permissions and no listing or asset changes.
 - 0.2.3, prepared 2026-12-19 from 85742b4. Keeps each tab's side panel to that tab, so opening or closing Margin on one tab leaves the others alone. Also reads search-result grids as a whole page and shows YouTube timestamp chips as a light pill in the light theme. No new permissions and no listing or asset changes.
 - 0.2.2, submitted 2026-12-16 from 24c64f6. Adds a light, dark or system appearance setting. No new permissions and no listing or asset changes.
