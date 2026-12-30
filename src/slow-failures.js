@@ -1,3 +1,5 @@
+import { isBuiltinProvider } from './builtin-ai.js';
+
 const SLOW_MS = 3000;
 const SKIP_MS = 120_000;
 const failures = new Map();
@@ -48,6 +50,7 @@ export function forgetSlowFailures (provider) {
 
 /**
  * Move the steps that failed slowly in the last two minutes behind the others, keeping the user's order within each group.
+ * Steps never move behind the built-in model, which reads no images and runs no tools.
  * @template {Step} T
  * @param {Array<T>} chain
  * @param {Settings} settings
@@ -59,14 +62,16 @@ export function putSlowFailuresLast (chain, settings) {
 
     return failure?.until > Date.now() && (failure.model ?? model) === model && failure.connection === connectionOf(provider, settings);
   };
-  const working = chain.filter((step) => !isDown(step));
+  const builtinIndex = chain.findIndex((step) => isBuiltinProvider(step.provider));
+  const movable = builtinIndex === -1 ? chain : chain.slice(0, builtinIndex);
+  const working = movable.filter((step) => !isDown(step));
   if (working.length === 0) {
     return { chain, skipped: [] };
   }
   const passedOver = chain.slice(0, chain.indexOf(working[0]));
 
   return {
-    chain: [...working, ...chain.filter(isDown)],
+    chain: [...working, ...movable.filter(isDown), ...chain.slice(movable.length)],
     skipped: passedOver.map(({ provider }) => ({ provider, reason: failures.get(provider).reason })),
   };
 }

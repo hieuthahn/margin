@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, mock, test } from 'node:test';
+
+globalThis.location = new URL('chrome-extension://test/panel.html');
+globalThis.chrome = {
+  runtime: { getManifest: () => ({ permissions: [], optional_permissions: [] }), getURL: (path) => path, id: 'test' },
+  permissions: { contains: async () => true },
+  storage: { local: { get: async () => ({}), set: async () => {} }, session: { get: async () => ({}), set: async () => {} }, onChanged: { addListener: () => {} } },
+  i18n: { getUILanguage: () => 'en' },
+};
+const { streamReply } = await import('../src/llm.js');
+const { forgetSlowFailures } = await import('../src/slow-failures.js');
+
+const SLOW = 10_000;
+let clock = 0;
+let plan = {};
+
+const answer = (text) => new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`);
+const failSlowly = () => {
+  clock += SLOW;
+
+  return new Response('{"error":{"message":"down"}}', { status: 503 });
+};
+const fail = () => new Response('{"error":{"message":"down"}}', { status: 503 });
+
+/**
+ * Send one message through a chain and name the providers it asked, in order.
+ * @param {Array<string>} ids
+ * @param {object} [request]
+ * @returns {Promise<string>}
+ */
+async function ask (ids, request = {}) {
+  const from = [];
+  const outcome = await streamReply({
+    chain: ids.map((provider) => ({ provider, model: provider })),
+    providers: ids.map((id) => ({ id, baseUrl: `https://${id}.test/v1` })),
+    providerKeys: Object.fromEntries(ids.map((id) => [id, 'k'])),
+    system: 's',
+    content: 'q',
+    transcript: [],
+    sessions: {},
+    remembersFailures: true,
+    signal: new AbortController().signal,
+    onText: () => {},
+    onEvent: (event) => event.type === 'provider' && from.push(event.provider),
+    ...request,
+  }).then(() => '', () => '>none');
+
+  return from.join('>') + outcome;
+}
+
+beforeEach(() => {
+  forgetSlowFailures();
+  plan = {};
+  mock.method(performance, 'now', () => clock);
+  globalThis.fetch = async (url) => {
+    const id = new URL(url).hostname.split('.')[0];
+
+    return (plan[id] ?? (() => answer(id)))();
+  };
+  globalThis.LanguageModel = {
+    create: async () => ({ promptStreaming: async function * () { yield 'built in'; }, destroy: () => {} }),
+  };
+});
+afterEach(() => mock.restoreAll());
+
+test('a slow failure puts the next API provider first', async () => {
+  plan.a = failSlowly;
+  assert.equal(await ask(['a', 'b']), 'a>b');
+  assert.equal(await ask(['a', 'b']), 'b');
+});
+
+test('no provider is passed over in favour of the built-in model', async () => {
+  plan.a = failSlowly;
+  assert.equal(await ask(['a', 'builtin']), 'a>builtin');
+  plan.a = undefined;
+  assert.equal(await ask(['a', 'builtin']), 'a');
+});
+
+test('a provider behind the built-in model does not move the ones before it', async () => {
+  plan.a = failSlowly;
+  assert.equal(await ask(['a', 'builtin', 'b']), 'a>builtin');
+  assert.equal(await ask(['a', 'builtin', 'b']), 'a>builtin');
+});
+
+test('a slow provider is still asked before the built-in model when the others fail', async () => {
+  plan.a = failSlowly;
+  assert.equal(await ask(['a', 'b', 'builtin']), 'a>b');
+  Object.assign(plan, { a: fail, b: fail });
+  assert.equal(await ask(['a', 'b', 'builtin']), 'b>a>builtin');
+});
