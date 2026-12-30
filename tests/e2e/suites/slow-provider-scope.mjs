@@ -93,6 +93,15 @@ provider.plan.a = 'ok';
 await pick(/^a/);
 const again = await ask('picked again');
 ok('picking the same model again tries it at once', again === 'a', again);
+
+request = await holdFirst('picked while waiting');
+await wait(10_000);
+await pick(/^a/);
+request.fail(503);
+await idle();
+provider.plan.a = 'ok';
+const during = await ask('after pick');
+ok('picking the model while its slow request still waits is not undone by the failure', during === 'a', during);
 await sw.evaluate(() => chrome.storage.local.remove('modelOverride'));
 
 await useChain(['a', 'b']);

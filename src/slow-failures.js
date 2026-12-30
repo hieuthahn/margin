@@ -3,6 +3,7 @@ import { isBuiltinProvider } from './builtin-ai.js';
 const SLOW_MS = 3000;
 const SKIP_MS = 120_000;
 const failures = new Map();
+let forgetCount = 0;
 
 /**
  * @typedef {{ provider: string, model: string }} Step
@@ -21,22 +22,30 @@ function connectionOf (provider, { providers, providerKeys }) {
 
 /**
  * Notice the providers that keep the user waiting and then fail in one turn; keep stores them once another one answered.
- * A lost connection covers every model of its provider.
+ * A lost connection covers every model of its provider, and a request that started before the last forgetting does not count.
  * @param {Settings} settings
- * @returns {{ notice: (step: Step, error: Error & { network?: boolean, status?: number, waitedMs?: number }) => void, keep: () => void }}
+ * @returns {{ start: () => void, notice: (step: Step, error: Error & { network?: boolean, status?: number, waitedMs?: number }) => void, keep: () => void }}
  */
 export function watchSlowFailures (settings) {
   const noticed = new Map();
+  let countAtStart = forgetCount;
 
   return {
+    start: () => {
+      countAtStart = forgetCount;
+    },
     notice: ({ provider, model }, error) => {
       const isOutage = error.network || error.status === 429 || error.status >= 500;
       if (isOutage && error.waitedMs >= SLOW_MS) {
-        noticed.set(provider, { model: error.network ? null : model, connection: connectionOf(provider, settings), reason: error.message, until: Date.now() + SKIP_MS });
+        noticed.set(provider, { model: error.network ? null : model, connection: connectionOf(provider, settings), reason: error.message, until: Date.now() + SKIP_MS, countAtStart });
       }
     },
     keep: () => {
-      noticed.forEach((failure, provider) => failures.set(provider, failure));
+      for (const [provider, { countAtStart: count, ...failure }] of noticed) {
+        if (count === forgetCount) {
+          failures.set(provider, failure);
+        }
+      }
       noticed.clear();
     },
   };
@@ -47,6 +56,7 @@ export function watchSlowFailures (settings) {
  * @param {string} [provider]
  */
 export function forgetSlowFailures (provider) {
+  forgetCount += 1;
   if (provider) {
     failures.delete(provider);
   } else {

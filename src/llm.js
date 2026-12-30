@@ -273,6 +273,7 @@ export async function streamReply (request) {
     request.onText(text);
   };
   for (const [index, step] of chain.entries()) {
+    slowFailures.start();
     request.onEvent({ type: 'provider', provider: step.provider, model: step.model, effort: step.effort });
     try {
       const run = isBuiltinProvider(step.provider) ? streamBuiltin : isNativeProvider(step.provider) ? streamNative : streamHttp;

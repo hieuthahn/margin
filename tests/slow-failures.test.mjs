@@ -110,3 +110,44 @@ test('a turn that nobody answered leaves an earlier failure as it was', async ()
   Object.assign(plan, { a: undefined, b: undefined });
   assert.equal(await ask(['a', 'b']), 'b');
 });
+
+test('a pick, order change or returning network while the slow request waits wins over its failure', async () => {
+  plan.a = () => {
+    forgetSlowFailures();
+
+    return failSlowly();
+  };
+  assert.equal(await ask(['a', 'b']), 'a>b');
+  plan.a = undefined;
+  assert.equal(await ask(['a', 'b']), 'a');
+});
+
+test('a pick while the next provider still waits wins over the failure before it', async () => {
+  Object.assign(plan, { a: failSlowly, b: () => { forgetSlowFailures(); return answer('b'); } });
+  assert.equal(await ask(['a', 'b']), 'a>b');
+  assert.equal(await ask(['a', 'b']), 'a>b');
+});
+
+test('a provider that failed after the pick is remembered', async () => {
+  plan.a = () => {
+    forgetSlowFailures();
+
+    return failSlowly();
+  };
+  plan.b = failSlowly;
+  assert.equal(await ask(['a', 'b', 'c']), 'a>b>c');
+  assert.equal(await ask(['b', 'c']), 'c');
+});
+
+test('a provider that answered another request meanwhile keeps its place', async () => {
+  const held = Promise.withResolvers();
+  const reached = Promise.withResolvers();
+  Object.assign(plan, { a: failSlowly, b: () => { reached.resolve(); return held.promise; } });
+  const first = ask(['a', 'b']);
+  await reached.promise;
+  plan.a = undefined;
+  assert.equal(await ask(['a'], { remembersFailures: false }), 'a');
+  held.resolve(answer('b'));
+  await first;
+  assert.equal(await ask(['a', 'b']), 'a');
+});
