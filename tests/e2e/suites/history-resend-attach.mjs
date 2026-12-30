@@ -1,4 +1,4 @@
-import { setup, ok, reloadPanel } from '../harness.mjs';
+import { caretSettled, setup, ok, reloadPanel } from '../harness.mjs';
 
 const { context, sw, panel, server, chats, lastUser } = await setup();
 const waitDone = () => panel.waitForFunction(() => document.querySelector('.message.assistant:last-of-type .reply-actions') && !document.body.classList.contains('busy'), null, { timeout: 20000 });
@@ -40,6 +40,7 @@ await panel.waitForSelector('.message.user .user-edit');
 const beforeEdit = chats().length;
 await panel.click('.message.user .user-edit');
 await panel.waitForSelector('.inline-input');
+await caretSettled(panel);
 await panel.fill('.inline-input', 'Read brief after edit');
 await panel.click('.inline-send');
 await waitDone();

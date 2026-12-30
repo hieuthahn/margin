@@ -1,4 +1,4 @@
-import { setup, ok, reloadPanel } from '../harness.mjs';
+import { caretSettled, setup, ok, reloadPanel } from '../harness.mjs';
 import { fixturesDir } from '../paths.mjs';
 
 const { context, sw, panel, server, chats } = await setup();
@@ -22,6 +22,7 @@ await panel.waitForSelector('.message.user .user-edit');
 await panel.hover('.message.user');
 await panel.click('.message.user .user-edit');
 await panel.waitForSelector('.message.user.editing .inline-input');
+await caretSettled(panel);
 await panel.fill('.message.user.editing .inline-input', 'Describe the logo after edit');
 await sw.evaluate(() => chrome.storage.local.set({ conversations: [] }));
 await panel.waitForFunction(() => document.querySelectorAll('.message.user, .message.assistant').length === 0, null, { timeout: 5000 });

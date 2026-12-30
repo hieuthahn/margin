@@ -1,4 +1,4 @@
-import { setup, ok, reloadPanel } from '../harness.mjs';
+import { caretSettled, setup, ok, reloadPanel } from '../harness.mjs';
 import { fixturesDir } from '../paths.mjs';
 
 const { context, sw, panel, server, chats } = await setup();
@@ -45,6 +45,7 @@ await reopen(forEdit, '.user-edit');
 const beforeEdit = chats().length;
 await panel.click('.message.user .user-edit');
 await panel.waitForSelector('.inline-input');
+await caretSettled(panel);
 await panel.fill('.inline-input', 'Describe the logo after edit');
 await panel.click('.inline-send');
 await waitSent(beforeEdit);
