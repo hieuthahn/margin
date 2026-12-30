@@ -1,4 +1,4 @@
-import { boundTab, composer, embedded, emptyHint, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
+import { boundTab, composer, embedded, emptyHint, mayTakeFocus, onboardRoot, pageChip, postToHost, pageChipLabel, presetNav, queue, queueList, resumeKeyPromise, sendButton, sidePanel, thread } from './panel-dom.js';
 import { cancelClaimedContext, hasPendingClaims, hasUnclaimedContext, renderContext } from './panel-composer.js';
 import { appendToComposer } from './panel-user-actions.js';
 import { listConversations } from './history-store.js';
@@ -143,7 +143,7 @@ export function syncOnboardingLock () {
     button.disabled = locked || (Boolean(state.activeRequest) && !button.classList.contains('preset-open'));
   }
   updateSendState();
-  if (locked && (!document.activeElement || document.activeElement === document.body || composer.contains(document.activeElement) || presetNav.contains(document.activeElement))) {
+  if (locked && mayTakeFocus() && (!document.activeElement || document.activeElement === document.body || composer.contains(document.activeElement) || presetNav.contains(document.activeElement))) {
     onboardRoot.querySelector('input, button, a')?.focus({ preventScroll: true });
   }
 }

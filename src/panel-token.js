@@ -20,6 +20,15 @@ export async function mintPanelToken (tabId, token = crypto.randomUUID()) {
 }
 
 /**
+ * Drop a token no frame will use.
+ * @param {string} token
+ * @returns {Promise<void>}
+ */
+export async function dropPanelToken (token) {
+  await chrome.storage.session.remove(`${TOKEN_PREFIX}${token}`);
+}
+
+/**
  * Spend a token, telling whether it was armed for this tab and is still fresh.
  * @param {string | null} token
  * @param {number} tabId

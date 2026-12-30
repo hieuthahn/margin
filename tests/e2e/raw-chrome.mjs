@@ -22,7 +22,7 @@ export function within (promise, ms, fallback) {
 
 /**
  * Start Chrome over raw CDP, because Playwright emulates focus and so keeps every tab "visible".
- * @returns {Promise<{ send: Function, attach: Function, run: Function, close: () => Promise<void> }>}
+ * @returns {Promise<{ endpoint: string, send: Function, attach: Function, run: Function, close: () => Promise<void> }>}
  */
 export async function startRawChrome () {
   const profile = await mkdtemp(join(tmpdir(), 'margin-raw-'));
@@ -72,5 +72,5 @@ export async function startRawChrome () {
     return result.value;
   };
 
-  return { send, attach, run, close };
+  return { endpoint: address, send, attach, run, close };
 }

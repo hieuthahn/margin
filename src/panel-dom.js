@@ -26,6 +26,13 @@ if (framed) {
     }
   });
 }
+
+/**
+ * Tell whether the panel may move the focus to itself: one that comes back after a navigation leaves it with what the user is doing in the page.
+ * @returns {boolean}
+ */
+export const mayTakeFocus = () => !panelParams.has('restored') || document.hasFocus();
+
 const frameTab = Number(panelParams.get('tab'));
 if (framed) {
   // A page can read the address of a frame it navigates away from, so the token comes in a message only this origin receives.
