@@ -1,5 +1,6 @@
 import { ext, ok, panelUrl } from '../harness.mjs';
 import { startMock } from '../mock.mjs';
+import { deliverPanelTokens } from '../panel-token-delivery.mjs';
 import { chromium } from '../paths.mjs';
 import { startRawChrome } from '../raw-chrome.mjs';
 
@@ -8,6 +9,7 @@ const base = `http://127.0.0.1:${server.address().port}/page`;
 const chrome = await startRawChrome();
 const browser = await chromium.connectOverCDP(chrome.endpoint, { noDefaults: true });
 const [context] = browser.contexts();
+await context.addInitScript({ content: deliverPanelTokens });
 const isWorker = (worker) => worker.url().includes(ext);
 const sw = context.serviceWorkers().find(isWorker) ?? await context.waitForEvent('serviceworker', { predicate: isWorker });
 await sw.evaluate((baseUrl) => chrome.storage.local.set({ providers: [{ id: 'ds', preset: 'deepseek', label: 'DeepSeek', baseUrl, defaultModel: 'm-a', models: ['m-a'] }], providerChain: [{ id: 'ds', enabled: true }, { id: 'chatgpt', enabled: false }, { id: 'claude', enabled: false }], providerKeys: { ds: 'k' }, role: ['general'], shortcutNoticeHidden: true }), base.replace('/page', '/v1'));

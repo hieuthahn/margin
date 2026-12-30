@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { allSitesDir, chromium, chromePath } from '../paths.mjs';
-import { ok, overlaySource, reloadPanel } from '../harness.mjs';
+import { ok, overlaySource } from '../harness.mjs';
 
 const SCRIPTS_DONE_MS = 1500;
 const WRAP = `const wrapper = document.createElement('div'); wrapper.id = 'wrapper'; wrapper.append(...document.body.childNodes); document.body.append(wrapper);`;
@@ -300,7 +300,13 @@ ok('a panel closed while the page loads stays closed', !await page.evaluate(() =
 await page.goto(`${base}/quick`);
 await clickToolbar();
 await shown(true);
-await reloadPanel(sw, await panel());
+const reloaded = await panel();
+await reloaded.evaluate(() => { window.beforeReload = true; });
+await reloaded.click('#open-options');
+const settings = await (await reloaded.waitForSelector('#settings-frame[src]')).contentFrame();
+await settings.waitForLoadState();
+await settings.evaluate(() => parent.postMessage({ type: 'margin:ui-language' }, location.origin));
+await reloaded.waitForFunction(() => !window.beforeReload && document.getElementById('more-chip')?.title);
 await clickToolbar();
 ok('the toolbar button closes a panel that reloaded itself', await shown(false, 2000));
 
