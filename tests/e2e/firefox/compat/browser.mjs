@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { contextOf, startSession } from '../bidi.mjs';
+import { deliverPanelTokens } from '../../panel-token-delivery.mjs';
 import { BROWSERS, EXT_ID, UUID, browserName } from '../harness.mjs';
 import { DEFAULT_TIMEOUT, Frame, sleep } from './frame.mjs';
 import { Download } from './download.mjs';
@@ -398,6 +399,7 @@ export async function launchPersistentContext (userDataDir, { viewport = { width
   });
   const browser = new Browser({ session, server, scale: deviceScaleFactor, viewport });
   const context = new BrowserContext(browser);
+  await context.addInitScript(deliverPanelTokens);
   session.on((event) => {
     try {
       browser.handle(event);

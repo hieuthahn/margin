@@ -1,7 +1,19 @@
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium as playwrightChromium } from 'playwright-core';
+import { deliverPanelTokens } from './panel-token-delivery.mjs';
 
-export { chromium };
+/** Playwright's Chromium, whose contexts hand a panel framed by a test the token in its address, as the overlay does by message. */
+export const chromium = Object.freeze({
+  executablePath: () => playwrightChromium.executablePath(),
+  launch: (options) => playwrightChromium.launch(options),
+  connectOverCDP: (...args) => playwrightChromium.connectOverCDP(...args),
+  launchPersistentContext: async (...args) => {
+    const context = await playwrightChromium.launchPersistentContext(...args);
+    await context.addInitScript({ content: deliverPanelTokens });
+
+    return context;
+  },
+});
 export const repoDir = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 export const srcDir = `${repoDir}/src`;
 export const distDir = `${repoDir}/dist`;

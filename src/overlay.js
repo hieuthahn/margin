@@ -94,7 +94,7 @@ export async function controlOverlay (action, tabId, token) {
     frame.className = 'frame';
     frame.allow = 'clipboard-write; microphone; language-model; web-share';
     frame.title = 'Margin';
-    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}&token=${token}`);
+    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}`);
     const grip = document.createElement('div');
     grip.className = 'grip';
     const gripTitles = { vi: 'Kéo để đổi độ rộng, nhấp đúp để về mặc định', en: 'Drag to resize, double-click to reset' };
@@ -313,12 +313,15 @@ export async function controlOverlay (action, tabId, token) {
     let channels = [];
     let hostChannel = null;
     let handshake = 0;
+    let handshakeFailed = false;
+    let frameToken = token;
     const listen = (channel) => (event) => {
       if (!alive()) {
         return;
       }
       if (event.data?.type === 'margin:port-ack') {
         clearInterval(handshake);
+        handshakeFailed = false;
         channels.filter((other) => other !== channel).forEach((other) => other.port1.close());
         channels = [channel];
         hostChannel = channel;
@@ -351,10 +354,11 @@ export async function controlOverlay (action, tabId, token) {
       const channel = new MessageChannel();
       channel.port1.onmessage = listen(channel);
       channels.push(channel);
-      frame.contentWindow?.postMessage({ type: 'margin:port' }, new URL(frame.src).origin, [channel.port2]);
+      frame.contentWindow?.postMessage({ type: 'margin:port', token: frameToken }, new URL(frame.src).origin, [channel.port2]);
     };
     // The panel may still be starting when the frame loads, so the port is offered again until the panel confirms it.
     frame.addEventListener('load', () => {
+      handshakeFailed = false;
       clearInterval(handshake);
       channels.forEach((channel) => channel.port1.close());
       channels = [];
@@ -365,6 +369,7 @@ export async function controlOverlay (action, tabId, token) {
         tries += 1;
         if (tries > HANDSHAKE_TRIES) {
           clearInterval(handshake);
+          handshakeFailed = true;
         } else {
           offerPort();
         }
@@ -373,6 +378,12 @@ export async function controlOverlay (action, tabId, token) {
 
     return {
       isOpen: () => host.hasAttribute('data-open'),
+      reviveWith: (freshToken) => {
+        if (handshakeFailed) {
+          frameToken = freshToken;
+          frame.src = frame.getAttribute('src');
+        }
+      },
       setOpen,
       setCaptureHidden: async (hidden) => {
         host.toggleAttribute('data-capture', hidden);
@@ -404,6 +415,9 @@ export async function controlOverlay (action, tabId, token) {
     }
   }
   const overlay = globalThis.__marginOverlay;
+  if (['toggle', 'open', 'restore'].includes(action) && !overlay.isOpen()) {
+    overlay.reviveWith(token);
+  }
 
   switch (action) {
     case 'toggle':

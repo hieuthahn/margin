@@ -2,6 +2,7 @@ import { EventEmitter, once } from 'node:events';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { sendPanelToken } from '../../panel-token-delivery.mjs';
 import { DEFAULT_TIMEOUT, Frame, saveShot, sleep } from './frame.mjs';
 import { FIREFOX_SCHEME, toFirefox } from './urls.mjs';
 
@@ -254,13 +255,15 @@ export class Page extends EventEmitter {
       this.main = hostFrame;
     } else {
       await this.browser.frame(hostFrame).waitForFunction(() => location.protocol === 'moz-extension:' && document.readyState === 'complete');
-      await this.browser.frame(hostFrame).evaluate((src) => {
+      await this.browser.frame(hostFrame).evaluate(`(() => {
+        ${sendPanelToken}
         const frame = document.createElement('iframe');
-        frame.src = src;
+        frame.addEventListener('load', () => sendPanelToken(frame));
+        frame.src = ${JSON.stringify(target)};
         frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;background:Canvas';
         document.documentElement.append(frame);
         frame.focus();
-      }, target);
+      })()`);
       this.main = await this.browser.waitChild(hostFrame, (url) => url.startsWith(FIREFOX_SCHEME));
     }
     await this.mainFrame().waitForFunction(() => location.protocol === 'moz-extension:' && document.readyState === 'complete');

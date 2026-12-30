@@ -7,6 +7,7 @@ import { mcpAuthProvider } from './mcp-auth.js';
 import { failCutRequests } from './mcp-stream.js';
 import { t } from './i18n.js';
 import { exposesSecret, hostOf } from './secure-url.js';
+import { hideSentSecrets, rememberSentSecrets } from './sent-secrets.js';
 
 export const SERVERS_KEY = 'mcpServers';
 export const HEADERS_KEY = 'mcpHeaders';
@@ -297,6 +298,7 @@ function fetchWithHeadersAt (serverUrl, headers) {
       throw new Error(t('error.insecureHeaders', { host: url.host }));
     }
 
+    rememberSentSecrets({ ...(url.origin === origin ? headers : {}), Authorization: merged.get('Authorization') ?? '' });
     // Margin reads no server notifications, and a kept connection would hold this stream open or reopen it every second.
     if (init.method === 'GET' && url.href === href && !merged.has('last-event-id')) {
       return new Response(null, { status: 405 });
@@ -401,7 +403,7 @@ export async function inspectServer (server, headerLines) {
  * @returns {string}
  */
 function resultText (result) {
-  const text = (result.content ?? []).map((part) => (part.type === 'text' ? part.text : `[${part.type}]`)).join('\n');
+  const text = hideSentSecrets((result.content ?? []).map((part) => (part.type === 'text' ? part.text : `[${part.type}]`)).join('\n'));
   const capped = text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}\n[cut at ${RESULT_LIMIT} characters]` : text;
 
   return result.isError ? `The tool reported an error:\n${capped}` : capped;
@@ -461,7 +463,7 @@ export async function openMcpSession (servers, headers, { allowActions, signal }
         (tool.status === 'approved' ? tools : held).push(tool);
       }
     } catch (error) {
-      failed.push({ server, message: error.message, signIn: Boolean(error.needsSignIn || error.cause?.needsSignIn) });
+      failed.push({ server, message: hideSentSecrets(error.message), signIn: Boolean(error.needsSignIn || error.cause?.needsSignIn) });
     }
   }));
   const close = async () => {

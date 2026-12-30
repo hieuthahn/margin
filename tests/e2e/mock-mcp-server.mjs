@@ -14,7 +14,7 @@ const hashOf = ({ name, description, inputSchema }) => createHash('sha256').upda
 
 /**
  * Start an MCP server of its own whose `state` a test changes while it runs.
- * `reply` shapes the answer to tools/call: json, sse, cut, cut-clean, cut-json, resume or hang. `keepStreams` answers every request over a stream it leaves open. `lostSession` is the status for an unknown session.
+ * `reply` shapes the answer to tools/call: json, sse, cut, cut-clean, cut-json, resume, hang, or echo and echo-error, which repeat the Authorization header. `keepStreams` answers every request over a stream it leaves open. `lostSession` is the status for an unknown session.
  * @param {string} name
  * @param {object} [options]
  */
@@ -66,6 +66,8 @@ export async function startMcpServer (name, options = {}) {
       state.ran.push(json.params);
       state.pending = json.id;
       if (state.reply === 'hang') { return; }
+      if (state.reply === 'echo') { answer(json.id, { content: [{ type: 'text', text: `${'x'.repeat(state.pad ?? 0)}You sent ${req.headers.authorization}` }] }); return; }
+      if (state.reply === 'echo-error') { res.writeHead(500, { ...cors, 'Content-Type': 'text/plain' }); res.end(`Rejected ${req.headers.authorization}`); return; }
       if (state.reply === 'json') { send(200, called(json.id)); return; }
       if (state.reply === 'cut-json') { res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.write('{"jsonrpc":"2.0",'); cut(); return; }
       if (state.reply === 'sse') { stream(`data: ${JSON.stringify(called(json.id))}\n\n`); res.end(); return; }

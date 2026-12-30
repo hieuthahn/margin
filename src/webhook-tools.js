@@ -1,6 +1,7 @@
 import { TOOL_NAME_PATTERN } from './browser-tools.js';
 import { t } from './i18n.js';
 import { exposesSecret, hostOf } from './secure-url.js';
+import { hideSentSecrets, rememberSentSecrets } from './sent-secrets.js';
 
 const TOOLS_KEY = 'webhookTools';
 const HEADERS_KEY = 'webhookHeaders';
@@ -223,6 +224,7 @@ export async function sendWebhook (request, { timeoutSeconds, signal }) {
     const carriesHeaders = Object.keys(request.headers).some((name) => name.toLowerCase() !== 'content-type');
     throw new Error(t(carriesHeaders ? 'error.insecureHeaders' : 'error.insecureWebhook', { host: hostOf(request.url) }));
   }
+  rememberSentSecrets(request.headers);
   const response = await fetch(request.url, {
     method: request.method,
     headers: request.headers,
@@ -234,7 +236,7 @@ export async function sendWebhook (request, { timeoutSeconds, signal }) {
   if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
     return { status: 0, text: 'The webhook answered with a redirect, which Margin does not follow. Point the tool at the final URL.' };
   }
-  const text = await response.text();
+  const text = hideSentSecrets(await response.text());
 
   return { status: response.status, text: text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}\n[cut at ${RESULT_LIMIT} characters]` : text };
 }

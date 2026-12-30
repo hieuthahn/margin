@@ -53,7 +53,7 @@ const afterTab = await stored();
 ok('the turn sent in the tab panel is saved to the shared conversation', afterTab.includes('câu từ tab') && afterTab.length === 4, JSON.stringify(afterTab));
 await run(pageA, 'open');
 await page.waitForFunction(() => document.querySelector('margin-sidebar')?.hasAttribute('data-open'));
-const sideFrame = async () => page.frames().find((f) => f.url().includes('panel.html') && f.url().includes(`tab=${pageA}&`));
+const sideFrame = async () => page.frames().find((f) => f.url().includes('panel.html') && new URL(f.url()).searchParams.get('tab') === String(pageA));
 const frameA = await sideFrame();
 await frameA.waitForSelector('.message.assistant');
 ok('reopening the overlay in the source tab shows the turn sent in the tab panel', (await frameA.$$eval('.message', (m) => m.map((e) => e.textContent))).join('|').includes('câu từ tab'));
