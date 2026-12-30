@@ -13,15 +13,18 @@ async function waitThresholds () {
   return { ...DEFAULT_WAIT_MS, ...devWaitMs };
 }
 
+let announcement = null;
+
 /**
  * Tell screen readers once how a reply is doing, since the streaming thread itself stays silent.
  * @param {string} message empty when something else on screen speaks for itself
  */
 export function announceReply (message) {
   const status = document.getElementById('reply-status');
+  clearTimeout(announcement);
   status.textContent = '';
   if (message) {
-    setTimeout(() => { status.textContent = message; }, 50);
+    announcement = setTimeout(() => { status.textContent = message; }, 50);
   }
 }
 
@@ -45,9 +48,13 @@ export function watchWait (thinking, onSwitch) {
   let offersNext = false;
 
   const removeButton = () => {
-    const hadFocus = button !== null && button === document.activeElement;
-    button?.remove();
+    if (!button) {
+      return;
+    }
+    const hadFocus = button === document.activeElement;
+    button.remove();
     button = null;
+    announceReply('');
     if (hadFocus) {
       state.promptInput.focus();
     }
