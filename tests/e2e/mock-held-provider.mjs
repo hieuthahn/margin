@@ -4,7 +4,7 @@ const CORS = Object.freeze({ 'Access-Control-Allow-Origin': '*', 'Access-Control
 
 /**
  * Start a chat provider where each model answers, fails or stays held until the test decides how it ends.
- * @returns {Promise<{ url: string, plan: Record<string, 'ok' | 'empty' | 'hold' | number>, asked: Array<string>, held: (model: string) => Promise<HeldRequest>, close: () => void }>}
+ * @returns {Promise<{ url: string, plan: Record<string, 'ok' | 'empty' | 'hold' | 'cut' | number>, asked: Array<string>, held: (model: string) => Promise<HeldRequest>, close: () => void }>}
  *
  * @typedef {{ json: object, write: (delta: object) => void, end: () => void, fail: (status: number) => void, cut: () => void }} HeldRequest
  */
@@ -23,7 +23,7 @@ export async function startHeldProvider () {
     }
   };
   const server = createServer(async (request, response) => {
-    // Chrome repeats a request by itself when a reused connection dies before it answers.
+    // Browsers repeat a request by themselves when its connection dies, so a cut also ends the repeats.
     response.shouldKeepAlive = false;
     if (request.method !== 'POST') {
       response.writeHead(204, CORS).end();
@@ -46,8 +46,10 @@ export async function startHeldProvider () {
     const fail = (status) => response.writeHead(status, { ...CORS, 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: `status ${status}` } }));
     const behaviour = plan[json.model] ?? 'ok';
     if (behaviour === 'hold') {
-      waiting.push({ json, write, end, fail, cut: () => response.destroy() });
+      waiting.push({ json, write, end, fail, cut: () => { plan[json.model] = 'cut'; response.destroy(); } });
       pair();
+    } else if (behaviour === 'cut') {
+      response.destroy();
     } else if (behaviour === 'empty') {
       write({});
       end();
