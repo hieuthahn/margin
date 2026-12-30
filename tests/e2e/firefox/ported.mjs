@@ -25,6 +25,7 @@ const SKIPPED = Object.freeze({
   'codex-images': 'needs a Chrome profile that carries its own native host',
   tools: 'needs a Chrome profile that carries its own native host',
   framerelay: 'Chrome only: it strips Chrome APIs to stand in for Firefox, which the Firefox suites cover directly',
+  'history-during-restore': 'slows the claim of a chat with a preload script, whose changes do not reach the reloaded panel on Firefox',
   pushmode: 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client, while the Firefox suite pushmode covers sidebarAction',
   'sidepanel-hidden-reopen': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
   'sidepanel-hidden-mode': 'Chrome only: it drives the native chrome.sidePanel through a raw DevTools client',
