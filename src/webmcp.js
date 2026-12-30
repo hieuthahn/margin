@@ -1,5 +1,6 @@
 import { getActiveTab } from './page-context.js';
 import { readPageTools, runPageTool } from './page-scripts.js';
+import { TOOL_CHANGED } from './webhook-tools.js';
 
 const RESULT_LIMIT = 8000;
 
@@ -75,6 +76,10 @@ export async function openPageTools () {
       const current = await chrome.tabs.get(tab.id).catch(() => null);
       if (current?.url !== tab.url) {
         return { text: 'The page changed since this turn started, so Margin did not run the tool.', failed: true };
+      }
+      const { pageTools } = await chrome.storage.local.get('pageTools').catch(() => ({}));
+      if (!pageTools) {
+        return { text: TOOL_CHANGED, failed: true };
       }
       const [answer] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', func: runPageTool, args: [tool.name, args] });
       const { result, error } = answer?.result ?? { error: 'The page did not answer.' };
