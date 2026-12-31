@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { allSitesDir, chromePath } from './paths.mjs';
+import { allSitesDir, chromePath, requireExtension } from './paths.mjs';
 import { connectSocket } from './sidepanel.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -25,6 +25,7 @@ export function within (promise, ms, fallback) {
  * @returns {Promise<{ endpoint: string, send: Function, attach: Function, run: Function, close: () => Promise<void> }>}
  */
 export async function startRawChrome () {
+  requireExtension([`--load-extension=${allSitesDir}`]);
   const profile = await mkdtemp(join(tmpdir(), 'margin-raw-'));
   const chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--lang=vi-VN', '--window-size=1200,900', `--disable-extensions-except=${allSitesDir}`, `--load-extension=${allSitesDir}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const exited = new Promise((resolve) => { chrome.once('exit', resolve); });

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { chromium } from './paths.mjs';
+import { chromium, requireExtension } from './paths.mjs';
 
 const START_TIMEOUT_MS = 20000;
 const POLL_MS = 200;
@@ -27,6 +27,7 @@ function freePort () {
  * @returns {Promise<{ context: import('playwright-core').BrowserContext, endpoint: string, close: () => Promise<void> }>}
  */
 export async function launchArdia (binary, dataDir, engineArgs) {
+  requireExtension(engineArgs);
   const port = await freePort();
   const child = spawn(binary, ['--data-dir', dataDir, '--background', '--no-onboarding', '--no-ipc', '--remote-debugging-port', String(port), '--', '--lang=vi-VN', ...engineArgs], { stdio: 'ignore' });
   const end = Date.now() + START_TIMEOUT_MS;
