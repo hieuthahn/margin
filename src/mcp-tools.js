@@ -314,12 +314,14 @@ function fetchWithHeadersAt (serverUrl, headers, beforeRequest = async () => {})
 
 /**
  * Connect to one server over Streamable HTTP, negotiating the newest protocol it speaks.
- * @param {McpServer} server
+ * @param {McpServer} current
  * @param {string} headerLines
  * @param {{ signal: AbortSignal, timeout: number, interactive?: boolean, beforeRequest?: () => Promise<void> }} options aborting the signal closes an HTTP connection
  * @returns {Promise<import('@modelcontextprotocol/client').Client>}
  */
-export async function connect (server, headerLines, { signal, timeout, interactive = false, beforeRequest }) {
+export async function connect (current, headerLines, { signal, timeout, interactive = false, beforeRequest }) {
+  // The settings page may edit the server while its sign-in window is open.
+  const server = { ...current };
   const { Client, StreamableHTTPClientTransport, UnauthorizedError } = await import('@modelcontextprotocol/client');
   const headers = parseHeaderLines(headerLines);
   if (!server.command && Object.keys(headers).length && exposesSecret(server.url)) {
@@ -349,7 +351,7 @@ export async function connect (server, headerLines, { signal, timeout, interacti
     return await open();
   } catch (error) {
     const code = authProvider?.signedInCode();
-    if (!(error instanceof UnauthorizedError) || !code) {
+    if (!(error instanceof UnauthorizedError) || !code || current.url !== server.url) {
       throw error;
     }
     await error.transport.finishAuth(code);
