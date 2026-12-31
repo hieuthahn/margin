@@ -1,6 +1,6 @@
 import { ok, reloadPanel, setup } from '../harness.mjs';
 
-const { context, sw, panel, server } = await setup();
+const { context, sw, panel, server, lastUser } = await setup();
 await context.addInitScript(() => {
   const slow = location.pathname.endsWith('/panel.html') && localStorage.getItem('slow');
   if (!slow) {
@@ -24,6 +24,18 @@ await context.addInitScript(() => {
 
     return request(name, ...rest);
   };
+  const fileRead = new Promise((resolve) => { window.finishFile = resolve; });
+  for (const method of ['arrayBuffer', 'text']) {
+    const read = Blob.prototype[method];
+    Blob.prototype[method] = async function () {
+      if (this instanceof File) {
+        window.isFileHeld = true;
+        await fileRead;
+      }
+
+      return read.call(this);
+    };
+  }
   const get = chrome.storage.local.get.bind(chrome.storage.local);
   chrome.storage.local.get = async (keys) => {
     if (slow === 'read' && keys === 'conversations') {
@@ -106,6 +118,39 @@ end = await duringRestore(async () => { await panel.fill('#prompt', 'Câu gửi 
 await panel.waitForSelector('.message.assistant .reply-copy', { timeout: 10000 }).catch(() => {});
 const shown = await panel.textContent('#thread');
 ok('a question sent while the last chat is read keeps its own chat and gets its answer', shown.includes('Câu gửi ngay') && !shown.includes('Dòng 1') && await panel.locator('.message.assistant .reply-copy').count() === 1, shown.replace(/\s+/g, ' ').slice(-200));
+
+const openLongChat = async () => {
+  await openHistory();
+  await panel.locator('.history-title').last().click();
+  await panel.waitForFunction(() => document.querySelector('#thread .message.user')?.textContent.includes('Dòng 1'));
+};
+const askWithFile = async (text) => {
+  await panel.setInputFiles('input[type=file]', { name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('FILE-TEXT') });
+  await panel.waitForFunction(() => window.isFileHeld);
+  await panel.fill('#prompt', text);
+  await panel.press('#prompt', 'Enter');
+  await panel.waitForFunction(() => document.body.classList.contains('pending-submit'));
+};
+await openLongChat();
+await duringRestore(() => askWithFile('Câu kèm tệp'), 'read');
+await panel.evaluate(() => window.finishFile());
+await panel.waitForSelector('.message.assistant .reply-copy', { timeout: 10000 }).catch(() => {});
+const withFile = await panel.textContent('#thread');
+ok('a question whose file is still read while the last chat is read is sent with the file, in its own chat', withFile.includes('Câu kèm tệp') && !withFile.includes('Dòng 1') && lastUser().includes('FILE-TEXT'), `${withFile.replace(/\s+/g, ' ').slice(-160)} | prompt ${await panel.textContent('#prompt')}`);
+
+await openLongChat();
+await duringRestore(async () => { await askWithFile('Câu bị dừng'); await panel.click('#send'); await panel.waitForFunction(() => !document.body.classList.contains('pending-submit')); }, 'read');
+ok('a question stopped before that does not keep the last chat from coming back', (await panel.textContent('#thread')).includes('Dòng 1'));
+
+const lastChatShows = () => panel.waitForFunction(() => document.querySelector('#thread .message.user')?.textContent.includes('Dòng 1'), null, { timeout: 5000 }).then(() => true, () => false);
+await duringRestore(() => askWithFile('Câu dừng muộn'), 'read');
+await panel.click('#send');
+ok('a question stopped after the last chat was read lets that chat come back', await lastChatShows(), await panel.textContent('#prompt'));
+
+await duringRestore(() => askWithFile('Câu rồi chat mới'), 'read');
+await panel.click('#new-chat');
+await panel.waitForTimeout(500);
+ok('New chat pressed after that stays an empty chat', await panel.locator('#thread .message').count() === 0);
 
 await panel.evaluate(() => localStorage.removeItem('slow'));
 await context.close();
