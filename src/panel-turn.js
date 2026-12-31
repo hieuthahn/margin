@@ -8,7 +8,7 @@ import { hostBrowserTools, loadBrowserTools } from './browser-tools.js';
 import { loadWebhookHeaders, loadWebhookTools } from './webhook-tools.js';
 import { loadMcpHeaders, loadMcpServers } from './mcp-tools.js';
 import { loadMarkdown, noticedTools, replyRecords, thread } from './panel-dom.js';
-import { addReplyActions, appendMessage, priorTranscript, recordMessage, setBusy } from './panel-messages.js';
+import { addReplyActions, appendMessage, noteStopped, priorTranscript, recordMessage, setBusy } from './panel-messages.js';
 import { youTubeVideoId } from './timestamps.js';
 import { buildSystemPrompt, withLanguage } from './prompts.js';
 import { openPageTools } from './webmcp.js';
@@ -117,7 +117,9 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
       setBusy(false);
     }
     try {
-      await leaveIfDeleted(conversation);
+      if (!await leaveIfDeleted(conversation) && controller.signal.aborted && state.conversation === conversation) {
+        noteStopped(controller.signal);
+      }
     } finally {
       settleTurn();
     }
@@ -310,7 +312,7 @@ export async function runTurn (content, { profile, useBrowserTools, readAttachme
     } else if (switchTo) {
       appendMessage('meta', t('wait.switched', { model: switchTo.model.replace(/^models\//, '') }));
     } else if (controller.signal.aborted) {
-      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+      noteStopped(controller.signal);
     } else {
       const noAi = state.onboardingShown && isMissingHost(error);
       const errorElement = showError(noAi ? t('error.noAi') : describeError(error), {

@@ -2,7 +2,7 @@ import { agyButton } from './agy-dialog.js';
 import { loadSkills, skillLabel } from './skills.js';
 import { resetThread } from './panel-history.js';
 import { acquireConversation } from './panel-claim.js';
-import { appendMessage, appendStatus } from './panel-messages.js';
+import { appendMessage, appendStatus, noteStopped } from './panel-messages.js';
 import { attachUserActions } from './panel-user-actions.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { t } from './i18n.js';
@@ -63,7 +63,7 @@ export async function runSkill (skill, note = '', items = []) {
   if (controller.signal.aborted) {
     status.remove();
     if (questionElement.isConnected) {
-      appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+      noteStopped(controller.signal);
     }
     endRequest(controller);
 

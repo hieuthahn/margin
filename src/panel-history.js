@@ -1,6 +1,6 @@
 import { buildChain, loadSettings, taskLabel } from './settings.js';
 import { isNativeProvider } from './providers/catalog.js';
-import { addReplyActions, appendMessage, buildStoredMessage, saveMessage } from './panel-messages.js';
+import { addReplyActions, appendMessage, buildStoredMessage, noteStopped, saveMessage } from './panel-messages.js';
 import { appendToComposer, attachUserActions } from './panel-user-actions.js';
 import { renderContext, showMessageContext } from './panel-composer.js';
 import { beginRequest, clearQueue, endRequest, followBottom, isOnboardingLocked, rememberConversation, setPageChip, syncOnboardingLock } from './panel-session.js';
@@ -63,7 +63,7 @@ export async function sendFollowUp (question, items = []) {
     const hasSession = await primaryKeepsSession();
     if (controller.signal.aborted) {
       if (questionElement.isConnected) {
-        appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+        noteStopped(controller.signal);
       }
 
       return;
@@ -95,6 +95,8 @@ export async function sendFollowUp (question, items = []) {
       if (!recorded || controller.signal.aborted) {
         if (!recorded && !keptOnScreen && !state.readOnly && questionElement.isConnected) {
           resetThread();
+        } else if (recorded && questionElement.isConnected) {
+          noteStopped(controller.signal);
         }
 
         return;
@@ -106,7 +108,7 @@ export async function sendFollowUp (question, items = []) {
       const tab = state.pageExcluded ? null : await readActiveTab();
       if (controller.signal.aborted) {
         if (questionElement.isConnected) {
-          appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+          noteStopped(controller.signal);
         }
 
         return;
@@ -142,7 +144,7 @@ export async function sendFollowUp (question, items = []) {
     }
     if (!active()) {
       if (controller.signal.aborted && questionElement.isConnected) {
-        appendMessage('meta', t(controller.signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+        noteStopped(controller.signal);
       }
 
       return;
@@ -157,6 +159,8 @@ export async function sendFollowUp (question, items = []) {
     if (!recorded || controller.signal.aborted) {
       if (!recorded && !keptOnScreen && !state.readOnly && questionElement.isConnected) {
         resetThread();
+      } else if (recorded && questionElement.isConnected) {
+        noteStopped(controller.signal);
       }
 
       return;
