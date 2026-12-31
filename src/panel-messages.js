@@ -269,6 +269,14 @@ export function setBusy (busy) {
 }
 
 /**
+ * Say under the question that the user stopped it, or sent another one first.
+ * @param {AbortSignal} signal
+ */
+export function noteStopped (signal) {
+  appendMessage('meta', t(signal.reason?.steer ? 'chat.steered' : 'chat.stopped'));
+}
+
+/**
  * Record a message on the given conversation, persist it, and say whether a full storage refused it.
  * @param {'user' | 'assistant' | 'meta'} role
  * @param {string} text
