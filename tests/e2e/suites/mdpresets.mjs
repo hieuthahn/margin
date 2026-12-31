@@ -1,4 +1,4 @@
-import { setup, ok } from '../harness.mjs';
+import { emptyPrompt, setup, ok } from '../harness.mjs';
 const { context, page, panel, server } = await setup({ model: 'm-a' });
 await panel.click('.shortcut-dismiss').catch(() => {});
 ok('quick prompts show on a new chat', await panel.locator('#presets').isVisible());
@@ -11,7 +11,7 @@ await page.keyboard.press('ControlOrMeta+B');
 ok('⌘B makes the selection bold', await panel.$eval('#prompt', (e) => e.innerHTML.includes('<strong>đậm</strong>')));
 await page.keyboard.press('ControlOrMeta+Z');
 ok('undo restores the text', await panel.$eval('#prompt', (e) => !e.querySelector('strong') && e.textContent === 'đậm'));
-await panel.fill('#prompt', '');
+await emptyPrompt(panel);
 await page.keyboard.press('ControlOrMeta+I'); await page.keyboard.type('nghiêng');
 ok('⌘I with no selection types italic', await panel.$eval('#prompt', (e) => e.innerHTML.includes('<em>nghiêng</em>')));
 await panel.evaluate(() => document.getElementById('prompt').editor.commands.setContent('**Mục tiêu**\n- ý một\n- ý `hai`\n\ndòng mới  \ndòng sau\n\n```js\nconst a = 1;\n```', { contentType: 'markdown' }) && document.getElementById('prompt').editor.commands.focus('end'));

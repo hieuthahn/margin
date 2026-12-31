@@ -164,8 +164,9 @@ function buildRow (stored, query, bySite) {
 
         return;
       }
-      await openConversation(fresh);
-      chatBack.hidden = false;
+      if (await openConversation(fresh)) {
+        chatBack.hidden = false;
+      }
     },
     onPin: async () => {
       await setPinned(stored.id, !stored.pinned);

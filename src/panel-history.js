@@ -173,6 +173,7 @@ export async function sendFollowUp (question, items = []) {
  * Clear the thread back to the empty state.
  */
 export function resetThread () {
+  state.threadResets = (state.threadResets ?? 0) + 1;
   chatBack.hidden = true;
   state.activeRequest?.abort();
   leaveConversation(state.conversation?.id);
@@ -283,19 +284,28 @@ export async function adoptStored (stored) {
 }
 
 /**
- * Show a stored conversation in the chat view so it can be continued.
+ * Show a stored conversation in the chat view so it can be continued, unless the user started another one meanwhile.
  * @param {import('./history-store.js').Conversation} stored
+ * @param {{ keepsView?: boolean }} [options] keepsView leaves the history list or the settings open
+ * @returns {Promise<boolean>} whether the panel still holds this conversation
  */
-export async function openConversation (stored) {
+export async function openConversation (stored, { keepsView = false } = {}) {
   clearQueue();
   resetThread();
   rememberConversation(stored.id);
   const rendered = adoptStored(stored);
   await acquireConversation(stored);
   await rendered;
-  showView('chat');
+  if (state.conversation?.id !== stored.id) {
+    return false;
+  }
+  if (!keepsView || !chatView.hidden) {
+    showView('chat');
+  }
   state.stickToBottom = true;
   followBottom();
+
+  return true;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
 import { startMock } from '../mock.mjs';
-import { ext, ok, panelUrl, runSkill, showPane, showAllSkills } from '../harness.mjs';
+import { emptyPrompt, ext, ok, panelUrl, runSkill, showPane, showAllSkills } from '../harness.mjs';
 import { textContrast } from '../contrast.mjs';
 
 const shotsDir = process.env.MARGIN_SHOTS_DIR || '';
@@ -98,7 +98,7 @@ ok('connect unlocks presets and composer without reload', unlocked.onboardHidden
 
 await panel.fill('#prompt', 'Kiểm tra nút gửi');
 ok('typing after connect enables send', await panel.$eval('#send', (button) => !button.disabled));
-await panel.fill('#prompt', '');
+await emptyPrompt(panel);
 
 await sw.evaluate(() => chrome.storage.local.set({ role: ['developer', 'analyst', 'designer', 'freelancer'] }));
 await panel.click('#new-chat');

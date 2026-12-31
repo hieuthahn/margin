@@ -1,4 +1,4 @@
-import { setup, ok } from '../harness.mjs';
+import { emptyPrompt, setup, ok } from '../harness.mjs';
 
 const { context, panel, server } = await setup({ model: 'm-a' });
 
@@ -43,7 +43,7 @@ await settle(false);
 const whileDrafting = await icons();
 ok('Send icon returns while drafting another message during pending read', whileDrafting.sendOpacity === '1' && whileDrafting.stopOpacity === '0', JSON.stringify(whileDrafting));
 
-await panel.fill('#prompt', '');
+await emptyPrompt(panel);
 await settle(true);
 const backToStop = await icons();
 ok('Stop icon returns when draft is cleared during pending read', backToStop.stopOpacity === '1' && backToStop.sendOpacity === '0', JSON.stringify(backToStop));
