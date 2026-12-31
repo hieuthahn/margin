@@ -3,34 +3,63 @@ import { assertLive } from './live-chain.js';
 import { isCliActionLive, readLiveBrowserTools } from './mcp-live.js';
 import { closeReason, connectHost } from './permissions.js';
 
+const REPLY_TIMEOUTS = { 'ping': 4000, 'list-accounts': 4000, 'read-skill': 10_000 };
+
+/**
+ * Send requests to one native host process, each after the reply to the one before, and stop at the first failure.
+ * @param {Array<object>} messages
+ * @param {string} replyType
+ * @returns {Promise<Array<object>>}
+ */
+export function requestHostInOrder (messages, replyType) {
+  return new Promise((resolve, reject) => {
+    if (messages.length === 0) {
+      resolve([]);
+
+      return;
+    }
+    const port = connectHost();
+    const replies = [];
+    let timer;
+    const sendNext = () => {
+      const message = messages[replies.length];
+      const timeout = REPLY_TIMEOUTS[message.type];
+      timer = timeout && setTimeout(() => {
+        reject(new DOMException(t('onboard.cli.timeout'), 'TimeoutError'));
+        port.disconnect();
+      }, timeout);
+      port.postMessage(message);
+    };
+    port.onMessage.addListener((reply) => {
+      clearTimeout(timer);
+      if (reply.type !== replyType) {
+        port.disconnect();
+        reject(new Error(reply.message ?? t('error.hostBadReply')));
+      } else if (replies.push(reply) === messages.length) {
+        port.disconnect();
+        resolve(replies);
+      } else {
+        sendNext();
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      clearTimeout(timer);
+      reject(new Error(closeReason(port, { answered: replies.length > 0 }) ?? t('error.hostDisconnected')));
+    });
+    sendNext();
+  });
+}
+
 /**
  * Send one request to the native host and wait for its reply of the expected type.
  * @param {object} message
  * @param {string} replyType
  * @returns {Promise<object>}
  */
-export function requestHost (message, replyType) {
-  return new Promise((resolve, reject) => {
-    const port = connectHost();
-    const timer = ['ping', 'list-accounts'].includes(message.type) && setTimeout(() => {
-      reject(new DOMException(t('onboard.cli.timeout'), 'TimeoutError'));
-      port.disconnect();
-    }, 4000);
-    port.onMessage.addListener((reply) => {
-      clearTimeout(timer);
-      port.disconnect();
-      if (reply.type === replyType) {
-        resolve(reply);
-      } else {
-        reject(new Error(reply.message ?? t('error.hostBadReply')));
-      }
-    });
-    port.onDisconnect.addListener(() => {
-      clearTimeout(timer);
-      reject(new Error(closeReason(port, { answered: false }) ?? t('error.hostDisconnected')));
-    });
-    port.postMessage(message);
-  });
+export async function requestHost (message, replyType) {
+  const [reply] = await requestHostInOrder([message], replyType);
+
+  return reply;
 }
 
 /**
