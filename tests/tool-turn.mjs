@@ -59,7 +59,7 @@ export function chat (calls = []) {
 
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(input.url ?? input);
-  const entry = { host: url.hostname, path: url.pathname, http: init.method ?? 'GET', headers: new Headers(init.headers), signal: init.signal, body: String(init.body ?? '').startsWith('{') ? JSON.parse(init.body) : {} };
+  const entry = { host: url.hostname, path: url.pathname, http: init.method ?? 'GET', headers: new Headers(init.headers), signal: init.signal, form: String(init.body ?? ''), body: String(init.body ?? '').startsWith('{') ? JSON.parse(init.body) : {} };
   env.log.push(entry);
   init.signal?.throwIfAborted();
 
