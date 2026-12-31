@@ -1,50 +1,14 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readdir } from 'node:fs/promises';
 import { buildExtension, prepareAllSites } from './prepare.mjs';
+import { parseArgs, usage } from './run-args.mjs';
 import { pickShard } from './shard.mjs';
 
 const suitesDir = new URL('./suites/', import.meta.url).pathname;
 const outDir = new URL('./out/', import.meta.url).pathname;
-const args = process.argv.slice(2);
 const timeout = 240_000;
-const defaultJobs = 4;
 const running = new Set();
 let stopping = false;
-
-/**
- * Read the worker count from `--jobs N`, `--jobs=N` or MARGIN_E2E_JOBS, else run four suites at a time, the suites `--skip NAME` leaves out, and `--shard i/n`.
- *
- * @returns {{ jobs: number, names: string[], skips: string[], shard: string | undefined }}
- */
-function parseArgs () {
-  const names = [];
-  const skips = [];
-  let shard;
-  let requested = process.env.MARGIN_E2E_JOBS;
-  for (let i = 0; i < args.length; i += 1) {
-    if (args[i] === '--jobs') {
-      requested = args[i + 1]?.startsWith('--') ? '' : args[i + 1] ?? '';
-      i += 1;
-    } else if (args[i].startsWith('--jobs=')) {
-      requested = args[i].slice('--jobs='.length);
-    } else if (args[i] === '--shard') {
-      shard = args[i + 1] ?? '';
-      i += 1;
-    } else if (args[i].startsWith('--shard=')) {
-      shard = args[i].slice('--shard='.length);
-    } else if (args[i] === '--skip') {
-      skips.push(args[i + 1] ?? '');
-      i += 1;
-    } else if (!args[i].startsWith('--')) {
-      names.push(args[i]);
-    }
-  }
-  if (requested !== undefined && !/^[1-9]\d*$/.test(requested)) {
-    console.error(`--jobs needs a positive whole number, got "${requested}"`);
-    process.exit(2);
-  }
-  return { jobs: requested === undefined ? defaultJobs : Number(requested), names, skips, shard };
-}
 
 /**
  * Send a signal to a suite's process group, falling back to the suite alone.
@@ -156,7 +120,18 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-const { jobs, names, skips, shard } = parseArgs();
+let options;
+try {
+  options = parseArgs(process.argv.slice(2), process.env.MARGIN_E2E_JOBS);
+} catch (error) {
+  console.error(error.message);
+  process.exit(2);
+}
+if (options.help) {
+  console.log(usage);
+  process.exit(0);
+}
+const { jobs, names, skips, shard, build, retry } = options;
 const allFiles = (await readdir(suitesDir)).filter((f) => f.endsWith('.mjs'));
 const picked = allFiles.filter((f) => (!names.length || names.includes(f.replace(/\.mjs$/, ''))) && !skips.includes(f.replace(/\.mjs$/, ''))).sort();
 const unknown = [...names, ...skips].filter((name) => !allFiles.includes(`${name}.mjs`));
@@ -175,7 +150,7 @@ if (!files.length) {
   console.log(`shard ${shard} has no suites`);
   process.exit(0);
 }
-if (!args.includes('--no-build')) {
+if (build) {
   buildExtension();
 }
 await prepareAllSites();
@@ -205,7 +180,7 @@ await runPool(files, jobs, (r) => {
   }
 });
 for (const first of lost) {
-  if (!args.includes('--retry') || workers === 1 || stopping) {
+  if (!retry || workers === 1 || stopping) {
     failed.push(first.file);
     excerpt(first);
     continue;
