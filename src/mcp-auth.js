@@ -22,17 +22,18 @@ async function loadAuth () {
 }
 
 /**
- * Change one server's OAuth state, starting over when the server moved to another URL.
- * @param {{ id: string, url: string }} server
- * @param {(entry: McpAuthEntry) => McpAuthEntry} change
+ * Change one server's stored OAuth state.
+ * @param {{ id: string }} server
+ * @param {(stored: McpAuthEntry | undefined) => McpAuthEntry | undefined} change returns the same entry to store nothing
  * @returns {Promise<void>}
  */
 async function updateAuth (server, change) {
   await withStorageLock(AUTH_KEY, async () => {
     const all = await loadAuth();
-    const current = all[server.id]?.url === server.url ? all[server.id] : { url: server.url };
-    all[server.id] = change(current);
-    await chrome.storage.local.set({ [AUTH_KEY]: all });
+    const next = change(all[server.id]);
+    if (next !== all[server.id]) {
+      await chrome.storage.local.set({ [AUTH_KEY]: { ...all, [server.id]: next } });
+    }
   });
 }
 
@@ -77,6 +78,25 @@ export function signInOf (stored, server) {
   const entry = stored[AUTH_KEY]?.[server.id];
 
   return entry?.url === server.url && (entry.tokens || entry.verifier) ? `signed-in ${entry.verifier ?? ''}` : '';
+}
+
+/**
+ * Name the sign-in an entry holds or last held, which losing its tokens does not change.
+ * @param {McpAuthEntry | undefined} entry
+ * @returns {string}
+ */
+function ownerOf (entry) {
+  return entry ? JSON.stringify([entry.url, entry.verifier ?? null]) : '';
+}
+
+/**
+ * Tell whether two token sets are the same.
+ * @param {object | undefined} first
+ * @param {object | undefined} second
+ * @returns {boolean}
+ */
+function isSameTokens (first, second) {
+  return first?.access_token === second?.access_token && first?.refresh_token === second?.refresh_token;
 }
 
 /**
@@ -140,7 +160,8 @@ async function signInWindow (authorizationUrl, redirectUrl) {
 
 /**
  * Build the SDK's OAuth client for one server; only an interactive one may open a sign-in window.
- * The stored verifier names the user's sign-in, so a new one is saved only with the tokens it brought.
+ * The stored verifier names the user's sign-in, so a new one is saved only with the tokens and the client it belongs to.
+ * A client serves the sign-in it first read: once the user signed out or in again, it sees no tokens and stores nothing.
  * @param {{ id: string, url: string, name: string }} server
  * @param {{ interactive: boolean }} options
  * @returns {import('@modelcontextprotocol/client').OAuthClientProvider & { signedInCode: () => string }}
@@ -149,6 +170,31 @@ export function mcpAuthProvider (server, { interactive }) {
   const redirectUrl = chrome.identity?.getRedirectURL('mcp') ?? `https://${chrome.runtime.id}.chromiumapp.org/mcp`;
   let code = '';
   let newVerifier = '';
+  let isSigningIn = false;
+  let owner = null;
+  let client;
+  let triedTokens;
+  const isOwn = (stored) => {
+    owner ??= ownerOf(stored);
+
+    return ownerOf(stored) === owner;
+  };
+  const entryOf = (stored) => (stored?.url === server.url ? stored : { url: server.url });
+  const read = async () => {
+    const stored = (await loadAuth())[server.id];
+
+    return isOwn(stored) ? entryOf(stored) : { url: server.url };
+  };
+  const updateOwn = (change) => updateAuth(server, (stored) => {
+    if (!isOwn(stored)) {
+      return stored;
+    }
+    const entry = entryOf(stored);
+    const next = change(entry);
+    owner = next === entry ? owner : ownerOf(next);
+
+    return next === entry ? stored : next;
+  });
 
   return {
     get redirectUrl () {
@@ -164,33 +210,72 @@ export function mcpAuthProvider (server, { interactive }) {
       };
     },
     state: () => crypto.randomUUID(),
-    clientInformation: async () => (await readAuth(server)).client,
-    saveClientInformation: (client) => updateAuth(server, (entry) => ({ ...entry, client })),
-    tokens: async () => (await readAuth(server)).tokens,
-    saveTokens: (tokens) => updateAuth(server, (entry) => ({ ...entry, tokens, ...(code ? { verifier: newVerifier } : {}) })),
+    clientInformation: async () => {
+      if (!isSigningIn) {
+        ({ client } = await read());
+      }
+
+      return client;
+    },
+    saveClientInformation: (saved) => {
+      client = saved;
+
+      return updateOwn((entry) => ({ ...entry, client: saved }));
+    },
+    // The SDK passes a context only when it is about to refresh, not when it reads the token for a request.
+    tokens: async (context) => {
+      const { tokens } = await read();
+      if (context) {
+        triedTokens = tokens;
+      }
+
+      return tokens;
+    },
+    saveTokens: (tokens) => {
+      if (isSigningIn) {
+        isSigningIn = false;
+        const entry = { url: server.url, client, tokens, verifier: newVerifier };
+        owner = ownerOf(entry);
+
+        return updateAuth(server, () => entry);
+      }
+
+      // The SDK also saves the token it just read, to add its issuer.
+      return updateOwn((entry) => (isSameTokens(tokens, triedTokens) && !isSameTokens(entry.tokens, triedTokens) ? entry : { ...entry, tokens }));
+    },
     saveCodeVerifier: (verifier) => {
       newVerifier = verifier;
     },
     codeVerifier: () => newVerifier,
-    invalidateCredentials: (scope) => updateAuth(server, (entry) => {
-      const next = { ...entry };
-      if (scope === 'all' || scope === 'tokens') {
-        delete next.tokens;
-      }
+    invalidateCredentials: (scope) => {
       if (scope === 'all' || scope === 'client') {
-        delete next.client;
-      }
-      if (scope === 'all' || scope === 'verifier') {
-        delete next.verifier;
+        client = undefined;
       }
 
-      return next;
-    }),
+      return updateOwn((entry) => {
+        if (entry.tokens && !isSameTokens(entry.tokens, triedTokens)) {
+          return entry;
+        }
+        const next = { ...entry };
+        if (scope === 'all' || scope === 'tokens') {
+          delete next.tokens;
+        }
+        if (scope === 'all' || scope === 'client') {
+          delete next.client;
+        }
+        if (scope === 'all' || scope === 'verifier') {
+          delete next.verifier;
+        }
+
+        return next;
+      });
+    },
     redirectToAuthorization: async (authorizationUrl) => {
       if (!interactive) {
         throw Object.assign(new Error(`${server.name} needs you to sign in again.`), { needsSignIn: true });
       }
       code = await signInWindow(authorizationUrl, redirectUrl);
+      isSigningIn = true;
     },
     signedInCode: () => code,
   };
