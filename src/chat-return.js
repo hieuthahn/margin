@@ -1,4 +1,4 @@
-import { canHostOverlay } from './overlay.js';
+import { canHostOverlay } from './overlay-hosts.js';
 
 export function tabPanelSource (url) {
   const panel = new URL(chrome.runtime.getURL('panel.html'));

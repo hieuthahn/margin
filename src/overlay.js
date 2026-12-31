@@ -14,7 +14,6 @@ export async function controlOverlay (action, tabId, token) {
   const DOUBLE_CLICK_MS = 260;
   const SETTLE_MS = 600;
   const PAINT_LIMIT_MS = 1000;
-  const PUSH_STYLE_ID = 'margin-push-style';
   const FLOAT_GAP = 12;
   const FLOAT_ROUND = 16;
   const FLOAT_SLACK = 64;
@@ -98,16 +97,16 @@ export async function controlOverlay (action, tabId, token) {
     frame.className = 'frame';
     frame.allow = 'clipboard-write; microphone; language-model; web-share';
     frame.title = 'Margin';
-    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}${action === 'restore' ? '&restored=1' : ''}`);
+    frame.src = chrome.runtime.getURL(`panel.html?embedded=1&tab=${tabId}&keepfocus=1`);
     const grip = document.createElement('div');
     grip.className = 'grip';
     const gripTitles = { vi: 'Kéo để đổi độ rộng, nhấp đúp để về mặc định', en: 'Drag to resize, double-click to reset' };
     const vietnamClock = ['Asia/Ho_Chi_Minh', 'Asia/Saigon'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    const browserLocale = vietnamClock || navigator.language.toLowerCase().startsWith('vi') ? 'vi' : 'en';
-    grip.title = gripTitles[browserLocale];
+    grip.title = gripTitles[vietnamClock || navigator.language.toLowerCase().startsWith('vi') ? 'vi' : 'en'];
     shadow.append(style, grip, frame);
 
     let width = DEFAULT_WIDTH;
+    let closeOnOutside = false;
     let moved = null;
     const place = (x, y) => {
       moved = {
@@ -123,9 +122,9 @@ export async function controlOverlay (action, tabId, token) {
         place(moved.x, moved.y);
       }
     };
-    const saveFloat = () => {
+    const save = (values) => {
       if (alive()) {
-        chrome.storage.local.set({ floatPosition: moved }).catch(() => {});
+        chrome.storage.local.set(values).catch(() => {});
       }
     };
     const shield = document.createElement('div');
@@ -146,7 +145,7 @@ export async function controlOverlay (action, tabId, token) {
         dragStart = null;
         shield.remove();
         host.removeAttribute('data-dragging');
-        saveFloat();
+        save({ floatPosition: moved });
       }
     };
     shield.addEventListener('pointermove', (event) => {
@@ -163,24 +162,14 @@ export async function controlOverlay (action, tabId, token) {
       host.style.setProperty('--margin-width', `${width}px`);
     };
     window.addEventListener('resize', keepInside, { signal });
-    const saveWidth = () => {
-      if (alive()) {
-        chrome.storage.local.set({ overlayWidth: width }).catch(() => {});
-      }
-    };
-    const setSide = (side) => {
-      if (side === 'left') {
-        host.setAttribute('data-side', 'left');
-      } else {
-        host.removeAttribute('data-side');
-      }
-    };
-    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'floatPosition']).then(({ overlayWidth, uiLanguage, sidebarSide, floatPosition }) => {
+    const setSide = (side) => host.setAttribute('data-side', side === 'left' ? 'left' : 'right');
+    const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'floatPosition', 'closeOnOutsideClick']).then(({ overlayWidth, uiLanguage, sidebarSide, floatPosition, closeOnOutsideClick }) => {
+      closeOnOutside = Boolean(closeOnOutsideClick);
       setSide(sidebarSide);
       if (overlayWidth) {
         setWidth(overlayWidth);
       }
-      if (Number.isFinite(floatPosition?.x) && Number.isFinite(floatPosition?.y)) {
+      if ([floatPosition?.x, floatPosition?.y].every(Number.isFinite)) {
         place(floatPosition.x, floatPosition.y);
       }
       if (gripTitles[uiLanguage]) {
@@ -203,7 +192,7 @@ export async function controlOverlay (action, tabId, token) {
       const finish = () => {
         grip.removeEventListener('pointermove', follow);
         host.removeAttribute('data-resizing');
-        saveWidth();
+        save({ overlayWidth: width });
       };
       grip.addEventListener('pointermove', follow);
       grip.addEventListener('pointerup', finish, { once: true });
@@ -212,24 +201,31 @@ export async function controlOverlay (action, tabId, token) {
     grip.addEventListener('dblclick', () => {
       setWidth(DEFAULT_WIDTH);
       keepInside();
-      saveWidth();
+      save({ overlayWidth: width });
     });
 
-    const loaded = new Promise((resolve) => {
-      frame.addEventListener('load', resolve, { once: true });
-      setTimeout(resolve, 600);
-    });
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    const loadedOrLate = Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, 600))]);
 
     let wanted = false;
+    const isOpen = () => host.hasAttribute('data-open');
     const focusPanel = () => {
       frame.focus();
       frame.contentWindow?.postMessage({ type: 'margin:opened' }, new URL(frame.src).origin);
     };
+    // Focused while Chrome still moves its frame to another process, the panel looks focused but the page gets the keys.
+    const focusOnceLoaded = async (touches) => {
+      await loaded;
+      if (wanted && globalThis.__marginPageTouches === touches) {
+        focusPanel();
+      }
+    };
     const setOpen = async (open, { instant = false } = {}) => {
       wanted = open;
+      const touches = instant ? 0 : globalThis.__marginPageTouches;
       host.toggleAttribute('data-instant', instant);
       if (open) {
-        await Promise.all([loaded, settled]);
+        await Promise.all([loadedOrLate, settled]);
         keepInside();
         await nextFrame();
         if (!wanted) {
@@ -237,12 +233,10 @@ export async function controlOverlay (action, tabId, token) {
         }
         host.setAttribute('data-open', '');
         openedAt = performance.now();
-        if (!instant || !globalThis.__marginPageTouched) {
-          focusPanel();
-        }
+        focusOnceLoaded(touches);
       } else {
         host.removeAttribute('data-open');
-        if (host.contains(document.activeElement) || document.activeElement === host) {
+        if (host.contains(document.activeElement)) {
           document.activeElement.blur();
         }
       }
@@ -251,12 +245,8 @@ export async function controlOverlay (action, tabId, token) {
       return open;
     };
 
-    let closeOnOutside = false;
     let openedAt = -Infinity;
     let pressed = null;
-    chrome.storage.local.get('closeOnOutsideClick').then(({ closeOnOutsideClick }) => {
-      closeOnOutside = Boolean(closeOnOutsideClick);
-    }).catch(() => {});
     const followSettings = (changes) => {
       if (changes.closeOnOutsideClick) {
         closeOnOutside = Boolean(changes.closeOnOutsideClick.newValue);
@@ -268,7 +258,7 @@ export async function controlOverlay (action, tabId, token) {
     };
     chrome.storage.onChanged.addListener(followSettings);
     const closeFromOutside = () => {
-      if (alive() && closeOnOutside && host.hasAttribute('data-open')) {
+      if (alive() && closeOnOutside && isOpen()) {
         setOpen(false);
       }
     };
@@ -302,7 +292,7 @@ export async function controlOverlay (action, tabId, token) {
     let selectionTimer = 0;
     const shareSelection = () => {
       const text = String(getSelection() ?? '').trim();
-      if (!hostChannel || !host.hasAttribute('data-open') || text.length < 3 || text === lastSelection) {
+      if (!hostChannel || !isOpen() || text.length < 3 || text === lastSelection) {
         return;
       }
       lastSelection = text;
@@ -397,6 +387,7 @@ export async function controlOverlay (action, tabId, token) {
           if (wasFocused && document.activeElement !== host) {
             focusPanel();
           }
+          hostChannel?.port1.postMessage({ type: 'margin:moved' });
         });
       }, { once: true, signal });
     } else {
@@ -406,7 +397,7 @@ export async function controlOverlay (action, tabId, token) {
     const panelWindow = frame.contentWindow;
 
     return {
-      isOpen: () => host.hasAttribute('data-open'),
+      isOpen,
       reviveWith: (freshToken) => {
         if (!handshakeFailed) {
           return false;
@@ -436,11 +427,12 @@ export async function controlOverlay (action, tabId, token) {
     };
   };
 
-  if (globalThis.__marginPageTouched === undefined) {
-    globalThis.__marginPageTouched = false;
-    for (const type of ['pointerdown', 'keydown']) {
+  if (globalThis.__marginPageTouches === undefined) {
+    globalThis.__marginPageTouches = 0;
+    for (const type of ['pointerdown', 'keydown', 'blur']) {
       window.addEventListener(type, ({ target }) => {
-        globalThis.__marginPageTouched ||= target.localName !== HOST_TAG;
+        // Input inside a page iframe stays there; this window only loses the focus to it.
+        globalThis.__marginPageTouches += (type === 'blur' ? document.activeElement?.localName === 'iframe' : target.localName !== HOST_TAG) ? 1 : 0;
       }, true);
     }
   }
@@ -481,7 +473,7 @@ export async function controlOverlay (action, tabId, token) {
     for (const host of stale) {
       host.remove();
     }
-    document.getElementById(PUSH_STYLE_ID)?.remove();
+    document.getElementById('margin-push-style')?.remove();
     if (action.startsWith('capture') || (action === 'heal' && !wasOpen)) {
       return false;
     }
@@ -508,23 +500,11 @@ export async function controlOverlay (action, tabId, token) {
     case 'close':
       return overlay.setOpen(false);
     case 'capture-hide':
-      await overlay.setCaptureHidden(true);
-
-      return overlay.isOpen();
     case 'capture-show':
-      await overlay.setCaptureHidden(false);
+      await overlay.setCaptureHidden(action === 'capture-hide');
 
-      return overlay.isOpen();
-    default:
-      return overlay.isOpen();
+      break;
   }
-}
 
-/**
- * Tell whether the in-page sidebar can be injected into a tab with this URL.
- * @param {string | undefined} url
- * @returns {boolean}
- */
-export function canHostOverlay (url) {
-  return /^https?:\/\//.test(url ?? '') && !/^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|addons\.mozilla\.org)(?:[/?#]|$)/.test(url);
+  return overlay.isOpen();
 }

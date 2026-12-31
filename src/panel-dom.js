@@ -28,10 +28,10 @@ if (framed) {
 }
 
 /**
- * Tell whether the panel may move the focus to itself: one that comes back after a navigation leaves it with what the user is doing in the page.
+ * Tell whether the panel may move the focus to itself: the in-page sidebar decides that, since only it knows what the user does in the page.
  * @returns {boolean}
  */
-export const mayTakeFocus = () => !panelParams.has('restored') || document.hasFocus();
+export const mayTakeFocus = () => !panelParams.has('keepfocus') || document.hasFocus();
 
 const frameTab = Number(panelParams.get('tab'));
 if (framed) {

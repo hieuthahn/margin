@@ -1,6 +1,7 @@
 import { returnChat, tabPanelSource } from './chat-return.js';
 import { installFrameProxy } from './frame-proxy.js';
-import { canHostOverlay, controlOverlay } from './overlay.js';
+import { canHostOverlay } from './overlay-hosts.js';
+import { controlOverlay } from './overlay.js';
 import { dropPanelToken, mintPanelToken } from './panel-token.js';
 import { hostsOverlay } from './platform.js';
 import { closeRegisteredPanel, confirmPanelClose, finishOpening, flipPending, noteOpen, openPanels, panelKey, panelRevision, registerPanel, shownPanel, sidePanelStatus, touchPanels, trackOpen, watchSidePanels } from './side-panel-registry.js';

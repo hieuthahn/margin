@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { createDropdown } from './dropdown.js';
 import { boundTab, embedded, postToHost, sidePanel } from './panel-dom.js';
 import { sourceTabId } from './source-tab.js';
-import { canHostOverlay } from './overlay.js';
+import { canHostOverlay } from './overlay-hosts.js';
 import { hostsOverlay } from './platform.js';
 import { readShortcut } from './shortcut.js';
 

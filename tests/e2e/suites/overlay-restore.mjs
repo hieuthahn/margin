@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { allSitesDir, chromium, chromePath } from '../paths.mjs';
 import { ok, overlaySource } from '../harness.mjs';
+import { liveListeners, watchListeners } from '../overlay-listeners.mjs';
 
 const SCRIPTS_DONE_MS = 1500;
 const WRAP = `const wrapper = document.createElement('div'); wrapper.id = 'wrapper'; wrapper.append(...document.body.childNodes); document.body.append(wrapper);`;
@@ -67,41 +68,6 @@ const loaded = async () => {
   await page.waitForFunction(() => document.readyState === 'complete', null, { timeout: 15000 });
   await page.waitForTimeout(600);
 };
-/**
- * Patch the page's isolated world so the test can count the overlay listeners that are still live.
- * @returns {Promise<void>}
- */
-const watchListeners = () => sw.evaluate((id) => chrome.scripting.executeScript({
-  target: { tabId: id },
-  injectImmediately: true,
-  func: () => {
-    globalThis.live = new Set();
-    const add = EventTarget.prototype.addEventListener;
-    EventTarget.prototype.addEventListener = function (type, listener, options) {
-      if (this === window || this === document) {
-        const entry = { type, lost: () => options?.signal?.aborted };
-        globalThis.live.add(entry);
-      }
-
-      return add.call(this, type, listener, options);
-    };
-    const { onChanged } = chrome.storage;
-    globalThis.settings = new Set();
-    const [follow, unfollow] = [onChanged.addListener.bind(onChanged), onChanged.removeListener.bind(onChanged)];
-    onChanged.addListener = (listener) => {
-      globalThis.settings.add(listener);
-      follow(listener);
-    };
-    onChanged.removeListener = (listener) => {
-      globalThis.settings.delete(listener);
-      unfollow(listener);
-    };
-  },
-}), tabId);
-const liveListeners = () => sw.evaluate((id) => chrome.scripting.executeScript({
-  target: { tabId: id },
-  func: () => ({ resize: [...globalThis.live].filter(({ type, lost }) => type === 'resize' && !lost()).length, pointerup: [...globalThis.live].filter(({ type, lost }) => type === 'pointerup' && !lost()).length, selection: [...globalThis.live].filter(({ type, lost }) => type === 'selectionchange' && !lost()).length, settings: globalThis.settings.size }),
-}).then(([{ result }]) => result), tabId);
 const panel = async () => {
   const frame = await (async () => {
     for (let tries = 0; tries < 60; tries += 1) {
@@ -176,7 +142,7 @@ for (const path of ['/write', '/replace', '/hydrate']) {
 
 for (const path of ['/wrap', '/wrap-on-load', '/wrap-after-load']) {
   await go(path);
-  await watchListeners();
+  await watchListeners(sw, tabId);
   await shown(true);
   if (path !== '/wrap') {
     mayLoad.resolve();
@@ -186,7 +152,7 @@ for (const path of ['/wrap', '/wrap-on-load', '/wrap-after-load']) {
   await page.waitForTimeout(900);
   const count = await hosts();
   const usable = await (await panel())?.evaluate(() => Boolean(document.querySelector('#prompt[contenteditable="true"]'))).catch(() => false);
-  const listeners = Object.values(await liveListeners()).join();
+  const listeners = Object.values(await liveListeners(sw, tabId)).join();
   ok(`a page that wraps its content (${path}) ends with one working panel`, await shown(true, 500) && usable === true && count.now === 1 && count.most === 1 && listeners === '1,1,1,1', JSON.stringify({ ...count, usable, listeners }));
 }
 
@@ -269,11 +235,11 @@ await page.keyboard.type(' field');
 ok('a user typing in the body the page swapped in keeps the focus when the panel is rebuilt', await page.inputValue('#field') === 'new field' && (await hosts()).now === 1, await page.inputValue('#field'));
 
 await go('/replace');
-await watchListeners();
+await watchListeners(sw, tabId);
 await shown(true);
 await loaded();
 await shown(true, 3000);
-const live = await liveListeners();
+const live = await liveListeners(sw, tabId);
 ok('a panel the page threw away leaves no listener behind', Object.values(live).join() === '1,1,1,1', JSON.stringify(live));
 
 await go('/stream');
