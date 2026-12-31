@@ -12,6 +12,7 @@ import { isRewinding, leaveDeletedChat } from './panel-persist.js';
 import { state } from './panel-state.js';
 
 const pendingSubmits = new Set();
+const submitsEnded = new Set();
 let backgroundPort = null;
 
 document.addEventListener('visibilitychange', () => {
@@ -79,7 +80,18 @@ export async function rememberConversation (conversationId) {
 }
 
 /**
+ * Wake what waits for the pending submits once none is left; the delay lets the last one start its request first.
+ */
+function notePendingSubmits () {
+  if (pendingSubmits.size === 0) {
+    submitsEnded.forEach((wake) => setTimeout(wake));
+    submitsEnded.clear();
+  }
+}
+
+/**
  * Reopen the conversation this tab showed before it navigated, unless the user started another one while it was read.
+ * A question that still waits for its files goes first; the conversation comes back when none of them is sent.
  * @returns {Promise<void>}
  */
 export async function resumeConversation () {
@@ -90,8 +102,18 @@ export async function resumeConversation () {
   }
   const { [resumeKey]: conversationId } = await chrome.storage.session.get(resumeKey);
   const stored = conversationId && (await listConversations()).find((candidate) => candidate.id === conversationId);
-  if (stored && !state.conversation && !state.activeRequest && state.threadResets === threadResets) {
+  const isFree = () => !state.conversation && !state.activeRequest && !state.draining && state.threadResets === threadResets;
+  if (!stored || !isFree()) {
+    return;
+  }
+  if (pendingSubmits.size === 0) {
     await openConversation(stored, { keepsView: true });
+
+    return;
+  }
+  await new Promise((resolve) => submitsEnded.add(resolve));
+  if (isFree()) {
+    await resumeConversation();
   }
 }
 
@@ -199,7 +221,10 @@ export function trackPendingSubmit (question, claim) {
   const submit = { question, claim };
   pendingSubmits.add(submit);
 
-  return () => pendingSubmits.delete(submit);
+  return () => {
+    pendingSubmits.delete(submit);
+    notePendingSubmits();
+  };
 }
 
 /**
@@ -217,6 +242,7 @@ export function returnPendingSubmits () {
     claim.cancel(true);
   }
   pendingSubmits.clear();
+  notePendingSubmits();
   renderContext();
 }
 
@@ -227,6 +253,7 @@ export function cancelPendingSubmits () {
   const wasWaiting = hasPendingClaims();
   state.submitEpoch = (state.submitEpoch ?? 0) + 1;
   pendingSubmits.clear();
+  notePendingSubmits();
   cancelClaimedContext();
   updateSendState();
   if (wasWaiting) {
