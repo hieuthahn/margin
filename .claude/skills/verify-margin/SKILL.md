@@ -25,7 +25,7 @@ Name the suites that cover the changed files. Leave the full run to CI.
 | Change | Chromium suites | Also run |
 |---|---|---|
 | Side panel, background, toolbar, shortcut (`background.js`, `side-panel-registry.js`, `panel-mode.js`, `shortcut.js`) | `sidepanel-*`, `sidebar-click`, `floating-after-sidebar`, `pushmode`, `pushwake` | Ardia, Firefox `sidebar` and `pushmode`, `node --test tests/*.test.mjs` |
-| In-page overlay, frame relay (`overlay.js`, `frame-*.js`) | `framerelay`, `overlay-hosts`, `overlayfade` | Firefox `overlay` and `relay` |
+| In-page overlay, frame relay (`overlay.js`, `overlay-hosts.js`, `frame-*.js`) | `framerelay`, `overlay-hosts`, `overlay-restore`, `overlay-slow-panel`, `overlayfade` | Firefox `overlay` and `relay` |
 | Native host, CLI providers (`native-host/`, `host-request.js`, `agy-*.js`) | `hostgate`, `hostgatepanel`, `hostskew`, `native-opt` | Firefox `native`, `npm run test:native` |
 | Page reading, attachments, page tools (`page-*.js`, `attachments.js`, `extractors.js`) | `attach*`, `webmcp`, `youtubecomments` | Firefox `attach`, `capture`, `webmcp`, `youtube` |
 | Settings, permissions (`options*.js`, `permissions.js`, `grant.js`) | `perms`, `settingsnav` and the changed section's suite | Firefox `settings` |

@@ -22,7 +22,7 @@ const page = await context.newPage();
  * @param {string} [query]
  * @returns {Promise<import('playwright-core').Frame>}
  */
-async function framePanel (query = '&restored=1') {
+async function framePanel (query = '&keepfocus=1') {
   await page.goto(base);
   await page.bringToFront();
   await page.evaluate((src) => {

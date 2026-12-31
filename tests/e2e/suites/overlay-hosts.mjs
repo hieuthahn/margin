@@ -1,5 +1,6 @@
 import { chromium, chromePath, allSitesDir } from '../paths.mjs';
-import { ok, overlaySource } from '../harness.mjs';
+import { ok } from '../harness.mjs';
+import { canHostOverlay } from '../../../src/overlay-hosts.js';
 
 const context = await chromium.launchPersistentContext('', {
   executablePath: chromePath,
@@ -21,7 +22,7 @@ const cases = [
 ];
 
 const results = await sw.evaluate(`(() => {
-  ${overlaySource};
+  ${canHostOverlay};
   const inputs = ${JSON.stringify(cases.map(([url]) => url))};
   return inputs.map((url) => canHostOverlay(url));
 })()`);
