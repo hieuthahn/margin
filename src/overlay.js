@@ -162,13 +162,7 @@ export async function controlOverlay (action, tabId, token) {
       host.style.setProperty('--margin-width', `${width}px`);
     };
     window.addEventListener('resize', keepInside, { signal });
-    const setSide = (side) => {
-      if (side === 'left') {
-        host.setAttribute('data-side', 'left');
-      } else {
-        host.removeAttribute('data-side');
-      }
-    };
+    const setSide = (side) => host.setAttribute('data-side', side === 'left' ? 'left' : 'right');
     const settled = chrome.storage.local.get(['overlayWidth', 'uiLanguage', 'sidebarSide', 'floatPosition', 'closeOnOutsideClick']).then(({ overlayWidth, uiLanguage, sidebarSide, floatPosition, closeOnOutsideClick }) => {
       closeOnOutside = Boolean(closeOnOutsideClick);
       setSide(sidebarSide);
@@ -214,6 +208,7 @@ export async function controlOverlay (action, tabId, token) {
     const loadedOrLate = Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, 600))]);
 
     let wanted = false;
+    const isOpen = () => host.hasAttribute('data-open');
     const focusPanel = () => {
       frame.focus();
       frame.contentWindow?.postMessage({ type: 'margin:opened' }, new URL(frame.src).origin);
@@ -263,7 +258,7 @@ export async function controlOverlay (action, tabId, token) {
     };
     chrome.storage.onChanged.addListener(followSettings);
     const closeFromOutside = () => {
-      if (alive() && closeOnOutside && host.hasAttribute('data-open')) {
+      if (alive() && closeOnOutside && isOpen()) {
         setOpen(false);
       }
     };
@@ -297,7 +292,7 @@ export async function controlOverlay (action, tabId, token) {
     let selectionTimer = 0;
     const shareSelection = () => {
       const text = String(getSelection() ?? '').trim();
-      if (!hostChannel || !host.hasAttribute('data-open') || text.length < 3 || text === lastSelection) {
+      if (!hostChannel || !isOpen() || text.length < 3 || text === lastSelection) {
         return;
       }
       lastSelection = text;
@@ -392,6 +387,7 @@ export async function controlOverlay (action, tabId, token) {
           if (wasFocused && document.activeElement !== host) {
             focusPanel();
           }
+          hostChannel?.port1.postMessage({ type: 'margin:moved' });
         });
       }, { once: true, signal });
     } else {
@@ -401,7 +397,7 @@ export async function controlOverlay (action, tabId, token) {
     const panelWindow = frame.contentWindow;
 
     return {
-      isOpen: () => host.hasAttribute('data-open'),
+      isOpen,
       reviveWith: (freshToken) => {
         if (!handshakeFailed) {
           return false;

@@ -13,6 +13,7 @@ import { sourceTabId } from './source-tab.js';
 import { refreshBar, refreshPageTab, refreshSkills } from './panel-bar.js';
 import { mountOnboarding } from './onboarding.js';
 import { appendMessage } from './panel-messages.js';
+import { keepFocusOverMove } from './panel-focus-keep.js';
 import { wireBarAndTools, wireThreadAndComposer } from './panel-wiring.js';
 import { resetThread, showView } from './panel-history.js';
 import { wireHistoryList } from './panel-history-list.js';
@@ -127,6 +128,7 @@ state.onboarding = mountOnboarding({
   },
 });
 refreshToggleShortcut();
+keepFocusOverMove();
 wireThreadAndComposer();
 wireBarAndTools();
 document.addEventListener('keydown', (event) => {
