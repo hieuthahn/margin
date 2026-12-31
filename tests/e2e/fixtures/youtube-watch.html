@@ -5,6 +5,7 @@ window.ytInitialPlayerResponse = {
   captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: 'https://www.youtube.com/api/timedtext?v=yt', languageCode: 'vi', kind: '' }] } },
 };
 </script>
+<ytd-watch-flexy></ytd-watch-flexy>
 <div id="player" style="height:500px">Trình phát</div>
 <div style="height:1600px">Mô tả và video liên quan</div>
 <ytd-comments id="comments"><ytd-item-section-renderer id="sections"><div id="contents"></div></ytd-item-section-renderer></ytd-comments>
@@ -40,10 +41,33 @@ const addBatch = () => {
     }
   }).observe(more);
 };
-new IntersectionObserver((entries, observer) => {
-  if (entries.some((entry) => entry.isIntersecting)) {
-    observer.disconnect();
-    setTimeout(addBatch, 400);
-  }
-}).observe(document.querySelector('#comments'));
+const comments = document.querySelector('#comments');
+const loadWhenSeen = () => {
+  new IntersectionObserver((entries, observer) => {
+    if (entries.some((entry) => entry.isIntersecting)) {
+      observer.disconnect();
+      setTimeout(addBatch, 400);
+    }
+  }).observe(comments);
+};
+const video = new URLSearchParams(location.search).get('v');
+const isOff = video === 'yt-comments-off';
+const flexy = document.querySelector('ytd-watch-flexy');
+flexy.setAttribute('video-id', video);
+if (isOff || video === 'yt-after-off') {
+  contents.innerHTML = '<ytd-message-renderer style="display:block">Tính năng bình luận đã bị tắt.</ytd-message-renderer>';
+}
+if (video === 'yt-after-off') {
+  // As after a move inside a slow tab: the old video and its message go first, then the section stays hidden until its comments can load.
+  flexy.setAttribute('video-id', 'yt-comments-off');
+  new IntersectionObserver((entries, observer) => {
+    if (entries.some((entry) => entry.isIntersecting)) {
+      observer.disconnect();
+      setTimeout(() => { contents.replaceChildren(); comments.hidden = true; }, 400);
+      setTimeout(() => { flexy.setAttribute('video-id', video); comments.hidden = false; loadWhenSeen(); }, 1200);
+    }
+  }).observe(comments);
+} else if (!isOff) {
+  loadWhenSeen();
+}
 </script>
