@@ -1,6 +1,8 @@
 import { onHostMessage } from './panel-dom.js';
 
 const SETTLE_MS = 300;
+const RETRY_MS = 15;
+const TRIES = 20;
 
 /**
  * Give the focus back to the control that had it when the in-page sidebar moves this frame.
@@ -10,9 +12,11 @@ export function keepFocusOverMove () {
   let last = null;
   let movedAt = -Infinity;
   let pressing = false;
-  const giveBack = () => {
-    if (last?.isConnected && document.hasFocus() && document.activeElement === document.body) {
+  // A control in a frame Chrome is still moving ignores focus() without an error, so it is asked again.
+  const giveBack = (tries = TRIES) => {
+    if (tries > 0 && last?.isConnected && document.hasFocus() && document.activeElement === document.body) {
       last.focus({ preventScroll: true });
+      setTimeout(giveBack, RETRY_MS, tries - 1);
     }
   };
   document.addEventListener('focusin', ({ target }) => {
@@ -21,6 +25,9 @@ export function keepFocusOverMove () {
   for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
     document.addEventListener(type, () => {
       pressing = type === 'pointerdown';
+      if (pressing && document.activeElement === document.body) {
+        last = null;
+      }
     }, true);
   }
   document.addEventListener('focusout', () => {

@@ -58,6 +58,20 @@ await page.keyboard.type(' finished');
 const after = await panel.textContent('#prompt');
 ok('a composer blurred just after the move gets the focus back', after === 'half a thought finished', after);
 
+panel = await restorePanel('#prompt');
+await page.keyboard.type('half a thought');
+await finishLoading();
+// What cannot be seen loses the focus and refuses it, as the composer does while Chrome moves its frame.
+await panel.evaluate(async () => {
+  document.documentElement.style.visibility = 'hidden';
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  document.documentElement.style.visibility = '';
+});
+await page.waitForTimeout(100);
+await page.keyboard.type(' finished');
+const refused = await panel.textContent('#prompt');
+ok('a composer that refuses the focus at first still gets it back', refused === 'half a thought finished', refused);
+
 panel = await restorePanel('#toggle-history');
 await panel.waitForFunction(() => document.activeElement.id === 'history-search');
 await loseFocus(panel);
